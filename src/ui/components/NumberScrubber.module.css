@@ -1,0 +1,41 @@
+.scrubber {
+  display: flex;
+  align-items: center;
+  height: var(--ed-control-height);
+  background-color: var(--ed-bg-2);
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  overflow: hidden;
+}
+
+.scrubber:focus-within {
+  border-color: var(--ed-accent-secondary);
+}
+
+.axisBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 100%;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ed-text-primary);
+  cursor: ew-resize;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 5px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  font-variant-numeric: tabular-nums;
+}

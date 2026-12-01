@@ -1,0 +1,76 @@
+:root {
+  /* Dark Studio Surface Palette */
+  --ed-bg-0: #0e1117;
+  --ed-bg-1: #12151c;
+  --ed-bg-2: #181c26;
+  --ed-bg-3: #222836;
+
+  /* Borders */
+  --ed-border: rgba(255, 255, 255, 0.08);
+  --ed-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Text */
+  --ed-text-primary: #e6eaf2;
+  --ed-text-secondary: #94a3b8;
+  --ed-text-muted: #64748b;
+
+  /* Accents */
+  --ed-accent: #e03e52;
+  --ed-accent-hover: #f25468;
+  --ed-accent-secondary: #38bdf8;
+
+  /* 3D Axis Colors */
+  --ed-axis-x: #ef4444;
+  --ed-axis-y: #22c55e;
+  --ed-axis-z: #3b82f6;
+
+  /* Status */
+  --ed-status-ok: #22c55e;
+  --ed-status-warn: #f59e0b;
+  --ed-status-err: #ef4444;
+
+  /* Typography */
+  --ed-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ed-font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+  --ed-text-xs: 11px;
+  --ed-text-sm: 12px;
+  --ed-text-md: 13px;
+
+  /* High-Density Sizing & Spacing */
+  --ed-row-height: 24px;
+  --ed-control-height: 22px;
+  --ed-radius-sm: 3px;
+  --ed-radius-md: 6px;
+  --ed-space-1: 4px;
+  --ed-space-2: 8px;
+  --ed-space-3: 12px;
+  --ed-space-4: 16px;
+
+  /* Z-Index Layers */
+  --ed-z-base: 1;
+  --ed-z-floating: 100;
+  --ed-z-dropdown: 1000;
+  --ed-z-modal: 2000;
+  --ed-z-tooltip: 3000;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#editor-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-sans);
+  font-size: var(--ed-text-sm);
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,56 @@
+import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
+import type { PrimitiveKind } from '../core/PrimitiveTypes';
+import type { SerializedNode, SerializedScene } from './SceneSchema';
+import { migrateSchema } from './migrateSchema';
+
+export interface DeserializedNodeFactory<TNode = unknown> {
+  createNode(params: {
+    id: string;
+    name: string;
+    type: 'mesh' | 'group';
+    transform: TransformSnapshot;
+    primitiveKind?: PrimitiveKind;
+    colorHex?: string;
+  }): TNode | null;
+  attachChild(parent: TNode | null, child: TNode): void;
+}
+
+function hydrateNode<TNode>(
+  node: SerializedNode,
+  scene: SerializedScene,
+  parent: TNode | null,
+  factory: DeserializedNodeFactory<TNode>
+): void {
+  const geometryAsset = node.geometryId ? scene.assets.geometries[node.geometryId] : undefined;
+  const materialAsset = node.materialId ? scene.assets.materials[node.materialId] : undefined;
+
+  const created = factory.createNode({
+    id: node.id,
+    name: node.name,
+    type: node.type,
+    transform: node.transform,
+    primitiveKind: geometryAsset?.primitiveKind,
+    colorHex: materialAsset?.colorHex,
+  });
+
+  if (!created) return;
+  factory.attachChild(parent, created);
+
+  for (let i = 0; i < node.children.length; i += 1) {
+    hydrateNode(node.children[i], scene, created, factory);
+  }
+}
+
+export function deserializeScene<TNode>(
+  rawJson: string | unknown,
+  factory: DeserializedNodeFactory<TNode>
+): SerializedScene {
+  const parsed = typeof rawJson === 'string' ? (JSON.parse(rawJson) as unknown) : rawJson;
+  const migrated = migrateSchema(parsed);
+
+  for (let i = 0; i < migrated.nodes.length; i += 1) {
+    hydrateNode(migrated.nodes[i], migrated, null, factory);
+  }
+
+  return migrated;
+}

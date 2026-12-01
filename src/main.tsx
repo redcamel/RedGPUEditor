@@ -1,0 +1,22 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import 'reddokia/style.css';
+import './ui/tokens.css';
+import { EditorApp } from './editor/EditorApp';
+import { EditorAppContext } from './ui/EditorAppContext';
+import { WorkspaceShell } from './ui/WorkspaceShell';
+
+const editorApp = new EditorApp();
+
+const rootElement = document.getElementById('editor-root');
+if (!rootElement) {
+  throw new Error('Failed to find #editor-root container.');
+}
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <EditorAppContext.Provider value={editorApp}>
+      <WorkspaceShell />
+    </EditorAppContext.Provider>
+  </StrictMode>
+);

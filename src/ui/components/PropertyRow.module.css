@@ -1,0 +1,21 @@
+.row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ed-space-2);
+  min-height: var(--ed-row-height);
+  padding: 2px var(--ed-space-2);
+}
+
+.label {
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+
+.content {
+  min-width: 0;
+}

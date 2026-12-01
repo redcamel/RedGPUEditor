@@ -1,0 +1,26 @@
+.viewportContainer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--ed-bg-0);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.errorOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--ed-space-4);
+  background-color: var(--ed-bg-1);
+  color: var(--ed-status-err);
+  font-size: var(--ed-text-md);
+  text-align: center;
+}

@@ -65,7 +65,14 @@ export function HierarchyPanel() {
                 className={selected ? `${styles.item} ${styles.itemSelected}` : styles.item}
                 onClick={(event) => {
                   event.stopPropagation();
-                  app.state.setSelection([id]);
+                  if (event.shiftKey) {
+                    const orderedIds = children.map((child) => app.idMap.register(child));
+                    app.state.selectRange(orderedIds, id);
+                  } else if (event.ctrlKey || event.metaKey) {
+                    app.state.toggleSelection(id);
+                  } else {
+                    app.state.setSelection([id]);
+                  }
                 }}
               >
                 <Box size={12} />

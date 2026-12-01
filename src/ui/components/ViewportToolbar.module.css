@@ -1,0 +1,64 @@
+.toolbar {
+  position: absolute;
+  top: var(--ed-space-2);
+  left: var(--ed-space-2);
+  z-index: var(--ed-z-base);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ed-space-1);
+  padding: 3px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-md);
+  background-color: rgba(18, 21, 28, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background-color: var(--ed-border-strong);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--ed-control-height);
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.button:hover {
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.buttonActive {
+  background-color: var(--ed-accent);
+  color: var(--ed-text-primary);
+}
+
+.buttonActive:hover {
+  background-color: var(--ed-accent-hover);
+}
+
+.buttonSecondaryActive {
+  background-color: var(--ed-bg-3);
+  border-color: var(--ed-accent-secondary);
+  color: var(--ed-accent-secondary);
+}

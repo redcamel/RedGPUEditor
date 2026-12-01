@@ -21,8 +21,10 @@ export class EditorState {
   #scene: unknown = null;
   #sceneId: string = 'default-scene';
   #selectedIds: string[] = [];
+  #selectionAnchorId: string | null = null;
   #gizmoMode: GizmoMode = GIZMO_MODE.TRANSLATE;
   #transformSpace: TransformSpace = TRANSFORM_SPACE.WORLD;
+  #snapEnabled: boolean = false;
   #isPlaying: boolean = false;
 
   constructor(eventBus: EditorEventBus) {
@@ -57,6 +59,10 @@ export class EditorState {
     return this.#transformSpace;
   }
 
+  get snapEnabled(): boolean {
+    return this.#snapEnabled;
+  }
+
   get isPlaying(): boolean {
     return this.#isPlaying;
   }
@@ -71,7 +77,7 @@ export class EditorState {
     this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId });
   }
 
-  setSelection(ids: string[]): void {
+  setSelection(ids: string[], preserveAnchor: boolean = false): void {
     const uniqueIds: string[] = [];
     const seen = new Set<string>();
     for (let i = 0; i < ids.length; i += 1) {
@@ -80,6 +86,11 @@ export class EditorState {
         seen.add(id);
         uniqueIds.push(id);
       }
+    }
+
+    if (!preserveAnchor) {
+      this.#selectionAnchorId =
+        uniqueIds.length > 0 ? uniqueIds[uniqueIds.length - 1] : null;
     }
 
     if (
@@ -91,6 +102,40 @@ export class EditorState {
 
     this.#selectedIds = uniqueIds;
     this.#eventBus.emit(EDITOR_EVENT.SELECTION_CHANGED, { selectedIds: this.#selectedIds });
+  }
+
+  toggleSelection(id: string): void {
+    if (this.#selectedIds.includes(id)) {
+      const next = this.#selectedIds.filter((existing) => existing !== id);
+      if (this.#selectionAnchorId === id) {
+        this.#selectionAnchorId = next.length > 0 ? next[next.length - 1] : null;
+      }
+      this.setSelection(next, true);
+    } else {
+      this.#selectionAnchorId = id;
+      this.setSelection([...this.#selectedIds, id], true);
+    }
+  }
+
+  selectRange(orderedIds: string[], targetId: string): void {
+    const anchorId =
+      this.#selectionAnchorId ??
+      (this.#selectedIds.length > 0 ? this.#selectedIds[0] : null);
+    if (!anchorId) {
+      this.setSelection([targetId]);
+      return;
+    }
+
+    const startIndex = orderedIds.indexOf(anchorId);
+    const endIndex = orderedIds.indexOf(targetId);
+    if (startIndex === -1 || endIndex === -1) {
+      this.setSelection([targetId]);
+      return;
+    }
+
+    const min = Math.min(startIndex, endIndex);
+    const max = Math.max(startIndex, endIndex);
+    this.setSelection(orderedIds.slice(min, max + 1), true);
   }
 
   clearSelection(): void {
@@ -111,6 +156,12 @@ export class EditorState {
     if (this.#transformSpace === space) return;
     this.#transformSpace = space;
     this.#eventBus.emit(EDITOR_EVENT.TRANSFORM_SPACE_CHANGED, { space });
+  }
+
+  setSnapEnabled(enabled: boolean): void {
+    if (this.#snapEnabled === enabled) return;
+    this.#snapEnabled = enabled;
+    this.#eventBus.emit(EDITOR_EVENT.SNAP_CHANGED, { enabled });
   }
 
   setPlaying(isPlaying: boolean): void {

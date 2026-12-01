@@ -1,5 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { EDITOR_EVENT } from '../../editor/core/EditorEventBus';
+import {
+  EDITOR_EVENT,
+  type GizmoMode,
+  type TransformSpace,
+} from '../../editor/core/EditorEventBus';
 import { useEditorApp } from '../EditorAppContext';
 
 export function useSelectedIds(): string[] {
@@ -7,6 +11,30 @@ export function useSelectedIds(): string[] {
   return useSyncExternalStore(
     (onStoreChange) => app.eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, onStoreChange),
     () => app.state.selectedIds
+  );
+}
+
+export function useGizmoMode(): GizmoMode {
+  const app = useEditorApp();
+  return useSyncExternalStore(
+    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, onStoreChange),
+    () => app.state.gizmoMode
+  );
+}
+
+export function useTransformSpace(): TransformSpace {
+  const app = useEditorApp();
+  return useSyncExternalStore(
+    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.TRANSFORM_SPACE_CHANGED, onStoreChange),
+    () => app.state.transformSpace
+  );
+}
+
+export function useSnapEnabled(): boolean {
+  const app = useEditorApp();
+  return useSyncExternalStore(
+    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.SNAP_CHANGED, onStoreChange),
+    () => app.state.snapEnabled
   );
 }
 

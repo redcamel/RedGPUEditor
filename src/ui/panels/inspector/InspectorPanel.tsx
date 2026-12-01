@@ -1,4 +1,6 @@
 import type * as RedGPU from 'redgpu';
+import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
+import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
 import { PropertyRow } from '../../components/PropertyRow';
 import { VectorInput } from '../../components/VectorInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -29,27 +31,60 @@ export function InspectorPanel() {
     );
   }
 
+  const isMultiSelect = selectedIds.length > 1;
+
   const updateTransformField = (
-    key: keyof typeof transform,
+    key: keyof TransformSnapshot,
     nextValue: number,
     mergeKey?: string
   ) => {
-    const current = app.getObjectTransform(targetId);
-    if (!current) return;
-    const next = { ...current, [key]: nextValue };
-    app.setObjectTransform(targetId, current, next, mergeKey, 'inspector');
+    if (!isMultiSelect) {
+      const current = app.getObjectTransform(targetId);
+      if (!current) return;
+      const next = { ...current, [key]: nextValue };
+      app.setObjectTransform(targetId, current, next, mergeKey, 'inspector');
+      return;
+    }
+
+    const baseCurrent = app.getObjectTransform(targetId);
+    if (!baseCurrent) return;
+    const delta = nextValue - baseCurrent[key];
+    const batchItems: BatchTransformItem[] = [];
+
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
+      const itemCurrent = app.getObjectTransform(id);
+      if (!itemMesh || !itemCurrent) continue;
+      batchItems.push({
+        target: itemMesh as unknown as TransformSnapshot,
+        targetId: id,
+        prev: itemCurrent,
+        next: { ...itemCurrent, [key]: itemCurrent[key] + delta },
+      });
+    }
+
+    app.applyBatchTransform(batchItems, mergeKey, 'inspector');
   };
 
   return (
     <div className={styles.panel}>
-      <div className={styles.sectionHeader}>Object</div>
+      <div className={styles.sectionHeader}>
+        {isMultiSelect ? `Selection (${selectedIds.length} objects)` : 'Object'}
+      </div>
       <div className={styles.sectionBody}>
         <PropertyRow label="Name">
-          <div className={styles.nameDisplay}>{mesh.name || targetId.slice(0, 8)}</div>
+          <div className={styles.nameDisplay}>
+            {isMultiSelect
+              ? `${selectedIds.length} objects selected`
+              : mesh.name || targetId.slice(0, 8)}
+          </div>
         </PropertyRow>
-        <PropertyRow label="UUID">
-          <div className={styles.nameDisplay}>{targetId.slice(0, 13)}</div>
-        </PropertyRow>
+        {!isMultiSelect ? (
+          <PropertyRow label="UUID">
+            <div className={styles.nameDisplay}>{targetId.slice(0, 13)}</div>
+          </PropertyRow>
+        ) : null}
       </div>
 
       <div className={styles.sectionHeader}>Transform</div>

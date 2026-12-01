@@ -4,7 +4,10 @@ import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { isEditorInternal, markEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
+import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import { EditorCameraController } from './EditorCameraController';
+import { SelectionHighlighter } from './SelectionHighlighter';
+import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 
 import {
   PRIMITIVE_KIND,
@@ -27,6 +30,16 @@ export class ViewportBridge {
   #view: RedGPU.Display.View3D | null = null;
   #controller: RedGPU.Camera.OrbitController | null = null;
   #cameraFlyController: EditorCameraController | null = null;
+  #transformGizmo: TransformGizmo | null = null;
+  #selectionHighlighter: SelectionHighlighter | null = null;
+  #canvasAbortController: AbortController | null = null;
+  #lastPointerDownModifiers: { ctrlOrMeta: boolean; shift: boolean } = {
+    ctrlOrMeta: false,
+    shift: false,
+  };
+  #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
+  #meshClickedSincePointerDown: boolean = false;
+  #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #lastFrameTimeMs: number = 0;
   #renderer: RedGPU.Renderer | null = null;
 
@@ -78,6 +91,29 @@ export class ViewportBridge {
     this.#readyCallbacks.push(callback);
   }
 
+  setBatchTransformHandler(
+    handler: (items: BatchTransformItem[], mergeKey: string) => void
+  ): void {
+    this.#onApplyBatchTransform = handler;
+  }
+
+  get gizmo(): TransformGizmo | null {
+    return this.#transformGizmo;
+  }
+
+  getSelectedTargets(): GizmoTargetEntry[] {
+    const selectedIds = this.#state.selectedIds;
+    const targets: GizmoTargetEntry[] = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (mesh) {
+        targets.push({ id, mesh });
+      }
+    }
+    return targets;
+  }
+
   getPrimitiveMetadata(mesh: object): EditorPrimitiveMetadata | null {
     return this.#primitiveMetaMap.get(mesh) ?? null;
   }
@@ -123,17 +159,83 @@ export class ViewportBridge {
           view.axis = true;
           redGPUContext.addView(view);
 
+          const gizmo = new TransformGizmo({
+            redGPUContext,
+            scene,
+            view,
+            controller,
+            canvas,
+            state: this.#state,
+            eventBus: this.#eventBus,
+            getSelectedTargets: () => this.getSelectedTargets(),
+            onApplyTransforms: (items, mergeKey) => {
+              this.#onApplyBatchTransform?.(items, mergeKey);
+            },
+          });
+
+          const highlighter = new SelectionHighlighter(this.#eventBus, () =>
+            this.getSelectedTargets().map((t) => t.mesh)
+          );
+
+          const canvasEvents = new AbortController();
+          this.#canvasAbortController = canvasEvents;
+          canvas.addEventListener(
+            'pointerdown',
+            (event) => {
+              if (event.button !== 0) return;
+              this.#lastPointerDownModifiers.ctrlOrMeta = event.ctrlKey || event.metaKey;
+              this.#lastPointerDownModifiers.shift = event.shiftKey;
+              this.#pointerDownPos.x = event.clientX;
+              this.#pointerDownPos.y = event.clientY;
+              this.#meshClickedSincePointerDown = false;
+            },
+            { capture: true, signal: canvasEvents.signal }
+          );
+          canvas.addEventListener(
+            'pointerup',
+            (event) => {
+              if (event.button !== 0 || gizmo.isDragging) return;
+              // Never clear existing selection when holding Ctrl/Meta/Shift for multi-select
+              if (
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                this.#lastPointerDownModifiers.ctrlOrMeta ||
+                this.#lastPointerDownModifiers.shift
+              ) {
+                return;
+              }
+              const dist = Math.hypot(
+                event.clientX - this.#pointerDownPos.x,
+                event.clientY - this.#pointerDownPos.y
+              );
+              if (dist >= 4) return;
+              // Wait 2 animation frames so async WebGPU picking readback completes first
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  if (!this.#meshClickedSincePointerDown && !gizmo.isDragging) {
+                    this.#state.clearSelection();
+                  }
+                });
+              });
+            },
+            { signal: canvasEvents.signal }
+          );
+
           this.#lastFrameTimeMs = performance.now();
           const renderer = new RedGPU.Renderer();
           renderer.start(redGPUContext, (timeMs: number) => {
             const dt = (timeMs - this.#lastFrameTimeMs) * 0.001;
             this.#lastFrameTimeMs = timeMs;
             flyController.update(dt);
+            gizmo.update();
           });
 
           this.#scene = scene;
           this.#controller = controller;
           this.#cameraFlyController = flyController;
+          this.#transformGizmo = gizmo;
+          this.#selectionHighlighter = highlighter;
           this.#view = view;
           this.#renderer = renderer;
 
@@ -232,7 +334,13 @@ export class ViewportBridge {
 
     mesh.addListener(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
       if (isEditorInternal(mesh)) return;
-      this.#state.setSelection([id]);
+      if (this.#transformGizmo?.isDragging) return;
+      this.#meshClickedSincePointerDown = true;
+      if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
+        this.#state.toggleSelection(id);
+      } else {
+        this.#state.setSelection([id]);
+      }
     });
 
     return { mesh, id, metadata };
@@ -259,11 +367,67 @@ export class ViewportBridge {
     return result;
   }
 
+  focusOnSelection(): void {
+    const controller = this.#controller;
+    if (!controller) return;
+
+    const targets = this.getSelectedTargets();
+    if (targets.length === 0) {
+      controller.centerX = 0;
+      controller.centerY = 0;
+      controller.centerZ = 0;
+      controller.distance = 12;
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const m = targets[i].mesh;
+      const halfX = Math.max(0.5, Math.abs(m.scaleX) * 0.75);
+      const halfY = Math.max(0.5, Math.abs(m.scaleY) * 0.75);
+      const halfZ = Math.max(0.5, Math.abs(m.scaleZ) * 0.75);
+      if (m.x - halfX < minX) minX = m.x - halfX;
+      if (m.y - halfY < minY) minY = m.y - halfY;
+      if (m.z - halfZ < minZ) minZ = m.z - halfZ;
+      if (m.x + halfX > maxX) maxX = m.x + halfX;
+      if (m.y + halfY > maxY) maxY = m.y + halfY;
+      if (m.z + halfZ > maxZ) maxZ = m.z + halfZ;
+    }
+
+    const centerX = (minX + maxX) * 0.5;
+    const centerY = (minY + maxY) * 0.5;
+    const centerZ = (minZ + maxZ) * 0.5;
+    const radius = Math.hypot(maxX - centerX, maxY - centerY, maxZ - centerZ);
+
+    controller.centerX = centerX;
+    controller.centerY = centerY;
+    controller.centerZ = centerZ;
+    controller.distance = Math.max(3.5, radius * 3.0);
+  }
+
   unmount(): void {
     this.#mountGeneration += 1;
     if (this.#resizeRafId !== 0) {
       cancelAnimationFrame(this.#resizeRafId);
       this.#resizeRafId = 0;
+    }
+    if (this.#canvasAbortController) {
+      this.#canvasAbortController.abort();
+      this.#canvasAbortController = null;
+    }
+    if (this.#selectionHighlighter) {
+      this.#selectionHighlighter.dispose();
+      this.#selectionHighlighter = null;
+    }
+    if (this.#transformGizmo) {
+      this.#transformGizmo.dispose();
+      this.#transformGizmo = null;
     }
     if (this.#cameraFlyController) {
       this.#cameraFlyController.detach();

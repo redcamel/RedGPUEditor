@@ -7,6 +7,10 @@ import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
 import { PRIMITIVE_KIND, type PrimitiveKind } from './core/PrimitiveTypes';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
+import {
+  BatchTransformCommand,
+  type BatchTransformItem,
+} from './core/commands/BatchTransformCommand';
 import { RemoveObjectCommand } from './core/commands/RemoveObjectCommand';
 import {
   SetTransformCommand,
@@ -42,6 +46,9 @@ export class EditorApp {
       this.#idMap,
       this.#assetRegistry
     );
+    this.#viewport.setBatchTransformHandler((items, mergeKey) => {
+      this.applyBatchTransform(items, mergeKey, 'gizmo');
+    });
 
     this.#registerDefaultKeymaps();
   }
@@ -157,10 +164,30 @@ export class EditorApp {
     return true;
   }
 
+  applyBatchTransform(
+    items: BatchTransformItem[],
+    mergeKey?: string,
+    source?: string
+  ): void {
+    if (items.length === 0) return;
+    this.#history.execute(
+      new BatchTransformCommand({
+        items,
+        eventBus: this.#eventBus,
+        mergeKey,
+        source,
+      })
+    );
+  }
+
   getObjectTransform(id: string): TransformSnapshot | null {
     const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
     if (!mesh) return null;
     return captureTransform(mesh as unknown as TransformSnapshot);
+  }
+
+  focusSelectedObjects(): void {
+    this.#viewport.focusOnSelection();
   }
 
   exportSceneJson(): string {
@@ -272,6 +299,13 @@ export class EditorApp {
       key: 'r',
       handler: () => {
         this.#state.setGizmoMode(GIZMO_MODE.SCALE);
+      },
+    });
+    this.#keymap.register({
+      id: 'focus-selection',
+      key: 'f',
+      handler: () => {
+        this.focusSelectedObjects();
       },
     });
   }

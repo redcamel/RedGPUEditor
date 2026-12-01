@@ -5,6 +5,7 @@ export const EDITOR_EVENT = Object.freeze({
   HISTORY_CHANGED: 'historyChanged',
   GIZMO_MODE_CHANGED: 'gizmoModeChanged',
   TRANSFORM_SPACE_CHANGED: 'transformSpaceChanged',
+  SNAP_CHANGED: 'snapChanged',
   PLAY_STATE_CHANGED: 'playStateChanged',
   SCENE_CHANGED: 'sceneChanged',
 } as const);
@@ -21,6 +22,7 @@ export interface EditorEventMap {
   historyChanged: { canUndo: boolean; canRedo: boolean; undoCount: number; redoCount: number };
   gizmoModeChanged: { mode: GizmoMode };
   transformSpaceChanged: { space: TransformSpace };
+  snapChanged: { enabled: boolean };
   playStateChanged: { isPlaying: boolean };
   sceneChanged: { sceneId: string };
 }

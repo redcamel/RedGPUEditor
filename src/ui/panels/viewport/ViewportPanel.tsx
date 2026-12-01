@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { PRIMITIVE_KIND } from '../../../editor/core/PrimitiveTypes';
+import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { useEditorApp } from '../../EditorAppContext';
 import styles from './ViewportPanel.module.css';
 
@@ -43,6 +44,7 @@ export function ViewportPanel() {
 
   return (
     <div ref={containerRef} className={styles.viewportContainer}>
+      <ViewportToolbar />
       <canvas ref={canvasRef} className={styles.canvas} />
       {initError ? <div className={styles.errorOverlay}>{initError}</div> : null}
     </div>

@@ -1,0 +1,816 @@
+import * as RedGPU from 'redgpu';
+import { EDITOR_EVENT, EditorEventBus } from '../../core/EditorEventBus';
+import { markEditorInternal } from '../../core/EditorInternalTag';
+import { EditorState, GIZMO_MODE, TRANSFORM_SPACE } from '../../core/EditorState';
+import type { BatchTransformItem } from '../../core/commands/BatchTransformCommand';
+import {
+  captureTransform,
+  type TransformSnapshot,
+} from '../../core/commands/SetTransformCommand';
+import {
+  applySnap,
+  clampScale,
+  closestPointParamOnAxis,
+  computeConstantScreenScale,
+  computeLocalAxisFromEulerDeg,
+  computeSignedRotationAngleDeg,
+  distanceRayToPoint,
+  distanceRayToSegment,
+  intersectRayPlane,
+  invertMat4ColMajor,
+  screenToWorldRay,
+} from './GizmoMath';
+import {
+  GIZMO_AXIS,
+  GIZMO_COLORS,
+  GIZMO_SNAP_DEFAULTS,
+  type GizmoAxis,
+  type GizmoSnapConfig,
+} from './GizmoTypes';
+
+export interface GizmoTargetEntry {
+  id: string;
+  mesh: RedGPU.Display.Mesh;
+}
+
+export interface TransformGizmoOptions {
+  redGPUContext: RedGPU.Context.RedGPUContext;
+  scene: RedGPU.Display.Scene;
+  view: RedGPU.Display.View3D;
+  controller: RedGPU.Camera.OrbitController;
+  canvas: HTMLCanvasElement;
+  state: EditorState;
+  eventBus: EditorEventBus;
+  getSelectedTargets: () => GizmoTargetEntry[];
+  onApplyTransforms: (items: BatchTransformItem[], mergeKey: string) => void;
+}
+
+interface AxisMaterialBinding {
+  axis: GizmoAxis;
+  baseHex: string;
+  material: RedGPU.Material.ColorMaterial;
+}
+
+interface DragTargetSnapshot {
+  id: string;
+  mesh: RedGPU.Display.Mesh;
+  initial: TransformSnapshot;
+}
+
+export class TransformGizmo {
+  #ctx: RedGPU.Context.RedGPUContext;
+  #scene: RedGPU.Display.Scene;
+  #view: RedGPU.Display.View3D;
+  #controller: RedGPU.Camera.OrbitController;
+  #canvas: HTMLCanvasElement;
+  #state: EditorState;
+  #eventBus: EditorEventBus;
+  #getSelectedTargets: () => GizmoTargetEntry[];
+  #onApplyTransforms: (items: BatchTransformItem[], mergeKey: string) => void;
+
+  #rootGroup: RedGPU.Display.Group3D;
+  #translateGroup: RedGPU.Display.Group3D;
+  #rotateGroup: RedGPU.Display.Group3D;
+  #scaleGroup: RedGPU.Display.Group3D;
+
+  #axisMaterials: Map<GizmoAxis, AxisMaterialBinding> = new Map();
+  #abortController: AbortController = new AbortController();
+  #unsubscribers: Array<() => void> = [];
+
+  #snapConfig: GizmoSnapConfig = { ...GIZMO_SNAP_DEFAULTS };
+  #hoveredAxis: GizmoAxis = GIZMO_AXIS.NONE;
+  #activeAxis: GizmoAxis = GIZMO_AXIS.NONE;
+  #isDragging: boolean = false;
+  #dragMergeKey: string = '';
+  #dragTargets: DragTargetSnapshot[] = [];
+  #savedSpeedRotation: number = 3;
+
+  // Reusable Zero-GC scratch buffers
+  #invViewProj: Float32Array = new Float32Array(16);
+  #rayOrigin: Float32Array = new Float32Array(3);
+  #rayDir: Float32Array = new Float32Array(3);
+  #pivotPos: Float32Array = new Float32Array(3);
+  #dragPivotPos: Float32Array = new Float32Array(3);
+  #cameraPos: Float32Array = new Float32Array(3);
+  #axisDir: Float32Array = new Float32Array(3);
+  #planeNormal: Float32Array = new Float32Array(3);
+  #startHit: Float32Array = new Float32Array(3);
+  #currentHit: Float32Array = new Float32Array(3);
+  #startVec: Float32Array = new Float32Array(3);
+  #currentVec: Float32Array = new Float32Array(3);
+  #hitSegA: Float32Array = new Float32Array(3);
+  #hitSegB: Float32Array = new Float32Array(3);
+  #hitAxisX: Float32Array = new Float32Array(3);
+  #hitAxisY: Float32Array = new Float32Array(3);
+  #hitAxisZ: Float32Array = new Float32Array(3);
+  #hitPlanePoint: Float32Array = new Float32Array(3);
+  #currentScreenScale: number = 1;
+  #startAxisParam: number = 0;
+
+  constructor(options: TransformGizmoOptions) {
+    this.#ctx = options.redGPUContext;
+    this.#scene = options.scene;
+    this.#view = options.view;
+    this.#controller = options.controller;
+    this.#canvas = options.canvas;
+    this.#state = options.state;
+    this.#eventBus = options.eventBus;
+    this.#getSelectedTargets = options.getSelectedTargets;
+    this.#onApplyTransforms = options.onApplyTransforms;
+
+    this.#rootGroup = markEditorInternal(new RedGPU.Display.Group3D('EditorTransformGizmo'));
+    this.#translateGroup = markEditorInternal(new RedGPU.Display.Group3D('GizmoTranslate'));
+    this.#rotateGroup = markEditorInternal(new RedGPU.Display.Group3D('GizmoRotate'));
+    this.#scaleGroup = markEditorInternal(new RedGPU.Display.Group3D('GizmoScale'));
+
+    this.#rootGroup.addChild(this.#translateGroup as unknown as RedGPU.Display.Mesh);
+    this.#rootGroup.addChild(this.#rotateGroup as unknown as RedGPU.Display.Mesh);
+    this.#rootGroup.addChild(this.#scaleGroup as unknown as RedGPU.Display.Mesh);
+
+    this.#buildTranslateHandles();
+    this.#buildRotateHandles();
+    this.#buildScaleHandles();
+
+    this.#scene.addChild(this.#rootGroup as unknown as RedGPU.Display.Mesh);
+    this.#syncModeVisibility();
+    this.#bindEvents();
+  }
+
+  get isDragging(): boolean {
+    return this.#isDragging;
+  }
+
+  get snapEnabled(): boolean {
+    return this.#snapConfig.enabled;
+  }
+
+  setSnapEnabled(enabled: boolean): void {
+    this.#snapConfig.enabled = enabled;
+  }
+
+  update(): void {
+    const targets = this.#getSelectedTargets();
+    if (targets.length === 0) {
+      this.#setGroupVisible(this.#rootGroup, false);
+      return;
+    }
+
+    let sumX = 0;
+    let sumY = 0;
+    let sumZ = 0;
+    for (let i = 0; i < targets.length; i += 1) {
+      const m = targets[i].mesh;
+      sumX += m.x;
+      sumY += m.y;
+      sumZ += m.z;
+    }
+    const invCount = 1 / targets.length;
+    this.#pivotPos[0] = sumX * invCount;
+    this.#pivotPos[1] = sumY * invCount;
+    this.#pivotPos[2] = sumZ * invCount;
+
+    this.#rootGroup.x = this.#pivotPos[0];
+    this.#rootGroup.y = this.#pivotPos[1];
+    this.#rootGroup.z = this.#pivotPos[2];
+
+    if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL) {
+      const primary = targets[0].mesh;
+      this.#rootGroup.rotationX = primary.rotationX;
+      this.#rootGroup.rotationY = primary.rotationY;
+      this.#rootGroup.rotationZ = primary.rotationZ;
+    } else {
+      this.#rootGroup.rotationX = 0;
+      this.#rootGroup.rotationY = 0;
+      this.#rootGroup.rotationZ = 0;
+    }
+
+    const cam = this.#controller.camera;
+    this.#cameraPos[0] = cam.x;
+    this.#cameraPos[1] = cam.y;
+    this.#cameraPos[2] = cam.z;
+
+    const screenScale = computeConstantScreenScale(this.#cameraPos, this.#pivotPos, 60, 0.16);
+    this.#currentScreenScale = screenScale;
+    this.#rootGroup.scaleX = screenScale;
+    this.#rootGroup.scaleY = screenScale;
+    this.#rootGroup.scaleZ = screenScale;
+  }
+
+  dispose(): void {
+    this.#endDrag();
+    this.#abortController.abort();
+    for (let i = 0; i < this.#unsubscribers.length; i += 1) {
+      this.#unsubscribers[i]();
+    }
+    this.#unsubscribers.length = 0;
+    this.#scene.removeChild(this.#rootGroup as unknown as RedGPU.Display.Mesh);
+    this.#axisMaterials.clear();
+  }
+
+  #getOrCreateMaterial(axis: GizmoAxis, hex: string): RedGPU.Material.ColorMaterial {
+    const existing = this.#axisMaterials.get(axis);
+    if (existing) return existing.material;
+    const material = new RedGPU.Material.ColorMaterial(this.#ctx, hex);
+    this.#axisMaterials.set(axis, { axis, baseHex: hex, material });
+    return material;
+  }
+
+  #configureHandleMesh(mesh: RedGPU.Display.Mesh): RedGPU.Display.Mesh {
+    markEditorInternal(mesh);
+    mesh.depthStencilState.depthCompare = 'always';
+    mesh.depthStencilState.depthWriteEnabled = false;
+    mesh.primitiveState.cullMode = 'none';
+    return mesh;
+  }
+
+  #buildTranslateHandles(): void {
+    const shaftGeo = new RedGPU.Primitive.Cylinder(this.#ctx, 0.032, 0.032, 1.0, 12, 1);
+    const tipGeo = new RedGPU.Primitive.Cylinder(this.#ctx, 0.0, 0.095, 0.28, 12, 1);
+    const planeGeo = new RedGPU.Primitive.Plane(this.#ctx, 0.28, 0.28);
+
+    // X Axis (+X)
+    const matX = this.#getOrCreateMaterial(GIZMO_AXIS.X, GIZMO_COLORS.X);
+    const shaftX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, shaftGeo, matX));
+    shaftX.rotationZ = -90;
+    shaftX.x = 0.5;
+    const tipX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, tipGeo, matX));
+    tipX.rotationZ = -90;
+    tipX.x = 1.1;
+    this.#translateGroup.addChild(shaftX);
+    this.#translateGroup.addChild(tipX);
+
+    // Y Axis (+Y)
+    const matY = this.#getOrCreateMaterial(GIZMO_AXIS.Y, GIZMO_COLORS.Y);
+    const shaftY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, shaftGeo, matY));
+    shaftY.y = 0.5;
+    const tipY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, tipGeo, matY));
+    tipY.y = 1.1;
+    this.#translateGroup.addChild(shaftY);
+    this.#translateGroup.addChild(tipY);
+
+    // Z Axis (+Z)
+    const matZ = this.#getOrCreateMaterial(GIZMO_AXIS.Z, GIZMO_COLORS.Z);
+    const shaftZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, shaftGeo, matZ));
+    shaftZ.rotationX = 90;
+    shaftZ.z = 0.5;
+    const tipZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, tipGeo, matZ));
+    tipZ.rotationX = 90;
+    tipZ.z = 1.1;
+    this.#translateGroup.addChild(shaftZ);
+    this.#translateGroup.addChild(tipZ);
+
+    // Planar handles (XY, YZ, XZ)
+    const matXY = this.#getOrCreateMaterial(GIZMO_AXIS.XY, GIZMO_COLORS.Z);
+    const planeXY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, planeGeo, matXY));
+    planeXY.x = 0.35;
+    planeXY.y = 0.35;
+    this.#translateGroup.addChild(planeXY);
+
+    const matYZ = this.#getOrCreateMaterial(GIZMO_AXIS.YZ, GIZMO_COLORS.X);
+    const planeYZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, planeGeo, matYZ));
+    planeYZ.rotationY = 90;
+    planeYZ.y = 0.35;
+    planeYZ.z = 0.35;
+    this.#translateGroup.addChild(planeYZ);
+
+    const matXZ = this.#getOrCreateMaterial(GIZMO_AXIS.XZ, GIZMO_COLORS.Y);
+    const planeXZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, planeGeo, matXZ));
+    planeXZ.rotationX = 90;
+    planeXZ.x = 0.35;
+    planeXZ.z = 0.35;
+    this.#translateGroup.addChild(planeXZ);
+  }
+
+  #buildRotateHandles(): void {
+    // RedGPU.Primitive.Torus lies on the XZ plane (normal = +Y) by default
+    const ringGeoX = new RedGPU.Primitive.Torus(this.#ctx, 0.99, 0.032, 48, 12);
+    const ringGeoY = new RedGPU.Primitive.Torus(this.#ctx, 1.0, 0.032, 48, 12);
+    const ringGeoZ = new RedGPU.Primitive.Torus(this.#ctx, 1.01, 0.032, 48, 12);
+
+    // X-axis rotation ring (lies on YZ plane, normal = +X)
+    const matX = this.#getOrCreateMaterial(GIZMO_AXIS.X, GIZMO_COLORS.X);
+    const ringX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, ringGeoX, matX));
+    ringX.rotationZ = 90;
+    this.#rotateGroup.addChild(ringX);
+
+    // Y-axis rotation ring (lies on XZ plane, normal = +Y)
+    const matY = this.#getOrCreateMaterial(GIZMO_AXIS.Y, GIZMO_COLORS.Y);
+    const ringY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, ringGeoY, matY));
+    this.#rotateGroup.addChild(ringY);
+
+    // Z-axis rotation ring (lies on XY plane, normal = +Z)
+    const matZ = this.#getOrCreateMaterial(GIZMO_AXIS.Z, GIZMO_COLORS.Z);
+    const ringZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, ringGeoZ, matZ));
+    ringZ.rotationX = 90;
+    this.#rotateGroup.addChild(ringZ);
+  }
+
+  #buildScaleHandles(): void {
+    const shaftGeo = new RedGPU.Primitive.Cylinder(this.#ctx, 0.032, 0.032, 1.0, 12, 1);
+    const cubeGeo = new RedGPU.Primitive.Box(this.#ctx, 0.16, 0.16, 0.16);
+    const centerGeo = new RedGPU.Primitive.Box(this.#ctx, 0.22, 0.22, 0.22);
+
+    const matX = this.#getOrCreateMaterial(GIZMO_AXIS.X, GIZMO_COLORS.X);
+    const shaftX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, shaftGeo, matX));
+    shaftX.rotationZ = -90;
+    shaftX.x = 0.5;
+    const tipX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, cubeGeo, matX));
+    tipX.x = 1.05;
+    this.#scaleGroup.addChild(shaftX);
+    this.#scaleGroup.addChild(tipX);
+
+    const matY = this.#getOrCreateMaterial(GIZMO_AXIS.Y, GIZMO_COLORS.Y);
+    const shaftY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, shaftGeo, matY));
+    shaftY.y = 0.5;
+    const tipY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, cubeGeo, matY));
+    tipY.y = 1.05;
+    this.#scaleGroup.addChild(shaftY);
+    this.#scaleGroup.addChild(tipY);
+
+    const matZ = this.#getOrCreateMaterial(GIZMO_AXIS.Z, GIZMO_COLORS.Z);
+    const shaftZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, shaftGeo, matZ));
+    shaftZ.rotationX = 90;
+    shaftZ.z = 0.5;
+    const tipZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, cubeGeo, matZ));
+    tipZ.z = 1.05;
+    this.#scaleGroup.addChild(shaftZ);
+    this.#scaleGroup.addChild(tipZ);
+
+    const matXYZ = this.#getOrCreateMaterial(GIZMO_AXIS.XYZ, GIZMO_COLORS.XYZ);
+    const centerCube = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, centerGeo, matXYZ));
+    this.#scaleGroup.addChild(centerCube);
+  }
+
+  #bindEvents(): void {
+    const signal = this.#abortController.signal;
+
+    this.#unsubscribers.push(
+      this.#eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, () => {
+        this.#syncModeVisibility();
+      })
+    );
+
+    // Always test gizmo via CPU ray-math first (depth-independent even when embedded inside a mesh)
+    this.#canvas.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0 || this.#isDragging) return;
+        const hitAxis = this.#hitTestAxis(event.clientX, event.clientY);
+        if (hitAxis !== GIZMO_AXIS.NONE) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          this.#beginDrag(hitAxis, event.clientX, event.clientY);
+        }
+      },
+      { capture: true, signal }
+    );
+
+    this.#canvas.addEventListener(
+      'mousedown',
+      (event) => {
+        if (event.button !== 0) return;
+        if (this.#isDragging || this.#hitTestAxis(event.clientX, event.clientY) !== GIZMO_AXIS.NONE) {
+          event.stopImmediatePropagation();
+        }
+      },
+      { capture: true, signal }
+    );
+
+    this.#canvas.addEventListener(
+      'pointermove',
+      (event) => {
+        if (this.#isDragging) return;
+        const hitAxis = this.#hitTestAxis(event.clientX, event.clientY);
+        this.#setHoveredAxis(hitAxis);
+        this.#canvas.style.cursor = hitAxis !== GIZMO_AXIS.NONE ? 'grab' : '';
+      },
+      { signal }
+    );
+
+    this.#canvas.addEventListener(
+      'pointerleave',
+      () => {
+        if (!this.#isDragging) {
+          this.#setHoveredAxis(GIZMO_AXIS.NONE);
+          this.#canvas.style.cursor = '';
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        if (!this.#isDragging) return;
+        this.#updateDrag(event.clientX, event.clientY, event.ctrlKey || event.metaKey);
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'pointerup',
+      () => {
+        if (this.#isDragging) {
+          this.#endDrag();
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'pointercancel',
+      () => {
+        if (this.#isDragging) {
+          this.#endDrag();
+        }
+      },
+      { signal }
+    );
+  }
+
+  #syncModeVisibility(): void {
+    const mode = this.#state.gizmoMode;
+    this.#setGroupVisible(this.#translateGroup, mode === GIZMO_MODE.TRANSLATE);
+    this.#setGroupVisible(this.#rotateGroup, mode === GIZMO_MODE.ROTATE);
+    this.#setGroupVisible(this.#scaleGroup, mode === GIZMO_MODE.SCALE);
+  }
+
+  #setGroupVisible(group: RedGPU.Display.Group3D, visible: boolean): void {
+    const s = visible ? 1 : 0;
+    group.scaleX = s;
+    group.scaleY = s;
+    group.scaleZ = s;
+  }
+
+  #setHoveredAxis(axis: GizmoAxis): void {
+    if (this.#hoveredAxis === axis) return;
+    const prev = this.#axisMaterials.get(this.#hoveredAxis);
+    if (prev) {
+      prev.material.color.setColorByHEX(prev.baseHex);
+    }
+    this.#hoveredAxis = axis;
+    const next = this.#axisMaterials.get(axis);
+    if (next) {
+      next.material.color.setColorByHEX(GIZMO_COLORS.HOVER);
+    }
+  }
+
+  #computeMouseRay(clientX: number, clientY: number): boolean {
+    const rect = this.#canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+
+    const projView = this.#view.noneJitterProjectionViewMatrix as Float32Array;
+    if (!invertMat4ColMajor(projView, this.#invViewProj)) return false;
+
+    return screenToWorldRay(ndcX, ndcY, this.#invViewProj, this.#rayOrigin, this.#rayDir);
+  }
+
+  #resolveCurrentBasis(targets: GizmoTargetEntry[]): void {
+    if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL && targets.length > 0) {
+      const m = targets[0].mesh;
+      computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 0, this.#hitAxisX);
+      computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 1, this.#hitAxisY);
+      computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 2, this.#hitAxisZ);
+    } else {
+      this.#hitAxisX[0] = 1; this.#hitAxisX[1] = 0; this.#hitAxisX[2] = 0;
+      this.#hitAxisY[0] = 0; this.#hitAxisY[1] = 1; this.#hitAxisY[2] = 0;
+      this.#hitAxisZ[0] = 0; this.#hitAxisZ[1] = 0; this.#hitAxisZ[2] = 1;
+    }
+  }
+
+  #hitTestAxis(clientX: number, clientY: number): GizmoAxis {
+    const targets = this.#getSelectedTargets();
+    if (targets.length === 0) return GIZMO_AXIS.NONE;
+    if (!this.#computeMouseRay(clientX, clientY)) return GIZMO_AXIS.NONE;
+
+    this.#resolveCurrentBasis(targets);
+    const s = this.#currentScreenScale;
+    const px = this.#pivotPos[0];
+    const py = this.#pivotPos[1];
+    const pz = this.#pivotPos[2];
+    const mode = this.#state.gizmoMode;
+
+    if (mode === GIZMO_MODE.TRANSLATE) {
+      // 1. Planar handles (XY, YZ, XZ)
+      const planeMin = 0.16 * s;
+      const planeMax = 0.54 * s;
+      const planes: Array<{
+        axis: GizmoAxis;
+        normal: Float32Array;
+        u: Float32Array;
+        v: Float32Array;
+      }> = [
+        { axis: GIZMO_AXIS.XY, normal: this.#hitAxisZ, u: this.#hitAxisX, v: this.#hitAxisY },
+        { axis: GIZMO_AXIS.YZ, normal: this.#hitAxisX, u: this.#hitAxisY, v: this.#hitAxisZ },
+        { axis: GIZMO_AXIS.XZ, normal: this.#hitAxisY, u: this.#hitAxisX, v: this.#hitAxisZ },
+      ];
+      for (let i = 0; i < planes.length; i += 1) {
+        const p = planes[i];
+        if (intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#pivotPos, p.normal, this.#hitPlanePoint)) {
+          const dx = this.#hitPlanePoint[0] - px;
+          const dy = this.#hitPlanePoint[1] - py;
+          const dz = this.#hitPlanePoint[2] - pz;
+          const uCoord = dx * p.u[0] + dy * p.u[1] + dz * p.u[2];
+          const vCoord = dx * p.v[0] + dy * p.v[1] + dz * p.v[2];
+          if (uCoord >= planeMin && uCoord <= planeMax && vCoord >= planeMin && vCoord <= planeMax) {
+            return p.axis;
+          }
+        }
+      }
+
+      // 2. Axis arrows (X, Y, Z)
+      return this.#hitTestLinearAxes(0.08 * s, 1.28 * s, 0.14 * s);
+    }
+
+    if (mode === GIZMO_MODE.ROTATE) {
+      const ringRadius = 1.0 * s;
+      const ringThreshold = 0.15 * s;
+      let bestAxis: GizmoAxis = GIZMO_AXIS.NONE;
+      let bestError = ringThreshold;
+
+      const rings: Array<{ axis: GizmoAxis; normal: Float32Array }> = [
+        { axis: GIZMO_AXIS.X, normal: this.#hitAxisX },
+        { axis: GIZMO_AXIS.Y, normal: this.#hitAxisY },
+        { axis: GIZMO_AXIS.Z, normal: this.#hitAxisZ },
+      ];
+      for (let i = 0; i < rings.length; i += 1) {
+        const r = rings[i];
+        if (intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#pivotPos, r.normal, this.#hitPlanePoint)) {
+          const dist = Math.hypot(
+            this.#hitPlanePoint[0] - px,
+            this.#hitPlanePoint[1] - py,
+            this.#hitPlanePoint[2] - pz
+          );
+          const err = Math.abs(dist - ringRadius);
+          if (err < bestError) {
+            bestError = err;
+            bestAxis = r.axis;
+          }
+        }
+      }
+      return bestAxis;
+    }
+
+    // Scale mode: center uniform cube first, then X/Y/Z handles
+    if (distanceRayToPoint(this.#rayOrigin, this.#rayDir, this.#pivotPos) <= 0.22 * s) {
+      return GIZMO_AXIS.XYZ;
+    }
+    return this.#hitTestLinearAxes(0.12 * s, 1.18 * s, 0.14 * s);
+  }
+
+  #hitTestLinearAxes(
+    startOffset: number,
+    endOffset: number,
+    threshold: number
+  ): GizmoAxis {
+    const px = this.#pivotPos[0];
+    const py = this.#pivotPos[1];
+    const pz = this.#pivotPos[2];
+    let bestAxis: GizmoAxis = GIZMO_AXIS.NONE;
+    let bestDist = threshold;
+
+    const axes: Array<{ axis: GizmoAxis; dir: Float32Array }> = [
+      { axis: GIZMO_AXIS.X, dir: this.#hitAxisX },
+      { axis: GIZMO_AXIS.Y, dir: this.#hitAxisY },
+      { axis: GIZMO_AXIS.Z, dir: this.#hitAxisZ },
+    ];
+    for (let i = 0; i < axes.length; i += 1) {
+      const a = axes[i];
+      this.#hitSegA[0] = px + a.dir[0] * startOffset;
+      this.#hitSegA[1] = py + a.dir[1] * startOffset;
+      this.#hitSegA[2] = pz + a.dir[2] * startOffset;
+      this.#hitSegB[0] = px + a.dir[0] * endOffset;
+      this.#hitSegB[1] = py + a.dir[1] * endOffset;
+      this.#hitSegB[2] = pz + a.dir[2] * endOffset;
+
+      const dist = distanceRayToSegment(this.#rayOrigin, this.#rayDir, this.#hitSegA, this.#hitSegB);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestAxis = a.axis;
+      }
+    }
+    return bestAxis;
+  }
+
+  #resolveAxisVector(axis: GizmoAxis, out: Float32Array): void {
+    const axisIndex: 0 | 1 | 2 = axis === GIZMO_AXIS.X ? 0 : axis === GIZMO_AXIS.Y ? 1 : 2;
+    if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL && this.#dragTargets.length > 0) {
+      const initial = this.#dragTargets[0].initial;
+      computeLocalAxisFromEulerDeg(
+        initial.rotationX,
+        initial.rotationY,
+        initial.rotationZ,
+        axisIndex,
+        out
+      );
+    } else {
+      out[0] = axisIndex === 0 ? 1 : 0;
+      out[1] = axisIndex === 1 ? 1 : 0;
+      out[2] = axisIndex === 2 ? 1 : 0;
+    }
+  }
+
+  #resolvePlaneNormal(axis: GizmoAxis, out: Float32Array): void {
+    if (axis === GIZMO_AXIS.XY) {
+      this.#resolveAxisVector(GIZMO_AXIS.Z, out);
+    } else if (axis === GIZMO_AXIS.YZ) {
+      this.#resolveAxisVector(GIZMO_AXIS.X, out);
+    } else if (axis === GIZMO_AXIS.XZ) {
+      this.#resolveAxisVector(GIZMO_AXIS.Y, out);
+    } else {
+      this.#resolveAxisVector(axis, out);
+    }
+  }
+
+  #beginDrag(axis: GizmoAxis, clientX: number, clientY: number): void {
+    const targets = this.#getSelectedTargets();
+    if (targets.length === 0) return;
+
+    this.#dragTargets = targets.map((t) => ({
+      id: t.id,
+      mesh: t.mesh,
+      initial: captureTransform(t.mesh as unknown as TransformSnapshot),
+    }));
+
+    if (!this.#computeMouseRay(clientX, clientY)) {
+      this.#dragTargets = [];
+      return;
+    }
+
+    // Freeze drag pivot at drag start so moving the target never causes feedback jitter
+    this.#dragPivotPos[0] = this.#pivotPos[0];
+    this.#dragPivotPos[1] = this.#pivotPos[1];
+    this.#dragPivotPos[2] = this.#pivotPos[2];
+
+    const mode = this.#state.gizmoMode;
+    if (mode === GIZMO_MODE.ROTATE) {
+      this.#resolvePlaneNormal(axis, this.#planeNormal);
+      if (!intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#planeNormal, this.#startHit)) {
+        this.#dragTargets = [];
+        return;
+      }
+      this.#startVec[0] = this.#startHit[0] - this.#dragPivotPos[0];
+      this.#startVec[1] = this.#startHit[1] - this.#dragPivotPos[1];
+      this.#startVec[2] = this.#startHit[2] - this.#dragPivotPos[2];
+    } else if (
+      axis === GIZMO_AXIS.XY ||
+      axis === GIZMO_AXIS.YZ ||
+      axis === GIZMO_AXIS.XZ
+    ) {
+      this.#resolvePlaneNormal(axis, this.#planeNormal);
+      if (!intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#planeNormal, this.#startHit)) {
+        this.#dragTargets = [];
+        return;
+      }
+    } else if (axis === GIZMO_AXIS.XYZ) {
+      this.#axisDir[0] = 0;
+      this.#axisDir[1] = 1;
+      this.#axisDir[2] = 0;
+      const t = closestPointParamOnAxis(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#axisDir);
+      if (t === null) {
+        this.#dragTargets = [];
+        return;
+      }
+      this.#startAxisParam = t;
+    } else {
+      this.#resolveAxisVector(axis, this.#axisDir);
+      const t = closestPointParamOnAxis(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#axisDir);
+      if (t === null) {
+        this.#dragTargets = [];
+        return;
+      }
+      this.#startAxisParam = t;
+    }
+
+    this.#isDragging = true;
+    this.#activeAxis = axis;
+    this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
+    this.#setHoveredAxis(axis);
+
+    this.#savedSpeedRotation = this.#controller.speedRotation;
+    this.#controller.speedRotation = 0.01;
+    this.#canvas.style.cursor = 'grabbing';
+  }
+
+  #updateDrag(clientX: number, clientY: number, ctrlSnap: boolean): void {
+    if (!this.#computeMouseRay(clientX, clientY)) return;
+
+    const useSnap = this.#state.snapEnabled || this.#snapConfig.enabled || ctrlSnap;
+    const mode = this.#state.gizmoMode;
+    const axis = this.#activeAxis;
+    const batchItems: BatchTransformItem[] = [];
+
+    if (mode === GIZMO_MODE.TRANSLATE) {
+      let dx = 0;
+      let dy = 0;
+      let dz = 0;
+
+      if (axis === GIZMO_AXIS.XY || axis === GIZMO_AXIS.YZ || axis === GIZMO_AXIS.XZ) {
+        if (!intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#planeNormal, this.#currentHit)) {
+          return;
+        }
+        dx = applySnap(this.#currentHit[0] - this.#startHit[0], this.#snapConfig.translateStep, useSnap);
+        dy = applySnap(this.#currentHit[1] - this.#startHit[1], this.#snapConfig.translateStep, useSnap);
+        dz = applySnap(this.#currentHit[2] - this.#startHit[2], this.#snapConfig.translateStep, useSnap);
+      } else {
+        const t = closestPointParamOnAxis(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#axisDir);
+        if (t === null) return;
+        const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.translateStep, useSnap);
+        dx = this.#axisDir[0] * delta;
+        dy = this.#axisDir[1] * delta;
+        dz = this.#axisDir[2] * delta;
+      }
+
+      for (let i = 0; i < this.#dragTargets.length; i += 1) {
+        const entry = this.#dragTargets[i];
+        const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        const next: TransformSnapshot = {
+          ...entry.initial,
+          x: entry.initial.x + dx,
+          y: entry.initial.y + dy,
+          z: entry.initial.z + dz,
+        };
+        batchItems.push({
+          target: entry.mesh as unknown as TransformSnapshot,
+          targetId: entry.id,
+          prev,
+          next,
+        });
+      }
+    } else if (mode === GIZMO_MODE.ROTATE) {
+      if (!intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#planeNormal, this.#currentHit)) {
+        return;
+      }
+      this.#currentVec[0] = this.#currentHit[0] - this.#dragPivotPos[0];
+      this.#currentVec[1] = this.#currentHit[1] - this.#dragPivotPos[1];
+      this.#currentVec[2] = this.#currentHit[2] - this.#dragPivotPos[2];
+
+      const rawAngle = computeSignedRotationAngleDeg(this.#planeNormal, this.#startVec, this.#currentVec);
+      const angle = applySnap(rawAngle, this.#snapConfig.rotateStepDeg, useSnap);
+
+      for (let i = 0; i < this.#dragTargets.length; i += 1) {
+        const entry = this.#dragTargets[i];
+        const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        const next: TransformSnapshot = {
+          ...entry.initial,
+          rotationX: entry.initial.rotationX + (axis === GIZMO_AXIS.X ? angle : 0),
+          rotationY: entry.initial.rotationY + (axis === GIZMO_AXIS.Y ? angle : 0),
+          rotationZ: entry.initial.rotationZ + (axis === GIZMO_AXIS.Z ? angle : 0),
+        };
+        batchItems.push({
+          target: entry.mesh as unknown as TransformSnapshot,
+          targetId: entry.id,
+          prev,
+          next,
+        });
+      }
+    } else if (mode === GIZMO_MODE.SCALE) {
+      const t = closestPointParamOnAxis(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#axisDir);
+      if (t === null) return;
+      const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.scaleStep, useSnap);
+
+      for (let i = 0; i < this.#dragTargets.length; i += 1) {
+        const entry = this.#dragTargets[i];
+        const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        const next: TransformSnapshot = {
+          ...entry.initial,
+          scaleX:
+            axis === GIZMO_AXIS.X || axis === GIZMO_AXIS.XYZ
+              ? clampScale(entry.initial.scaleX + delta)
+              : entry.initial.scaleX,
+          scaleY:
+            axis === GIZMO_AXIS.Y || axis === GIZMO_AXIS.XYZ
+              ? clampScale(entry.initial.scaleY + delta)
+              : entry.initial.scaleY,
+          scaleZ:
+            axis === GIZMO_AXIS.Z || axis === GIZMO_AXIS.XYZ
+              ? clampScale(entry.initial.scaleZ + delta)
+              : entry.initial.scaleZ,
+        };
+        batchItems.push({
+          target: entry.mesh as unknown as TransformSnapshot,
+          targetId: entry.id,
+          prev,
+          next,
+        });
+      }
+    }
+
+    if (batchItems.length > 0) {
+      this.#onApplyTransforms(batchItems, this.#dragMergeKey);
+    }
+  }
+
+  #endDrag(): void {
+    if (!this.#isDragging) return;
+    this.#isDragging = false;
+    this.#activeAxis = GIZMO_AXIS.NONE;
+    this.#dragTargets = [];
+    this.#controller.speedRotation = this.#savedSpeedRotation;
+    this.#canvas.style.cursor = '';
+    this.#setHoveredAxis(GIZMO_AXIS.NONE);
+  }
+}

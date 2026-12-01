@@ -1,0 +1,31 @@
+# IDE & OS
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+
+# Dependencies & Logs
+node_modules/
+*.log
+npm-debug.log*
+*.tsbuildinfo
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Build & Generated Outputs
+/dist/
+/build/
+
+# Test Artifacts (Vitest & Playwright)
+/test-results/
+/playwright-report/
+/playwright/.cache/
+/coverage/
+
+# Local R&D & Agent Config
+/Vx.x.x-Alpha-rnd/
+/.agents/
+/AGENTS.md

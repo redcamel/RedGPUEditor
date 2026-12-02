@@ -5,6 +5,7 @@ import {
   CONVOLUTION_PRESET,
   GENERAL_POST_EFFECT_KIND,
   createGeneralPostEffectEntry,
+  reorderGeneralPostEffects,
 } from '../../../../src/editor/core/PostEffectCatalog';
 import {
   AA_MODE,
@@ -222,5 +223,22 @@ describe('v0.0.6 Render & Camera Inspector Commands', () => {
     activeState.generalEffects[0].params.preset = CONVOLUTION_PRESET.NORMAL;
     history.undo();
     expect(activeState.generalEffects[1].params.preset).toBe(CONVOLUTION_PRESET.EMBOSS);
+  });
+
+  it('reorderGeneralPostEffects computes before/after drag insertions and returns null on no-op', () => {
+    const a = createGeneralPostEffectEntry(GENERAL_POST_EFFECT_KIND.GRAYSCALE, 'a');
+    const b = createGeneralPostEffectEntry(GENERAL_POST_EFFECT_KIND.BRIGHTNESS_CONTRAST, 'b');
+    const c = createGeneralPostEffectEntry(GENERAL_POST_EFFECT_KIND.SHARPEN, 'c');
+    const list = [a, b, c];
+
+    const cBeforeA = reorderGeneralPostEffects(list, 'c', 'a', 'before');
+    expect(cBeforeA?.map((item) => item.id)).toEqual(['c', 'a', 'b']);
+
+    const aAfterC = reorderGeneralPostEffects(list, 'a', 'c', 'after');
+    expect(aAfterC?.map((item) => item.id)).toEqual(['b', 'c', 'a']);
+
+    expect(reorderGeneralPostEffects(list, 'b', 'c', 'before')).toBeNull();
+    expect(reorderGeneralPostEffects(list, 'a', 'a', 'after')).toBeNull();
+    expect(reorderGeneralPostEffects(list, 'missing', 'a', 'before')).toBeNull();
   });
 });

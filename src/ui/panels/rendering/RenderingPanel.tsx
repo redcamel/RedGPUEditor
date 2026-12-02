@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
+  GripVertical,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import {
   GENERAL_POST_EFFECT_DEFINITIONS,
   getGeneralPostEffectDefinition,
   type GeneralPostEffectCategory,
+  type GeneralPostEffectDropPosition,
   type GeneralPostEffectEntry,
   type GeneralPostEffectKind,
   type GeneralPostEffectParamSpec,
@@ -49,6 +51,8 @@ const CATEGORY_GROUPS: Array<{ category: GeneralPostEffectCategory; label: strin
   { category: GENERAL_POST_EFFECT_CATEGORY.FILTER, label: 'Filter' },
 ];
 
+const GENERAL_EFFECT_DRAG_MIME = 'application/x-redgpu-post-effect';
+
 export function RenderingPanel() {
   const app = useEditorApp();
   const sceneRevision = useSceneRevision();
@@ -56,8 +60,14 @@ export function RenderingPanel() {
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const [addMenuStyle, setAddMenuStyle] = useState<CSSProperties>({});
   const [collapsedEffectIds, setCollapsedEffectIds] = useState<Record<string, boolean>>({});
+  const [draggedEffectId, setDraggedEffectId] = useState<string | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<{
+    targetId: string;
+    position: GeneralPostEffectDropPosition;
+  } | null>(null);
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
   const addMenuRef = useRef<HTMLDivElement | null>(null);
+  const draggedEffectIdRef = useRef<string | null>(null);
 
   const envState = useMemo(() => {
     void sceneRevision;
@@ -804,18 +814,90 @@ export function RenderingPanel() {
               const def = getGeneralPostEffectDefinition(entry.kind);
               const label = def?.label ?? entry.kind;
               const isCollapsed = Boolean(collapsedEffectIds[entry.id]);
+              const isDragging = draggedEffectId === entry.id;
+              const dropPos =
+                dropIndicator?.targetId === entry.id ? dropIndicator.position : null;
+
+              const cardClasses = [styles.effectCard];
+              if (!entry.enabled) cardClasses.push(styles.effectCardDisabled);
+              if (isDragging) cardClasses.push(styles.effectCardDragging);
+              if (dropPos === 'before') cardClasses.push(styles.effectCardDropBefore);
+              if (dropPos === 'after') cardClasses.push(styles.effectCardDropAfter);
+
+              const clearDragState = () => {
+                draggedEffectIdRef.current = null;
+                setDraggedEffectId(null);
+                setDropIndicator(null);
+              };
 
               return (
                 <div
                   key={entry.id}
-                  className={
-                    entry.enabled
-                      ? styles.effectCard
-                      : `${styles.effectCard} ${styles.effectCardDisabled}`
-                  }
+                  className={cardClasses.join(' ')}
                   data-testid="general-effect-card"
+                  onDragOver={(event) => {
+                    const sourceId =
+                      draggedEffectIdRef.current ??
+                      draggedEffectId ??
+                      event.dataTransfer.getData(GENERAL_EFFECT_DRAG_MIME);
+                    const hasMime = event.dataTransfer.types.includes(GENERAL_EFFECT_DRAG_MIME);
+                    if (!hasMime && !sourceId) return;
+                    if (sourceId === entry.id) return;
+
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const position: GeneralPostEffectDropPosition =
+                      event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                    setDropIndicator((prev) =>
+                      prev?.targetId === entry.id && prev.position === position
+                        ? prev
+                        : { targetId: entry.id, position }
+                    );
+                  }}
+                  onDragLeave={(event) => {
+                    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                    setDropIndicator((prev) => (prev?.targetId === entry.id ? null : prev));
+                  }}
+                  onDrop={(event) => {
+                    const sourceId =
+                      draggedEffectIdRef.current ??
+                      draggedEffectId ??
+                      event.dataTransfer.getData(GENERAL_EFFECT_DRAG_MIME) ??
+                      event.dataTransfer.getData('text/plain');
+                    if (!sourceId || sourceId === entry.id) {
+                      clearDragState();
+                      return;
+                    }
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const position: GeneralPostEffectDropPosition =
+                      event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                    app.reorderGeneralPostEffect(sourceId, entry.id, position);
+                    clearDragState();
+                  }}
                 >
-                  <div className={styles.effectCardHeader}>
+                  <div
+                    className={styles.effectCardHeader}
+                    data-testid="general-effect-header"
+                    draggable={true}
+                    onDragStart={(event) => {
+                      draggedEffectIdRef.current = entry.id;
+                      setDraggedEffectId(entry.id);
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData(GENERAL_EFFECT_DRAG_MIME, entry.id);
+                      event.dataTransfer.setData('text/plain', entry.id);
+                    }}
+                    onDragEnd={clearDragState}
+                  >
+                    <span
+                      className={styles.dragHandle}
+                      data-testid="general-effect-drag-handle"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical size={12} />
+                    </span>
                     <span className={styles.effectIndex}>#{index + 1}</span>
                     <button
                       type="button"

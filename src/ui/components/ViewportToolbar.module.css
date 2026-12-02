@@ -81,33 +81,6 @@
   color: var(--ed-accent-secondary);
 }
 
-.select {
-  height: var(--ed-control-height);
-  padding: 0 6px;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-1);
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-xs);
-  font-weight: 500;
-  cursor: pointer;
-  outline: none;
-  flex-shrink: 0;
-}
-
-.select:hover {
-  border-color: var(--ed-border-strong);
-}
-
-.select:focus {
-  border-color: var(--ed-accent-secondary);
-}
-
-.select option {
-  background-color: var(--ed-bg-2);
-  color: var(--ed-text-primary);
-}
-
 .button:disabled {
   opacity: 0.4;
   cursor: default;

@@ -28,17 +28,6 @@
   font-weight: 600;
 }
 
-.select {
-  height: var(--ed-control-height);
-  padding: 0 6px;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background: var(--ed-bg-1);
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-xs);
-  cursor: pointer;
-}
-
 .compileBtn {
   margin-left: auto;
   height: var(--ed-control-height);

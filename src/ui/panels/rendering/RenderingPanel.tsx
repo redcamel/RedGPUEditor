@@ -32,13 +32,21 @@ import {
 import { CollapsibleSection } from '../../components/CollapsibleSection';
 import { ColorInput } from '../../components/ColorInput';
 import { PropertyRow } from '../../components/PropertyRow';
+import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { SliderInput } from '../../components/SliderInput';
 import { ToggleInput } from '../../components/ToggleInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useSceneRevision } from '../../hooks/useEditorState';
 import styles from './RenderingPanel.module.css';
 
-const TONE_MAPPING_LABELS: Array<{ value: ToneMappingModeValue; label: string }> = [
+const AA_MODE_OPTIONS: SelectOption<AAMode>[] = [
+  { value: AA_MODE.NONE, label: 'None' },
+  { value: AA_MODE.MSAA, label: 'MSAA' },
+  { value: AA_MODE.FXAA, label: 'FXAA' },
+  { value: AA_MODE.TAA, label: 'TAA' },
+];
+
+const TONE_MAPPING_OPTIONS: SelectOption<ToneMappingModeValue>[] = [
   { value: TONE_MAPPING_MODES.ACES_FILMIC_HILL, label: 'ACES Filmic (Hill)' },
   { value: TONE_MAPPING_MODES.ACES_FILMIC_NARKOWICZ, label: 'ACES Filmic (Narkowicz)' },
   { value: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL, label: 'Khronos PBR Neutral' },
@@ -208,20 +216,15 @@ export function RenderingPanel() {
       const strValue = typeof rawValue === 'string' ? rawValue : String(spec.defaultValue);
       return (
         <PropertyRow key={spec.key} label={spec.label}>
-          <select
-            className={styles.selectInput}
+          <SelectInput
+            variant="field"
             value={strValue}
-            aria-label={`${entry.kind} ${spec.label}`}
-            onChange={(event) =>
-              app.updateGeneralPostEffectParam(entry.id, spec.key, event.target.value)
+            options={spec.options ?? []}
+            ariaLabel={`${entry.kind} ${spec.label}`}
+            onChange={(nextValue) =>
+              app.updateGeneralPostEffectParam(entry.id, spec.key, nextValue)
             }
-          >
-            {(spec.options ?? []).map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          />
         </PropertyRow>
       );
     }
@@ -252,39 +255,30 @@ export function RenderingPanel() {
     <div className={styles.panel} data-testid="rendering-panel">
       <CollapsibleSection title="Anti-Aliasing & Tone Mapping" defaultOpen={true}>
         <PropertyRow label="Anti-Aliasing">
-          <select
-            className={styles.selectInput}
+          <SelectInput
+            variant="field"
             value={postEffectState.aaMode}
-            aria-label="Anti-Aliasing Mode"
-            onChange={(event) => {
-              updatePostEffect({ aaMode: event.target.value as AAMode });
+            options={AA_MODE_OPTIONS}
+            ariaLabel="Anti-Aliasing Mode"
+            onChange={(nextMode) => {
+              updatePostEffect({ aaMode: nextMode });
             }}
-          >
-            <option value={AA_MODE.NONE}>None</option>
-            <option value={AA_MODE.MSAA}>MSAA</option>
-            <option value={AA_MODE.FXAA}>FXAA</option>
-            <option value={AA_MODE.TAA}>TAA</option>
-          </select>
+          />
         </PropertyRow>
 
         <div className={styles.subGroup}>
           <PropertyRow label="Tone Mode">
-            <select
-              className={styles.selectInput}
+            <SelectInput
+              variant="field"
               value={envState.toneMappingMode}
-              aria-label="Tone Mapping Mode"
-              onChange={(event) => {
+              options={TONE_MAPPING_OPTIONS}
+              ariaLabel="Tone Mapping Mode"
+              onChange={(nextMode) => {
                 updateEnvironment({
-                  toneMappingMode: event.target.value as ToneMappingModeValue,
+                  toneMappingMode: nextMode,
                 });
               }}
-            >
-              {TONE_MAPPING_LABELS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+            />
           </PropertyRow>
           <PropertyRow label="Contrast">
             <SliderInput

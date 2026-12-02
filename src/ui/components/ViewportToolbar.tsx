@@ -1,7 +1,10 @@
 import {
   Axis3d,
   Box as BoxIcon,
+  Circle,
+  Compass,
   Crosshair,
+  Eye,
   Globe,
   Grid3x3,
   LayoutGrid,
@@ -9,7 +12,9 @@ import {
   Maximize2,
   Move,
   RotateCw,
+  Scan,
   Square,
+  Sun,
 } from 'lucide-react';
 import { useState } from 'react';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../editor/core/EditorState';
@@ -27,7 +32,23 @@ import {
   useTransformSpace,
   useViewportConfig,
 } from '../hooks/useEditorState';
+import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './ViewportToolbar.module.css';
+
+const CAMERA_PRESET_OPTIONS: SelectOption<CameraPreset>[] = [
+  { value: CAMERA_PRESET.PERSPECTIVE, label: 'Perspective', triggerLabel: 'Persp', icon: <Eye size={12} /> },
+  { value: CAMERA_PRESET.TOP, label: 'Top', triggerLabel: 'Top', icon: <Compass size={12} /> },
+  { value: CAMERA_PRESET.FRONT, label: 'Front', triggerLabel: 'Front', icon: <Compass size={12} /> },
+  { value: CAMERA_PRESET.RIGHT, label: 'Right', triggerLabel: 'Right', icon: <Compass size={12} /> },
+  { value: CAMERA_PRESET.ISOMETRIC, label: 'Isometric', triggerLabel: 'Iso', icon: <BoxIcon size={12} /> },
+];
+
+const SHADING_MODE_OPTIONS: SelectOption<ShadingMode>[] = [
+  { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={12} /> },
+  { value: SHADING_MODE.UNLIT, label: 'Unlit', icon: <Circle size={12} /> },
+  { value: SHADING_MODE.WIREFRAME, label: 'Wireframe', icon: <Grid3x3 size={12} /> },
+  { value: SHADING_MODE.BOUNDS, label: 'Bounds', icon: <Scan size={12} /> },
+];
 
 export function ViewportToolbar() {
   const app = useEditorApp();
@@ -45,36 +66,30 @@ export function ViewportToolbar() {
       onClick={(event) => event.stopPropagation()}
     >
       <div className={styles.section}>
-        <select
-          className={styles.select}
-          aria-label="Camera Preset"
+        <SelectInput
+          variant="compact"
+          menuMinWidth={144}
+          ariaLabel="Camera Preset"
+          title="Camera Preset"
           value={preset}
-          onChange={(event) => {
-            const nextPreset = event.target.value as CameraPreset;
+          options={CAMERA_PRESET_OPTIONS}
+          onChange={(nextPreset) => {
             setPreset(nextPreset);
             app.applyCameraPreset(nextPreset);
           }}
-        >
-          <option value={CAMERA_PRESET.PERSPECTIVE}>Persp</option>
-          <option value={CAMERA_PRESET.TOP}>Top</option>
-          <option value={CAMERA_PRESET.FRONT}>Front</option>
-          <option value={CAMERA_PRESET.RIGHT}>Right</option>
-          <option value={CAMERA_PRESET.ISOMETRIC}>Iso</option>
-        </select>
+        />
 
-        <select
-          className={styles.select}
-          aria-label="Shading Mode"
+        <SelectInput
+          variant="compact"
+          menuMinWidth={144}
+          ariaLabel="Shading Mode"
+          title="Viewport Shading Mode"
           value={viewportConfig.shadingMode}
-          onChange={(event) => {
-            app.setShadingMode(event.target.value as ShadingMode);
+          options={SHADING_MODE_OPTIONS}
+          onChange={(nextMode) => {
+            app.setShadingMode(nextMode);
           }}
-        >
-          <option value={SHADING_MODE.LIT}>Lit</option>
-          <option value={SHADING_MODE.UNLIT}>Unlit</option>
-          <option value={SHADING_MODE.WIREFRAME}>Wireframe</option>
-          <option value={SHADING_MODE.BOUNDS}>Bounds</option>
-        </select>
+        />
 
         <button
           type="button"

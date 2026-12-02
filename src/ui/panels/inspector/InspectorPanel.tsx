@@ -28,6 +28,7 @@ import { CollapsibleSection } from '../../components/CollapsibleSection';
 import { ColorInput } from '../../components/ColorInput';
 import { MaterialPreviewSphere } from '../../components/MaterialPreviewSphere';
 import { PropertyRow } from '../../components/PropertyRow';
+import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { SliderInput } from '../../components/SliderInput';
 import { ToggleInput } from '../../components/ToggleInput';
 import { VectorInput } from '../../components/VectorInput';
@@ -39,6 +40,24 @@ import {
   useViewportConfig,
 } from '../../hooks/useEditorState';
 import styles from './InspectorPanel.module.css';
+
+const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] = [
+  { value: 'perspective', label: 'Perspective' },
+  { value: 'orthographic', label: 'Orthographic' },
+];
+
+const PHYSICS_BODY_MODE_OPTIONS: SelectOption<PhysicsBodyMode>[] = [
+  { value: PHYSICS_BODY_MODE.DYNAMIC, label: 'Dynamic' },
+  { value: PHYSICS_BODY_MODE.STATIC, label: 'Static' },
+  { value: PHYSICS_BODY_MODE.KINEMATIC, label: 'Kinematic' },
+];
+
+const PHYSICS_COLLIDER_SHAPE_OPTIONS: SelectOption<PhysicsColliderShape>[] = [
+  { value: PHYSICS_COLLIDER_SHAPE.BOX, label: 'Box' },
+  { value: PHYSICS_COLLIDER_SHAPE.SPHERE, label: 'Sphere' },
+  { value: PHYSICS_COLLIDER_SHAPE.CAPSULE, label: 'Capsule' },
+  { value: PHYSICS_COLLIDER_SHAPE.CYLINDER, label: 'Cylinder' },
+];
 
 export function InspectorPanel() {
   const app = useEditorApp();
@@ -856,20 +875,18 @@ export function InspectorPanel() {
       {isCameraTarget && cameraState ? (
         <CollapsibleSection title="Camera" defaultOpen={true}>
           <PropertyRow label="Projection">
-            <select
-              className={styles.selectInput}
+            <SelectInput
+              variant="field"
               disabled={isLocked}
               value={cameraState.projection}
-              aria-label="Camera Projection"
-              onChange={(event) => {
+              options={CAMERA_PROJECTION_OPTIONS}
+              ariaLabel="Camera Projection"
+              onChange={(nextProjection) => {
                 updateCamera({
-                  projection: event.target.value as 'perspective' | 'orthographic',
+                  projection: nextProjection,
                 });
               }}
-            >
-              <option value="perspective">Perspective</option>
-              <option value="orthographic">Orthographic</option>
-            </select>
+            />
           </PropertyRow>
           {cameraState.projection === 'perspective' ? (
             <PropertyRow label="FOV">
@@ -964,35 +981,28 @@ export function InspectorPanel() {
           {physicsState.enabled ? (
             <>
               <PropertyRow label="Body Type">
-                <select
-                  className={styles.selectInput}
+                <SelectInput
+                  variant="field"
                   disabled={isLocked}
                   value={physicsState.bodyType}
-                  aria-label="Physics Body Type"
-                  onChange={(event) =>
-                    updatePhysics({ bodyType: event.target.value as PhysicsBodyMode })
+                  options={PHYSICS_BODY_MODE_OPTIONS}
+                  ariaLabel="Physics Body Type"
+                  onChange={(nextBodyType) =>
+                    updatePhysics({ bodyType: nextBodyType })
                   }
-                >
-                  <option value={PHYSICS_BODY_MODE.DYNAMIC}>Dynamic</option>
-                  <option value={PHYSICS_BODY_MODE.STATIC}>Static</option>
-                  <option value={PHYSICS_BODY_MODE.KINEMATIC}>Kinematic</option>
-                </select>
+                />
               </PropertyRow>
               <PropertyRow label="Collider">
-                <select
-                  className={styles.selectInput}
+                <SelectInput
+                  variant="field"
                   disabled={isLocked}
                   value={physicsState.shape}
-                  aria-label="Physics Collider Shape"
-                  onChange={(event) =>
-                    updatePhysics({ shape: event.target.value as PhysicsColliderShape })
+                  options={PHYSICS_COLLIDER_SHAPE_OPTIONS}
+                  ariaLabel="Physics Collider Shape"
+                  onChange={(nextShape) =>
+                    updatePhysics({ shape: nextShape })
                   }
-                >
-                  <option value={PHYSICS_COLLIDER_SHAPE.BOX}>Box</option>
-                  <option value={PHYSICS_COLLIDER_SHAPE.SPHERE}>Sphere</option>
-                  <option value={PHYSICS_COLLIDER_SHAPE.CAPSULE}>Capsule</option>
-                  <option value={PHYSICS_COLLIDER_SHAPE.CYLINDER}>Cylinder</option>
-                </select>
+                />
               </PropertyRow>
               <PropertyRow label="Mass">
                 <SliderInput
@@ -1048,22 +1058,18 @@ export function InspectorPanel() {
         <CollapsibleSection title="GLTF Inspector" defaultOpen={true}>
           {gltfInfo.variants.length > 0 ? (
             <PropertyRow label="Variant">
-              <select
-                className={styles.selectInput}
+              <SelectInput
+                variant="field"
                 value={gltfInfo.activeVariant ?? ''}
-                aria-label="GLTF Material Variant"
-                onChange={(event) => {
-                  const val = event.target.value;
+                options={[
+                  { value: '', label: 'Default Material' },
+                  ...gltfInfo.variants.map((v) => ({ value: v, label: v })),
+                ]}
+                ariaLabel="GLTF Material Variant"
+                onChange={(val) => {
                   app.applyGltfVariant(targetId, val ? val : null);
                 }}
-              >
-                <option value="">Default Material</option>
-                {gltfInfo.variants.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+              />
             </PropertyRow>
           ) : null}
 

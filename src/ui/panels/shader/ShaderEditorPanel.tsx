@@ -12,6 +12,7 @@ import {
   hexToColorFloatRgba,
 } from '../../../editor/shader/ShaderUniformUtils';
 import { ColorInput } from '../../components/ColorInput';
+import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { SliderInput } from '../../components/SliderInput';
 import { ToggleInput } from '../../components/ToggleInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -21,6 +22,12 @@ import {
   useShaderCompileStatus,
 } from '../../hooks/useEditorState';
 import styles from './ShaderEditorPanel.module.css';
+
+const SHADER_PRESET_OPTIONS: SelectOption<ShaderPresetId>[] = [
+  { value: SHADER_PRESET_ID.PLASMA_WAVE, label: 'Plasma Wave' },
+  { value: SHADER_PRESET_ID.FRESNEL_RIM, label: 'Fresnel Rim' },
+  { value: SHADER_PRESET_ID.GRID_HOLOGRAM, label: 'Grid Hologram' },
+];
 
 function resolveMatchingPresetId(
   snapshot: CustomShaderSnapshot | null | undefined
@@ -137,16 +144,14 @@ export function ShaderEditorPanel() {
           }}
         />
 
-        <select
-          className={styles.select}
-          aria-label="Shader Preset"
+        <SelectInput
+          variant="compact"
+          menuMinWidth={148}
+          ariaLabel="Shader Preset"
           value={selectedPreset}
-          onChange={(event) => applyPreset(event.target.value as ShaderPresetId)}
-        >
-          <option value={SHADER_PRESET_ID.PLASMA_WAVE}>Plasma Wave</option>
-          <option value={SHADER_PRESET_ID.FRESNEL_RIM}>Fresnel Rim</option>
-          <option value={SHADER_PRESET_ID.GRID_HOLOGRAM}>Grid Hologram</option>
-        </select>
+          options={SHADER_PRESET_OPTIONS}
+          onChange={applyPreset}
+        />
 
         <ToggleInput
           checked={draft.transparent}

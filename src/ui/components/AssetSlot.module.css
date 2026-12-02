@@ -40,23 +40,6 @@
   display: block;
 }
 
-.select {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-xs);
-  cursor: pointer;
-}
-
-.select option {
-  background-color: var(--ed-bg-2);
-  color: var(--ed-text-primary);
-}
-
 .clearButton {
   display: inline-flex;
   align-items: center;

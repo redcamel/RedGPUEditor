@@ -1,6 +1,7 @@
 import { Image, Package, Sun, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../editor/core/AssetRegistry';
+import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './AssetSlot.module.css';
 
 export const ASSET_DRAG_MIME = 'application/x-redgpu-asset';
@@ -40,6 +41,13 @@ export function AssetSlot({
       ? activeAsset.metadata.thumbnailDataUrl
       : null;
   const acceptedType = getAssetKindDragMime(acceptKind);
+  const selectOptions = useMemo<SelectOption<string>[]>(
+    () => [
+      { value: '', label: placeholder },
+      ...assets.map((entry) => ({ value: entry.id, label: entry.name })),
+    ],
+    [assets, placeholder]
+  );
 
   const slotClasses = [styles.slot];
   if (isDragOver) slotClasses.push(styles.slotDragActive);
@@ -89,23 +97,14 @@ export function AssetSlot({
         )}
       </span>
 
-      <select
-        className={styles.select}
+      <SelectInput
+        variant="inline"
         disabled={disabled}
         value={assetId ?? ''}
-        aria-label={placeholder}
-        onChange={(event) => {
-          const next = event.target.value;
-          onChange(next ? next : null);
-        }}
-      >
-        <option value="">{placeholder}</option>
-        {assets.map((entry) => (
-          <option key={entry.id} value={entry.id}>
-            {entry.name}
-          </option>
-        ))}
-      </select>
+        options={selectOptions}
+        ariaLabel={placeholder}
+        onChange={(next) => onChange(next ? next : null)}
+      />
 
       {assetId ? (
         <button

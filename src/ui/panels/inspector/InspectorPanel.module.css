@@ -71,28 +71,6 @@
   text-align: center;
 }
 
-.selectInput {
-  width: 100%;
-  height: var(--ed-control-height);
-  padding: 0 6px;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-xs);
-  outline: none;
-  cursor: pointer;
-}
-
-.selectInput:focus {
-  border-color: var(--ed-accent-secondary);
-}
-
-.selectInput option {
-  background-color: var(--ed-bg-2);
-  color: var(--ed-text-primary);
-}
-
 .inlineToggleGrid {
   display: flex;
   flex-wrap: wrap;

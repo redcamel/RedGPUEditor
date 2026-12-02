@@ -54,7 +54,20 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
+
+const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
+  hierarchy: ListTree,
+  viewport: Box,
+  inspector: SlidersHorizontal,
+  environment: Sun,
+  rendering: Sparkles,
+  assets: Folder,
+  console: Terminal,
+  profiler: Activity,
+  shader: Code2,
+});
 
 function formatSavedTime(timestamp: number): string {
   const date = new Date(timestamp);
@@ -127,63 +140,63 @@ export function WorkspaceShell() {
       {
         id: 'hierarchy',
         title: 'Hierarchy',
-        icon: ListTree,
+        icon: PANEL_ICON_SVG.hierarchy,
         component: HierarchyPanel,
         closable: false,
       },
       {
         id: 'viewport',
         title: '3D Viewport',
-        icon: Box,
+        icon: PANEL_ICON_SVG.viewport,
         component: ViewportPanel,
         closable: false,
       },
       {
         id: 'inspector',
         title: 'Inspector',
-        icon: SlidersHorizontal,
+        icon: PANEL_ICON_SVG.inspector,
         component: InspectorPanel,
         closable: false,
       },
       {
         id: 'environment',
         title: 'Environment',
-        icon: Sun,
+        icon: PANEL_ICON_SVG.environment,
         component: EnvironmentPanel,
         closable: false,
       },
       {
         id: 'rendering',
         title: 'Rendering',
-        icon: Sparkles,
+        icon: PANEL_ICON_SVG.rendering,
         component: RenderingPanel,
         closable: false,
       },
       {
         id: 'assets',
         title: 'Asset Browser',
-        icon: Folder,
+        icon: PANEL_ICON_SVG.assets,
         component: AssetBrowserPanel,
         closable: false,
       },
       {
         id: 'console',
         title: 'Console',
-        icon: Terminal,
+        icon: PANEL_ICON_SVG.console,
         component: ConsolePanel,
         closable: false,
       },
       {
         id: 'profiler',
         title: 'Profiler',
-        icon: Activity,
+        icon: PANEL_ICON_SVG.profiler,
         component: ProfilerPanel,
         closable: false,
       },
       {
         id: 'shader',
         title: 'Shader Studio',
-        icon: Code2,
+        icon: PANEL_ICON_SVG.shader,
         component: ShaderEditorPanel,
         closable: false,
       },

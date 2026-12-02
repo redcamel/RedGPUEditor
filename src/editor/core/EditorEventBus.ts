@@ -51,6 +51,8 @@ export interface EditorEventMap {
     layout: ViewportLayout;
     shadingMode: ShadingMode;
     pipCameraNodeId: string | null;
+    showGrid: boolean;
+    showAxis: boolean;
   };
 }
 

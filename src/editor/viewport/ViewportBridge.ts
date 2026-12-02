@@ -137,6 +137,8 @@ export class ViewportBridge {
   #activeGeneralEffectSignature: string = '';
   #shadingMode: ShadingMode = SHADING_MODE.LIT;
   #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
+  #showGrid: boolean = true;
+  #showAxis: boolean = true;
   #quadAuxViews: RedGPU.Display.View3D[] = [];
   #pipCameraNodeId: string | null = null;
   #pipView: RedGPU.Display.View3D | null = null;
@@ -301,6 +303,14 @@ export class ViewportBridge {
     return this.#pipCameraNodeId;
   }
 
+  get showGrid(): boolean {
+    return this.#showGrid;
+  }
+
+  get showAxis(): boolean {
+    return this.#showAxis;
+  }
+
   getPerformanceMetrics(): PerformanceMetricsSnapshot {
     return {
       ...this.#lastPerformanceMetrics,
@@ -384,8 +394,8 @@ export class ViewportBridge {
           flyController.attach(canvas);
 
           const view = new RedGPU.Display.View3D(redGPUContext, scene, controller, 'EditorMainView');
-          view.grid = true;
-          view.axis = true;
+          view.grid = this.#showGrid;
+          view.axis = this.#showAxis;
           redGPUContext.addView(view);
 
           const gizmo = new TransformGizmo({
@@ -1240,6 +1250,32 @@ export class ViewportBridge {
     this.#emitViewportConfig();
   }
 
+  setShowGrid(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.#showGrid === next) return;
+    this.#showGrid = next;
+    if (this.#view) {
+      this.#view.grid = next;
+    }
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      this.#quadAuxViews[i].grid = next;
+    }
+    this.#emitViewportConfig();
+  }
+
+  setShowAxis(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.#showAxis === next) return;
+    this.#showAxis = next;
+    if (this.#view) {
+      this.#view.axis = next;
+    }
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      this.#quadAuxViews[i].axis = next;
+    }
+    this.#emitViewportConfig();
+  }
+
   setViewportLayout(layout: ViewportLayout): void {
     this.#viewportLayout = layout;
     const ctx = this.#redGPUContext;
@@ -1275,8 +1311,8 @@ export class ViewportBridge {
           ortho.lookAt(0, 0, 0);
 
           const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
-          auxView.grid = true;
-          auxView.axis = true;
+          auxView.grid = this.#showGrid;
+          auxView.axis = this.#showAxis;
           auxView.setPosition(def.x, def.y);
           auxView.setSize('50%', '50%');
           this.#quadAuxViews.push(auxView);
@@ -1285,6 +1321,8 @@ export class ViewportBridge {
 
       for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
         const auxView = this.#quadAuxViews[i];
+        auxView.grid = this.#showGrid;
+        auxView.axis = this.#showAxis;
         if (!ctx.viewList.includes(auxView)) {
           ctx.addView(auxView);
         }
@@ -2170,6 +2208,8 @@ export class ViewportBridge {
     this.#landscapeState = createDefaultLandscapeSnapshot();
     this.#viewportLayout = VIEWPORT_LAYOUT.SINGLE;
     this.#shadingMode = SHADING_MODE.LIT;
+    this.#showGrid = true;
+    this.#showAxis = true;
     this.#pipCameraNodeId = null;
     this.#generalEffectInstances.clear();
     this.#activeGeneralEffectSignature = '';
@@ -2639,6 +2679,8 @@ export class ViewportBridge {
       shadingMode: this.#shadingMode,
       layout: this.#viewportLayout,
       pipCameraNodeId: this.#pipCameraNodeId,
+      showGrid: this.#showGrid,
+      showAxis: this.#showAxis,
     });
   }
 

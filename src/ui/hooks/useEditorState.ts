@@ -174,6 +174,8 @@ export interface ViewportConfigState {
   shadingMode: ShadingMode;
   layout: ViewportLayout;
   pipCameraNodeId: string | null;
+  showGrid: boolean;
+  showAxis: boolean;
 }
 
 export function useViewportConfig(): ViewportConfigState {
@@ -182,6 +184,8 @@ export function useViewportConfig(): ViewportConfigState {
     shadingMode: app.getShadingMode(),
     layout: app.getViewportLayout(),
     pipCameraNodeId: app.getPipCameraNodeId(),
+    showGrid: app.getShowGrid(),
+    showAxis: app.getShowAxis(),
   }));
 
   useEffect(() => {

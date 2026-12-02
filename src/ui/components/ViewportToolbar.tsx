@@ -1,7 +1,9 @@
 import {
+  Axis3d,
   Box as BoxIcon,
   Crosshair,
   Globe,
+  Grid3x3,
   LayoutGrid,
   Magnet,
   Maximize2,
@@ -82,6 +84,38 @@ export function ViewportToolbar() {
           title="Focus Selected (F)"
         >
           <Crosshair size={13} />
+        </button>
+
+        <span className={styles.divider} />
+
+        <button
+          type="button"
+          className={
+            viewportConfig.showGrid
+              ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+              : `${styles.button} ${styles.iconButton}`
+          }
+          onClick={() => app.setShowGrid(!viewportConfig.showGrid)}
+          aria-label="Toggle Grid"
+          aria-pressed={viewportConfig.showGrid}
+          title="Toggle Viewport Grid"
+        >
+          <Grid3x3 size={13} />
+        </button>
+
+        <button
+          type="button"
+          className={
+            viewportConfig.showAxis
+              ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+              : `${styles.button} ${styles.iconButton}`
+          }
+          onClick={() => app.setShowAxis(!viewportConfig.showAxis)}
+          aria-label="Toggle Axis"
+          aria-pressed={viewportConfig.showAxis}
+          title="Toggle World Axis"
+        >
+          <Axis3d size={13} />
         </button>
       </div>
 

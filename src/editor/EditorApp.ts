@@ -978,6 +978,22 @@ export class EditorApp {
     this.#viewport.setShadingMode(mode);
   }
 
+  getShowGrid(): boolean {
+    return this.#viewport.showGrid;
+  }
+
+  setShowGrid(enabled: boolean): void {
+    this.#viewport.setShowGrid(enabled);
+  }
+
+  getShowAxis(): boolean {
+    return this.#viewport.showAxis;
+  }
+
+  setShowAxis(enabled: boolean): void {
+    this.#viewport.setShowAxis(enabled);
+  }
+
   getViewportLayout(): ViewportLayout {
     return this.#viewport.viewportLayout;
   }

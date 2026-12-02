@@ -1,20 +1,20 @@
 :root,
 :root[data-theme='dark'] {
   /* Dark Studio Surface Palette */
-  --ed-bg-0: #0e1117;
-  --ed-bg-1: #12151c;
-  --ed-bg-2: #181c26;
-  --ed-bg-3: #222836;
-  --ed-surface-floating: rgba(18, 21, 28, 0.88);
+  --ed-bg-0: #0b0d12;
+  --ed-bg-1: #1b202b;
+  --ed-bg-2: #242b38;
+  --ed-bg-3: #2f3849;
+  --ed-surface-floating: rgba(27, 32, 43, 0.94);
 
   /* Borders */
-  --ed-border: rgba(255, 255, 255, 0.08);
-  --ed-border-strong: rgba(255, 255, 255, 0.16);
+  --ed-border: rgba(148, 163, 184, 0.24);
+  --ed-border-strong: rgba(148, 163, 184, 0.42);
 
   /* Text & Icons */
-  --ed-text-primary: #e6eaf2;
-  --ed-text-secondary: #94a3b8;
-  --ed-text-muted: #64748b;
+  --ed-text-primary: #eef2f7;
+  --ed-text-secondary: #b4bfd1;
+  --ed-text-muted: #8492a8;
   --ed-text-on-accent: #ffffff;
   --ed-icon-active: #ffffff;
 

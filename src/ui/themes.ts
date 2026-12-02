@@ -16,18 +16,18 @@ const FONT_MONO_STACK =
 export const REDDOKIA_EDITOR_THEMES: Record<EditorThemeId, RedDokiaCustomThemeDefinition> = {
   dark: {
     base: 'dark',
-    shellBg: '#0e1117',
-    topBarBg: '#12151c',
-    edgeBarBg: '#12151c',
-    groupHeaderBg: '#181c26',
-    contentsBg: '#0e1117',
-    panelBg: '#12151c',
-    border: 'rgba(255, 255, 255, 0.08)',
+    shellBg: '#0b0d12',
+    topBarBg: '#161a23',
+    edgeBarBg: '#141821',
+    groupHeaderBg: '#242b38',
+    contentsBg: '#10131a',
+    panelBg: '#1b202b',
+    border: '#333d4f',
     accent: '#e03e52',
     accentSecondary: '#38bdf8',
-    textMain: '#e6eaf2',
-    textMuted: '#64748b',
-    tabActiveBg: '#222836',
+    textMain: '#eef2f7',
+    textMuted: '#8d9bb0',
+    tabActiveBg: '#2f3849',
     warning: '#f59e0b',
     danger: '#ef4444',
     fontSans: FONT_SANS_STACK,
@@ -55,7 +55,7 @@ export const REDDOKIA_EDITOR_THEMES: Record<EditorThemeId, RedDokiaCustomThemeDe
 };
 
 export const EDITOR_VIEWPORT_BG: Record<EditorThemeId, [number, number, number]> = {
-  dark: [18, 21, 28],
+  dark: [16, 19, 26],
   light: [43, 49, 62],
 };
 

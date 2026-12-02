@@ -353,6 +353,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     envState.cloudCoverage = 0.6;
     envState.toneMappingMode = TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL;
     envState.shadowStrength = 0.85;
+    envState.useAmbientLight = false;
 
     metaMap.set(pbrBox, {
       nodeKind: NODE_KIND.BOX,
@@ -390,6 +391,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(firstJson.nodes[0].castShadow).toBe(false);
     expect(firstJson.nodes[1].light?.intensity).toBe(85000);
     expect(firstJson.environment?.useSkyAtmosphere).toBe(true);
+    expect(firstJson.environment?.useAmbientLight).toBe(false);
 
     const restoredRoots: MockNode[] = [];
     const restoredIdMap = new EditorObjectIdMap();

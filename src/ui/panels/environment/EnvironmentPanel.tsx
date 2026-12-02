@@ -157,27 +157,39 @@ export function EnvironmentPanel() {
 
       <CollapsibleSection title="Ambient & Shadows" defaultOpen={true}>
         <div className={styles.subGroupTitle}>Ambient Light</div>
-        <PropertyRow label="Color">
-          <ColorInput
-            value={envState.ambientColorHex}
-            mergeKeyPrefix="env-ambient-color"
-            ariaLabel="Ambient Light Color"
-            onChange={(hex, mk) => updateEnvironment({ ambientColorHex: hex }, mk)}
+        <PropertyRow label="Ambient Light">
+          <ToggleInput
+            checked={envState.useAmbientLight}
+            label={envState.useAmbientLight ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Ambient Light"
+            onChange={(checked) => updateEnvironment({ useAmbientLight: checked })}
           />
         </PropertyRow>
-        <PropertyRow label="Lux">
-          <SliderInput
-            value={envState.ambientLux}
-            min={0}
-            max={500}
-            step={1}
-            precision={0}
-            unit="lx"
-            mergeKeyPrefix="env-ambient-lux"
-            ariaLabel="Ambient Light Lux"
-            onChange={(val, mk) => updateEnvironment({ ambientLux: val }, mk)}
-          />
-        </PropertyRow>
+        {envState.useAmbientLight ? (
+          <>
+            <PropertyRow label="Color">
+              <ColorInput
+                value={envState.ambientColorHex}
+                mergeKeyPrefix="env-ambient-color"
+                ariaLabel="Ambient Light Color"
+                onChange={(hex, mk) => updateEnvironment({ ambientColorHex: hex }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Lux">
+              <SliderInput
+                value={envState.ambientLux}
+                min={0}
+                max={500}
+                step={1}
+                precision={0}
+                unit="lx"
+                mergeKeyPrefix="env-ambient-lux"
+                ariaLabel="Ambient Light Lux"
+                onChange={(val, mk) => updateEnvironment({ ambientLux: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
 
         <div className={styles.subGroup}>
           <div className={styles.subGroupTitle}>Directional Shadows</div>

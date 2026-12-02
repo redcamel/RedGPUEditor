@@ -368,10 +368,12 @@ export class ViewportBridge {
           );
 
           const scene = new RedGPU.Display.Scene();
-          scene.lightManager.ambientLight = new RedGPU.Light.AmbientLight(
+          const ambientLight = new RedGPU.Light.AmbientLight(
             this.#environmentState.ambientColorHex,
-            this.#environmentState.ambientLux
+            this.#environmentState.useAmbientLight ? this.#environmentState.ambientLux : 0
           );
+          ambientLight.intensityMultiplier = this.#environmentState.useAmbientLight ? 1 : 0;
+          scene.lightManager.ambientLight = ambientLight;
 
           const controller = new RedGPU.Camera.OrbitController(redGPUContext);
           controller.distance = 12;
@@ -1048,14 +1050,19 @@ export class ViewportBridge {
     view.toneMappingManager.contrast = normalized.toneMappingContrast;
     view.toneMappingManager.brightness = normalized.toneMappingBrightness;
 
+    const effectiveAmbientLux = normalized.useAmbientLight ? normalized.ambientLux : 0;
+    const ambientMultiplier = normalized.useAmbientLight ? 1 : 0;
     if (!scene.lightManager.ambientLight) {
-      scene.lightManager.ambientLight = new RedGPU.Light.AmbientLight(
+      const ambientLight = new RedGPU.Light.AmbientLight(
         normalized.ambientColorHex,
-        normalized.ambientLux
+        effectiveAmbientLux
       );
+      ambientLight.intensityMultiplier = ambientMultiplier;
+      scene.lightManager.ambientLight = ambientLight;
     } else {
       scene.lightManager.ambientLight.color.setColorByHEX(normalized.ambientColorHex);
-      scene.lightManager.ambientLight.lux = normalized.ambientLux;
+      scene.lightManager.ambientLight.lux = effectiveAmbientLux;
+      scene.lightManager.ambientLight.intensityMultiplier = ambientMultiplier;
     }
 
     const dirShadow = scene.shadowManager.directionalShadowManager;

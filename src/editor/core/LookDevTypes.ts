@@ -86,6 +86,7 @@ export interface EnvironmentSnapshot {
   toneMappingMode: ToneMappingModeValue;
   toneMappingContrast: number;
   toneMappingBrightness: number;
+  useAmbientLight: boolean;
   ambientColorHex: string;
   ambientLux: number;
   shadowBias: number;
@@ -231,6 +232,7 @@ export function createDefaultEnvironmentSnapshot(): EnvironmentSnapshot {
     toneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
     toneMappingContrast: 1,
     toneMappingBrightness: 0,
+    useAmbientLight: true,
     ambientColorHex: '#add8e6',
     ambientLux: 50,
     shadowBias: 0.005,
@@ -239,7 +241,10 @@ export function createDefaultEnvironmentSnapshot(): EnvironmentSnapshot {
 }
 
 export function cloneEnvironmentSnapshot(src: EnvironmentSnapshot): EnvironmentSnapshot {
-  return { ...src };
+  return {
+    ...src,
+    useAmbientLight: src.useAmbientLight !== false,
+  };
 }
 
 export function isLightNodeKind(kind: NodeKind | null | undefined): kind is LightKind {

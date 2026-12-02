@@ -3,10 +3,15 @@ import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
+import { PLAYBACK_STATE } from '../../../editor/core/RuntimeSimulationTypes';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { useEditorApp } from '../../EditorAppContext';
-import { useHierarchyRevision, useViewportConfig } from '../../hooks/useEditorState';
+import {
+  useHierarchyRevision,
+  usePlaybackState,
+  useViewportConfig,
+} from '../../hooks/useEditorState';
 import styles from './ViewportPanel.module.css';
 
 export function ViewportPanel() {
@@ -17,6 +22,7 @@ export function ViewportPanel() {
   const [isAssetDragOver, setIsAssetDragOver] = useState(false);
   const viewportConfig = useViewportConfig();
   const hierarchyRevision = useHierarchyRevision();
+  const playback = usePlaybackState();
 
   const pipCameraName = useMemo(() => {
     if (!viewportConfig.pipCameraNodeId) return null;
@@ -145,6 +151,15 @@ export function ViewportPanel() {
               ×
             </button>
           </div>
+        </div>
+      ) : null}
+      {playback.state !== PLAYBACK_STATE.EDIT ? (
+        <div className={styles.simulationFrame} data-testid="simulation-overlay">
+          <span className={styles.simulationBadge}>
+            {playback.state === PLAYBACK_STATE.PLAYING
+              ? 'Simulation Playing'
+              : 'Simulation Paused'}
+          </span>
         </div>
       ) : null}
       {isAssetDragOver ? (

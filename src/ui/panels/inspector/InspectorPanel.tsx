@@ -19,6 +19,17 @@ import {
   type CameraSnapshot,
   type PostEffectSnapshot,
 } from '../../../editor/core/RenderDiagnosticsTypes';
+import {
+  PHYSICS_BODY_MODE,
+  PHYSICS_COLLIDER_SHAPE,
+  type LakeSnapshot,
+  type LandscapeSnapshot,
+  type ParticleEmitterSnapshot,
+  type PhysicsBodyMode,
+  type PhysicsBodySnapshot,
+  type PhysicsColliderShape,
+  type WindSnapshot,
+} from '../../../editor/core/RuntimeSimulationTypes';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
 import { AssetSlot } from '../../components/AssetSlot';
@@ -74,6 +85,16 @@ export function InspectorPanel() {
     return app.getPostEffectState();
   }, [app, sceneRevision]);
 
+  const windState = useMemo(() => {
+    void sceneRevision;
+    return app.getWindState();
+  }, [app, sceneRevision]);
+
+  const landscapeState = useMemo(() => {
+    void sceneRevision;
+    return app.getLandscapeState();
+  }, [app, sceneRevision]);
+
   const viewportConfig = useViewportConfig();
 
   const mesh = targetId ? app.idMap.getObject<RedGPU.Display.Mesh>(targetId) : null;
@@ -101,6 +122,14 @@ export function InspectorPanel() {
     mergeKey?: string
   ) => {
     app.setPostEffectState(patch, mergeKey);
+  };
+
+  const updateWind = (patch: Partial<WindSnapshot>, mergeKey?: string) => {
+    app.setWindState(patch, mergeKey);
+  };
+
+  const updateLandscape = (patch: Partial<LandscapeSnapshot>, mergeKey?: string) => {
+    app.setLandscapeState(patch, mergeKey);
   };
 
   const hasIbl = Boolean(app.environmentAssetId);
@@ -301,6 +330,93 @@ export function InspectorPanel() {
             onChange={(val, mk) => updateEnvironment({ shadowStrength: val }, mk)}
           />
         </PropertyRow>
+      </div>
+
+      <div className={styles.subGroup}>
+        <div className={styles.subGroupTitle}>Wind</div>
+        <PropertyRow label="Enabled">
+          <ToggleInput
+            checked={windState.enabled}
+            label={windState.enabled ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Wind"
+            onChange={(checked) => updateWind({ enabled: checked })}
+          />
+        </PropertyRow>
+        {windState.enabled ? (
+          <>
+            <PropertyRow label="Direction">
+              <SliderInput
+                value={windState.directionAngle}
+                min={0}
+                max={360}
+                step={1}
+                precision={0}
+                unit="°"
+                mergeKeyPrefix="env-wind-dir"
+                ariaLabel="Wind Direction"
+                onChange={(val, mk) => updateWind({ directionAngle: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Speed">
+              <SliderInput
+                value={windState.speed}
+                min={0}
+                max={10}
+                step={0.1}
+                mergeKeyPrefix="env-wind-spd"
+                ariaLabel="Wind Speed"
+                onChange={(val, mk) => updateWind({ speed: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Strength">
+              <SliderInput
+                value={windState.strength}
+                min={0}
+                max={10}
+                step={0.1}
+                mergeKeyPrefix="env-wind-str"
+                ariaLabel="Wind Strength"
+                onChange={(val, mk) => updateWind({ strength: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <div className={styles.subGroupTitle}>Landscape Terrain</div>
+        <PropertyRow label="Terrain">
+          <ToggleInput
+            checked={landscapeState.enabled}
+            label={landscapeState.enabled ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Landscape"
+            onChange={(checked) => updateLandscape({ enabled: checked })}
+          />
+        </PropertyRow>
+        {landscapeState.enabled ? (
+          <>
+            <PropertyRow label="Height Scale">
+              <SliderInput
+                value={landscapeState.heightScale}
+                min={1}
+                max={120}
+                step={1}
+                precision={0}
+                mergeKeyPrefix="env-land-h"
+                ariaLabel="Landscape Height Scale"
+                onChange={(val, mk) => updateLandscape({ heightScale: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Wireframe">
+              <ToggleInput
+                checked={landscapeState.wireframe}
+                label={landscapeState.wireframe ? 'On' : 'Off'}
+                ariaLabel="Landscape Wireframe"
+                onChange={(checked) => updateLandscape({ wireframe: checked })}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
       </div>
     </CollapsibleSection>
   );
@@ -659,6 +775,19 @@ export function InspectorPanel() {
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
   const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
   const isPipActive = isCameraTarget && viewportConfig.pipCameraNodeId === targetId;
+  const physicsState = !isMultiSelect ? app.getPhysicsState(targetId) : null;
+  const particleState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.PARTICLE_EMITTER
+      ? app.getParticleState(targetId)
+      : null;
+  const lakeState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.WATER_LAKE
+      ? app.getLakeState(targetId)
+      : null;
+  const gltfInfo =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.GLTF_MODEL
+      ? app.getGltfInspection(targetId)
+      : null;
 
   const commitName = () => {
     app.renameObject(targetId, nameDraft);
@@ -713,6 +842,21 @@ export function InspectorPanel() {
   const updateCamera = (patch: Partial<CameraSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setCameraState(targetId, patch, mergeKey);
+  };
+
+  const updatePhysics = (patch: Partial<PhysicsBodySnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setPhysicsState(targetId, patch, mergeKey);
+  };
+
+  const updateParticle = (patch: Partial<ParticleEmitterSnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setParticleState(targetId, patch, mergeKey);
+  };
+
+  const updateLake = (patch: Partial<LakeSnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setLakeState(targetId, patch, mergeKey);
   };
 
   const objectBadge = isLocked ? (
@@ -1411,6 +1555,323 @@ export function InspectorPanel() {
             >
               {isPipActive ? 'Stop PIP Preview' : 'Preview in PIP'}
             </button>
+          </PropertyRow>
+        </CollapsibleSection>
+      ) : null}
+
+      {physicsState ? (
+        <CollapsibleSection title="Physics (Rapier)" defaultOpen={physicsState.enabled}>
+          <PropertyRow label="Enabled">
+            <ToggleInput
+              checked={physicsState.enabled}
+              disabled={isLocked}
+              label={physicsState.enabled ? 'Enabled' : 'Disabled'}
+              ariaLabel="Toggle Physics Body"
+              onChange={(checked) => updatePhysics({ enabled: checked })}
+            />
+          </PropertyRow>
+          {physicsState.enabled ? (
+            <>
+              <PropertyRow label="Body Type">
+                <select
+                  className={styles.selectInput}
+                  disabled={isLocked}
+                  value={physicsState.bodyType}
+                  aria-label="Physics Body Type"
+                  onChange={(event) =>
+                    updatePhysics({ bodyType: event.target.value as PhysicsBodyMode })
+                  }
+                >
+                  <option value={PHYSICS_BODY_MODE.DYNAMIC}>Dynamic</option>
+                  <option value={PHYSICS_BODY_MODE.STATIC}>Static</option>
+                  <option value={PHYSICS_BODY_MODE.KINEMATIC}>Kinematic</option>
+                </select>
+              </PropertyRow>
+              <PropertyRow label="Collider">
+                <select
+                  className={styles.selectInput}
+                  disabled={isLocked}
+                  value={physicsState.shape}
+                  aria-label="Physics Collider Shape"
+                  onChange={(event) =>
+                    updatePhysics({ shape: event.target.value as PhysicsColliderShape })
+                  }
+                >
+                  <option value={PHYSICS_COLLIDER_SHAPE.BOX}>Box</option>
+                  <option value={PHYSICS_COLLIDER_SHAPE.SPHERE}>Sphere</option>
+                  <option value={PHYSICS_COLLIDER_SHAPE.CAPSULE}>Capsule</option>
+                  <option value={PHYSICS_COLLIDER_SHAPE.CYLINDER}>Cylinder</option>
+                </select>
+              </PropertyRow>
+              <PropertyRow label="Mass">
+                <SliderInput
+                  value={physicsState.mass}
+                  min={0.1}
+                  max={50}
+                  step={0.1}
+                  disabled={isLocked}
+                  mergeKeyPrefix={`phys-mass-${targetId}`}
+                  ariaLabel="Physics Mass"
+                  onChange={(val, mk) => updatePhysics({ mass: val }, mk)}
+                />
+              </PropertyRow>
+              <PropertyRow label="Friction">
+                <SliderInput
+                  value={physicsState.friction}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  disabled={isLocked}
+                  mergeKeyPrefix={`phys-fric-${targetId}`}
+                  ariaLabel="Physics Friction"
+                  onChange={(val, mk) => updatePhysics({ friction: val }, mk)}
+                />
+              </PropertyRow>
+              <PropertyRow label="Restitution">
+                <SliderInput
+                  value={physicsState.restitution}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  disabled={isLocked}
+                  mergeKeyPrefix={`phys-rest-${targetId}`}
+                  ariaLabel="Physics Restitution"
+                  onChange={(val, mk) => updatePhysics({ restitution: val }, mk)}
+                />
+              </PropertyRow>
+              <PropertyRow label="Sensor">
+                <ToggleInput
+                  checked={physicsState.isSensor}
+                  disabled={isLocked}
+                  label={physicsState.isSensor ? 'Trigger Only' : 'Solid'}
+                  ariaLabel="Physics Is Sensor"
+                  onChange={(checked) => updatePhysics({ isSensor: checked })}
+                />
+              </PropertyRow>
+            </>
+          ) : null}
+        </CollapsibleSection>
+      ) : null}
+
+      {gltfInfo ? (
+        <CollapsibleSection title="GLTF Inspector" defaultOpen={true}>
+          {gltfInfo.variants.length > 0 ? (
+            <PropertyRow label="Variant">
+              <select
+                className={styles.selectInput}
+                value={gltfInfo.activeVariant ?? ''}
+                aria-label="GLTF Material Variant"
+                onChange={(event) => {
+                  const val = event.target.value;
+                  app.applyGltfVariant(targetId, val ? val : null);
+                }}
+              >
+                <option value="">Default Material</option>
+                {gltfInfo.variants.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </PropertyRow>
+          ) : null}
+
+          <div className={styles.subGroup}>
+            <div className={styles.subGroupTitle}>
+              Animations ({gltfInfo.animations.length})
+            </div>
+            <div className={styles.infoList}>
+              {gltfInfo.animations.length === 0 ? (
+                <div className={styles.infoMeta}>No animation clips</div>
+              ) : (
+                gltfInfo.animations.map((clip) => {
+                  const isPlaying = gltfInfo.activeAnimationIndex === clip.index;
+                  return (
+                    <div key={clip.index} className={styles.infoItemRow}>
+                      <span>{clip.name}</span>
+                      <button
+                        type="button"
+                        className={
+                          isPlaying
+                            ? `${styles.inlineMiniBtn} ${styles.inlineMiniBtnActive}`
+                            : styles.inlineMiniBtn
+                        }
+                        onClick={() =>
+                          app.playGltfAnimation(targetId, isPlaying ? null : clip.index)
+                        }
+                      >
+                        {isPlaying ? 'Stop' : 'Play'}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className={styles.subGroup}>
+            <div className={styles.subGroupTitle}>
+              Submeshes ({gltfInfo.submeshes.length}) · Materials ({gltfInfo.materials.length})
+            </div>
+            <div className={styles.infoList}>
+              {gltfInfo.submeshes.slice(0, 12).map((sub, idx) => (
+                <div key={`${sub.name}-${idx}`} className={styles.infoItemRow}>
+                  <span>{sub.name}</span>
+                  <span className={styles.infoMeta}>
+                    {sub.triangleCount.toLocaleString()} tri
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </CollapsibleSection>
+      ) : null}
+
+      {particleState ? (
+        <CollapsibleSection title="Particle Emitter" defaultOpen={true}>
+          <PropertyRow label="Count">
+            <SliderInput
+              value={particleState.particleNum}
+              min={10}
+              max={10000}
+              step={50}
+              precision={0}
+              disabled={isLocked}
+              mergeKeyPrefix={`part-num-${targetId}`}
+              ariaLabel="Particle Count"
+              onChange={(val, mk) => updateParticle({ particleNum: val }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Min Life">
+            <SliderInput
+              value={particleState.minLife}
+              min={0.1}
+              max={10}
+              step={0.1}
+              unit="s"
+              disabled={isLocked}
+              mergeKeyPrefix={`part-minl-${targetId}`}
+              ariaLabel="Particle Min Life"
+              onChange={(val, mk) =>
+                updateParticle(
+                  { minLife: val, maxLife: Math.max(val, particleState.maxLife) },
+                  mk
+                )
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label="Max Life">
+            <SliderInput
+              value={particleState.maxLife}
+              min={0.1}
+              max={10}
+              step={0.1}
+              unit="s"
+              disabled={isLocked}
+              mergeKeyPrefix={`part-maxl-${targetId}`}
+              ariaLabel="Particle Max Life"
+              onChange={(val, mk) =>
+                updateParticle({ maxLife: Math.max(particleState.minLife, val) }, mk)
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label="Rise Height">
+            <SliderInput
+              value={particleState.maxEndY}
+              min={0}
+              max={20}
+              step={0.25}
+              disabled={isLocked}
+              mergeKeyPrefix={`part-ey-${targetId}`}
+              ariaLabel="Particle Rise Height"
+              onChange={(val, mk) =>
+                updateParticle(
+                  { minEndY: Math.min(particleState.minEndY, val), maxEndY: val },
+                  mk
+                )
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label="Billboard">
+            <ToggleInput
+              checked={particleState.useBillboard}
+              disabled={isLocked}
+              label={particleState.useBillboard ? 'Camera Facing' : 'World Aligned'}
+              ariaLabel="Particle Billboard"
+              onChange={(checked) => updateParticle({ useBillboard: checked })}
+            />
+          </PropertyRow>
+        </CollapsibleSection>
+      ) : null}
+
+      {lakeState ? (
+        <CollapsibleSection title="Water (Lake)" defaultOpen={true}>
+          <PropertyRow label="Shallow Color">
+            <ColorInput
+              value={lakeState.baseColorHex}
+              disabled={isLocked}
+              mergeKeyPrefix={`lake-base-${targetId}`}
+              ariaLabel="Lake Shallow Color"
+              onChange={(hex, mk) => updateLake({ baseColorHex: hex }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Deep Color">
+            <ColorInput
+              value={lakeState.deepColorHex}
+              disabled={isLocked}
+              mergeKeyPrefix={`lake-deep-${targetId}`}
+              ariaLabel="Lake Deep Color"
+              onChange={(hex, mk) => updateLake({ deepColorHex: hex }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Wave Amp">
+            <SliderInput
+              value={lakeState.waveAmplitude}
+              min={0}
+              max={1}
+              step={0.01}
+              disabled={isLocked}
+              mergeKeyPrefix={`lake-amp-${targetId}`}
+              ariaLabel="Lake Wave Amplitude"
+              onChange={(val, mk) => updateLake({ waveAmplitude: val }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Wavelength">
+            <SliderInput
+              value={lakeState.waveWavelength}
+              min={0.5}
+              max={30}
+              step={0.5}
+              disabled={isLocked}
+              mergeKeyPrefix={`lake-len-${targetId}`}
+              ariaLabel="Lake Wavelength"
+              onChange={(val, mk) => updateLake({ waveWavelength: val }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Opacity">
+            <SliderInput
+              value={lakeState.opacity}
+              min={0.1}
+              max={1}
+              step={0.02}
+              disabled={isLocked}
+              mergeKeyPrefix={`lake-opac-${targetId}`}
+              ariaLabel="Lake Opacity"
+              onChange={(val, mk) => updateLake({ opacity: val }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Flow Rate">
+            <SliderInput
+              value={lakeState.flowRateScale}
+              min={0}
+              max={0.2}
+              step={0.005}
+              precision={3}
+              disabled={isLocked}
+              mergeKeyPrefix={`lake-flow-${targetId}`}
+              ariaLabel="Lake Flow Rate"
+              onChange={(val, mk) => updateLake({ flowRateScale: val }, mk)}
+            />
           </PropertyRow>
         </CollapsibleSection>
       ) : null}

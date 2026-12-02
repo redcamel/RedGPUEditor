@@ -14,6 +14,20 @@ import {
   type CameraSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import {
+  cloneCustomShaderSnapshot,
+  cloneLakeSnapshot,
+  cloneLandscapeSnapshot,
+  cloneParticleEmitterSnapshot,
+  clonePhysicsBodySnapshot,
+  cloneWindSnapshot,
+  type CustomShaderSnapshot,
+  type LakeSnapshot,
+  type LandscapeSnapshot,
+  type ParticleEmitterSnapshot,
+  type PhysicsBodySnapshot,
+  type WindSnapshot,
+} from '../core/RuntimeSimulationTypes';
 import type { SerializedNode, SerializedScene } from './SceneSchema';
 import { migrateSchema } from './migrateSchema';
 
@@ -31,6 +45,10 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     pbr?: PBRMaterialSnapshot;
     light?: LightSnapshot;
     camera?: CameraSnapshot;
+    physics?: PhysicsBodySnapshot;
+    particle?: ParticleEmitterSnapshot;
+    lake?: LakeSnapshot;
+    customShader?: CustomShaderSnapshot;
     castShadow?: boolean;
     receiveShadow?: boolean;
     modelAssetId?: string;
@@ -40,6 +58,8 @@ export interface DeserializedNodeFactory<TNode = unknown> {
   applyEnvironment?: (environmentAssetId: string | null) => void;
   applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
   applyPostEffectState?: (postEffect: PostEffectSnapshot) => void;
+  applyWindState?: (wind: WindSnapshot) => void;
+  applyLandscapeState?: (landscape: LandscapeSnapshot) => void;
 }
 
 function hydrateNode<TNode>(
@@ -68,6 +88,10 @@ function hydrateNode<TNode>(
     pbr: materialAsset?.pbr ? clonePBRMaterialSnapshot(materialAsset.pbr) : undefined,
     light: node.light ? cloneLightSnapshot(node.light) : undefined,
     camera: node.camera ? cloneCameraSnapshot(node.camera) : undefined,
+    physics: node.physics ? clonePhysicsBodySnapshot(node.physics) : undefined,
+    particle: node.particle ? cloneParticleEmitterSnapshot(node.particle) : undefined,
+    lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
+    customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,
     castShadow: node.castShadow,
     receiveShadow: node.receiveShadow,
     modelAssetId: node.modelAssetId,
@@ -99,6 +123,12 @@ export function deserializeScene<TNode>(
   }
   if (migrated.postEffect) {
     factory.applyPostEffectState?.(clonePostEffectSnapshot(migrated.postEffect));
+  }
+  if (migrated.wind) {
+    factory.applyWindState?.(cloneWindSnapshot(migrated.wind));
+  }
+  if (migrated.landscape) {
+    factory.applyLandscapeState?.(cloneLandscapeSnapshot(migrated.landscape));
   }
 
   return migrated;

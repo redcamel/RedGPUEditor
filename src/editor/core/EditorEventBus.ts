@@ -3,6 +3,7 @@ import type {
   ShadingMode,
   ViewportLayout,
 } from './RenderDiagnosticsTypes';
+import type { PlaybackState } from './RuntimeSimulationTypes';
 
 export const EDITOR_EVENT = Object.freeze({
   SELECTION_CHANGED: 'selectionChanged',
@@ -13,6 +14,8 @@ export const EDITOR_EVENT = Object.freeze({
   TRANSFORM_SPACE_CHANGED: 'transformSpaceChanged',
   SNAP_CHANGED: 'snapChanged',
   PLAY_STATE_CHANGED: 'playStateChanged',
+  PLAYBACK_CHANGED: 'playbackChanged',
+  SHADER_COMPILED: 'shaderCompiled',
   SCENE_CHANGED: 'sceneChanged',
   RENAME_REQUESTED: 'renameRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
@@ -36,6 +39,8 @@ export interface EditorEventMap {
   transformSpaceChanged: { space: TransformSpace };
   snapChanged: { enabled: boolean };
   playStateChanged: { isPlaying: boolean };
+  playbackChanged: { state: PlaybackState; elapsedSec: number };
+  shaderCompiled: { targetId: string; ok: boolean; error: string | null };
   sceneChanged: { sceneId: string };
   renameRequested: { targetId: string };
   autosaveChanged: { savedAt: number | null };

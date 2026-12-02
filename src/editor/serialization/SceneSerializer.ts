@@ -13,6 +13,16 @@ import {
   clonePostEffectSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import {
+  cloneCustomShaderSnapshot,
+  cloneLakeSnapshot,
+  cloneLandscapeSnapshot,
+  cloneParticleEmitterSnapshot,
+  clonePhysicsBodySnapshot,
+  cloneWindSnapshot,
+  type LandscapeSnapshot,
+  type WindSnapshot,
+} from '../core/RuntimeSimulationTypes';
 import type { NodeEditorFlags } from '../core/SceneNodeMeta';
 import {
   SCENE_SCHEMA_VERSION,
@@ -31,6 +41,8 @@ export interface SerializeSceneContext {
   environmentAssetId?: string | null;
   environment?: EnvironmentSnapshot | null;
   postEffect?: PostEffectSnapshot | null;
+  wind?: WindSnapshot | null;
+  landscape?: LandscapeSnapshot | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getPrimitiveMetadata?: (node: object) => EditorNodeMetadata | null;
@@ -155,6 +167,18 @@ function serializeNode(
   if (meta?.cameraState) {
     result.camera = cloneCameraSnapshot(meta.cameraState);
   }
+  if (meta?.physicsState) {
+    result.physics = clonePhysicsBodySnapshot(meta.physicsState);
+  }
+  if (meta?.particleState) {
+    result.particle = cloneParticleEmitterSnapshot(meta.particleState);
+  }
+  if (meta?.lakeState) {
+    result.lake = cloneLakeSnapshot(meta.lakeState);
+  }
+  if (meta?.customShaderState) {
+    result.customShader = cloneCustomShaderSnapshot(meta.customShaderState);
+  }
   if (typeof meta?.castShadow === 'boolean') {
     result.castShadow = meta.castShadow;
   }
@@ -212,6 +236,14 @@ export function serializeScene(
 
   if (ctx.postEffect) {
     sceneResult.postEffect = clonePostEffectSnapshot(ctx.postEffect);
+  }
+
+  if (ctx.wind) {
+    sceneResult.wind = cloneWindSnapshot(ctx.wind);
+  }
+
+  if (ctx.landscape) {
+    sceneResult.landscape = cloneLandscapeSnapshot(ctx.landscape);
   }
 
   return sceneResult;

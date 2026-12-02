@@ -3,9 +3,15 @@ import {
   clonePostEffectSnapshot,
   createDefaultPostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import {
+  cloneLandscapeSnapshot,
+  cloneWindSnapshot,
+  createDefaultLandscapeSnapshot,
+  createDefaultWindSnapshot,
+} from '../core/RuntimeSimulationTypes';
 import { SCENE_SCHEMA_VERSION, type SerializedScene } from './SceneSchema';
 
-const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0', '1.2.0']);
+const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0', '1.2.0', '1.3.0']);
 
 export function migrateSchema(raw: unknown): SerializedScene {
   if (!raw || typeof raw !== 'object') {
@@ -57,6 +63,22 @@ export function migrateSchema(raw: unknown): SerializedScene {
           ...candidate.postEffect,
         })
       : createDefaultPostEffectSnapshot();
+
+  result.wind =
+    candidate.wind && typeof candidate.wind === 'object'
+      ? cloneWindSnapshot({
+          ...createDefaultWindSnapshot(),
+          ...candidate.wind,
+        })
+      : createDefaultWindSnapshot();
+
+  result.landscape =
+    candidate.landscape && typeof candidate.landscape === 'object'
+      ? cloneLandscapeSnapshot({
+          ...createDefaultLandscapeSnapshot(),
+          ...candidate.landscape,
+        })
+      : createDefaultLandscapeSnapshot();
 
   return result;
 }

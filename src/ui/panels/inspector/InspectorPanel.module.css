@@ -156,3 +156,45 @@
   background-color: var(--ed-drop-bg-subtle);
   color: var(--ed-accent-secondary);
 }
+
+.infoList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px var(--ed-space-2) 6px;
+}
+
+.infoItemRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  font-size: var(--ed-text-xs);
+  color: var(--ed-text-primary);
+}
+
+.infoMeta {
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font-mono);
+  font-size: 10px;
+}
+
+.inlineMiniBtn {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-1);
+  color: var(--ed-text-primary);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.inlineMiniBtnActive {
+  border-color: var(--ed-status-ok);
+  color: var(--ed-status-ok);
+}

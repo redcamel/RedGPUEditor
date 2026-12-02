@@ -5,6 +5,8 @@ import {
   Magnet,
   Maximize2,
   Move,
+  Pause,
+  Play,
   RotateCw,
   Square,
   Box as BoxIcon,
@@ -17,9 +19,11 @@ import {
   VIEWPORT_LAYOUT,
   type CameraPreset,
 } from '../../editor/core/RenderDiagnosticsTypes';
+import { PLAYBACK_STATE } from '../../editor/core/RuntimeSimulationTypes';
 import { useEditorApp } from '../EditorAppContext';
 import {
   useGizmoMode,
+  usePlaybackState,
   useSnapEnabled,
   useTransformSpace,
   useViewportConfig,
@@ -32,6 +36,7 @@ export function ViewportToolbar() {
   const space = useTransformSpace();
   const snapEnabled = useSnapEnabled();
   const viewportConfig = useViewportConfig();
+  const playback = usePlaybackState();
   const [preset, setPreset] = useState<CameraPreset>(CAMERA_PRESET.PERSPECTIVE);
 
   return (
@@ -195,6 +200,54 @@ export function ViewportToolbar() {
           )}
           <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
         </button>
+      </div>
+
+      <span className={styles.divider} />
+
+      <div className={styles.group} role="group" aria-label="Simulation Playback">
+        <button
+          type="button"
+          className={
+            playback.state === PLAYBACK_STATE.PLAYING
+              ? `${styles.button} ${styles.buttonPlayActive}`
+              : styles.button
+          }
+          onClick={() => void app.playSimulation()}
+          title="Play Simulation"
+          aria-label="Play Simulation"
+        >
+          <Play size={12} />
+          <span>Play</span>
+        </button>
+        <button
+          type="button"
+          className={
+            playback.state === PLAYBACK_STATE.PAUSED
+              ? `${styles.button} ${styles.buttonSecondaryActive}`
+              : styles.button
+          }
+          disabled={playback.state === PLAYBACK_STATE.EDIT}
+          onClick={() => app.pauseSimulation()}
+          title="Pause Simulation"
+          aria-label="Pause Simulation"
+        >
+          <Pause size={12} />
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={playback.state === PLAYBACK_STATE.EDIT}
+          onClick={() => app.stopSimulation()}
+          title="Stop & Restore Initial Scene"
+          aria-label="Stop Simulation"
+        >
+          <Square size={11} />
+        </button>
+        {playback.state !== PLAYBACK_STATE.EDIT ? (
+          <span className={styles.playbackTimer} data-testid="playback-timer">
+            {playback.elapsedSec.toFixed(1)}s
+          </span>
+        ) : null}
       </div>
     </div>
   );

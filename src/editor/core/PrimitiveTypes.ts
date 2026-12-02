@@ -1,5 +1,11 @@
 import type { LightSnapshot, PBRMaterialSnapshot } from './LookDevTypes';
 import type { CameraSnapshot } from './RenderDiagnosticsTypes';
+import type {
+  CustomShaderSnapshot,
+  LakeSnapshot,
+  ParticleEmitterSnapshot,
+  PhysicsBodySnapshot,
+} from './RuntimeSimulationTypes';
 
 export const PRIMITIVE_KIND = Object.freeze({
   BOX: 'box',
@@ -19,6 +25,8 @@ export const NODE_KIND = Object.freeze({
   POINT_LIGHT: 'pointLight',
   SPOT_LIGHT: 'spotLight',
   GLTF_MODEL: 'gltfModel',
+  PARTICLE_EMITTER: 'particleEmitter',
+  WATER_LAKE: 'waterLake',
 } as const);
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
@@ -34,6 +42,10 @@ export interface EditorNodeMetadata {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
+  physicsState?: PhysicsBodySnapshot;
+  particleState?: ParticleEmitterSnapshot;
+  lakeState?: LakeSnapshot;
+  customShaderState?: CustomShaderSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
 }

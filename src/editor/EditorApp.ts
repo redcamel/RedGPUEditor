@@ -45,7 +45,31 @@ import { SetLightPropertyCommand } from './core/commands/SetLightPropertyCommand
 import { SetMaterialPropertyCommand } from './core/commands/SetMaterialPropertyCommand';
 import { SetMeshShadowCommand } from './core/commands/SetMeshShadowCommand';
 import { SetPostEffectPropertyCommand } from './core/commands/SetPostEffectPropertyCommand';
+import {
+  SetNodeComponentCommand,
+  SetSceneSimulationCommand,
+} from './core/commands/RuntimePropertyCommands';
+import {
+  cloneCustomShaderSnapshot,
+  cloneLakeSnapshot,
+  cloneLandscapeSnapshot,
+  cloneParticleEmitterSnapshot,
+  clonePhysicsBodySnapshot,
+  cloneWindSnapshot,
+  createDefaultLandscapeSnapshot,
+  createDefaultWindSnapshot,
+  PLAYBACK_STATE,
+  type CustomShaderSnapshot,
+  type GltfInspectionInfo,
+  type LakeSnapshot,
+  type LandscapeSnapshot,
+  type ParticleEmitterSnapshot,
+  type PhysicsBodySnapshot,
+  type PlaybackState,
+  type WindSnapshot,
+} from './core/RuntimeSimulationTypes';
 import { ConsoleLogStore } from './diagnostics/ConsoleLogStore';
+import { RuntimeSandboxController } from './runtime/RuntimeSandboxController';
 import {
   BatchTransformCommand,
   type BatchTransformItem,
@@ -91,11 +115,13 @@ export class EditorApp {
   #nodeMeta: SceneNodeMeta;
   #autoSaveStore: AutoSaveStore;
   #consoleStore: ConsoleLogStore;
+  #sandbox: RuntimeSandboxController;
   #viewport: ViewportBridge;
 
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
   #suppressAutoSave: boolean = false;
+  #lastSimInspectorTick: number = -1;
   #eventUnsubscribers: Array<() => void> = [];
 
   constructor() {
@@ -122,6 +148,46 @@ export class EditorApp {
       this.#nodeMeta
     );
     this.#viewport.setConsoleStore(this.#consoleStore);
+    this.#sandbox = new RuntimeSandboxController({
+      eventBus: this.#eventBus,
+      captureSceneTransforms: () => this.#captureAllNodeTransforms(),
+      restoreSceneTransforms: (snapshot) => this.#restoreAllNodeTransforms(snapshot),
+      onStartSimulation: async () => {
+        this.#lastSimInspectorTick = -1;
+        this.#viewport.setGizmoInteractionLocked(true);
+        this.#viewport.setShaderPaused(false);
+        await this.#viewport.startPhysicsSimulationAsync();
+      },
+      onStepSimulation: (dtSec, elapsedSec) => {
+        this.#viewport.stepPhysicsSimulation(dtSec);
+        const tick = Math.floor(elapsedSec * 10);
+        if (tick !== this.#lastSimInspectorTick) {
+          this.#lastSimInspectorTick = tick;
+          const primaryId = this.#state.primarySelectedId;
+          if (primaryId) {
+            this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+              targetId: primaryId,
+              property: 'transform',
+              source: 'simulation',
+            });
+          }
+        }
+      },
+      onPauseSimulation: () => {
+        this.#viewport.setShaderPaused(true);
+      },
+      onResumeSimulation: () => {
+        this.#viewport.setShaderPaused(false);
+      },
+      onStopSimulation: () => {
+        this.#viewport.stopPhysicsSimulation();
+        this.#viewport.setShaderPaused(false);
+        this.#viewport.setGizmoInteractionLocked(false);
+      },
+    });
+    this.#viewport.setRuntimeFrameHandler((dtSec) => {
+      this.#sandbox.step(dtSec);
+    });
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
       this.applyBatchTransform(items, mergeKey, 'gizmo');
     });
@@ -205,7 +271,11 @@ export class EditorApp {
     } else if (kind === NODE_KIND.CAMERA) {
       created.node.y = 1.6;
       created.node.z = 3.0;
-    } else if (kind === NODE_KIND.PLANE || kind === NODE_KIND.GROUP) {
+    } else if (
+      kind === NODE_KIND.PLANE ||
+      kind === NODE_KIND.GROUP ||
+      kind === NODE_KIND.WATER_LAKE
+    ) {
       created.node.y = 0;
     } else {
       created.node.y = 0.5;
@@ -219,6 +289,7 @@ export class EditorApp {
         eventBus: this.#eventBus,
         onAttach: (node) => {
           this.#viewport.attachLightsForSubtree(node);
+          this.#viewport.syncWaterRegistration(node, true);
           this.#syncAssetUsage();
         },
         onDetach: (node) => {
@@ -257,6 +328,7 @@ export class EditorApp {
         eventBus: this.#eventBus,
         onAttach: (attached) => {
           this.#viewport.attachLightsForSubtree(attached);
+          this.#viewport.syncWaterRegistration(attached, true);
           this.#syncAssetUsage();
         },
         onDetach: (detached) => {
@@ -893,6 +965,249 @@ export class EditorApp {
     this.#viewport.setPipCameraNode(nodeId);
   }
 
+  get playbackState(): PlaybackState {
+    return this.#sandbox.state;
+  }
+
+  get playbackElapsedSec(): number {
+    return this.#sandbox.elapsedSec;
+  }
+
+  async playSimulation(): Promise<void> {
+    if (this.#sandbox.state === PLAYBACK_STATE.EDIT) {
+      this.#suppressAutoSave = true;
+    }
+    await this.#sandbox.play();
+  }
+
+  pauseSimulation(): void {
+    this.#sandbox.pause();
+  }
+
+  stopSimulation(): void {
+    this.#sandbox.stop();
+    this.#suppressAutoSave = false;
+    const primaryId = this.#state.primarySelectedId;
+    if (primaryId) {
+      this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: primaryId,
+        property: 'transform',
+        source: 'simulation',
+      });
+    }
+  }
+
+  getWindState(): WindSnapshot {
+    return this.#viewport.getWindState();
+  }
+
+  setWindState(patch: Partial<WindSnapshot>, mergeKey?: string): boolean {
+    if (!this.#viewport.scene) return false;
+    const prev = this.#viewport.getWindState();
+    const next = cloneWindSnapshot({ ...prev, ...patch });
+    this.#history.execute(
+      new SetSceneSimulationCommand<WindSnapshot>({
+        name: 'SetWind',
+        property: 'wind',
+        sceneId: this.#state.sceneId,
+        prev,
+        next,
+        cloneFn: cloneWindSnapshot,
+        applyFn: (state) => this.#viewport.applyWindState(state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getLandscapeState(): LandscapeSnapshot {
+    return this.#viewport.getLandscapeState();
+  }
+
+  setLandscapeState(patch: Partial<LandscapeSnapshot>, mergeKey?: string): boolean {
+    if (!this.#viewport.scene) return false;
+    const prev = this.#viewport.getLandscapeState();
+    const next = cloneLandscapeSnapshot({ ...prev, ...patch });
+    this.#history.execute(
+      new SetSceneSimulationCommand<LandscapeSnapshot>({
+        name: 'SetLandscape',
+        property: 'landscape',
+        sceneId: this.#state.sceneId,
+        prev,
+        next,
+        cloneFn: cloneLandscapeSnapshot,
+        applyFn: (state) => this.#viewport.applyLandscapeState(state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getPhysicsState(nodeId: string): PhysicsBodySnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getPhysicsState(node) : null;
+  }
+
+  setPhysicsState(
+    nodeId: string,
+    patch: Partial<PhysicsBodySnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#executeNodeComponentEdit(
+      nodeId,
+      'SetPhysics',
+      'physics',
+      (n) => this.#viewport.getPhysicsState(n),
+      (n, s) => this.#viewport.applyPhysicsState(n, s),
+      clonePhysicsBodySnapshot,
+      patch,
+      mergeKey
+    );
+  }
+
+  getParticleState(nodeId: string): ParticleEmitterSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getParticleState(node) : null;
+  }
+
+  setParticleState(
+    nodeId: string,
+    patch: Partial<ParticleEmitterSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#executeNodeComponentEdit(
+      nodeId,
+      'SetParticleEmitter',
+      'particle',
+      (n) => this.#viewport.getParticleState(n),
+      (n, s) => this.#viewport.applyParticleState(n, s),
+      cloneParticleEmitterSnapshot,
+      patch,
+      mergeKey
+    );
+  }
+
+  getLakeState(nodeId: string): LakeSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getLakeState(node) : null;
+  }
+
+  setLakeState(nodeId: string, patch: Partial<LakeSnapshot>, mergeKey?: string): boolean {
+    return this.#executeNodeComponentEdit(
+      nodeId,
+      'SetLake',
+      'lake',
+      (n) => this.#viewport.getLakeState(n),
+      (n, s) => this.#viewport.applyLakeState(n, s),
+      cloneLakeSnapshot,
+      patch,
+      mergeKey
+    );
+  }
+
+  getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getCustomShaderState(node) : null;
+  }
+
+  async compileCustomShader(
+    nodeId: string,
+    nextState: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) {
+      return { ok: false, error: 'Selected mesh is missing or locked.' };
+    }
+    const prev = this.#viewport.getCustomShaderState(node);
+    if (!prev) {
+      return { ok: false, error: 'Selected node does not support ShaderMaterial.' };
+    }
+
+    const result = await this.#viewport.applyCustomShaderStateAsync(node, nextState);
+    if (!result.ok) {
+      return result;
+    }
+
+    let skipInitialExecute = true;
+    this.#history.execute(
+      new SetNodeComponentCommand<CustomShaderSnapshot>({
+        name: 'SetCustomShader',
+        property: 'customShader',
+        node,
+        nodeId,
+        prev,
+        next: cloneCustomShaderSnapshot(nextState),
+        cloneFn: cloneCustomShaderSnapshot,
+        applyFn: (target, state) => {
+          if (skipInitialExecute) {
+            skipInitialExecute = false;
+            return true;
+          }
+          void this.#viewport.applyCustomShaderStateAsync(
+            target as RedGPU.Display.Mesh,
+            state
+          );
+          return true;
+        },
+        eventBus: this.#eventBus,
+      })
+    );
+    return result;
+  }
+
+  setCustomShaderUniform(
+    nodeId: string,
+    name: string,
+    value: number | number[]
+  ): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+    const ok = this.#viewport.updateCustomShaderUniform(node, name, value);
+    if (ok) {
+      this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'customShader',
+        source: 'uniform',
+      });
+    }
+    return ok;
+  }
+
+  getGltfInspection(nodeId: string): GltfInspectionInfo | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getGltfInspection(node) : null;
+  }
+
+  applyGltfVariant(nodeId: string, variant: string | null): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return false;
+    const ok = this.#viewport.applyGltfVariant(node, variant);
+    if (ok) {
+      this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'gltfVariant',
+        source: 'inspector',
+      });
+    }
+    return ok;
+  }
+
+  playGltfAnimation(nodeId: string, clipIndex: number | null): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return false;
+    const ok = this.#viewport.playGltfAnimation(node, clipIndex);
+    if (ok) {
+      this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'gltfAnimation',
+        source: 'inspector',
+      });
+    }
+    return ok;
+  }
+
   async purgeUnusedAssets(): Promise<number> {
     const purgedIds = await this.#assetImporter.purgeUnusedIds();
     if (purgedIds.length > 0) {
@@ -908,6 +1223,8 @@ export class EditorApp {
       environmentAssetId: this.#viewport.environmentAssetId,
       environment: this.#viewport.getEnvironmentState(),
       postEffect: this.#viewport.getPostEffectState(),
+      wind: this.#viewport.getWindState(),
+      landscape: this.#viewport.getLandscapeState(),
       getNodeId: (node) => this.#idMap.register(node),
       getNodeMetadata: (node) => this.#viewport.getNodeMetadata(node),
       getNodeFlags: (node) => this.#nodeMeta.getFlags(node),
@@ -929,6 +1246,7 @@ export class EditorApp {
     if (!scene) return;
 
     const pendingGltfRestores: Array<() => Promise<void>> = [];
+    const pendingShaderRestores: Array<() => Promise<void>> = [];
     this.#suppressAutoSave = true;
     try {
       this.#clearUserScene();
@@ -946,6 +1264,10 @@ export class EditorApp {
           pbr,
           light,
           camera,
+          physics,
+          particle,
+          lake,
+          customShader,
           castShadow,
           receiveShadow,
           modelAssetId,
@@ -971,6 +1293,12 @@ export class EditorApp {
                 visible,
                 locked
               );
+              if (physics) {
+                const restoredNode = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+                if (restoredNode) {
+                  this.#viewport.applyPhysicsState(restoredNode, physics);
+                }
+              }
             });
             return groupContainer.node;
           }
@@ -984,6 +1312,10 @@ export class EditorApp {
             pbrState: pbr,
             lightState: light,
             cameraState: camera,
+            physicsState: physics,
+            particleState: particle,
+            lakeState: lake,
+            customShaderState: customShader,
             castShadow,
             receiveShadow,
           });
@@ -992,6 +1324,13 @@ export class EditorApp {
           if (!pbr && textureAssetId) {
             this.#applyTextureToMeshInternal(created.node, textureAssetId);
           }
+          if (customShader?.enabled) {
+            pendingShaderRestores.push(async () => {
+              if (this.#viewport.scene === scene) {
+                await this.#viewport.applyCustomShaderStateAsync(created.node, customShader);
+              }
+            });
+          }
           return created.node;
         },
         attachChild: (parent, child) => {
@@ -999,6 +1338,7 @@ export class EditorApp {
             parent.addChild(child);
           } else {
             scene.addChild(child);
+            this.#viewport.syncWaterRegistration(child, true);
           }
         },
         applyEnvironment: (environmentAssetId) => {
@@ -1011,6 +1351,12 @@ export class EditorApp {
         },
         applyPostEffectState: (postEffect) => {
           this.#viewport.applyPostEffectState(postEffect);
+        },
+        applyWindState: (wind) => {
+          this.#viewport.applyWindState(wind);
+        },
+        applyLandscapeState: (landscape) => {
+          this.#viewport.applyLandscapeState(landscape);
         },
       });
 
@@ -1029,6 +1375,10 @@ export class EditorApp {
           this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
         }
       });
+    }
+
+    if (pendingShaderRestores.length > 0) {
+      void Promise.all(pendingShaderRestores.map((task) => task()));
     }
   }
 
@@ -1295,16 +1645,20 @@ export class EditorApp {
     const scene = this.#viewport.scene;
     if (!scene) return;
 
+    this.#sandbox.stop();
     this.#history.clear();
     this.#state.clearSelection();
     this.#viewport.setPipCameraNode(null);
     this.#viewport.applyEnvironmentAsset(null);
     this.#viewport.applyEnvironmentState(createDefaultEnvironmentSnapshot());
     this.#viewport.applyPostEffectState(createDefaultPostEffectSnapshot());
+    this.#viewport.applyWindState(createDefaultWindSnapshot());
+    this.#viewport.applyLandscapeState(createDefaultLandscapeSnapshot());
 
     const existingChildren = this.#viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {
       const child = existingChildren[i];
+      this.#viewport.syncWaterRegistration(child, false);
       scene.removeChild(child);
       this.#viewport.releaseMeshAssets(child);
       this.#unregisterSubtreeIds(child);
@@ -1314,6 +1668,7 @@ export class EditorApp {
 
   #handleNodeDetached(node: object): void {
     this.#viewport.detachLightsForSubtree(node);
+    this.#viewport.syncWaterRegistration(node, false);
     const pipId = this.#viewport.pipCameraNodeId;
     if (pipId) {
       const pipNode = this.#idMap.getObject<RedGPU.Display.Mesh>(pipId);
@@ -1323,6 +1678,66 @@ export class EditorApp {
     }
     this.#pruneDetachedSelection();
     this.#syncAssetUsage();
+  }
+
+  #executeNodeComponentEdit<T extends object>(
+    nodeId: string,
+    commandName: string,
+    property: string,
+    getFn: (node: RedGPU.Display.Mesh) => T | null,
+    applyFn: (node: RedGPU.Display.Mesh, state: T) => boolean,
+    cloneFn: (src: T) => T,
+    patch: Partial<T>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+
+    const prev = getFn(node);
+    if (!prev) return false;
+    const next = cloneFn({ ...prev, ...patch });
+
+    this.#history.execute(
+      new SetNodeComponentCommand<T>({
+        name: commandName,
+        property,
+        node,
+        nodeId,
+        prev,
+        next,
+        cloneFn,
+        applyFn: (target, state) => applyFn(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  #captureAllNodeTransforms(): Map<string, TransformSnapshot> {
+    const snapshot = new Map<string, TransformSnapshot>();
+    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
+      const nodes = this.#viewport.getUserSceneChildren(container);
+      for (let i = 0; i < nodes.length; i += 1) {
+        const node = nodes[i];
+        const id = this.#idMap.getId(node);
+        if (id) {
+          snapshot.set(id, captureTransform(node));
+        }
+        walk(node);
+      }
+    };
+    walk();
+    return snapshot;
+  }
+
+  #restoreAllNodeTransforms(snapshot: Map<string, TransformSnapshot>): void {
+    for (const [id, tf] of snapshot.entries()) {
+      const node = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (node) {
+        this.#applyTransformSnapshot(node, tf);
+      }
+    }
   }
 
   #pruneDetachedSelection(): void {

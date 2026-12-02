@@ -9,8 +9,16 @@ import type {
   CameraSnapshot,
   PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import type {
+  CustomShaderSnapshot,
+  LakeSnapshot,
+  LandscapeSnapshot,
+  ParticleEmitterSnapshot,
+  PhysicsBodySnapshot,
+  WindSnapshot,
+} from '../core/RuntimeSimulationTypes';
 
-export const SCENE_SCHEMA_VERSION = '1.2.0';
+export const SCENE_SCHEMA_VERSION = '1.3.0';
 
 export interface SerializedGeometryAsset {
   id: string;
@@ -55,6 +63,10 @@ export interface SerializedNode {
   textureAssetId?: string;
   light?: LightSnapshot;
   camera?: CameraSnapshot;
+  physics?: PhysicsBodySnapshot;
+  particle?: ParticleEmitterSnapshot;
+  lake?: LakeSnapshot;
+  customShader?: CustomShaderSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
   children: SerializedNode[];
@@ -66,6 +78,8 @@ export interface SerializedScene {
   environmentAssetId?: string;
   environment?: EnvironmentSnapshot;
   postEffect?: PostEffectSnapshot;
+  wind?: WindSnapshot;
+  landscape?: LandscapeSnapshot;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
 }

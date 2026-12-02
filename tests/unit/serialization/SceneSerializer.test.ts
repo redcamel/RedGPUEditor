@@ -19,6 +19,19 @@ import {
   createDefaultPostEffectSnapshot,
   type PostEffectSnapshot,
 } from '../../../src/editor/core/RenderDiagnosticsTypes';
+import {
+  PHYSICS_BODY_MODE,
+  PHYSICS_COLLIDER_SHAPE,
+  SHADER_PRESET_ID,
+  createDefaultCustomShaderSnapshot,
+  createDefaultLakeSnapshot,
+  createDefaultLandscapeSnapshot,
+  createDefaultParticleEmitterSnapshot,
+  createDefaultPhysicsBodySnapshot,
+  createDefaultWindSnapshot,
+  type LandscapeSnapshot,
+  type WindSnapshot,
+} from '../../../src/editor/core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from '../../../src/editor/core/SceneNodeMeta';
 import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
 import { deserializeScene } from '../../../src/editor/serialization/SceneDeserializer';
@@ -482,10 +495,12 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       },
     });
 
-    expect(migrated.schemaVersion).toBe('1.2.0');
+    expect(migrated.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
     expect(migrated.environmentAssetId).toBe('hdr-1');
     expect(migrated.nodes[0]?.nodeKind).toBe(NODE_KIND.CAMERA);
     expect(migrated.postEffect).toEqual(createDefaultPostEffectSnapshot());
+    expect(migrated.wind).toEqual(createDefaultWindSnapshot());
+    expect(migrated.landscape).toEqual(createDefaultLandscapeSnapshot());
     expect(restoredPostEffect).toEqual(createDefaultPostEffectSnapshot());
   });
 
@@ -528,7 +543,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       getNodeMetadata: (node) => metaMap.get(node) ?? null,
     });
 
-    expect(firstJson.schemaVersion).toBe('1.2.0');
+    expect(firstJson.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
     expect(firstJson.postEffect?.aaMode).toBe(AA_MODE.TAA);
     expect(firstJson.postEffect?.bloomIntensity).toBe(1.45);
     expect(firstJson.nodes[0]?.camera?.projection).toBe('orthographic');
@@ -561,6 +576,177 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     const secondJson = serializeScene(restoredRoots, {
       sceneId: firstJson.sceneId,
       postEffect: restoredPostEffect,
+      getNodeId: (node) => restoredIdMap.register(node),
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
+    });
+
+    expect(secondJson).toEqual(firstJson);
+  });
+
+  it('migrates v1.2.0 to v1.3.0 with default wind/landscape and preserves full v1.3.0 Round-Trip', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe('1.3.0');
+
+    const legacyV120 = JSON.stringify({
+      schemaVersion: '1.2.0',
+      sceneId: 'legacy-120',
+      postEffect: createDefaultPostEffectSnapshot(),
+      assets: { geometries: {}, materials: {} },
+      nodes: [],
+    });
+
+    let migratedWind: WindSnapshot | null = null;
+    let migratedLandscape: LandscapeSnapshot | null = null;
+    const migrated = deserializeScene(legacyV120, {
+      createNode: () => null,
+      attachChild: () => {},
+      applyWindState: (wind) => {
+        migratedWind = wind;
+      },
+      applyLandscapeState: (landscape) => {
+        migratedLandscape = landscape;
+      },
+    });
+
+    expect(migrated.schemaVersion).toBe('1.3.0');
+    expect(migrated.wind).toEqual(createDefaultWindSnapshot());
+    expect(migrated.landscape).toEqual(createDefaultLandscapeSnapshot());
+    expect(migratedWind).toEqual(createDefaultWindSnapshot());
+    expect(migratedLandscape).toEqual(createDefaultLandscapeSnapshot());
+
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const physBox = createMockNode('FallingBox', { y: 3 });
+    const particleNode = createMockNode('Sparks', { y: 0.5 });
+    const lakeNode = createMockNode('EmeraldLake', { y: -0.2 });
+
+    idMap.register(physBox, 'phys-box-1');
+    idMap.register(particleNode, 'particle-1');
+    idMap.register(lakeNode, 'lake-1');
+
+    const physicsState = {
+      ...createDefaultPhysicsBodySnapshot(PHYSICS_COLLIDER_SHAPE.BOX),
+      enabled: true,
+      bodyType: PHYSICS_BODY_MODE.DYNAMIC,
+      mass: 4.2,
+      restitution: 0.65,
+    };
+    const customShaderState = {
+      ...createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE),
+      enabled: true,
+    };
+    const particleState = {
+      ...createDefaultParticleEmitterSnapshot(),
+      particleNum: 1200,
+      useBillboard: false,
+    };
+    const lakeState = {
+      ...createDefaultLakeSnapshot(),
+      width: 48,
+      height: 48,
+      waveAmplitude: 0.14,
+      opacity: 0.92,
+    };
+
+    metaMap.set(physBox, {
+      nodeKind: NODE_KIND.BOX,
+      primitiveKind: PRIMITIVE_KIND.BOX,
+      geometryAssetId: 'geo-box',
+      materialAssetId: 'mat-box',
+      colorHex: '#38bdf8',
+      physicsState,
+      customShaderState,
+    });
+    metaMap.set(particleNode, {
+      nodeKind: NODE_KIND.PARTICLE_EMITTER,
+      particleState,
+    });
+    metaMap.set(lakeNode, {
+      nodeKind: NODE_KIND.WATER_LAKE,
+      lakeState,
+    });
+
+    const windState: WindSnapshot = {
+      enabled: true,
+      directionAngle: 135,
+      speed: 2.8,
+      strength: 1.75,
+    };
+    const landscapeState: LandscapeSnapshot = {
+      enabled: true,
+      worldSize: 256,
+      heightScale: 24,
+      wireframe: true,
+    };
+
+    const firstJson = serializeScene([physBox, particleNode, lakeNode], {
+      sceneId: 'runtime-world-v130',
+      wind: windState,
+      landscape: landscapeState,
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+    });
+
+    expect(firstJson.schemaVersion).toBe('1.3.0');
+    expect(firstJson.wind).toEqual(windState);
+    expect(firstJson.landscape).toEqual(landscapeState);
+    expect(firstJson.nodes[0]?.physics).toEqual(physicsState);
+    expect(firstJson.nodes[0]?.customShader?.enabled).toBe(true);
+    expect(firstJson.nodes[1]?.particle?.particleNum).toBe(1200);
+    expect(firstJson.nodes[2]?.lake?.width).toBe(48);
+
+    const restoredRoots: MockNode[] = [];
+    const restoredIdMap = new EditorObjectIdMap();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    let restoredWind: WindSnapshot | null = null;
+    let restoredLandscape: LandscapeSnapshot | null = null;
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({
+        id,
+        name,
+        nodeKind,
+        transform,
+        primitiveKind,
+        colorHex,
+        physics,
+        particle,
+        lake,
+        customShader,
+      }) => {
+        const node = createMockNode(name, transform);
+        restoredIdMap.register(node, id);
+        restoredMetaMap.set(node, {
+          nodeKind,
+          ...(primitiveKind
+            ? {
+                primitiveKind,
+                geometryAssetId: 'geo-box',
+                materialAssetId: 'mat-box',
+              }
+            : {}),
+          ...(colorHex ? { colorHex } : {}),
+          ...(physics ? { physicsState: physics } : {}),
+          ...(particle ? { particleState: particle } : {}),
+          ...(lake ? { lakeState: lake } : {}),
+          ...(customShader ? { customShaderState: customShader } : {}),
+        });
+        return node;
+      },
+      attachChild: (_parent, child) => {
+        restoredRoots.push(child);
+      },
+      applyWindState: (wind) => {
+        restoredWind = wind;
+      },
+      applyLandscapeState: (landscape) => {
+        restoredLandscape = landscape;
+      },
+    });
+
+    const secondJson = serializeScene(restoredRoots, {
+      sceneId: firstJson.sceneId,
+      wind: restoredWind,
+      landscape: restoredLandscape,
       getNodeId: (node) => restoredIdMap.register(node),
       getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
     });

@@ -9,6 +9,7 @@ import {
   type ShadingMode,
   type ViewportLayout,
 } from '../../editor/core/RenderDiagnosticsTypes';
+import type { PlaybackState } from '../../editor/core/RuntimeSimulationTypes';
 import { useEditorApp } from '../EditorAppContext';
 
 export function useSelectedIds(): string[] {
@@ -190,4 +191,44 @@ export function useViewportConfig(): ViewportConfigState {
   }, [app]);
 
   return config;
+}
+
+export interface PlaybackStatusSnapshot {
+  state: PlaybackState;
+  elapsedSec: number;
+}
+
+export function usePlaybackState(): PlaybackStatusSnapshot {
+  const app = useEditorApp();
+  const [playback, setPlayback] = useState<PlaybackStatusSnapshot>(() => ({
+    state: app.playbackState,
+    elapsedSec: app.playbackElapsedSec,
+  }));
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.PLAYBACK_CHANGED, (payload) => {
+      setPlayback(payload);
+    });
+  }, [app]);
+
+  return playback;
+}
+
+export function useShaderCompileStatus(
+  targetId: string | null
+): { ok: boolean; error: string | null } | null {
+  const app = useEditorApp();
+  const [status, setStatus] = useState<{ ok: boolean; error: string | null } | null>(null);
+
+  useEffect(() => {
+    setStatus(null);
+    if (!targetId) return;
+    return app.eventBus.on(EDITOR_EVENT.SHADER_COMPILED, (payload) => {
+      if (payload.targetId === targetId) {
+        setStatus({ ok: payload.ok, error: payload.error });
+      }
+    });
+  }, [app, targetId]);
+
+  return status;
 }

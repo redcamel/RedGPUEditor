@@ -47,7 +47,33 @@ import {
 } from '../core/RenderDiagnosticsTypes';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
+import {
+  cloneCustomShaderSnapshot,
+  cloneLakeSnapshot,
+  cloneLandscapeSnapshot,
+  cloneParticleEmitterSnapshot,
+  clonePhysicsBodySnapshot,
+  cloneWindSnapshot,
+  createDefaultCustomShaderSnapshot,
+  createDefaultLakeSnapshot,
+  createDefaultLandscapeSnapshot,
+  createDefaultParticleEmitterSnapshot,
+  createDefaultPhysicsBodySnapshot,
+  createDefaultWindSnapshot,
+  type CustomShaderSnapshot,
+  type GltfInspectionInfo,
+  type LakeSnapshot,
+  type LandscapeSnapshot,
+  type ParticleEmitterSnapshot,
+  type PhysicsBodySnapshot,
+  type WindSnapshot,
+} from '../core/RuntimeSimulationTypes';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
+import {
+  buildRedGpuUniformMap,
+  colorFloatArrayToHex,
+  formatWgslCompilationMessages,
+} from '../shader/ShaderUniformUtils';
 import { EditorCameraController } from './EditorCameraController';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
@@ -80,6 +106,10 @@ export interface CreateSceneNodeOptions {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
+  physicsState?: PhysicsBodySnapshot;
+  particleState?: ParticleEmitterSnapshot;
+  lakeState?: LakeSnapshot;
+  customShaderState?: CustomShaderSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
 }
@@ -113,6 +143,18 @@ export class ViewportBridge {
   #unlitOverrideMaterial: RedGPU.Material.ColorMaterial | null = null;
   #savedLitMaterials: WeakMap<object, unknown> = new WeakMap();
   #savedWireCastShadow: WeakMap<object, boolean> = new WeakMap();
+  #windState: WindSnapshot = createDefaultWindSnapshot();
+  #landscapeState: LandscapeSnapshot = createDefaultLandscapeSnapshot();
+  #landscape: RedGPU.Landscape.Landscape | null = null;
+  #gltfLoaderMap: WeakMap<object, RedGPU.GLTFLoader> = new WeakMap();
+  #savedPbrBeforeShader: WeakMap<object, RedGPU.Material.PBRMaterial> = new WeakMap();
+  #activeShaderMeshes: Set<RedGPU.Display.Mesh> = new Set();
+  #shaderElapsedSec: number = 0;
+  #shaderPaused: boolean = false;
+  #physicsWorld: RedGPU.Physics.IPhysicsEngine | null = null;
+  #activePhysicsBodies: RedGPU.Physics.IPhysicsBody[] = [];
+  #onRuntimeFrame: ((dtSec: number) => void) | null = null;
+  #gizmoInteractionLocked: boolean = false;
 
   #frameTimeRing: Float32Array = new Float32Array(60);
   #frameRingCursor: number = 0;
@@ -232,6 +274,18 @@ export class ViewportBridge {
     this.#consoleStore = store;
   }
 
+  setRuntimeFrameHandler(handler: (dtSec: number) => void): void {
+    this.#onRuntimeFrame = handler;
+  }
+
+  setGizmoInteractionLocked(locked: boolean): void {
+    this.#gizmoInteractionLocked = locked;
+  }
+
+  setShaderPaused(paused: boolean): void {
+    this.#shaderPaused = paused;
+  }
+
   get shadingMode(): ShadingMode {
     return this.#shadingMode;
   }
@@ -270,6 +324,7 @@ export class ViewportBridge {
   }
 
   getTransformableSelectedTargets(): GizmoTargetEntry[] {
+    if (this.#gizmoInteractionLocked) return [];
     const selectedIds = this.#state.selectedIds;
     const targets: GizmoTargetEntry[] = [];
     for (let i = 0; i < selectedIds.length; i += 1) {
@@ -420,6 +475,8 @@ export class ViewportBridge {
             flyController.update(dt);
             this.#syncLightsFromProxies();
             this.#syncPipCameraFromProxy();
+            this.#onRuntimeFrame?.(dt);
+            this.#advanceActiveShaderTime(dt);
             gizmo.update();
             this.#recordFrameSample(timeMs, dtMs);
           });
@@ -434,6 +491,8 @@ export class ViewportBridge {
 
           this.applyEnvironmentState(this.#environmentState);
           this.applyPostEffectState(this.#postEffectState);
+          this.applyWindState(this.#windState);
+          this.applyLandscapeState(this.#landscapeState);
           this.#consoleStore?.push(
             CONSOLE_LEVEL.INFO,
             'WebGPU',
@@ -513,6 +572,42 @@ export class ViewportBridge {
       if (!primitive) return null;
       this.#applyInitialFlags(primitive.mesh, options);
       return { node: primitive.mesh, id: primitive.id, metadata: primitive.metadata };
+    }
+
+    if (kind === NODE_KIND.PARTICLE_EMITTER) {
+      const particleState = options?.particleState
+        ? cloneParticleEmitterSnapshot(options.particleState)
+        : createDefaultParticleEmitterSnapshot();
+      const emitter = new RedGPU.Display.ParticleEmitter(ctx);
+      emitter.name = options?.name ?? `ParticleEmitter_${this.#idMap.size + 1}`;
+      const id = this.#idMap.register(emitter, options?.id);
+      const metadata: EditorNodeMetadata = {
+        nodeKind: NODE_KIND.PARTICLE_EMITTER,
+        particleState,
+      };
+      this.#nodeMetaMap.set(emitter, metadata);
+      this.applyParticleState(emitter, particleState);
+      this.#attachClickPicking(emitter, id);
+      this.#applyInitialFlags(emitter, options);
+      return { node: emitter, id, metadata };
+    }
+
+    if (kind === NODE_KIND.WATER_LAKE) {
+      const lakeState = options?.lakeState
+        ? cloneLakeSnapshot(options.lakeState)
+        : createDefaultLakeSnapshot();
+      const lake = new RedGPU.Water.Lake(ctx, lakeState.width, lakeState.height, 32, 32);
+      lake.name = options?.name ?? `WaterLake_${this.#idMap.size + 1}`;
+      const id = this.#idMap.register(lake, options?.id);
+      const metadata: EditorNodeMetadata = {
+        nodeKind: NODE_KIND.WATER_LAKE,
+        lakeState,
+      };
+      this.#nodeMetaMap.set(lake, metadata);
+      this.applyLakeState(lake, lakeState);
+      this.#attachClickPicking(lake, id);
+      this.#applyInitialFlags(lake, options);
+      return { node: lake, id, metadata };
     }
 
     let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
@@ -669,6 +764,12 @@ export class ViewportBridge {
       colorHex,
       textureAssetId: pbrState.baseColorTextureId ?? undefined,
       pbrState,
+      physicsState: options?.physicsState
+        ? clonePhysicsBodySnapshot(options.physicsState)
+        : undefined,
+      customShaderState: options?.customShaderState
+        ? cloneCustomShaderSnapshot(options.customShaderState)
+        : undefined,
       castShadow,
       receiveShadow,
     };
@@ -697,6 +798,14 @@ export class ViewportBridge {
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
+      physicsState: meta?.physicsState ? clonePhysicsBodySnapshot(meta.physicsState) : undefined,
+      particleState: meta?.particleState
+        ? cloneParticleEmitterSnapshot(meta.particleState)
+        : undefined,
+      lakeState: meta?.lakeState ? cloneLakeSnapshot(meta.lakeState) : undefined,
+      customShaderState: meta?.customShaderState
+        ? cloneCustomShaderSnapshot(meta.customShaderState)
+        : undefined,
       castShadow: meta?.castShadow,
       receiveShadow: meta?.receiveShadow,
     });
@@ -797,6 +906,7 @@ export class ViewportBridge {
     id?: string;
     visible?: boolean;
     locked?: boolean;
+    physicsState?: PhysicsBodySnapshot;
   }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {
     const ctx = this.#redGPUContext;
     if (!ctx || !this.#scene) return null;
@@ -817,8 +927,12 @@ export class ViewportBridge {
       const metadata: EditorNodeMetadata = {
         nodeKind: NODE_KIND.GLTF_MODEL,
         modelAssetId: params.assetId,
+        ...(params.physicsState
+          ? { physicsState: clonePhysicsBodySnapshot(params.physicsState) }
+          : {}),
       };
       this.#nodeMetaMap.set(rootNode, metadata);
+      this.#gltfLoaderMap.set(rootNode, loader);
 
       this.#attachSubtreeClickPicking(rootNode, rootNode, id, false);
       this.#applyInitialFlags(rootNode, {
@@ -1251,6 +1365,443 @@ export class ViewportBridge {
     this.#emitViewportConfig();
   }
 
+  syncWaterRegistration(node: object, attached: boolean): void {
+    const scene = this.#scene;
+    if (!scene) return;
+    const meta = this.#nodeMetaMap.get(node);
+    if (meta?.nodeKind !== NODE_KIND.WATER_LAKE) return;
+    const lake = node as unknown as RedGPU.Water.Lake;
+    if (attached) {
+      if (!scene.waterChildren.includes(lake)) {
+        scene.addWater(lake);
+      }
+    } else if (scene.waterChildren.includes(lake)) {
+      scene.removeWater(lake);
+    }
+  }
+
+  getWindState(): WindSnapshot {
+    return cloneWindSnapshot(this.#windState);
+  }
+
+  applyWindState(nextState: WindSnapshot): boolean {
+    const normalized = cloneWindSnapshot(nextState);
+    this.#windState = normalized;
+    const scene = this.#scene;
+    if (!scene) return false;
+
+    const wm = scene.windManager;
+    wm.enabled = normalized.enabled;
+    wm.directionAngle = normalized.directionAngle;
+    wm.speed = Math.max(0, normalized.speed);
+    wm.strength = Math.max(0, normalized.strength);
+    return true;
+  }
+
+  getLandscapeState(): LandscapeSnapshot {
+    return cloneLandscapeSnapshot(this.#landscapeState);
+  }
+
+  applyLandscapeState(nextState: LandscapeSnapshot): boolean {
+    const normalized = cloneLandscapeSnapshot(nextState);
+    const prevWorldSize = this.#landscapeState.worldSize;
+    this.#landscapeState = normalized;
+    const ctx = this.#redGPUContext;
+    const scene = this.#scene;
+    if (!ctx || !scene) return false;
+
+    if (!normalized.enabled) {
+      if (this.#landscape) {
+        scene.landscape = null;
+        this.#landscape.destroy();
+        this.#landscape = null;
+      }
+      return true;
+    }
+
+    if (this.#landscape && prevWorldSize !== normalized.worldSize) {
+      scene.landscape = null;
+      this.#landscape.destroy();
+      this.#landscape = null;
+    }
+
+    if (!this.#landscape) {
+      const worldSize = Math.max(32, normalized.worldSize);
+      this.#landscape = new RedGPU.Landscape.Landscape(ctx, worldSize);
+      scene.landscape = this.#landscape;
+    }
+
+    this.#landscape.heightScale = Math.max(0, normalized.heightScale);
+    this.#landscape.debuggerManager.landscapeWireframe = normalized.wireframe;
+    return true;
+  }
+
+  getPhysicsState(mesh: RedGPU.Display.Mesh): PhysicsBodySnapshot | null {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta) return null;
+    if (
+      !meta.primitiveKind &&
+      meta.nodeKind !== NODE_KIND.GLTF_MODEL &&
+      meta.nodeKind !== NODE_KIND.GROUP
+    ) {
+      return null;
+    }
+    if (meta.physicsState) {
+      return clonePhysicsBodySnapshot(meta.physicsState);
+    }
+    return createDefaultPhysicsBodySnapshot(this.#defaultColliderShapeForNode(meta));
+  }
+
+  applyPhysicsState(mesh: RedGPU.Display.Mesh, nextState: PhysicsBodySnapshot): boolean {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta) return false;
+    meta.physicsState = clonePhysicsBodySnapshot(nextState);
+    return true;
+  }
+
+  getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return null;
+    return meta.particleState
+      ? cloneParticleEmitterSnapshot(meta.particleState)
+      : createDefaultParticleEmitterSnapshot();
+  }
+
+  applyParticleState(mesh: RedGPU.Display.Mesh, nextState: ParticleEmitterSnapshot): boolean {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return false;
+    const normalized = cloneParticleEmitterSnapshot(nextState);
+    meta.particleState = normalized;
+
+    const emitter = mesh as unknown as RedGPU.Display.ParticleEmitter;
+    emitter.particleNum = Math.max(1, Math.min(50000, Math.round(normalized.particleNum)));
+    emitter.minLife = Math.max(0.05, normalized.minLife);
+    emitter.maxLife = Math.max(emitter.minLife, normalized.maxLife);
+    emitter.minStartScale = Math.max(0.01, normalized.minStartScale);
+    emitter.maxStartScale = Math.max(emitter.minStartScale, normalized.maxStartScale);
+    emitter.minEndScale = Math.max(0, normalized.minEndScale);
+    emitter.maxEndScale = Math.max(emitter.minEndScale, normalized.maxEndScale);
+    emitter.minEndY = normalized.minEndY;
+    emitter.maxEndY = Math.max(normalized.minEndY, normalized.maxEndY);
+    emitter.useBillboard = normalized.useBillboard;
+    return true;
+  }
+
+  getLakeState(mesh: RedGPU.Display.Mesh): LakeSnapshot | null {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.WATER_LAKE) return null;
+    return meta.lakeState ? cloneLakeSnapshot(meta.lakeState) : createDefaultLakeSnapshot();
+  }
+
+  applyLakeState(mesh: RedGPU.Display.Mesh, nextState: LakeSnapshot): boolean {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.WATER_LAKE) return false;
+    const normalized = cloneLakeSnapshot(nextState);
+    meta.lakeState = normalized;
+
+    const lake = mesh as unknown as RedGPU.Water.Lake;
+    lake.waveAmplitude = Math.max(0, normalized.waveAmplitude);
+    lake.waveWavelength = Math.max(0.1, normalized.waveWavelength);
+    lake.interactionEnabled = normalized.interactionEnabled;
+    lake.material.baseColor.setColorByHEX(normalized.baseColorHex);
+    lake.material.deepColor.setColorByHEX(normalized.deepColorHex);
+    lake.material.opacity = Math.max(0, Math.min(1, normalized.opacity));
+    lake.material.roughness = Math.max(0, Math.min(1, normalized.roughness));
+    lake.material.refractionStrength = Math.max(0, Math.min(1, normalized.refractionStrength));
+    lake.material.flowRateScale = Math.max(0, normalized.flowRateScale);
+    return true;
+  }
+
+  getCustomShaderState(mesh: RedGPU.Display.Mesh): CustomShaderSnapshot | null {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!isTextureTargetMetadata(meta)) return null;
+    return meta.customShaderState
+      ? cloneCustomShaderSnapshot(meta.customShaderState)
+      : createDefaultCustomShaderSnapshot();
+  }
+
+  async applyCustomShaderStateAsync(
+    mesh: RedGPU.Display.Mesh,
+    nextState: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    const ctx = this.#redGPUContext;
+    const meta = this.#nodeMetaMap.get(mesh);
+    const nodeId = this.#idMap.getId(mesh) ?? 'unknown';
+    if (!ctx || !isTextureTargetMetadata(meta)) {
+      return { ok: false, error: 'ShaderMaterial target is unavailable.' };
+    }
+
+    const normalized = cloneCustomShaderSnapshot(nextState);
+
+    if (!normalized.enabled) {
+      const prevShader =
+        mesh.material instanceof RedGPU.Material.ShaderMaterial ? mesh.material : null;
+      const savedPbr = this.#savedPbrBeforeShader.get(mesh);
+      if (savedPbr) {
+        mesh.material = savedPbr;
+        this.#savedPbrBeforeShader.delete(mesh);
+      } else {
+        this.applyPBRMaterialState(
+          mesh,
+          meta.pbrState ?? createDefaultPBRMaterialSnapshot(meta.colorHex ?? '#5b8def')
+        );
+      }
+      this.#activeShaderMeshes.delete(mesh);
+      if (prevShader && prevShader !== (mesh.material as unknown)) {
+        prevShader.destroy();
+      }
+      meta.customShaderState = normalized;
+      this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+        targetId: nodeId,
+        ok: true,
+        error: null,
+      });
+      return { ok: true, error: null };
+    }
+
+    let candidate: RedGPU.Material.ShaderMaterial | null = null;
+    try {
+      const uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
+      candidate = new RedGPU.Material.ShaderMaterial(ctx, {
+        label: normalized.label || 'CustomShader',
+        fragmentBody: normalized.fragmentBody,
+        ...(normalized.helpers.trim() ? { helpers: normalized.helpers.trim() } : {}),
+        uniforms: uniformMap,
+        transparent: normalized.transparent,
+      });
+
+      const shaderMod = (
+        candidate as unknown as {
+          gpuRenderInfo?: { fragmentShaderModule?: GPUShaderModule };
+        }
+      ).gpuRenderInfo?.fragmentShaderModule;
+
+      if (shaderMod && typeof shaderMod.getCompilationInfo === 'function') {
+        const compInfo = await shaderMod.getCompilationInfo();
+        const errText = formatWgslCompilationMessages(compInfo.messages);
+        if (errText) {
+          candidate.destroy();
+          this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WGSL', errText);
+          this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+            targetId: nodeId,
+            ok: false,
+            error: errText,
+          });
+          return { ok: false, error: errText };
+        }
+      }
+
+      if (mesh.material instanceof RedGPU.Material.PBRMaterial && !this.#savedPbrBeforeShader.has(mesh)) {
+        this.#savedPbrBeforeShader.set(mesh, mesh.material);
+      }
+      const prevShader =
+        mesh.material instanceof RedGPU.Material.ShaderMaterial ? mesh.material : null;
+      mesh.material = candidate;
+      this.#savedLitMaterials.delete(mesh);
+      this.#activeShaderMeshes.add(mesh);
+      if (prevShader && prevShader !== candidate) {
+        prevShader.destroy();
+      }
+
+      meta.customShaderState = normalized;
+      this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+        targetId: nodeId,
+        ok: true,
+        error: null,
+      });
+      return { ok: true, error: null };
+    } catch (err) {
+      if (candidate) {
+        try {
+          candidate.destroy();
+        } catch {
+          // Ignore partial destruction failure.
+        }
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WGSL', message);
+      this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+        targetId: nodeId,
+        ok: false,
+        error: message,
+      });
+      return { ok: false, error: message };
+    }
+  }
+
+  updateCustomShaderUniform(
+    mesh: RedGPU.Display.Mesh,
+    name: string,
+    value: number | number[]
+  ): boolean {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta?.customShaderState) return false;
+    if (mesh.material instanceof RedGPU.Material.ShaderMaterial) {
+      mesh.material.setUniform(name, value);
+    }
+    const existing = meta.customShaderState.uniforms.find((u) => u.name === name);
+    if (existing) {
+      existing.value = Array.isArray(value) ? [...value] : value;
+    }
+    return true;
+  }
+
+  getGltfInspection(mesh: RedGPU.Display.Mesh): GltfInspectionInfo | null {
+    const loader = this.#gltfLoaderMap.get(mesh);
+    if (!loader) return null;
+
+    const submeshes: GltfInspectionInfo['submeshes'] = [];
+    const walk = (node: object) => {
+      const m = node as {
+        name?: string;
+        geometry?: { indexBuffer?: { indexCount?: number }; vertexBuffer?: { vertexCount?: number } };
+        material?: { name?: string };
+        children?: object[];
+      };
+      if (node !== mesh && m.geometry) {
+        const indices = m.geometry.indexBuffer?.indexCount ?? 0;
+        const verts = m.geometry.vertexBuffer?.vertexCount ?? 0;
+        const tri = indices > 0 ? Math.round(indices / 3) : Math.round(verts / 3);
+        submeshes.push({
+          name: m.name || `Submesh_${submeshes.length + 1}`,
+          triangleCount: tri,
+          materialName: m.material?.name || 'DefaultPBR',
+        });
+      }
+      if (Array.isArray(m.children)) {
+        for (let i = 0; i < m.children.length; i += 1) {
+          walk(m.children[i]);
+        }
+      }
+    };
+    walk(mesh);
+
+    const parsedMats = loader.parsingResult?.materials ?? [];
+    const materials = parsedMats.map((mat, index) => ({
+      index,
+      name: mat.name || `Material_${index + 1}`,
+      baseColorHex: colorFloatArrayToHex(mat.baseColorFactor ?? [1, 1, 1, 1]),
+      metallic: mat.metallicFactor ?? 1,
+      roughness: mat.roughnessFactor ?? 1,
+    }));
+
+    const variants = [...(loader.materialVariants ?? [])];
+    const activeVariant = loader.activeMaterialVariant ?? null;
+
+    const parsedAnims = loader.parsingResult?.animations ?? [];
+    const animations = parsedAnims.map((clip, index) => ({
+      index,
+      name:
+        (clip as unknown as { name?: string }).name ||
+        (clip as unknown as { clipName?: string }).clipName ||
+        `Clip_${index + 1}`,
+    }));
+
+    const activeClip = loader.activeAnimations?.[0]?.targetGLTFParsedSingleClip;
+    const activeAnimationIndex = activeClip
+      ? parsedAnims.findIndex((c) => c === activeClip)
+      : -1;
+
+    return {
+      submeshes,
+      materials,
+      variants,
+      activeVariant,
+      animations,
+      activeAnimationIndex: activeAnimationIndex >= 0 ? activeAnimationIndex : null,
+    };
+  }
+
+  applyGltfVariant(mesh: RedGPU.Display.Mesh, variant: string | null): boolean {
+    const loader = this.#gltfLoaderMap.get(mesh);
+    if (!loader) return false;
+    loader.applyMaterialVariant(variant);
+    return true;
+  }
+
+  playGltfAnimation(mesh: RedGPU.Display.Mesh, clipIndex: number | null): boolean {
+    const loader = this.#gltfLoaderMap.get(mesh);
+    if (!loader) return false;
+    loader.stopAnimation();
+    if (clipIndex !== null) {
+      const clip = loader.parsingResult?.animations?.[clipIndex];
+      if (clip) {
+        loader.playAnimation(clip);
+      }
+    }
+    return true;
+  }
+
+  async startPhysicsSimulationAsync(): Promise<void> {
+    this.stopPhysicsSimulation();
+    const scene = this.#scene;
+    if (!scene) return;
+
+    const targets: Array<{ mesh: RedGPU.Display.Mesh; state: PhysicsBodySnapshot }> = [];
+    const collect = (container?: { children: RedGPU.Display.Mesh[] }) => {
+      const nodes = this.getUserSceneChildren(container);
+      for (let i = 0; i < nodes.length; i += 1) {
+        const n = nodes[i];
+        const meta = this.#nodeMetaMap.get(n);
+        if (meta?.physicsState?.enabled) {
+          targets.push({ mesh: n, state: meta.physicsState });
+        }
+        collect(n);
+      }
+    };
+    collect();
+
+    if (targets.length === 0) return;
+
+    const { RapierPhysics } = await import('redgpu/physics/rapier');
+    if (this.#scene !== scene) return;
+
+    const physics = new RapierPhysics();
+    await physics.init();
+    if (this.#scene !== scene) {
+      physics.destroy();
+      return;
+    }
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const { mesh, state } = targets[i];
+      const body = physics.createBody(mesh, {
+        type: state.bodyType,
+        shape: state.shape,
+        mass: state.mass,
+        friction: state.friction,
+        restitution: state.restitution,
+        linearDamping: state.linearDamping,
+        angularDamping: state.angularDamping,
+        isSensor: state.isSensor,
+      });
+      this.#activePhysicsBodies.push(body);
+    }
+
+    this.#physicsWorld = physics;
+  }
+
+  stepPhysicsSimulation(dtSec: number): void {
+    if (this.#physicsWorld) {
+      this.#physicsWorld.step(dtSec);
+    }
+  }
+
+  stopPhysicsSimulation(): void {
+    if (this.#physicsWorld) {
+      for (let i = 0; i < this.#activePhysicsBodies.length; i += 1) {
+        try {
+          this.#physicsWorld.removeBody(this.#activePhysicsBodies[i]);
+        } catch {
+          // Ignore already removed body.
+        }
+      }
+      this.#activePhysicsBodies.length = 0;
+      this.#physicsWorld.destroy?.();
+      this.#physicsWorld = null;
+    }
+  }
+
   applyTextureToMesh(
     mesh: RedGPU.Display.Mesh,
     textureAsset: { assetId: string; rawUrl: string; mimeType: string } | null
@@ -1378,6 +1929,14 @@ export class ViewportBridge {
 
   releaseMeshAssets(mesh: object): void {
     this.detachLightsForSubtree(mesh);
+    this.syncWaterRegistration(mesh, false);
+    const asMesh = mesh as RedGPU.Display.Mesh;
+    this.#activeShaderMeshes.delete(asMesh);
+    this.#savedPbrBeforeShader.delete(mesh);
+    this.#gltfLoaderMap.delete(mesh);
+    if (asMesh.material instanceof RedGPU.Material.ShaderMaterial) {
+      asMesh.material.destroy();
+    }
     const meta = this.#nodeMetaMap.get(mesh);
     if (meta) {
       if (meta.geometryAssetId) {
@@ -1544,6 +2103,22 @@ export class ViewportBridge {
     }
     this.#savedLitMaterials = new WeakMap();
     this.#savedWireCastShadow = new WeakMap();
+    this.stopPhysicsSimulation();
+    if (this.#landscape) {
+      if (this.#scene) {
+        this.#scene.landscape = null;
+      }
+      this.#landscape.destroy();
+      this.#landscape = null;
+    }
+    this.#activeShaderMeshes.clear();
+    this.#savedPbrBeforeShader = new WeakMap();
+    this.#gltfLoaderMap = new WeakMap();
+    this.#shaderElapsedSec = 0;
+    this.#shaderPaused = false;
+    this.#gizmoInteractionLocked = false;
+    this.#windState = createDefaultWindSnapshot();
+    this.#landscapeState = createDefaultLandscapeSnapshot();
     this.#viewportLayout = VIEWPORT_LAYOUT.SINGLE;
     this.#shadingMode = SHADING_MODE.LIT;
     this.#pipCameraNodeId = null;
@@ -2014,5 +2589,22 @@ export class ViewportBridge {
       layout: this.#viewportLayout,
       pipCameraNodeId: this.#pipCameraNodeId,
     });
+  }
+
+  #advanceActiveShaderTime(dtSec: number): void {
+    if (this.#shaderPaused || this.#activeShaderMeshes.size === 0) return;
+    const clamped = dtSec > 0 ? (dtSec > 0.05 ? 0.05 : dtSec) : 0;
+    if (clamped <= 0) return;
+    this.#shaderElapsedSec += clamped;
+    for (const mesh of this.#activeShaderMeshes) {
+      const mat = mesh.material;
+      if (mat instanceof RedGPU.Material.ShaderMaterial && mat.getUniform('uTime') !== undefined) {
+        mat.setUniform('uTime', this.#shaderElapsedSec);
+      }
+    }
+  }
+
+  #defaultColliderShapeForNode(meta: EditorNodeMetadata): 'box' | 'sphere' | 'capsule' | 'cylinder' {
+    return meta.primitiveKind === PRIMITIVE_KIND.SPHERE ? 'sphere' : 'box';
   }
 }

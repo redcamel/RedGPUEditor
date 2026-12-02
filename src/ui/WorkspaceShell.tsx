@@ -19,6 +19,7 @@ import { ConsolePanel } from './panels/console/ConsolePanel';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
 import { ProfilerPanel } from './panels/profiler/ProfilerPanel';
+import { ShaderEditorPanel } from './panels/shader/ShaderEditorPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
 import {
   EDITOR_THEME_ID,
@@ -62,7 +63,7 @@ function StatusBarRight() {
       <span>Tri: {metrics.triangles.toLocaleString()}</span>
       <span>VRAM: {formatBytesToMB(metrics.vramTotalBytes)}</span>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.6</span>
+      <span>RedGPU Editor v0.0.7</span>
     </div>
   );
 }
@@ -134,6 +135,12 @@ export function WorkspaceShell() {
         component: ProfilerPanel,
         closable: false,
       },
+      {
+        id: 'shader',
+        title: 'Shader Studio',
+        component: ShaderEditorPanel,
+        closable: false,
+      },
     ],
     []
   );
@@ -142,7 +149,7 @@ export function WorkspaceShell() {
     () => ({
       topBar: {
         logoText: 'REDGPU',
-        title: 'Editor v0.0.6',
+        title: 'Editor v0.0.7',
         menus: [
           {
             id: 'file',
@@ -305,6 +312,21 @@ export function WorkspaceShell() {
                   app.addNode(NODE_KIND.CAMERA);
                 },
               },
+              {
+                id: 'create-particle',
+                label: 'Particle Emitter',
+                dividerBefore: true,
+                action: () => {
+                  app.addNode(NODE_KIND.PARTICLE_EMITTER);
+                },
+              },
+              {
+                id: 'create-water',
+                label: 'Water (Lake)',
+                action: () => {
+                  app.addNode(NODE_KIND.WATER_LAKE);
+                },
+              },
             ],
           },
           {
@@ -359,7 +381,7 @@ export function WorkspaceShell() {
         minSize: 220,
       },
       bottomLeftEdgeBar: {
-        children: ['assets', 'console', 'profiler'],
+        children: ['assets', 'console', 'profiler', 'shader'],
         size: 220,
         minSize: 150,
       },
@@ -409,7 +431,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v0.0.6"
+        storageKey="redgpu-editor-layout-v0.0.7"
         onViewResize={(events) => {
           const viewportResize = events.viewport;
           if (viewportResize) {

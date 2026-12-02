@@ -87,3 +87,26 @@
 .select:focus {
   border-color: var(--ed-accent-secondary);
 }
+
+.buttonPlayActive {
+  background-color: var(--ed-status-ok);
+  color: var(--ed-text-on-accent);
+}
+
+.buttonPlayActive:hover {
+  background-color: var(--ed-status-ok);
+  color: var(--ed-text-on-accent);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.playbackTimer {
+  padding: 0 5px;
+  font-family: var(--ed-font-mono);
+  font-size: 10px;
+  color: var(--ed-status-ok);
+  font-weight: 600;
+}

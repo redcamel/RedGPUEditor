@@ -1415,6 +1415,37 @@ export class EditorApp {
     }
   }
 
+  populateDefaultScene(options?: { includeBox?: boolean }): void {
+    const scene = this.#viewport.scene;
+    if (!scene) return;
+
+    const dirCreated = this.#viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
+      name: 'Directional Light',
+      colorHex: '#ffffff',
+    });
+    if (dirCreated) {
+      dirCreated.node.x = 3;
+      dirCreated.node.y = 5;
+      dirCreated.node.z = 3;
+      scene.addChild(dirCreated.node);
+    }
+
+    if (options?.includeBox) {
+      const boxCreated = this.#viewport.createSceneNode(NODE_KIND.BOX, {
+        name: 'Box_1',
+      });
+      if (boxCreated) {
+        scene.addChild(boxCreated.node);
+        this.#state.setSelection([boxCreated.id]);
+      }
+    }
+
+    this.#syncAssetUsage();
+    this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#state.sceneId });
+    this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+    this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+  }
+
   async newScene(): Promise<void> {
     this.#clearAutoSaveTimer();
     this.#suppressAutoSave = true;
@@ -1423,9 +1454,7 @@ export class EditorApp {
       await this.#autoSaveStore.clear();
       this.#lastSavedAt = null;
       this.#eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: null });
-      this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#state.sceneId });
-      this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
-      this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+      this.populateDefaultScene({ includeBox: false });
     } finally {
       this.#suppressAutoSave = false;
     }

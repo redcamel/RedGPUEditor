@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
-import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
 import { PLAYBACK_STATE } from '../../../editor/core/RuntimeSimulationTypes';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
@@ -45,7 +44,7 @@ export function ViewportPanel() {
       void app.restoreAutoSnapshot().then((restored) => {
         if (disposed || !app.viewport.isReady) return;
         if (!restored && app.viewport.getUserSceneChildren().length === 0) {
-          app.addNode(NODE_KIND.BOX);
+          app.populateDefaultScene({ includeBox: true });
         }
       });
     });

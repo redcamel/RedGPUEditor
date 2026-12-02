@@ -1,7 +1,7 @@
 import * as RedGPU from 'redgpu';
 import { ASSET_KIND, AssetRegistry } from '../core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
-import { isEditorInternal, markEditorInternal } from '../core/EditorInternalTag';
+import { isEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
 import {
@@ -368,10 +368,6 @@ export class ViewportBridge {
           );
 
           const scene = new RedGPU.Display.Scene();
-          const directionalLight = new RedGPU.Light.DirectionalLight();
-          directionalLight.direction = [-1, -2, -1];
-          markEditorInternal(directionalLight);
-          scene.lightManager.addDirectionalLight(directionalLight);
           scene.lightManager.ambientLight = new RedGPU.Light.AmbientLight(
             this.#environmentState.ambientColorHex,
             this.#environmentState.ambientLux

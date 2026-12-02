@@ -31,3 +31,9 @@ export interface EditorNodeMetadata {
 }
 
 export type EditorPrimitiveMetadata = EditorNodeMetadata;
+
+export function isTextureTargetMetadata(
+  meta: EditorNodeMetadata | null | undefined
+): meta is EditorNodeMetadata & { primitiveKind: PrimitiveKind } {
+  return Boolean(meta?.primitiveKind);
+}

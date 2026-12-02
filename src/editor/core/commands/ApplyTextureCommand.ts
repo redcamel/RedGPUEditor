@@ -30,15 +30,15 @@ export class ApplyTextureCommand implements EditorCommand {
 
   execute(): void {
     this.#applyFn(this.#node, this.#nextTextureAssetId);
-    this.#emit();
+    this.#emit(this.#nextTextureAssetId);
   }
 
   undo(): void {
     this.#applyFn(this.#node, this.#prevTextureAssetId);
-    this.#emit();
+    this.#emit(this.#prevTextureAssetId);
   }
 
-  #emit(): void {
+  #emit(activeAssetId: string | null): void {
     this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
       targetId: this.#nodeId,
       property: 'material',
@@ -46,7 +46,7 @@ export class ApplyTextureCommand implements EditorCommand {
     });
     this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, {
       reason: 'update',
-      assetId: this.#nextTextureAssetId ?? undefined,
+      assetId: activeAssetId ?? undefined,
     });
   }
 }

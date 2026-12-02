@@ -7,6 +7,7 @@ import { EditorState } from '../core/EditorState';
 import {
   NODE_KIND,
   PRIMITIVE_KIND,
+  isTextureTargetMetadata,
   type EditorNodeMetadata,
   type EditorPrimitiveMetadata,
   type NodeKind,
@@ -672,7 +673,7 @@ export class ViewportBridge {
     const ctx = this.#redGPUContext;
     if (!ctx) return false;
     const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind === NODE_KIND.GROUP) return false;
+    if (!isTextureTargetMetadata(meta)) return false;
 
     const prevMaterial = mesh.material as unknown as { destroy?: () => void } | undefined;
 
@@ -739,6 +740,12 @@ export class ViewportBridge {
     this.#environmentAssetId = hdrAsset.assetId;
     this.syncLibraryAssetRefCounts();
     return true;
+  }
+
+  evictTextureCache(assetIds: string[]): void {
+    for (let i = 0; i < assetIds.length; i += 1) {
+      this.#textureCache.delete(assetIds[i]);
+    }
   }
 
   syncLibraryAssetRefCounts(): boolean {

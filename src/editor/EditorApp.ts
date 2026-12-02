@@ -7,7 +7,12 @@ import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState, GIZMO_MODE } from './core/EditorState';
 import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
-import { NODE_KIND, type NodeKind, type PrimitiveKind } from './core/PrimitiveTypes';
+import {
+  NODE_KIND,
+  isTextureTargetMetadata,
+  type NodeKind,
+  type PrimitiveKind,
+} from './core/PrimitiveTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
 import { ApplyEnvironmentCommand } from './core/commands/ApplyEnvironmentCommand';
@@ -176,8 +181,7 @@ export class EditorApp {
           this.#syncAssetUsage();
         },
         onDetach: (node) => {
-          this.#viewport.detachLightsForSubtree(node);
-          this.#syncAssetUsage();
+          this.#handleNodeDetached(node);
         },
         onPermanentDiscard: (mesh, id) => {
           this.#viewport.releaseMeshAssets(mesh);
@@ -215,8 +219,7 @@ export class EditorApp {
           this.#syncAssetUsage();
         },
         onDetach: (detached) => {
-          this.#viewport.detachLightsForSubtree(detached);
-          this.#syncAssetUsage();
+          this.#handleNodeDetached(detached);
         },
         onPermanentRemove: (removedMesh, removedId) => {
           this.#viewport.releaseMeshAssets(removedMesh);
@@ -225,9 +228,6 @@ export class EditorApp {
       })
     );
 
-    if (this.#state.isSelected(id)) {
-      this.#state.setSelection(this.#state.selectedIds.filter((selectedId) => selectedId !== id));
-    }
     return true;
   }
 
@@ -356,6 +356,13 @@ export class EditorApp {
 
     const selected = this.#state.selectedIds;
     const items: DuplicateObjectItem<RedGPU.Display.Mesh>[] = [];
+    const gltfTargets: Array<{
+      source: RedGPU.Display.Mesh;
+      parent: SceneContainerLike<RedGPU.Display.Mesh>;
+      modelAssetId: string;
+      name: string;
+      visible: boolean;
+    }> = [];
     const newIds: string[] = [];
 
     for (let i = 0; i < selected.length; i += 1) {
@@ -365,6 +372,18 @@ export class EditorApp {
       const parent =
         this.#viewport.findParentContainer(source) ??
         (scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+      const meta = this.#viewport.getNodeMetadata(source);
+      if (meta?.nodeKind === NODE_KIND.GLTF_MODEL && meta.modelAssetId) {
+        gltfTargets.push({
+          source,
+          parent,
+          modelAssetId: meta.modelAssetId,
+          name: source.name || 'Model',
+          visible: this.#nodeMeta.isVisible(source),
+        });
+        continue;
+      }
+
       const cloned = this.#viewport.cloneSceneNode(source, 0.5);
       if (!cloned) continue;
 
@@ -376,28 +395,15 @@ export class EditorApp {
       newIds.push(cloned.id);
     }
 
-    if (items.length === 0) return [];
+    if (items.length > 0) {
+      this.#executeDuplicateCommand(items);
+      this.#state.setSelection(newIds);
+    }
 
-    this.#history.execute(
-      new DuplicateObjectCommand({
-        items,
-        eventBus: this.#eventBus,
-        onAttach: (clone) => {
-          this.#viewport.attachLightsForSubtree(clone);
-          this.#syncAssetUsage();
-        },
-        onDetach: (clone) => {
-          this.#viewport.detachLightsForSubtree(clone);
-          this.#syncAssetUsage();
-        },
-        onPermanentDiscard: (clone, cloneId) => {
-          this.#viewport.releaseMeshAssets(clone);
-          this.#unregisterSubtreeIds(clone, cloneId);
-        },
-      })
-    );
+    if (gltfTargets.length > 0) {
+      void this.#duplicateGltfNodesAsync(gltfTargets, scene, newIds);
+    }
 
-    this.#state.setSelection(newIds);
     return newIds;
   }
 
@@ -525,11 +531,12 @@ export class EditorApp {
         object: created.node,
         objectId: created.id,
         eventBus: this.#eventBus,
-        onAttach: () => {
+        onAttach: (node) => {
+          this.#viewport.attachLightsForSubtree(node);
           this.#syncAssetUsage();
         },
-        onDetach: () => {
-          this.#syncAssetUsage();
+        onDetach: (node) => {
+          this.#handleNodeDetached(node);
         },
         onPermanentDiscard: (mesh, id) => {
           this.#viewport.releaseMeshAssets(mesh);
@@ -547,7 +554,7 @@ export class EditorApp {
     if (!node || this.#nodeMeta.isLocked(node)) return false;
 
     const meta = this.#viewport.getNodeMetadata(node);
-    if (!meta || meta.nodeKind === NODE_KIND.GROUP) return false;
+    if (!isTextureTargetMetadata(meta)) return false;
 
     if (textureAssetId !== null) {
       const entry = this.#assetRegistry.get(textureAssetId);
@@ -596,7 +603,11 @@ export class EditorApp {
   }
 
   async purgeUnusedAssets(): Promise<number> {
-    return this.#assetImporter.purgeUnused();
+    const purgedIds = await this.#assetImporter.purgeUnusedIds();
+    if (purgedIds.length > 0) {
+      this.#viewport.evictTextureCache(purgedIds);
+    }
+    return purgedIds.length;
   }
 
   exportSceneJson(): string {
@@ -778,6 +789,110 @@ export class EditorApp {
     node.scaleZ = transform.scaleZ;
   }
 
+  #executeDuplicateCommand(items: DuplicateObjectItem<RedGPU.Display.Mesh>[]): void {
+    this.#history.execute(
+      new DuplicateObjectCommand({
+        items,
+        eventBus: this.#eventBus,
+        onAttach: (clone) => {
+          this.#viewport.attachLightsForSubtree(clone);
+          this.#syncAssetUsage();
+        },
+        onDetach: (clone) => {
+          this.#handleNodeDetached(clone);
+        },
+        onPermanentDiscard: (clone, cloneId) => {
+          this.#viewport.releaseMeshAssets(clone);
+          this.#unregisterSubtreeIds(clone, cloneId);
+        },
+      })
+    );
+  }
+
+  async #duplicateGltfNodesAsync(
+    targets: Array<{
+      source: RedGPU.Display.Mesh;
+      parent: SceneContainerLike<RedGPU.Display.Mesh>;
+      modelAssetId: string;
+      name: string;
+      visible: boolean;
+    }>,
+    expectedScene: RedGPU.Display.Scene,
+    syncNewIds: string[]
+  ): Promise<void> {
+    const items: DuplicateObjectItem<RedGPU.Display.Mesh>[] = [];
+    const gltfNewIds: string[] = [];
+
+    for (let i = 0; i < targets.length; i += 1) {
+      if (this.#viewport.scene !== expectedScene) {
+        break;
+      }
+      const target = targets[i];
+      const acquired = this.#assetImporter.acquireObjectUrl(target.modelAssetId);
+      if (!acquired) continue;
+
+      let created: Awaited<ReturnType<ViewportBridge['instantiateGltfAsset']>> = null;
+      try {
+        created = await this.#viewport.instantiateGltfAsset({
+          assetId: target.modelAssetId,
+          url: acquired.taggedUrl,
+          name: `${target.name}_copy`,
+          visible: target.visible,
+          locked: false,
+        });
+      } catch {
+        continue;
+      }
+      if (!created) continue;
+
+      if (this.#viewport.scene !== expectedScene) {
+        this.#viewport.releaseMeshAssets(created.node);
+        this.#unregisterSubtreeIds(created.node, created.id);
+        break;
+      }
+
+      const srcTransform = captureTransform(target.source as unknown as TransformSnapshot);
+      this.#applyTransformSnapshot(created.node, {
+        ...srcTransform,
+        x: srcTransform.x + 0.5,
+      });
+
+      const userChildren = this.#viewport.getUserSceneChildren(target.source);
+      for (let c = 0; c < userChildren.length; c += 1) {
+        const childClone = this.#viewport.cloneSceneNode(userChildren[c], 0);
+        if (childClone) {
+          created.node.addChild(childClone.node);
+        }
+      }
+
+      const targetParent =
+        (target.parent as unknown) === (expectedScene as unknown) ||
+        this.#viewport.findParentContainer(target.parent) !== null
+          ? target.parent
+          : (expectedScene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+
+      items.push({
+        parent: targetParent,
+        clone: created.node,
+        cloneId: created.id,
+      });
+      gltfNewIds.push(created.id);
+    }
+
+    if (this.#viewport.scene !== expectedScene) {
+      for (let i = 0; i < items.length; i += 1) {
+        this.#viewport.releaseMeshAssets(items[i].clone);
+        this.#unregisterSubtreeIds(items[i].clone, items[i].cloneId);
+      }
+      return;
+    }
+
+    if (items.length === 0) return;
+
+    this.#executeDuplicateCommand(items);
+    this.#state.setSelection([...syncNewIds, ...gltfNewIds]);
+  }
+
   async #replacePlaceholderWithGltfAsync(
     placeholder: RedGPU.Display.Mesh,
     id: string,
@@ -787,34 +902,53 @@ export class EditorApp {
     visible: boolean,
     locked: boolean
   ): Promise<void> {
+    const scene = this.#viewport.scene;
+    if (!scene) return;
     const acquired = this.#assetImporter.acquireObjectUrl(modelAssetId);
     if (!acquired) return;
-    const parent = this.#viewport.findParentContainer(placeholder);
-    if (!parent) return;
+    const initialParent = this.#viewport.findParentContainer(placeholder);
+    if (!initialParent) return;
 
-    const indexInParent = parent.children.indexOf(placeholder);
-    this.#unregisterSubtreeIds(placeholder, id);
-    this.#viewport.releaseMeshAssets(placeholder);
-    parent.removeChild(placeholder);
-
-    const created = await this.#viewport.instantiateGltfAsset({
-      assetId: modelAssetId,
-      url: acquired.taggedUrl,
-      name,
-      id,
-      visible,
-      locked,
-    });
+    let created: Awaited<ReturnType<ViewportBridge['instantiateGltfAsset']>> = null;
+    try {
+      created = await this.#viewport.instantiateGltfAsset({
+        assetId: modelAssetId,
+        url: acquired.taggedUrl,
+        name,
+        id,
+        visible,
+        locked,
+      });
+    } catch {
+      return;
+    }
     if (!created) return;
 
-    this.#applyTransformSnapshot(created.node, transform);
-    if (typeof parent.addChildAt === 'function' && indexInParent >= 0) {
-      parent.addChildAt(created.node, indexInParent);
-    } else {
-      parent.addChild(created.node);
+    const currentParent =
+      this.#viewport.scene === scene ? this.#viewport.findParentContainer(placeholder) : null;
+    if (!currentParent) {
+      this.#viewport.releaseMeshAssets(created.node);
+      this.#idMap.unregisterObject(created.node);
+      return;
     }
 
+    const indexInParent = currentParent.children.indexOf(placeholder);
     const existingChildren = this.#viewport.getUserSceneChildren(placeholder);
+    for (let i = 0; i < existingChildren.length; i += 1) {
+      placeholder.removeChild(existingChildren[i]);
+    }
+
+    this.#idMap.unregisterObject(placeholder);
+    this.#viewport.releaseMeshAssets(placeholder);
+    currentParent.removeChild(placeholder);
+
+    this.#applyTransformSnapshot(created.node, transform);
+    if (typeof currentParent.addChildAt === 'function' && indexInParent >= 0) {
+      currentParent.addChildAt(created.node, indexInParent);
+    } else {
+      currentParent.addChild(created.node);
+    }
+
     for (let i = 0; i < existingChildren.length; i += 1) {
       created.node.addChild(existingChildren[i]);
     }
@@ -862,6 +996,21 @@ export class EditorApp {
       this.#unregisterSubtreeIds(child);
     }
     this.#syncAssetUsage();
+  }
+
+  #handleNodeDetached(node: object): void {
+    this.#viewport.detachLightsForSubtree(node);
+    this.#pruneDetachedSelection();
+    this.#syncAssetUsage();
+  }
+
+  #pruneDetachedSelection(): void {
+    if (this.#state.selectedIds.length === 0) return;
+    this.#state.pruneSelection((selectedId) => {
+      const obj = this.#idMap.getObject<RedGPU.Display.Mesh>(selectedId);
+      if (!obj) return false;
+      return this.#viewport.findParentContainer(obj) !== null;
+    });
   }
 
   #syncAssetUsage(emitAlways: boolean = false): void {

@@ -3,7 +3,7 @@ import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
-import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
+import { NODE_KIND, isTextureTargetMetadata } from '../../../editor/core/PrimitiveTypes';
 import { AssetSlot } from '../../components/AssetSlot';
 import { PropertyRow } from '../../components/PropertyRow';
 import { VectorInput } from '../../components/VectorInput';
@@ -218,10 +218,7 @@ export function InspectorPanel() {
         </PropertyRow>
       </div>
 
-      {!isMultiSelect &&
-      nodeMeta &&
-      nodeMeta.nodeKind !== NODE_KIND.GROUP &&
-      nodeMeta.nodeKind !== NODE_KIND.GLTF_MODEL ? (
+      {!isMultiSelect && isTextureTargetMetadata(nodeMeta) ? (
         <>
           <div className={styles.sectionHeader}>Material</div>
           <div className={styles.sectionBody}>

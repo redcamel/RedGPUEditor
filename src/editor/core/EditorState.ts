@@ -142,6 +142,25 @@ export class EditorState {
     this.setSelection([]);
   }
 
+  pruneSelection(isValidId: (id: string) => boolean): boolean {
+    if (this.#selectedIds.length === 0) return false;
+    const next: string[] = [];
+    for (let i = 0; i < this.#selectedIds.length; i += 1) {
+      const id = this.#selectedIds[i];
+      if (isValidId(id)) {
+        next.push(id);
+      }
+    }
+    if (next.length === this.#selectedIds.length) return false;
+
+    if (this.#selectionAnchorId && !next.includes(this.#selectionAnchorId)) {
+      this.#selectionAnchorId = next.length > 0 ? next[next.length - 1] : null;
+    }
+    this.#selectedIds = next;
+    this.#eventBus.emit(EDITOR_EVENT.SELECTION_CHANGED, { selectedIds: this.#selectedIds });
+    return true;
+  }
+
   isSelected(id: string): boolean {
     return this.#selectedIds.includes(id);
   }

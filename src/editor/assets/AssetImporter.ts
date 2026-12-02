@@ -300,10 +300,12 @@ export class AssetImporter {
     return hydratedCount;
   }
 
-  async purgeUnused(): Promise<number> {
+  async purgeUnusedIds(): Promise<string[]> {
     const purged = this.#registry.purgeUnusedEntries();
+    const purgedIds: string[] = [];
     for (let i = 0; i < purged.length; i += 1) {
       const entry = purged[i];
+      purgedIds.push(entry.id);
       this.revokeObjectUrl(entry.id);
       this.#hdrCubeUrlCache.delete(entry.id);
       this.#bufferCache.delete(entry.id);
@@ -313,7 +315,12 @@ export class AssetImporter {
     if (purged.length > 0) {
       this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'purge' });
     }
-    return purged.length;
+    return purgedIds;
+  }
+
+  async purgeUnused(): Promise<number> {
+    const purgedIds = await this.purgeUnusedIds();
+    return purgedIds.length;
   }
 
   disposeAll(): void {

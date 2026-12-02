@@ -54,8 +54,11 @@ describe('AssetPurgeLifecycle', () => {
     expect(registry.getRefCount(tex.id)).toBe(0);
 
     // Explicit purge removes tex and hdr, revokes their ObjectURLs, deletes BlobStore records, preserves glb
-    const purgedCount = await importer.purgeUnused();
-    expect(purgedCount).toBe(2);
+    const purgedIds = await importer.purgeUnusedIds();
+    expect(purgedIds).toHaveLength(2);
+    expect(purgedIds).toContain(tex.id);
+    expect(purgedIds).toContain(hdr.id);
+    expect(purgedIds).not.toContain(glb.id);
     expect(revokeSpy).toHaveBeenCalledTimes(2);
     expect(revokeSpy).toHaveBeenCalledWith(texUrl?.rawUrl);
     expect(revokeSpy).toHaveBeenCalledWith(hdrUrl?.rawUrl);
@@ -64,5 +67,8 @@ describe('AssetPurgeLifecycle', () => {
     expect(registry.get(glb.id)).not.toBeNull();
     expect(await blobStore.listAll()).toHaveLength(1);
     expect(await blobStore.get(glb.id)).not.toBeNull();
+
+    // Calling purgeUnused again when all remaining assets are retained returns 0
+    expect(await importer.purgeUnused()).toBe(0);
   });
 });

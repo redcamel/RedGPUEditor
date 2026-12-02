@@ -12,6 +12,19 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        keepNames: true,
+        minify: {
+          compress: {
+            keepNames: { class: true, function: true },
+          },
+          mangle: {
+            keepNames: { class: true, function: true },
+          },
+        },
+      },
+    },
   },
   test: {
     include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],

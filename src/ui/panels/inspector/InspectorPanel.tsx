@@ -13,6 +13,12 @@ import {
   NODE_KIND,
   isTextureTargetMetadata,
 } from '../../../editor/core/PrimitiveTypes';
+import {
+  AA_MODE,
+  type AAMode,
+  type CameraSnapshot,
+  type PostEffectSnapshot,
+} from '../../../editor/core/RenderDiagnosticsTypes';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
 import { AssetSlot } from '../../components/AssetSlot';
@@ -29,6 +35,7 @@ import {
   usePropertyRevision,
   useSceneRevision,
   useSelectedIds,
+  useViewportConfig,
 } from '../../hooks/useEditorState';
 import styles from './InspectorPanel.module.css';
 
@@ -62,6 +69,13 @@ export function InspectorPanel() {
     return app.getEnvironmentState();
   }, [app, sceneRevision]);
 
+  const postEffectState = useMemo(() => {
+    void sceneRevision;
+    return app.getPostEffectState();
+  }, [app, sceneRevision]);
+
+  const viewportConfig = useViewportConfig();
+
   const mesh = targetId ? app.idMap.getObject<RedGPU.Display.Mesh>(targetId) : null;
   const currentName = mesh ? mesh.name || '' : '';
 
@@ -80,6 +94,13 @@ export function InspectorPanel() {
     mergeKey?: string
   ) => {
     app.setEnvironmentState(patch, mergeKey);
+  };
+
+  const updatePostEffect = (
+    patch: Partial<PostEffectSnapshot>,
+    mergeKey?: string
+  ) => {
+    app.setPostEffectState(patch, mergeKey);
   };
 
   const hasIbl = Boolean(app.environmentAssetId);
@@ -284,11 +305,334 @@ export function InspectorPanel() {
     </CollapsibleSection>
   );
 
+  const postEffectSection = (
+    <CollapsibleSection title="Post-Processing & AA" defaultOpen={false}>
+      <PropertyRow label="Anti-Aliasing">
+        <select
+          className={styles.selectInput}
+          value={postEffectState.aaMode}
+          aria-label="Anti-Aliasing Mode"
+          onChange={(event) => {
+            updatePostEffect({ aaMode: event.target.value as AAMode });
+          }}
+        >
+          <option value={AA_MODE.NONE}>None</option>
+          <option value={AA_MODE.MSAA}>MSAA</option>
+          <option value={AA_MODE.FXAA}>FXAA</option>
+          <option value={AA_MODE.TAA}>TAA</option>
+        </select>
+      </PropertyRow>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="Bloom">
+          <ToggleInput
+            checked={postEffectState.useBloom}
+            label={postEffectState.useBloom ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Bloom"
+            onChange={(checked) => updatePostEffect({ useBloom: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useBloom ? (
+          <>
+            <PropertyRow label="Intensity">
+              <SliderInput
+                value={postEffectState.bloomIntensity}
+                min={0}
+                max={3}
+                step={0.05}
+                mergeKeyPrefix="pfx-bloom-int"
+                ariaLabel="Bloom Intensity"
+                onChange={(val, mk) => updatePostEffect({ bloomIntensity: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Threshold">
+              <SliderInput
+                value={postEffectState.bloomThreshold}
+                min={0}
+                max={5}
+                step={0.05}
+                mergeKeyPrefix="pfx-bloom-thr"
+                ariaLabel="Bloom Threshold"
+                onChange={(val, mk) => updatePostEffect({ bloomThreshold: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Radius">
+              <SliderInput
+                value={postEffectState.bloomRadius}
+                min={0}
+                max={1}
+                step={0.02}
+                mergeKeyPrefix="pfx-bloom-rad"
+                ariaLabel="Bloom Radius"
+                onChange={(val, mk) => updatePostEffect({ bloomRadius: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="SSAO">
+          <ToggleInput
+            checked={postEffectState.useSSAO}
+            label={postEffectState.useSSAO ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle SSAO"
+            onChange={(checked) => updatePostEffect({ useSSAO: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useSSAO ? (
+          <>
+            <PropertyRow label="Intensity">
+              <SliderInput
+                value={postEffectState.ssaoIntensity}
+                min={0}
+                max={5}
+                step={0.05}
+                mergeKeyPrefix="pfx-ssao-int"
+                ariaLabel="SSAO Intensity"
+                onChange={(val, mk) => updatePostEffect({ ssaoIntensity: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Radius">
+              <SliderInput
+                value={postEffectState.ssaoRadius}
+                min={0.05}
+                max={3}
+                step={0.05}
+                mergeKeyPrefix="pfx-ssao-rad"
+                ariaLabel="SSAO Radius"
+                onChange={(val, mk) => updatePostEffect({ ssaoRadius: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="SSR">
+          <ToggleInput
+            checked={postEffectState.useSSR}
+            label={postEffectState.useSSR ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle SSR"
+            onChange={(checked) => updatePostEffect({ useSSR: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useSSR ? (
+          <>
+            <PropertyRow label="Intensity">
+              <SliderInput
+                value={postEffectState.ssrIntensity}
+                min={0}
+                max={3}
+                step={0.05}
+                mergeKeyPrefix="pfx-ssr-int"
+                ariaLabel="SSR Intensity"
+                onChange={(val, mk) => updatePostEffect({ ssrIntensity: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Max Dist">
+              <SliderInput
+                value={postEffectState.ssrMaxDistance}
+                min={1}
+                max={50}
+                step={0.5}
+                mergeKeyPrefix="pfx-ssr-dist"
+                ariaLabel="SSR Max Distance"
+                onChange={(val, mk) => updatePostEffect({ ssrMaxDistance: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="Depth of Field">
+          <ToggleInput
+            checked={postEffectState.useDOF}
+            label={postEffectState.useDOF ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle DOF"
+            onChange={(checked) => updatePostEffect({ useDOF: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useDOF ? (
+          <>
+            <PropertyRow label="Focus Dist">
+              <SliderInput
+                value={postEffectState.dofFocusDistance}
+                min={0.2}
+                max={100}
+                step={0.2}
+                mergeKeyPrefix="pfx-dof-focus"
+                ariaLabel="DOF Focus Distance"
+                onChange={(val, mk) => updatePostEffect({ dofFocusDistance: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Aperture">
+              <SliderInput
+                value={postEffectState.dofAperture}
+                min={0.5}
+                max={16}
+                step={0.1}
+                mergeKeyPrefix="pfx-dof-aper"
+                ariaLabel="DOF Aperture"
+                onChange={(val, mk) => updatePostEffect({ dofAperture: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Focal Length">
+              <SliderInput
+                value={postEffectState.dofFocalLength}
+                min={12}
+                max={200}
+                step={1}
+                precision={0}
+                unit="mm"
+                mergeKeyPrefix="pfx-dof-fl"
+                ariaLabel="DOF Focal Length"
+                onChange={(val, mk) => updatePostEffect({ dofFocalLength: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="Fog">
+          <ToggleInput
+            checked={postEffectState.useFog}
+            label={postEffectState.useFog ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Fog"
+            onChange={(checked) => updatePostEffect({ useFog: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useFog ? (
+          <>
+            <PropertyRow label="Fog Color">
+              <ColorInput
+                value={postEffectState.fogColorHex}
+                mergeKeyPrefix="pfx-fog-color"
+                ariaLabel="Fog Color"
+                onChange={(hex, mk) => updatePostEffect({ fogColorHex: hex }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Density">
+              <SliderInput
+                value={postEffectState.fogDensity}
+                min={0}
+                max={0.25}
+                step={0.005}
+                precision={3}
+                mergeKeyPrefix="pfx-fog-den"
+                ariaLabel="Fog Density"
+                onChange={(val, mk) => updatePostEffect({ fogDensity: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Near">
+              <SliderInput
+                value={postEffectState.fogNear}
+                min={0}
+                max={50}
+                step={0.5}
+                mergeKeyPrefix="pfx-fog-near"
+                ariaLabel="Fog Near Distance"
+                onChange={(val, mk) => updatePostEffect({ fogNear: val }, mk)}
+              />
+            </PropertyRow>
+            <PropertyRow label="Far">
+              <SliderInput
+                value={postEffectState.fogFar}
+                min={1}
+                max={200}
+                step={1}
+                precision={0}
+                mergeKeyPrefix="pfx-fog-far"
+                ariaLabel="Fog Far Distance"
+                onChange={(val, mk) => updatePostEffect({ fogFar: val }, mk)}
+              />
+            </PropertyRow>
+          </>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="Vignetting">
+          <ToggleInput
+            checked={postEffectState.useVignetting}
+            label={postEffectState.useVignetting ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Vignetting"
+            onChange={(checked) => updatePostEffect({ useVignetting: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useVignetting ? (
+          <PropertyRow label="Intensity">
+            <SliderInput
+              value={postEffectState.vignettingIntensity}
+              min={0}
+              max={2}
+              step={0.05}
+              mergeKeyPrefix="pfx-vig-int"
+              ariaLabel="Vignetting Intensity"
+              onChange={(val, mk) => updatePostEffect({ vignettingIntensity: val }, mk)}
+            />
+          </PropertyRow>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="Chromatic Abr">
+          <ToggleInput
+            checked={postEffectState.useChromaticAberration}
+            label={postEffectState.useChromaticAberration ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Chromatic Aberration"
+            onChange={(checked) => updatePostEffect({ useChromaticAberration: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useChromaticAberration ? (
+          <PropertyRow label="Intensity">
+            <SliderInput
+              value={postEffectState.chromaticIntensity}
+              min={0}
+              max={2}
+              step={0.05}
+              mergeKeyPrefix="pfx-chrom-int"
+              ariaLabel="Chromatic Aberration Intensity"
+              onChange={(val, mk) => updatePostEffect({ chromaticIntensity: val }, mk)}
+            />
+          </PropertyRow>
+        ) : null}
+      </div>
+
+      <div className={styles.subGroup}>
+        <PropertyRow label="Film Grain">
+          <ToggleInput
+            checked={postEffectState.useFilmGrain}
+            label={postEffectState.useFilmGrain ? 'Enabled' : 'Disabled'}
+            ariaLabel="Toggle Film Grain"
+            onChange={(checked) => updatePostEffect({ useFilmGrain: checked })}
+          />
+        </PropertyRow>
+        {postEffectState.useFilmGrain ? (
+          <PropertyRow label="Intensity">
+            <SliderInput
+              value={postEffectState.filmGrainIntensity}
+              min={0}
+              max={0.5}
+              step={0.01}
+              mergeKeyPrefix="pfx-grain-int"
+              ariaLabel="Film Grain Intensity"
+              onChange={(val, mk) => updatePostEffect({ filmGrainIntensity: val }, mk)}
+            />
+          </PropertyRow>
+        ) : null}
+      </div>
+    </CollapsibleSection>
+  );
+
   if (!targetId) {
     return (
       <div className={styles.panel}>
         <div className={styles.empty}>Select an object in the Viewport or Hierarchy.</div>
         {environmentSection}
+        {postEffectSection}
       </div>
     );
   }
@@ -299,6 +643,7 @@ export function InspectorPanel() {
       <div className={styles.panel}>
         <div className={styles.empty}>Selected object is no longer in the scene.</div>
         {environmentSection}
+        {postEffectSection}
       </div>
     );
   }
@@ -311,6 +656,9 @@ export function InspectorPanel() {
   const pbrState = isPbrTarget ? app.getPBRMaterialState(targetId) : null;
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
   const lightState = isLightTarget ? app.getLightState(targetId) : null;
+  const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
+  const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
+  const isPipActive = isCameraTarget && viewportConfig.pipCameraNodeId === targetId;
 
   const commitName = () => {
     app.renameObject(targetId, nameDraft);
@@ -360,6 +708,11 @@ export function InspectorPanel() {
   const updateLight = (patch: Partial<LightSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setLightState(targetId, patch, mergeKey);
+  };
+
+  const updateCamera = (patch: Partial<CameraSnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setCameraState(targetId, patch, mergeKey);
   };
 
   const objectBadge = isLocked ? (
@@ -965,7 +1318,105 @@ export function InspectorPanel() {
         </CollapsibleSection>
       ) : null}
 
+      {isCameraTarget && cameraState ? (
+        <CollapsibleSection title="Camera" defaultOpen={true}>
+          <PropertyRow label="Projection">
+            <select
+              className={styles.selectInput}
+              disabled={isLocked}
+              value={cameraState.projection}
+              aria-label="Camera Projection"
+              onChange={(event) => {
+                updateCamera({
+                  projection: event.target.value as 'perspective' | 'orthographic',
+                });
+              }}
+            >
+              <option value="perspective">Perspective</option>
+              <option value="orthographic">Orthographic</option>
+            </select>
+          </PropertyRow>
+          {cameraState.projection === 'perspective' ? (
+            <PropertyRow label="FOV">
+              <SliderInput
+                value={cameraState.fov}
+                min={15}
+                max={120}
+                step={1}
+                precision={0}
+                unit="°"
+                disabled={isLocked}
+                mergeKeyPrefix={`cam-fov-${targetId}`}
+                ariaLabel="Camera FOV"
+                onChange={(val, mk) => updateCamera({ fov: val }, mk)}
+              />
+            </PropertyRow>
+          ) : (
+            <PropertyRow label="Ortho Zoom">
+              <SliderInput
+                value={cameraState.orthoZoom}
+                min={0.1}
+                max={10}
+                step={0.1}
+                precision={2}
+                disabled={isLocked}
+                mergeKeyPrefix={`cam-zoom-${targetId}`}
+                ariaLabel="Orthographic Zoom"
+                onChange={(val, mk) => updateCamera({ orthoZoom: val }, mk)}
+              />
+            </PropertyRow>
+          )}
+          <PropertyRow label="Near">
+            <SliderInput
+              value={cameraState.near}
+              min={0.01}
+              max={10}
+              step={0.05}
+              precision={2}
+              disabled={isLocked}
+              mergeKeyPrefix={`cam-near-${targetId}`}
+              ariaLabel="Camera Near"
+              onChange={(val, mk) =>
+                updateCamera(
+                  { near: val, far: Math.max(val + 0.1, cameraState.far) },
+                  mk
+                )
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label="Far">
+            <SliderInput
+              value={cameraState.far}
+              min={1}
+              max={5000}
+              step={10}
+              precision={0}
+              disabled={isLocked}
+              mergeKeyPrefix={`cam-far-${targetId}`}
+              ariaLabel="Camera Far"
+              onChange={(val, mk) =>
+                updateCamera({ far: Math.max(cameraState.near + 0.1, val) }, mk)
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label="Preview">
+            <button
+              type="button"
+              className={
+                isPipActive
+                  ? `${styles.actionButton} ${styles.actionButtonActive}`
+                  : styles.actionButton
+              }
+              onClick={() => app.setPipCameraNode(isPipActive ? null : targetId)}
+            >
+              {isPipActive ? 'Stop PIP Preview' : 'Preview in PIP'}
+            </button>
+          </PropertyRow>
+        </CollapsibleSection>
+      ) : null}
+
       {environmentSection}
+      {postEffectSection}
     </div>
   );
 }

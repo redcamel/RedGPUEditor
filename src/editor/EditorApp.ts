@@ -24,13 +24,28 @@ import {
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from './core/LookDevTypes';
+import {
+  cloneCameraSnapshot,
+  clonePostEffectSnapshot,
+  createDefaultPostEffectSnapshot,
+  type CameraPreset,
+  type CameraSnapshot,
+  type ConsoleLevel,
+  type PerformanceMetricsSnapshot,
+  type PostEffectSnapshot,
+  type ShadingMode,
+  type ViewportLayout,
+} from './core/RenderDiagnosticsTypes';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
 import { ApplyEnvironmentCommand } from './core/commands/ApplyEnvironmentCommand';
 import { ApplyTextureCommand } from './core/commands/ApplyTextureCommand';
+import { SetCameraPropertyCommand } from './core/commands/SetCameraPropertyCommand';
 import { SetEnvironmentPropertyCommand } from './core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from './core/commands/SetLightPropertyCommand';
 import { SetMaterialPropertyCommand } from './core/commands/SetMaterialPropertyCommand';
 import { SetMeshShadowCommand } from './core/commands/SetMeshShadowCommand';
+import { SetPostEffectPropertyCommand } from './core/commands/SetPostEffectPropertyCommand';
+import { ConsoleLogStore } from './diagnostics/ConsoleLogStore';
 import {
   BatchTransformCommand,
   type BatchTransformItem,
@@ -75,6 +90,7 @@ export class EditorApp {
   #assetImporter: AssetImporter;
   #nodeMeta: SceneNodeMeta;
   #autoSaveStore: AutoSaveStore;
+  #consoleStore: ConsoleLogStore;
   #viewport: ViewportBridge;
 
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -97,6 +113,7 @@ export class EditorApp {
     );
     this.#nodeMeta = new SceneNodeMeta();
     this.#autoSaveStore = new AutoSaveStore();
+    this.#consoleStore = new ConsoleLogStore(this.#eventBus);
     this.#viewport = new ViewportBridge(
       this.#eventBus,
       this.#state,
@@ -104,6 +121,7 @@ export class EditorApp {
       this.#assetRegistry,
       this.#nodeMeta
     );
+    this.#viewport.setConsoleStore(this.#consoleStore);
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
       this.applyBatchTransform(items, mergeKey, 'gizmo');
     });
@@ -155,6 +173,10 @@ export class EditorApp {
 
   get autoSaveStore(): AutoSaveStore {
     return this.#autoSaveStore;
+  }
+
+  get consoleStore(): ConsoleLogStore {
+    return this.#consoleStore;
   }
 
   get lastSavedAt(): number | null {
@@ -771,6 +793,106 @@ export class EditorApp {
     return true;
   }
 
+  clearConsoleLogs(): void {
+    this.#consoleStore.clear();
+  }
+
+  logConsole(level: ConsoleLevel, source: string, message: string): void {
+    this.#consoleStore.push(level, source, message);
+  }
+
+  getPostEffectState(): PostEffectSnapshot {
+    return this.#viewport.getPostEffectState();
+  }
+
+  setPostEffectState(
+    patch: Partial<PostEffectSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    if (!this.#viewport.view) return false;
+
+    const prev = this.#viewport.getPostEffectState();
+    const next = clonePostEffectSnapshot({ ...prev, ...patch });
+
+    this.#history.execute(
+      new SetPostEffectPropertyCommand({
+        sceneId: this.#state.sceneId,
+        prev,
+        next,
+        applyFn: (state) => this.#viewport.applyPostEffectState(state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getCameraState(nodeId: string): CameraSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return null;
+    return this.#viewport.getCameraState(node);
+  }
+
+  setCameraState(
+    nodeId: string,
+    patch: Partial<CameraSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#viewport.getCameraState(node);
+    if (!prev) return false;
+
+    const next = cloneCameraSnapshot({ ...prev, ...patch });
+
+    this.#history.execute(
+      new SetCameraPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#viewport.applyCameraState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getPerformanceMetrics(): PerformanceMetricsSnapshot {
+    return this.#viewport.getPerformanceMetrics();
+  }
+
+  getShadingMode(): ShadingMode {
+    return this.#viewport.shadingMode;
+  }
+
+  setShadingMode(mode: ShadingMode): void {
+    this.#viewport.setShadingMode(mode);
+  }
+
+  getViewportLayout(): ViewportLayout {
+    return this.#viewport.viewportLayout;
+  }
+
+  setViewportLayout(layout: ViewportLayout): void {
+    this.#viewport.setViewportLayout(layout);
+  }
+
+  applyCameraPreset(preset: CameraPreset): void {
+    this.#viewport.applyCameraPreset(preset);
+  }
+
+  getPipCameraNodeId(): string | null {
+    return this.#viewport.pipCameraNodeId;
+  }
+
+  setPipCameraNode(nodeId: string | null): void {
+    this.#viewport.setPipCameraNode(nodeId);
+  }
+
   async purgeUnusedAssets(): Promise<number> {
     const purgedIds = await this.#assetImporter.purgeUnusedIds();
     if (purgedIds.length > 0) {
@@ -785,6 +907,7 @@ export class EditorApp {
       sceneId: this.#state.sceneId,
       environmentAssetId: this.#viewport.environmentAssetId,
       environment: this.#viewport.getEnvironmentState(),
+      postEffect: this.#viewport.getPostEffectState(),
       getNodeId: (node) => this.#idMap.register(node),
       getNodeMetadata: (node) => this.#viewport.getNodeMetadata(node),
       getNodeFlags: (node) => this.#nodeMeta.getFlags(node),
@@ -822,6 +945,7 @@ export class EditorApp {
           colorHex,
           pbr,
           light,
+          camera,
           castShadow,
           receiveShadow,
           modelAssetId,
@@ -859,6 +983,7 @@ export class EditorApp {
             locked,
             pbrState: pbr,
             lightState: light,
+            cameraState: camera,
             castShadow,
             receiveShadow,
           });
@@ -883,6 +1008,9 @@ export class EditorApp {
         },
         applyEnvironmentState: (environment) => {
           this.#viewport.applyEnvironmentState(environment);
+        },
+        applyPostEffectState: (postEffect) => {
+          this.#viewport.applyPostEffectState(postEffect);
         },
       });
 
@@ -1169,8 +1297,10 @@ export class EditorApp {
 
     this.#history.clear();
     this.#state.clearSelection();
+    this.#viewport.setPipCameraNode(null);
     this.#viewport.applyEnvironmentAsset(null);
     this.#viewport.applyEnvironmentState(createDefaultEnvironmentSnapshot());
+    this.#viewport.applyPostEffectState(createDefaultPostEffectSnapshot());
 
     const existingChildren = this.#viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {
@@ -1184,6 +1314,13 @@ export class EditorApp {
 
   #handleNodeDetached(node: object): void {
     this.#viewport.detachLightsForSubtree(node);
+    const pipId = this.#viewport.pipCameraNodeId;
+    if (pipId) {
+      const pipNode = this.#idMap.getObject<RedGPU.Display.Mesh>(pipId);
+      if (!pipNode || this.#viewport.findParentContainer(pipNode) === null) {
+        this.#viewport.setPipCameraNode(null);
+      }
+    }
     this.#pruneDetachedSelection();
     this.#syncAssetUsage();
   }

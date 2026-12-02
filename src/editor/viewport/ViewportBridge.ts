@@ -27,8 +27,27 @@ import {
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
+import {
+  AA_MODE,
+  CAMERA_PRESET,
+  CONSOLE_LEVEL,
+  SHADING_MODE,
+  VIEWPORT_LAYOUT,
+  cloneCameraSnapshot,
+  clonePostEffectSnapshot,
+  createDefaultCameraSnapshot,
+  createDefaultPostEffectSnapshot,
+  createEmptyPerformanceMetrics,
+  type CameraPreset,
+  type CameraSnapshot,
+  type PerformanceMetricsSnapshot,
+  type PostEffectSnapshot,
+  type ShadingMode,
+  type ViewportLayout,
+} from '../core/RenderDiagnosticsTypes';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
+import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { EditorCameraController } from './EditorCameraController';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
@@ -60,6 +79,7 @@ export interface CreateSceneNodeOptions {
   locked?: boolean;
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
+  cameraState?: CameraSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
 }
@@ -81,6 +101,26 @@ export class ViewportBridge {
   #activeIbl: RedGPU.Resource.IBL | null = null;
   #skyAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
   #environmentState: EnvironmentSnapshot = createDefaultEnvironmentSnapshot();
+  #postEffectState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
+  #shadingMode: ShadingMode = SHADING_MODE.LIT;
+  #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
+  #quadAuxViews: RedGPU.Display.View3D[] = [];
+  #pipCameraNodeId: string | null = null;
+  #pipView: RedGPU.Display.View3D | null = null;
+  #pipPerspCamera: RedGPU.Camera.PerspectiveCamera | null = null;
+  #pipOrthoCamera: RedGPU.Camera.OrthographicCamera | null = null;
+  #consoleStore: ConsoleLogStore | null = null;
+  #unlitOverrideMaterial: RedGPU.Material.ColorMaterial | null = null;
+  #savedLitMaterials: WeakMap<object, unknown> = new WeakMap();
+  #savedWireCastShadow: WeakMap<object, boolean> = new WeakMap();
+
+  #frameTimeRing: Float32Array = new Float32Array(60);
+  #frameRingCursor: number = 0;
+  #frameRingCount: number = 0;
+  #lastPerfEmitMs: number = 0;
+  #fpsAccumFrames: number = 0;
+  #fpsAccumMs: number = 0;
+  #lastPerformanceMetrics: PerformanceMetricsSnapshot = createEmptyPerformanceMetrics();
 
   #canvas: HTMLCanvasElement | null = null;
   #redGPUContext: RedGPU.Context.RedGPUContext | null = null;
@@ -186,6 +226,30 @@ export class ViewportBridge {
     resolver: (assetId: string) => { rawUrl: string; mimeType: string } | null
   ): void {
     this.#textureSourceResolver = resolver;
+  }
+
+  setConsoleStore(store: ConsoleLogStore): void {
+    this.#consoleStore = store;
+  }
+
+  get shadingMode(): ShadingMode {
+    return this.#shadingMode;
+  }
+
+  get viewportLayout(): ViewportLayout {
+    return this.#viewportLayout;
+  }
+
+  get pipCameraNodeId(): string | null {
+    return this.#pipCameraNodeId;
+  }
+
+  getPerformanceMetrics(): PerformanceMetricsSnapshot {
+    return {
+      ...this.#lastPerformanceMetrics,
+      vramBreakdown: { ...this.#lastPerformanceMetrics.vramBreakdown },
+      frameTimeHistory: [...this.#lastPerformanceMetrics.frameTimeHistory],
+    };
   }
 
   get gizmo(): TransformGizmo | null {
@@ -296,6 +360,15 @@ export class ViewportBridge {
 
           const canvasEvents = new AbortController();
           this.#canvasAbortController = canvasEvents;
+          redGPUContext.gpuDevice?.addEventListener?.(
+            'uncapturederror',
+            (event) => {
+              const errEvent = event as unknown as { error?: { message?: string } };
+              const msg = errEvent.error?.message || 'Unknown WebGPU uncaptured error';
+              this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', msg);
+            },
+            { signal: canvasEvents.signal }
+          );
           canvas.addEventListener(
             'pointerdown',
             (event) => {
@@ -338,13 +411,17 @@ export class ViewportBridge {
           );
 
           this.#lastFrameTimeMs = performance.now();
+          this.#lastPerfEmitMs = this.#lastFrameTimeMs;
           const renderer = new RedGPU.Renderer();
           renderer.start(redGPUContext, (timeMs: number) => {
-            const dt = (timeMs - this.#lastFrameTimeMs) * 0.001;
+            const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
+            const dt = dtMs * 0.001;
             this.#lastFrameTimeMs = timeMs;
             flyController.update(dt);
             this.#syncLightsFromProxies();
+            this.#syncPipCameraFromProxy();
             gizmo.update();
+            this.#recordFrameSample(timeMs, dtMs);
           });
 
           this.#scene = scene;
@@ -356,6 +433,12 @@ export class ViewportBridge {
           this.#renderer = renderer;
 
           this.applyEnvironmentState(this.#environmentState);
+          this.applyPostEffectState(this.#postEffectState);
+          this.#consoleStore?.push(
+            CONSOLE_LEVEL.INFO,
+            'WebGPU',
+            'RedGPUContext and View3D initialized.'
+          );
           this.#state.setScene(scene, 'editor-scene-1');
 
           const rect = canvas.getBoundingClientRect();
@@ -371,6 +454,7 @@ export class ViewportBridge {
         (errorMessage) => {
           if (generation !== this.#mountGeneration) return;
           this.#initError = errorMessage ?? 'WebGPU initialization failed.';
+          this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', this.#initError);
           this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: 'init-failed' });
         }
       );
@@ -395,6 +479,8 @@ export class ViewportBridge {
       if (generation !== this.#mountGeneration || !this.#redGPUContext) return;
       if (this.#pendingWidth <= 0 || this.#pendingHeight <= 0) return;
       this.#redGPUContext.setSize(this.#pendingWidth, this.#pendingHeight);
+      this.#syncQuadOrthoBounds();
+      this.#syncPipOrthoBounds();
     });
   }
 
@@ -514,6 +600,10 @@ export class ViewportBridge {
       metadata.lightState = lightState;
       this.#applyLightBindingState(mesh, binding, lightState);
       scene.lightManager.addDirectionalLight(light);
+    } else if (kind === NODE_KIND.CAMERA) {
+      metadata.cameraState = options?.cameraState
+        ? cloneCameraSnapshot(options.cameraState)
+        : createDefaultCameraSnapshot();
     }
 
     this.#applyInitialFlags(mesh, options);
@@ -584,6 +674,9 @@ export class ViewportBridge {
     };
     this.#nodeMetaMap.set(mesh, metadata);
     this.#attachClickPicking(mesh, id);
+    if (this.#shadingMode !== SHADING_MODE.LIT) {
+      this.#applyShadingToSubtree(mesh, this.#shadingMode);
+    }
 
     return { mesh, id, metadata };
   }
@@ -603,6 +696,7 @@ export class ViewportBridge {
       locked: false,
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
+      cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
       castShadow: meta?.castShadow,
       receiveShadow: meta?.receiveShadow,
     });
@@ -731,8 +825,17 @@ export class ViewportBridge {
         visible: params.visible,
         locked: params.locked,
       });
+      if (this.#shadingMode !== SHADING_MODE.LIT) {
+        this.#applyShadingToSubtree(rootNode, this.#shadingMode);
+      }
 
       return { node: rootNode, id, metadata };
+    } catch (err) {
+      if (!abortController.signal.aborted) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'GLTF', `Failed to load "${params.name}": ${message}`);
+      }
+      throw err;
     } finally {
       this.#activeLoadControllers.delete(abortController);
     }
@@ -790,10 +893,15 @@ export class ViewportBridge {
   ): boolean {
     const meta = this.#nodeMetaMap.get(mesh);
     if (!isTextureTargetMetadata(meta)) return false;
-    mesh.castShadow = flags.castShadow;
-    mesh.receiveShadow = flags.receiveShadow;
     meta.castShadow = flags.castShadow;
     meta.receiveShadow = flags.receiveShadow;
+    mesh.receiveShadow = flags.receiveShadow;
+    if (this.#shadingMode === SHADING_MODE.WIREFRAME) {
+      this.#savedWireCastShadow.set(mesh, flags.castShadow);
+      mesh.castShadow = false;
+    } else {
+      mesh.castShadow = flags.castShadow;
+    }
     return true;
   }
 
@@ -872,6 +980,275 @@ export class ViewportBridge {
     }
 
     return true;
+  }
+
+  getPostEffectState(): PostEffectSnapshot {
+    return clonePostEffectSnapshot(this.#postEffectState);
+  }
+
+  applyPostEffectState(nextState: PostEffectSnapshot): boolean {
+    const ctx = this.#redGPUContext;
+    const view = this.#view;
+    const normalized = clonePostEffectSnapshot(nextState);
+    this.#postEffectState = normalized;
+
+    if (!ctx || !view) return false;
+
+    const aa = ctx.antialiasingManager;
+    if (normalized.aaMode === AA_MODE.MSAA) {
+      aa.useMSAA = true;
+    } else {
+      // Explicitly disable MSAA first so RedGPU regenerates msaaID and rebuilds
+      // GBuffer textures, HZB bind groups, and pipelines for sampleCount=1.
+      if (aa.useMSAA) {
+        aa.useMSAA = false;
+      }
+      if (normalized.aaMode === AA_MODE.TAA) {
+        aa.useTAA = true;
+      } else if (normalized.aaMode === AA_MODE.FXAA) {
+        aa.useFXAA = true;
+      } else {
+        aa.useTAA = false;
+        aa.useFXAA = false;
+      }
+    }
+
+    const bem = view.builtInEffectManager;
+    bem.useBloom = normalized.useBloom;
+    if (normalized.useBloom) {
+      const bloom = bem.bloom;
+      bloom.threshold = normalized.bloomThreshold;
+      bloom.intensity = normalized.bloomIntensity;
+      bloom.radius = normalized.bloomRadius;
+    }
+
+    bem.useSSAO = normalized.useSSAO;
+    if (normalized.useSSAO) {
+      const ssao = bem.ssao;
+      ssao.radius = normalized.ssaoRadius;
+      ssao.intensity = normalized.ssaoIntensity;
+    }
+
+    bem.useSSR = normalized.useSSR;
+    if (normalized.useSSR) {
+      const ssr = bem.ssr;
+      ssr.reflectionIntensity = normalized.ssrIntensity;
+      ssr.maxDistance = normalized.ssrMaxDistance;
+    }
+
+    bem.useDOF = normalized.useDOF;
+    if (normalized.useDOF) {
+      const dof = bem.dof;
+      dof.focusDistance = normalized.dofFocusDistance;
+      dof.aperture = normalized.dofAperture;
+      dof.focalLength = normalized.dofFocalLength;
+    }
+
+    bem.useFog = normalized.useFog;
+    if (normalized.useFog) {
+      const fog = bem.fog;
+      fog.density = normalized.fogDensity;
+      fog.nearDistance = normalized.fogNear;
+      fog.farDistance = Math.max(normalized.fogNear + 0.1, normalized.fogFar);
+      fog.fogColor.setColorByHEX(normalized.fogColorHex);
+    }
+
+    bem.useVignetting = normalized.useVignetting;
+    if (normalized.useVignetting) {
+      bem.vignetting.intensity = normalized.vignettingIntensity;
+    }
+
+    bem.useChromaticAberration = normalized.useChromaticAberration;
+    if (normalized.useChromaticAberration) {
+      bem.chromaticAberration.intensity = normalized.chromaticIntensity;
+    }
+
+    bem.useFilmGrain = normalized.useFilmGrain;
+    if (normalized.useFilmGrain) {
+      bem.filmGrain.filmGrainIntensity = normalized.filmGrainIntensity;
+    }
+
+    return true;
+  }
+
+  getCameraState(mesh: RedGPU.Display.Mesh): CameraSnapshot | null {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return null;
+    return meta.cameraState ? cloneCameraSnapshot(meta.cameraState) : createDefaultCameraSnapshot();
+  }
+
+  applyCameraState(mesh: RedGPU.Display.Mesh, nextState: CameraSnapshot): boolean {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return false;
+    const normalized = cloneCameraSnapshot(nextState);
+    meta.cameraState = normalized;
+
+    const nodeId = this.#idMap.getId(mesh);
+    if (nodeId && nodeId === this.#pipCameraNodeId && this.#pipView) {
+      const wantsOrtho = normalized.projection === 'orthographic';
+      const cam = wantsOrtho ? this.#pipOrthoCamera : this.#pipPerspCamera;
+      if (cam && this.#pipView.camera !== cam) {
+        this.#pipView.camera = cam;
+      }
+      this.#syncPipCameraProperties(normalized);
+      this.#syncPipCameraFromProxy();
+    }
+    return true;
+  }
+
+  setShadingMode(mode: ShadingMode): void {
+    this.#shadingMode = mode;
+    if (this.#scene) {
+      this.#applyShadingToSubtree(this.#scene, mode);
+    }
+    this.#emitViewportConfig();
+  }
+
+  setViewportLayout(layout: ViewportLayout): void {
+    this.#viewportLayout = layout;
+    const ctx = this.#redGPUContext;
+    const view = this.#view;
+    const scene = this.#scene;
+    if (!ctx || !view || !scene) {
+      this.#emitViewportConfig();
+      return;
+    }
+
+    if (layout === VIEWPORT_LAYOUT.QUAD) {
+      view.setPosition(0, 0);
+      view.setSize('50%', '50%');
+
+      if (this.#quadAuxViews.length === 0) {
+        const defs: Array<{
+          name: string;
+          x: string | number;
+          y: string | number;
+          pos: [number, number, number];
+        }> = [
+          { name: 'EditorTopView', x: '50%', y: 0, pos: [0, 18, 0.001] },
+          { name: 'EditorFrontView', x: 0, y: '50%', pos: [0, 0, 18] },
+          { name: 'EditorRightView', x: '50%', y: '50%', pos: [18, 0, 0] },
+        ];
+
+        for (let i = 0; i < defs.length; i += 1) {
+          const def = defs[i];
+          const ortho = new RedGPU.Camera.OrthographicCamera();
+          ortho.nearClipping = 0.1;
+          ortho.farClipping = 250;
+          ortho.setPosition(def.pos[0], def.pos[1], def.pos[2]);
+          ortho.lookAt(0, 0, 0);
+
+          const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
+          auxView.grid = true;
+          auxView.axis = true;
+          auxView.setPosition(def.x, def.y);
+          auxView.setSize('50%', '50%');
+          this.#quadAuxViews.push(auxView);
+        }
+      }
+
+      for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+        const auxView = this.#quadAuxViews[i];
+        if (!ctx.viewList.includes(auxView)) {
+          ctx.addView(auxView);
+        }
+      }
+      this.#syncQuadOrthoBounds();
+
+      // Keep PIP overlay above aux views when active
+      if (this.#pipCameraNodeId && this.#pipView && ctx.viewList.includes(this.#pipView)) {
+        ctx.removeView(this.#pipView);
+        ctx.addView(this.#pipView);
+      }
+    } else {
+      this.#detachQuadAuxViews();
+      view.setPosition(0, 0);
+      view.setSize('100%', '100%');
+    }
+
+    this.#emitViewportConfig();
+  }
+
+  applyCameraPreset(preset: CameraPreset): void {
+    const controller = this.#controller;
+    if (!controller) return;
+
+    if (preset === CAMERA_PRESET.TOP) {
+      controller.pan = 0;
+      controller.tilt = -89.9;
+      controller.distance = 16;
+    } else if (preset === CAMERA_PRESET.FRONT) {
+      controller.pan = 0;
+      controller.tilt = 0;
+      controller.distance = 14;
+    } else if (preset === CAMERA_PRESET.RIGHT) {
+      controller.pan = 90;
+      controller.tilt = 0;
+      controller.distance = 14;
+    } else if (preset === CAMERA_PRESET.ISOMETRIC) {
+      controller.pan = 45;
+      controller.tilt = -35.264;
+      controller.distance = 15;
+    } else {
+      controller.pan = 35;
+      controller.tilt = -28;
+      controller.distance = 12;
+    }
+  }
+
+  setPipCameraNode(nodeId: string | null): void {
+    const ctx = this.#redGPUContext;
+    const scene = this.#scene;
+    if (!nodeId || !ctx || !scene) {
+      this.#pipCameraNodeId = null;
+      this.#detachPipView();
+      this.#emitViewportConfig();
+      return;
+    }
+
+    const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    const meta = mesh ? this.#nodeMetaMap.get(mesh) : null;
+    if (!mesh || !meta || meta.nodeKind !== NODE_KIND.CAMERA) {
+      this.#pipCameraNodeId = null;
+      this.#detachPipView();
+      this.#emitViewportConfig();
+      return;
+    }
+
+    this.#pipCameraNodeId = nodeId;
+    const state = this.getCameraState(mesh) ?? createDefaultCameraSnapshot();
+
+    if (!this.#pipPerspCamera) {
+      this.#pipPerspCamera = new RedGPU.Camera.PerspectiveCamera();
+    }
+    if (!this.#pipOrthoCamera) {
+      this.#pipOrthoCamera = new RedGPU.Camera.OrthographicCamera();
+    }
+
+    const cam =
+      state.projection === 'orthographic'
+        ? this.#pipOrthoCamera
+        : this.#pipPerspCamera;
+
+    if (!this.#pipView) {
+      const pipView = new RedGPU.Display.View3D(ctx, scene, cam, 'EditorCameraPIP');
+      pipView.grid = false;
+      pipView.axis = false;
+      pipView.setPosition('72%', '72%');
+      pipView.setSize('26%', '26%');
+      this.#pipView = pipView;
+    } else {
+      this.#pipView.camera = cam;
+    }
+
+    if (ctx.viewList.includes(this.#pipView)) {
+      ctx.removeView(this.#pipView);
+    }
+    ctx.addView(this.#pipView);
+
+    this.#syncPipCameraProperties(state);
+    this.#syncPipCameraFromProxy();
+    this.#emitViewportConfig();
   }
 
   applyTextureToMesh(
@@ -1155,6 +1532,27 @@ export class ViewportBridge {
       this.#cameraFlyController.detach();
       this.#cameraFlyController = null;
     }
+    this.#detachQuadAuxViews();
+    this.#detachPipView();
+    this.#quadAuxViews.length = 0;
+    this.#pipView = null;
+    this.#pipPerspCamera = null;
+    this.#pipOrthoCamera = null;
+    if (this.#unlitOverrideMaterial) {
+      this.#unlitOverrideMaterial.destroy();
+      this.#unlitOverrideMaterial = null;
+    }
+    this.#savedLitMaterials = new WeakMap();
+    this.#savedWireCastShadow = new WeakMap();
+    this.#viewportLayout = VIEWPORT_LAYOUT.SINGLE;
+    this.#shadingMode = SHADING_MODE.LIT;
+    this.#pipCameraNodeId = null;
+    this.#postEffectState = createDefaultPostEffectSnapshot();
+    this.#frameRingCursor = 0;
+    this.#frameRingCount = 0;
+    this.#fpsAccumFrames = 0;
+    this.#fpsAccumMs = 0;
+    this.#lastPerformanceMetrics = createEmptyPerformanceMetrics();
     if (this.#renderer && this.#redGPUContext) {
       this.#renderer.stop(this.#redGPUContext);
       this.#renderer.destroy(this.#redGPUContext);
@@ -1382,5 +1780,239 @@ export class ViewportBridge {
       spotLight.innerCutoff = state.innerCutoff;
       spotLight.outerCutoff = Math.max(state.innerCutoff, state.outerCutoff);
     }
+  }
+
+  #syncPipCameraFromProxy(): void {
+    const pipView = this.#pipView;
+    const nodeId = this.#pipCameraNodeId;
+    const ctx = this.#redGPUContext;
+    if (!pipView || !nodeId || !ctx || !ctx.viewList.includes(pipView)) return;
+
+    const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!mesh) return;
+
+    const cam = pipView.camera as RedGPU.Camera.PerspectiveCamera;
+    cam.setPosition(mesh.x, mesh.y, mesh.z);
+    cam.rotationX = mesh.rotationX;
+    cam.rotationY = mesh.rotationY;
+    cam.rotationZ = mesh.rotationZ;
+  }
+
+  #syncPipCameraProperties(state: CameraSnapshot): void {
+    const pipView = this.#pipView;
+    if (!pipView) return;
+    const cam = pipView.camera;
+    if (cam instanceof RedGPU.Camera.OrthographicCamera) {
+      cam.nearClipping = state.near;
+      cam.farClipping = Math.max(state.near + 0.1, state.far);
+      this.#syncPipOrthoBounds(state.orthoZoom);
+    } else if (cam instanceof RedGPU.Camera.PerspectiveCamera) {
+      cam.fieldOfView = state.fov;
+      cam.nearClipping = state.near;
+      cam.farClipping = Math.max(state.near + 0.1, state.far);
+    }
+  }
+
+  #syncPipOrthoBounds(zoomOverride?: number): void {
+    const pipView = this.#pipView;
+    if (!pipView) return;
+    const cam = pipView.camera;
+    if (!(cam instanceof RedGPU.Camera.OrthographicCamera)) return;
+
+    let orthoZoom = zoomOverride ?? 1;
+    if (zoomOverride === undefined && this.#pipCameraNodeId) {
+      const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(this.#pipCameraNodeId);
+      const state = mesh ? this.getCameraState(mesh) : null;
+      if (state) {
+        orthoZoom = state.orthoZoom;
+      }
+    }
+
+    const aspect = Math.max(0.1, pipView.aspect || 1);
+    const halfH = 10 / Math.max(0.1, orthoZoom);
+    cam.top = halfH;
+    cam.bottom = -halfH;
+    cam.left = -halfH * aspect;
+    cam.right = halfH * aspect;
+  }
+
+  #syncQuadOrthoBounds(): void {
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      const auxView = this.#quadAuxViews[i];
+      const cam = auxView.camera;
+      if (cam instanceof RedGPU.Camera.OrthographicCamera) {
+        const aspect = Math.max(0.1, auxView.aspect || 1);
+        const halfH = 10;
+        cam.top = halfH;
+        cam.bottom = -halfH;
+        cam.left = -halfH * aspect;
+        cam.right = halfH * aspect;
+      }
+    }
+  }
+
+  #detachQuadAuxViews(): void {
+    const ctx = this.#redGPUContext;
+    if (!ctx) return;
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      const auxView = this.#quadAuxViews[i];
+      if (ctx.viewList.includes(auxView)) {
+        ctx.removeView(auxView);
+      }
+    }
+  }
+
+  #detachPipView(): void {
+    const ctx = this.#redGPUContext;
+    if (!this.#pipView || !ctx) return;
+    if (ctx.viewList.includes(this.#pipView)) {
+      ctx.removeView(this.#pipView);
+    }
+  }
+
+  #applyShadingToSubtree(root: object, mode: ShadingMode): void {
+    const ctx = this.#redGPUContext;
+    if (!ctx) return;
+
+    const visit = (node: object) => {
+      if (isEditorInternal(node)) return;
+
+      const mesh = node as RedGPU.Display.Mesh;
+      if (mesh.geometry && mesh.primitiveState) {
+        if (mode === SHADING_MODE.WIREFRAME) {
+          if (!this.#savedWireCastShadow.has(mesh)) {
+            this.#savedWireCastShadow.set(mesh, Boolean(mesh.castShadow));
+          }
+          // WebGPU forbids non-zero depthBias with LineList; suspend CSM casting in Wireframe.
+          mesh.castShadow = false;
+          mesh.primitiveState.topology = 'line-list';
+        } else {
+          mesh.primitiveState.topology = 'triangle-list';
+          if (this.#savedWireCastShadow.has(mesh)) {
+            mesh.castShadow = this.#savedWireCastShadow.get(mesh) ?? false;
+            this.#savedWireCastShadow.delete(mesh);
+          }
+        }
+
+        if (mode === SHADING_MODE.UNLIT) {
+          if (!this.#unlitOverrideMaterial) {
+            this.#unlitOverrideMaterial = new RedGPU.Material.ColorMaterial(ctx, '#cbd5e1');
+          }
+          if (!this.#savedLitMaterials.has(mesh)) {
+            this.#savedLitMaterials.set(mesh, mesh.material);
+          }
+          mesh.material = this.#unlitOverrideMaterial;
+        } else if (this.#savedLitMaterials.has(mesh)) {
+          mesh.material = this.#savedLitMaterials.get(mesh) as RedGPU.Material.PBRMaterial;
+          this.#savedLitMaterials.delete(mesh);
+        }
+
+        if ('enableDebugger' in mesh) {
+          if (mode === SHADING_MODE.BOUNDS) {
+            mesh.enableDebugger = true;
+            if (mesh.drawDebugger) {
+              mesh.drawDebugger.debugMode = 'AABB';
+            }
+          } else {
+            mesh.enableDebugger = false;
+          }
+        }
+      }
+
+      const children = (node as { children?: object[] }).children;
+      if (Array.isArray(children)) {
+        for (let i = 0; i < children.length; i += 1) {
+          visit(children[i]);
+        }
+      }
+    };
+
+    visit(root);
+    this.#selectionHighlighter?.sync();
+  }
+
+  #recordFrameSample(timeMs: number, dtMs: number): void {
+    this.#frameTimeRing[this.#frameRingCursor] = dtMs;
+    this.#frameRingCursor = (this.#frameRingCursor + 1) % 60;
+    if (this.#frameRingCount < 60) {
+      this.#frameRingCount += 1;
+    }
+
+    this.#fpsAccumFrames += 1;
+    this.#fpsAccumMs += dtMs;
+
+    if (timeMs - this.#lastPerfEmitMs >= 250) {
+      this.#collectAndEmitPerformance(timeMs);
+    }
+  }
+
+  #collectAndEmitPerformance(nowMs: number): void {
+    const view = this.#view;
+    const ctx = this.#redGPUContext;
+    if (!view || !ctx) return;
+
+    const avgMs =
+      this.#fpsAccumFrames > 0 ? this.#fpsAccumMs / this.#fpsAccumFrames : 16.67;
+    const fps = avgMs > 0 ? Math.min(240, Math.round(1000 / avgMs)) : 0;
+
+    this.#lastPerfEmitMs = nowMs;
+    this.#fpsAccumFrames = 0;
+    this.#fpsAccumMs = 0;
+
+    const stateData = view.renderViewStateData;
+    const rr = stateData.renderResults;
+    const rm = ctx.resourceManager;
+
+    const texturesBytes =
+      (rm.managedBitmapTextureState?.videoMemory ?? 0) +
+      (rm.managedTextureArrayState?.videoMemory ?? 0);
+    const cubeHdrBytes =
+      (rm.managedCubeTextureState?.videoMemory ?? 0) +
+      (rm.managedHDRTextureState?.videoMemory ?? 0);
+    const geometryBytes =
+      (rm.managedVertexBufferState?.videoMemory ?? 0) +
+      (rm.managedIndexBufferState?.videoMemory ?? 0);
+    const buffersBytes =
+      (rm.managedUniformBufferState?.videoMemory ?? 0) +
+      (rm.managedStorageBufferState?.videoMemory ?? 0);
+    const postEffectBytes = view.builtInEffectManager?.videoMemorySize ?? 0;
+
+    const count = this.#frameRingCount;
+    const history: number[] = new Array(count);
+    const startIdx =
+      count === 60 ? this.#frameRingCursor : (this.#frameRingCursor - count + 60) % 60;
+    for (let i = 0; i < count; i += 1) {
+      history[i] = this.#frameTimeRing[(startIdx + i) % 60];
+    }
+
+    const metrics: PerformanceMetricsSnapshot = {
+      fps,
+      frameTimeMs: Number(avgMs.toFixed(2)),
+      cpuRecordingMs: Number((stateData.viewRenderCPURecordingTime ?? 0).toFixed(2)),
+      drawCalls: rr?.numDrawCalls ?? 0,
+      triangles: Math.round(rr?.numTriangles ?? 0),
+      objects: rr?.num3DObjects ?? 0,
+      vramTotalBytes:
+        texturesBytes + cubeHdrBytes + geometryBytes + buffersBytes + postEffectBytes,
+      vramBreakdown: {
+        texturesBytes,
+        cubeHdrBytes,
+        geometryBytes,
+        buffersBytes,
+        postEffectBytes,
+      },
+      frameTimeHistory: history,
+    };
+
+    this.#lastPerformanceMetrics = metrics;
+    this.#eventBus.emit(EDITOR_EVENT.PERFORMANCE_UPDATED, metrics);
+  }
+
+  #emitViewportConfig(): void {
+    this.#eventBus.emit(EDITOR_EVENT.VIEWPORT_CONFIG_CHANGED, {
+      shadingMode: this.#shadingMode,
+      layout: this.#viewportLayout,
+      pipCameraNodeId: this.#pipCameraNodeId,
+    });
   }
 }

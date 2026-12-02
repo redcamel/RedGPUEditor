@@ -13,6 +13,12 @@ import {
   PRIMITIVE_KIND,
   type EditorNodeMetadata,
 } from '../../../src/editor/core/PrimitiveTypes';
+import {
+  AA_MODE,
+  createDefaultCameraSnapshot,
+  createDefaultPostEffectSnapshot,
+  type PostEffectSnapshot,
+} from '../../../src/editor/core/RenderDiagnosticsTypes';
 import { SceneNodeMeta } from '../../../src/editor/core/SceneNodeMeta';
 import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
 import { deserializeScene } from '../../../src/editor/serialization/SceneDeserializer';
@@ -354,7 +360,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       getNodeMetadata: (node) => metaMap.get(node) ?? null,
     });
 
-    expect(firstJson.schemaVersion).toBe('1.1.0');
+    expect(firstJson.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
     expect(Object.keys(firstJson.assets.textures ?? {}).sort()).toEqual([
       'tex-albedo',
       'tex-ao',
@@ -437,5 +443,128 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
         }
       )
     ).toThrow(/Unsupported scene schemaVersion/);
+  });
+
+  it('migrates v1.0.0 and v1.1.0 to v1.2.0 losslessly with default postEffect snapshot', () => {
+    const legacyV110 = JSON.stringify({
+      schemaVersion: '1.1.0',
+      sceneId: 'lookdev-v110',
+      environmentAssetId: 'hdr-1',
+      assets: { geometries: {}, materials: {} },
+      nodes: [
+        {
+          id: 'cam-legacy',
+          name: 'MainCam',
+          type: 'mesh',
+          nodeKind: NODE_KIND.CAMERA,
+          transform: {
+            x: 0,
+            y: 3,
+            z: 8,
+            rotationX: -15,
+            rotationY: 0,
+            rotationZ: 0,
+            scaleX: 1,
+            scaleY: 1,
+            scaleZ: 1,
+          },
+          children: [],
+        },
+      ],
+    });
+
+    let restoredPostEffect: PostEffectSnapshot | null = null;
+    const migrated = deserializeScene(legacyV110, {
+      createNode: () => null,
+      attachChild: () => {},
+      applyPostEffectState: (pfx) => {
+        restoredPostEffect = pfx;
+      },
+    });
+
+    expect(migrated.schemaVersion).toBe('1.2.0');
+    expect(migrated.environmentAssetId).toBe('hdr-1');
+    expect(migrated.nodes[0]?.nodeKind).toBe(NODE_KIND.CAMERA);
+    expect(migrated.postEffect).toEqual(createDefaultPostEffectSnapshot());
+    expect(restoredPostEffect).toEqual(createDefaultPostEffectSnapshot());
+  });
+
+  it('preserves v1.2.0 PostEffect state and CAMERA node projection across Round-Trip', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const cameraNode = createMockNode('CineCam', { x: 4, y: 2, z: -6, rotationY: 135 });
+    idMap.register(cameraNode, 'cam-cine');
+
+    const cameraState = {
+      ...createDefaultCameraSnapshot(),
+      projection: 'orthographic' as const,
+      fov: 45,
+      near: 0.25,
+      far: 2500,
+      orthoZoom: 2.5,
+    };
+    metaMap.set(cameraNode, {
+      nodeKind: NODE_KIND.CAMERA,
+      colorHex: '#38bdf8',
+      cameraState,
+    });
+
+    const postEffectState: PostEffectSnapshot = {
+      ...createDefaultPostEffectSnapshot(),
+      aaMode: AA_MODE.TAA,
+      useBloom: true,
+      bloomIntensity: 1.45,
+      useFog: true,
+      fogDensity: 0.08,
+      fogColorHex: '#1e293b',
+      useVignetting: true,
+      vignettingIntensity: 0.65,
+    };
+
+    const firstJson = serializeScene([cameraNode], {
+      sceneId: 'diag-scene-v120',
+      postEffect: postEffectState,
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+    });
+
+    expect(firstJson.schemaVersion).toBe('1.2.0');
+    expect(firstJson.postEffect?.aaMode).toBe(AA_MODE.TAA);
+    expect(firstJson.postEffect?.bloomIntensity).toBe(1.45);
+    expect(firstJson.nodes[0]?.camera?.projection).toBe('orthographic');
+    expect(firstJson.nodes[0]?.camera?.orthoZoom).toBe(2.5);
+
+    const restoredRoots: MockNode[] = [];
+    const restoredIdMap = new EditorObjectIdMap();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    let restoredPostEffect: PostEffectSnapshot | null = null;
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({ id, name, nodeKind, transform, colorHex, camera }) => {
+        const node = createMockNode(name, transform);
+        restoredIdMap.register(node, id);
+        restoredMetaMap.set(node, {
+          nodeKind,
+          colorHex,
+          cameraState: camera,
+        });
+        return node;
+      },
+      attachChild: (_parent, child) => {
+        restoredRoots.push(child);
+      },
+      applyPostEffectState: (pfx) => {
+        restoredPostEffect = pfx;
+      },
+    });
+
+    const secondJson = serializeScene(restoredRoots, {
+      sceneId: firstJson.sceneId,
+      postEffect: restoredPostEffect,
+      getNodeId: (node) => restoredIdMap.register(node),
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
+    });
+
+    expect(secondJson).toEqual(firstJson);
   });
 });

@@ -1,7 +1,11 @@
 import { cloneEnvironmentSnapshot } from '../core/LookDevTypes';
+import {
+  clonePostEffectSnapshot,
+  createDefaultPostEffectSnapshot,
+} from '../core/RenderDiagnosticsTypes';
 import { SCENE_SCHEMA_VERSION, type SerializedScene } from './SceneSchema';
 
-const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0']);
+const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0', '1.2.0']);
 
 export function migrateSchema(raw: unknown): SerializedScene {
   if (!raw || typeof raw !== 'object') {
@@ -45,6 +49,14 @@ export function migrateSchema(raw: unknown): SerializedScene {
   if (candidate.environment && typeof candidate.environment === 'object') {
     result.environment = cloneEnvironmentSnapshot(candidate.environment);
   }
+
+  result.postEffect =
+    candidate.postEffect && typeof candidate.postEffect === 'object'
+      ? clonePostEffectSnapshot({
+          ...createDefaultPostEffectSnapshot(),
+          ...candidate.postEffect,
+        })
+      : createDefaultPostEffectSnapshot();
 
   return result;
 }

@@ -1,18 +1,28 @@
 import {
   Crosshair,
   Globe,
+  LayoutGrid,
   Magnet,
   Maximize2,
   Move,
   RotateCw,
+  Square,
   Box as BoxIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../editor/core/EditorState';
+import {
+  CAMERA_PRESET,
+  SHADING_MODE,
+  VIEWPORT_LAYOUT,
+  type CameraPreset,
+} from '../../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from '../EditorAppContext';
 import {
   useGizmoMode,
   useSnapEnabled,
   useTransformSpace,
+  useViewportConfig,
 } from '../hooks/useEditorState';
 import styles from './ViewportToolbar.module.css';
 
@@ -21,6 +31,8 @@ export function ViewportToolbar() {
   const gizmoMode = useGizmoMode();
   const space = useTransformSpace();
   const snapEnabled = useSnapEnabled();
+  const viewportConfig = useViewportConfig();
+  const [preset, setPreset] = useState<CameraPreset>(CAMERA_PRESET.PERSPECTIVE);
 
   return (
     <div
@@ -112,6 +124,76 @@ export function ViewportToolbar() {
           title="Focus Selected (F)"
         >
           <Crosshair size={13} />
+        </button>
+      </div>
+
+      <span className={styles.divider} />
+
+      <div className={styles.group} role="group" aria-label="Viewport Shading Mode">
+        {[
+          { mode: SHADING_MODE.LIT, label: 'Lit' },
+          { mode: SHADING_MODE.UNLIT, label: 'Unlit' },
+          { mode: SHADING_MODE.WIREFRAME, label: 'Wire' },
+          { mode: SHADING_MODE.BOUNDS, label: 'Bounds' },
+        ].map((item) => (
+          <button
+            key={item.mode}
+            type="button"
+            className={
+              viewportConfig.shadingMode === item.mode
+                ? `${styles.button} ${styles.buttonSecondaryActive}`
+                : styles.button
+            }
+            onClick={() => app.setShadingMode(item.mode)}
+            title={`Shading Mode: ${item.label}`}
+          >
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <span className={styles.divider} />
+
+      <div className={styles.group}>
+        <select
+          className={styles.select}
+          aria-label="Camera Preset"
+          value={preset}
+          onChange={(event) => {
+            const nextPreset = event.target.value as CameraPreset;
+            setPreset(nextPreset);
+            app.applyCameraPreset(nextPreset);
+          }}
+        >
+          <option value={CAMERA_PRESET.PERSPECTIVE}>Persp</option>
+          <option value={CAMERA_PRESET.TOP}>Top</option>
+          <option value={CAMERA_PRESET.FRONT}>Front</option>
+          <option value={CAMERA_PRESET.RIGHT}>Right</option>
+          <option value={CAMERA_PRESET.ISOMETRIC}>Iso</option>
+        </select>
+
+        <button
+          type="button"
+          className={
+            viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
+              ? `${styles.button} ${styles.buttonSecondaryActive}`
+              : styles.button
+          }
+          onClick={() =>
+            app.setViewportLayout(
+              viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
+                ? VIEWPORT_LAYOUT.SINGLE
+                : VIEWPORT_LAYOUT.QUAD
+            )
+          }
+          title="Toggle Single / 4-View Split"
+        >
+          {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
+            <LayoutGrid size={13} />
+          ) : (
+            <Square size={13} />
+          )}
+          <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
         </button>
       </div>
     </div>

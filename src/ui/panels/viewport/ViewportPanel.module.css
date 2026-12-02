@@ -40,3 +40,111 @@
   font-weight: 600;
   pointer-events: none;
 }
+
+.quadOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--ed-z-base);
+  pointer-events: none;
+}
+
+.quadDividerH {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background-color: var(--ed-border-strong);
+}
+
+.quadDividerV {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background-color: var(--ed-border-strong);
+}
+
+.quadLabelTL,
+.quadLabelTR,
+.quadLabelBL,
+.quadLabelBR {
+  position: absolute;
+  padding: 2px 6px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-surface-floating);
+  color: var(--ed-text-primary);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.quadLabelTL {
+  left: 8px;
+  bottom: calc(50% + 8px);
+}
+
+.quadLabelTR {
+  left: calc(50% + 8px);
+  bottom: calc(50% + 8px);
+}
+
+.quadLabelBL {
+  left: 8px;
+  bottom: 8px;
+}
+
+.quadLabelBR {
+  left: calc(50% + 8px);
+  bottom: 8px;
+}
+
+.pipFrame {
+  position: absolute;
+  left: 72%;
+  top: 72%;
+  width: 26%;
+  height: 26%;
+  z-index: var(--ed-z-base);
+  border: 1px solid var(--ed-accent-secondary);
+  border-radius: var(--ed-radius-sm);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.pipBadge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% - 8px);
+  padding: 2px 6px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-surface-floating);
+  color: var(--ed-text-primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.pipCloseBtn {
+  pointer-events: auto;
+  border: none;
+  background: transparent;
+  color: var(--ed-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.pipCloseBtn:hover {
+  color: var(--ed-text-primary);
+}

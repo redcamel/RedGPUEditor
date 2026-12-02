@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
+import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { useEditorApp } from '../../EditorAppContext';
+import { useHierarchyRevision, useViewportConfig } from '../../hooks/useEditorState';
 import styles from './ViewportPanel.module.css';
 
 export function ViewportPanel() {
@@ -13,6 +15,14 @@ export function ViewportPanel() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [isAssetDragOver, setIsAssetDragOver] = useState(false);
+  const viewportConfig = useViewportConfig();
+  const hierarchyRevision = useHierarchyRevision();
+
+  const pipCameraName = useMemo(() => {
+    if (!viewportConfig.pipCameraNodeId) return null;
+    const node = app.idMap.getObject<{ name?: string }>(viewportConfig.pipCameraNodeId);
+    return node?.name || 'Camera';
+  }, [app, viewportConfig.pipCameraNodeId, hierarchyRevision]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -107,6 +117,36 @@ export function ViewportPanel() {
     >
       <ViewportToolbar />
       <canvas ref={canvasRef} className={styles.canvas} />
+      {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
+        <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
+          <div className={styles.quadDividerH} />
+          <div className={styles.quadDividerV} />
+          <span className={styles.quadLabelTL}>Perspective</span>
+          <span className={styles.quadLabelTR}>Top (Ortho)</span>
+          <span className={styles.quadLabelBL}>Front (Ortho)</span>
+          <span className={styles.quadLabelBR}>Right (Ortho)</span>
+        </div>
+      ) : null}
+      {viewportConfig.pipCameraNodeId ? (
+        <div className={styles.pipFrame} data-testid="camera-pip-overlay">
+          <div className={styles.pipBadge}>
+            <span>PIP: {pipCameraName}</span>
+            <button
+              type="button"
+              className={styles.pipCloseBtn}
+              title="Close Camera Preview"
+              aria-label="Close Camera Preview"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                app.setPipCameraNode(null);
+              }}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      ) : null}
       {isAssetDragOver ? (
         <div className={styles.dropOverlay}>
           Drop 3D Model (.glb/.gltf) to place in Scene (other files import to Asset Browser)

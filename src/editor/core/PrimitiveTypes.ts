@@ -1,4 +1,5 @@
 import type { LightSnapshot, PBRMaterialSnapshot } from './LookDevTypes';
+import type { CameraSnapshot } from './RenderDiagnosticsTypes';
 
 export const PRIMITIVE_KIND = Object.freeze({
   BOX: 'box',
@@ -32,6 +33,7 @@ export interface EditorNodeMetadata {
   colorHex?: string;
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
+  cameraState?: CameraSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
 }

@@ -8,6 +8,11 @@ import {
 } from '../core/LookDevTypes';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import {
+  cloneCameraSnapshot,
+  clonePostEffectSnapshot,
+  type PostEffectSnapshot,
+} from '../core/RenderDiagnosticsTypes';
 import type { NodeEditorFlags } from '../core/SceneNodeMeta';
 import {
   SCENE_SCHEMA_VERSION,
@@ -25,6 +30,7 @@ export interface SerializeSceneContext {
   sceneId: string;
   environmentAssetId?: string | null;
   environment?: EnvironmentSnapshot | null;
+  postEffect?: PostEffectSnapshot | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getPrimitiveMetadata?: (node: object) => EditorNodeMetadata | null;
@@ -146,6 +152,9 @@ function serializeNode(
   if (meta?.lightState) {
     result.light = cloneLightSnapshot(meta.lightState);
   }
+  if (meta?.cameraState) {
+    result.camera = cloneCameraSnapshot(meta.cameraState);
+  }
   if (typeof meta?.castShadow === 'boolean') {
     result.castShadow = meta.castShadow;
   }
@@ -199,6 +208,10 @@ export function serializeScene(
 
   if (ctx.environment) {
     sceneResult.environment = cloneEnvironmentSnapshot(ctx.environment);
+  }
+
+  if (ctx.postEffect) {
+    sceneResult.postEffect = clonePostEffectSnapshot(ctx.postEffect);
   }
 
   return sceneResult;

@@ -1,3 +1,9 @@
+import type {
+  PerformanceMetricsSnapshot,
+  ShadingMode,
+  ViewportLayout,
+} from './RenderDiagnosticsTypes';
+
 export const EDITOR_EVENT = Object.freeze({
   SELECTION_CHANGED: 'selectionChanged',
   HIERARCHY_CHANGED: 'hierarchyChanged',
@@ -11,6 +17,9 @@ export const EDITOR_EVENT = Object.freeze({
   RENAME_REQUESTED: 'renameRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
   ASSETS_CHANGED: 'assetsChanged',
+  CONSOLE_CHANGED: 'consoleChanged',
+  PERFORMANCE_UPDATED: 'performanceUpdated',
+  VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
 } as const);
 
 export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
@@ -31,6 +40,13 @@ export interface EditorEventMap {
   renameRequested: { targetId: string };
   autosaveChanged: { savedAt: number | null };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
+  consoleChanged: { count: number; errorCount: number };
+  performanceUpdated: PerformanceMetricsSnapshot;
+  viewportConfigChanged: {
+    layout: ViewportLayout;
+    shadingMode: ShadingMode;
+    pipCameraNodeId: string | null;
+  };
 }
 
 export type EditorEventListener<K extends EditorEventName> = (payload: EditorEventMap[K]) => void;

@@ -4,6 +4,11 @@ import {
   type GizmoMode,
   type TransformSpace,
 } from '../../editor/core/EditorEventBus';
+import {
+  type PerformanceMetricsSnapshot,
+  type ShadingMode,
+  type ViewportLayout,
+} from '../../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from '../EditorAppContext';
 
 export function useSelectedIds(): string[] {
@@ -134,4 +139,55 @@ export function useSceneRevision(): number {
   }, [app]);
 
   return revision;
+}
+
+export function useConsoleRevision(): number {
+  const app = useEditorApp();
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.CONSOLE_CHANGED, () => {
+      setRevision((prev) => prev + 1);
+    });
+  }, [app]);
+
+  return revision;
+}
+
+export function usePerformanceMetrics(): PerformanceMetricsSnapshot {
+  const app = useEditorApp();
+  const [metrics, setMetrics] = useState<PerformanceMetricsSnapshot>(() =>
+    app.getPerformanceMetrics()
+  );
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.PERFORMANCE_UPDATED, (payload) => {
+      setMetrics(payload);
+    });
+  }, [app]);
+
+  return metrics;
+}
+
+export interface ViewportConfigState {
+  shadingMode: ShadingMode;
+  layout: ViewportLayout;
+  pipCameraNodeId: string | null;
+}
+
+export function useViewportConfig(): ViewportConfigState {
+  const app = useEditorApp();
+  const [config, setConfig] = useState<ViewportConfigState>(() => ({
+    shadingMode: app.getShadingMode(),
+    layout: app.getViewportLayout(),
+    pipCameraNodeId: app.getPipCameraNodeId(),
+  }));
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.VIEWPORT_CONFIG_CHANGED, (payload) => {
+      setConfig(payload);
+    });
+  }, [app]);
+
+  return config;
 }

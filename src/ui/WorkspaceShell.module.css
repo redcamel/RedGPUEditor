@@ -8,6 +8,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
   font-size: var(--ed-text-xs);
   font-family: var(--ed-font-mono);
   font-variant-numeric: tabular-nums;

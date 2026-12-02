@@ -5,8 +5,12 @@ import type {
   PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import type { NodeKind, PrimitiveKind } from '../core/PrimitiveTypes';
+import type {
+  CameraSnapshot,
+  PostEffectSnapshot,
+} from '../core/RenderDiagnosticsTypes';
 
-export const SCENE_SCHEMA_VERSION = '1.1.0';
+export const SCENE_SCHEMA_VERSION = '1.2.0';
 
 export interface SerializedGeometryAsset {
   id: string;
@@ -50,6 +54,7 @@ export interface SerializedNode {
   modelAssetId?: string;
   textureAssetId?: string;
   light?: LightSnapshot;
+  camera?: CameraSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
   children: SerializedNode[];
@@ -60,6 +65,7 @@ export interface SerializedScene {
   sceneId: string;
   environmentAssetId?: string;
   environment?: EnvironmentSnapshot;
+  postEffect?: PostEffectSnapshot;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
 }

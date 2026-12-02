@@ -133,3 +133,26 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+.actionButton {
+  width: 100%;
+  height: var(--ed-control-height);
+  padding: 0 var(--ed-space-2);
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.actionButton:hover {
+  background-color: var(--ed-bg-3);
+}
+
+.actionButtonActive {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-drop-bg-subtle);
+  color: var(--ed-accent-secondary);
+}

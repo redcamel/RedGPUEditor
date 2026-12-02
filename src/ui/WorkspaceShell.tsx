@@ -6,15 +6,19 @@ import {
 } from 'reddokia/react';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import { NODE_KIND } from '../editor/core/PrimitiveTypes';
+import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from './EditorAppContext';
 import {
   useHistoryStatus,
   useLastSavedAt,
+  usePerformanceMetrics,
   useSelectedIds,
 } from './hooks/useEditorState';
 import { AssetBrowserPanel } from './panels/assets/AssetBrowserPanel';
+import { ConsolePanel } from './panels/console/ConsolePanel';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
+import { ProfilerPanel } from './panels/profiler/ProfilerPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
 import {
   EDITOR_THEME_ID,
@@ -50,10 +54,15 @@ function StatusBarLeft() {
 }
 
 function StatusBarRight() {
+  const metrics = usePerformanceMetrics();
   return (
-    <div className={styles.statusSegment}>
+    <div className={styles.statusSegment} data-testid="status-telemetry">
+      <span>{metrics.fps} FPS</span>
+      <span>DC: {metrics.drawCalls}</span>
+      <span>Tri: {metrics.triangles.toLocaleString()}</span>
+      <span>VRAM: {formatBytesToMB(metrics.vramTotalBytes)}</span>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.5</span>
+      <span>RedGPU Editor v0.0.6</span>
     </div>
   );
 }
@@ -113,6 +122,18 @@ export function WorkspaceShell() {
         component: AssetBrowserPanel,
         closable: false,
       },
+      {
+        id: 'console',
+        title: 'Console',
+        component: ConsolePanel,
+        closable: false,
+      },
+      {
+        id: 'profiler',
+        title: 'Profiler',
+        component: ProfilerPanel,
+        closable: false,
+      },
     ],
     []
   );
@@ -121,7 +142,7 @@ export function WorkspaceShell() {
     () => ({
       topBar: {
         logoText: 'REDGPU',
-        title: 'Editor v0.0.5',
+        title: 'Editor v0.0.6',
         menus: [
           {
             id: 'file',
@@ -338,7 +359,7 @@ export function WorkspaceShell() {
         minSize: 220,
       },
       bottomLeftEdgeBar: {
-        children: ['assets'],
+        children: ['assets', 'console', 'profiler'],
         size: 220,
         minSize: 150,
       },
@@ -388,7 +409,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v0.0.4"
+        storageKey="redgpu-editor-layout-v0.0.6"
         onViewResize={(events) => {
           const viewportResize = events.viewport;
           if (viewportResize) {

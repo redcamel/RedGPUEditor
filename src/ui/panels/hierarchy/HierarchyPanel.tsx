@@ -9,6 +9,7 @@ import {
   Folder,
   Lightbulb,
   Lock,
+  Package,
   Search,
   Square,
   Sun,
@@ -45,6 +46,7 @@ function renderNodeIcon(kind: NodeKind) {
     return <Lightbulb size={12} className={styles.nodeIcon} />;
   }
   if (kind === NODE_KIND.CAMERA) return <Video size={12} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.GLTF_MODEL) return <Package size={12} className={styles.nodeIcon} />;
   return <Box size={12} className={styles.nodeIcon} />;
 }
 

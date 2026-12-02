@@ -16,6 +16,7 @@ export interface RegisterAssetOptions {
   id?: string;
   name?: string;
   initialRefCount?: number;
+  keepAliveWhenUnused?: boolean;
   metadata?: Record<string, unknown>;
 }
 
@@ -25,6 +26,7 @@ export interface AssetEntry<T extends object = DestroyableAsset> {
   name: string;
   resource: T;
   refCount: number;
+  keepAliveWhenUnused: boolean;
   metadata?: Record<string, unknown>;
 }
 
@@ -45,6 +47,7 @@ export class AssetRegistry {
       name: options?.name ?? `${kind}-${id.slice(0, 8)}`,
       resource,
       refCount: Math.max(0, options?.initialRefCount ?? 0),
+      keepAliveWhenUnused: options?.keepAliveWhenUnused ?? false,
       metadata: options?.metadata ? { ...options.metadata } : undefined,
     };
 
@@ -74,6 +77,31 @@ export class AssetRegistry {
     return entry.refCount;
   }
 
+  setRefCount(id: string, count: number): boolean {
+    const entry = this.#entriesById.get(id);
+    if (!entry) return false;
+    const clamped = Math.max(0, Math.trunc(count));
+    if (entry.refCount === clamped) return false;
+    entry.refCount = clamped;
+    return true;
+  }
+
+  updateMetadata(id: string, patch: Record<string, unknown>): boolean {
+    const entry = this.#entriesById.get(id);
+    if (!entry) return false;
+    entry.metadata = { ...(entry.metadata ?? {}), ...patch };
+    return true;
+  }
+
+  findByContentKey(contentKey: string): AssetEntry | null {
+    for (const entry of this.#entriesById.values()) {
+      if (entry.metadata?.contentKey === contentKey) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
   release(id: string): boolean {
     const entry = this.#entriesById.get(id);
     if (!entry) return false;
@@ -82,7 +110,7 @@ export class AssetRegistry {
       entry.refCount -= 1;
     }
 
-    if (entry.refCount === 0) {
+    if (entry.refCount === 0 && !entry.keepAliveWhenUnused) {
       this.#destroyEntry(entry);
       return true;
     }
@@ -90,7 +118,7 @@ export class AssetRegistry {
     return false;
   }
 
-  purgeUnused(): number {
+  purgeUnusedEntries(): AssetEntry[] {
     const unused: AssetEntry[] = [];
     for (const entry of this.#entriesById.values()) {
       if (entry.refCount === 0) {
@@ -101,7 +129,11 @@ export class AssetRegistry {
     for (let i = 0; i < unused.length; i += 1) {
       this.#destroyEntry(unused[i]);
     }
-    return unused.length;
+    return unused;
+  }
+
+  purgeUnused(): number {
+    return this.purgeUnusedEntries().length;
   }
 
   listByKind(kind?: AssetKind): AssetEntry[] {

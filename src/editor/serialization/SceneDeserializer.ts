@@ -14,8 +14,11 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     transform: TransformSnapshot;
     primitiveKind?: PrimitiveKind;
     colorHex?: string;
+    modelAssetId?: string;
+    textureAssetId?: string;
   }): TNode | null;
   attachChild(parent: TNode | null, child: TNode): void;
+  applyEnvironment?: (environmentAssetId: string | null) => void;
 }
 
 function hydrateNode<TNode>(
@@ -41,6 +44,8 @@ function hydrateNode<TNode>(
     transform: node.transform,
     primitiveKind: geometryAsset?.primitiveKind,
     colorHex: materialAsset?.colorHex ?? node.colorHex,
+    modelAssetId: node.modelAssetId,
+    textureAssetId: node.textureAssetId,
   });
 
   if (!created) return;
@@ -61,6 +66,8 @@ export function deserializeScene<TNode>(
   for (let i = 0; i < migrated.nodes.length; i += 1) {
     hydrateNode(migrated.nodes[i], migrated, null, factory);
   }
+
+  factory.applyEnvironment?.(migrated.environmentAssetId ?? null);
 
   return migrated;
 }

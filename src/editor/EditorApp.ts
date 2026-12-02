@@ -1,5 +1,7 @@
 import type * as RedGPU from 'redgpu';
-import { AssetRegistry } from './core/AssetRegistry';
+import { AssetBlobStore } from './assets/AssetBlobStore';
+import { AssetImporter, type AssetImportSource } from './assets/AssetImporter';
+import { ASSET_KIND, AssetRegistry, type AssetEntry } from './core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from './core/EditorEventBus';
 import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState, GIZMO_MODE } from './core/EditorState';
@@ -8,6 +10,8 @@ import { KeymapManager } from './core/KeymapManager';
 import { NODE_KIND, type NodeKind, type PrimitiveKind } from './core/PrimitiveTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
+import { ApplyEnvironmentCommand } from './core/commands/ApplyEnvironmentCommand';
+import { ApplyTextureCommand } from './core/commands/ApplyTextureCommand';
 import {
   BatchTransformCommand,
   type BatchTransformItem,
@@ -48,6 +52,8 @@ export class EditorApp {
   #keymap: KeymapManager;
   #idMap: EditorObjectIdMap;
   #assetRegistry: AssetRegistry;
+  #assetBlobStore: AssetBlobStore;
+  #assetImporter: AssetImporter;
   #nodeMeta: SceneNodeMeta;
   #autoSaveStore: AutoSaveStore;
   #viewport: ViewportBridge;
@@ -64,6 +70,12 @@ export class EditorApp {
     this.#keymap = new KeymapManager();
     this.#idMap = new EditorObjectIdMap();
     this.#assetRegistry = new AssetRegistry();
+    this.#assetBlobStore = new AssetBlobStore();
+    this.#assetImporter = new AssetImporter(
+      this.#assetRegistry,
+      this.#assetBlobStore,
+      this.#eventBus
+    );
     this.#nodeMeta = new SceneNodeMeta();
     this.#autoSaveStore = new AutoSaveStore();
     this.#viewport = new ViewportBridge(
@@ -103,6 +115,14 @@ export class EditorApp {
 
   get assetRegistry(): AssetRegistry {
     return this.#assetRegistry;
+  }
+
+  get assetImporter(): AssetImporter {
+    return this.#assetImporter;
+  }
+
+  get environmentAssetId(): string | null {
+    return this.#viewport.environmentAssetId;
   }
 
   get nodeMeta(): SceneNodeMeta {
@@ -153,9 +173,11 @@ export class EditorApp {
         eventBus: this.#eventBus,
         onAttach: (node) => {
           this.#viewport.attachLightsForSubtree(node);
+          this.#syncAssetUsage();
         },
         onDetach: (node) => {
           this.#viewport.detachLightsForSubtree(node);
+          this.#syncAssetUsage();
         },
         onPermanentDiscard: (mesh, id) => {
           this.#viewport.releaseMeshAssets(mesh);
@@ -190,9 +212,11 @@ export class EditorApp {
         eventBus: this.#eventBus,
         onAttach: (attached) => {
           this.#viewport.attachLightsForSubtree(attached);
+          this.#syncAssetUsage();
         },
         onDetach: (detached) => {
           this.#viewport.detachLightsForSubtree(detached);
+          this.#syncAssetUsage();
         },
         onPermanentRemove: (removedMesh, removedId) => {
           this.#viewport.releaseMeshAssets(removedMesh);
@@ -360,9 +384,11 @@ export class EditorApp {
         eventBus: this.#eventBus,
         onAttach: (clone) => {
           this.#viewport.attachLightsForSubtree(clone);
+          this.#syncAssetUsage();
         },
         onDetach: (clone) => {
           this.#viewport.detachLightsForSubtree(clone);
+          this.#syncAssetUsage();
         },
         onPermanentDiscard: (clone, cloneId) => {
           this.#viewport.releaseMeshAssets(clone);
@@ -467,13 +493,129 @@ export class EditorApp {
     this.#viewport.focusOnSelection();
   }
 
+  async hydrateAssetLibrary(): Promise<number> {
+    return this.#assetImporter.hydrateFromBlobStore();
+  }
+
+  async importAssetFiles(
+    files: ArrayLike<File> | AssetImportSource[]
+  ): Promise<AssetEntry[]> {
+    return this.#assetImporter.importFiles(files);
+  }
+
+  async instantiateGltfAsset(assetId: string): Promise<string | null> {
+    const scene = this.#viewport.scene;
+    if (!scene) return null;
+    const assetEntry = this.#assetRegistry.get(assetId);
+    if (!assetEntry || assetEntry.kind !== ASSET_KIND.GLTF) return null;
+
+    const acquired = this.#assetImporter.acquireObjectUrl(assetId);
+    if (!acquired) return null;
+
+    const created = await this.#viewport.instantiateGltfAsset({
+      assetId,
+      url: acquired.taggedUrl,
+      name: assetEntry.name,
+    });
+    if (!created || this.#viewport.scene !== scene) return null;
+
+    this.#history.execute(
+      new AddObjectCommand({
+        parent: scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>,
+        object: created.node,
+        objectId: created.id,
+        eventBus: this.#eventBus,
+        onAttach: () => {
+          this.#syncAssetUsage();
+        },
+        onDetach: () => {
+          this.#syncAssetUsage();
+        },
+        onPermanentDiscard: (mesh, id) => {
+          this.#viewport.releaseMeshAssets(mesh);
+          this.#unregisterSubtreeIds(mesh, id);
+        },
+      })
+    );
+
+    this.#state.setSelection([created.id]);
+    return created.id;
+  }
+
+  applyTextureAsset(nodeId: string, textureAssetId: string | null): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+
+    const meta = this.#viewport.getNodeMetadata(node);
+    if (!meta || meta.nodeKind === NODE_KIND.GROUP) return false;
+
+    if (textureAssetId !== null) {
+      const entry = this.#assetRegistry.get(textureAssetId);
+      if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
+    }
+
+    const prevTextureAssetId = meta.textureAssetId ?? null;
+    if (prevTextureAssetId === textureAssetId) return false;
+
+    this.#history.execute(
+      new ApplyTextureCommand({
+        node,
+        nodeId,
+        prevTextureAssetId,
+        nextTextureAssetId: textureAssetId,
+        applyFn: (target, assetId) =>
+          this.#applyTextureToMeshInternal(target as RedGPU.Display.Mesh, assetId),
+        eventBus: this.#eventBus,
+      })
+    );
+    return true;
+  }
+
+  applyEnvironmentAsset(hdrAssetId: string | null): boolean {
+    if (!this.#viewport.view) return false;
+
+    if (hdrAssetId !== null) {
+      const entry = this.#assetRegistry.get(hdrAssetId);
+      if (!entry || entry.kind !== ASSET_KIND.HDR) return false;
+      if (!this.#assetImporter.acquireHdrCubeFaceUrls(hdrAssetId)) return false;
+    }
+
+    const prevEnvironmentAssetId = this.#viewport.environmentAssetId;
+    if (prevEnvironmentAssetId === hdrAssetId) return false;
+
+    this.#history.execute(
+      new ApplyEnvironmentCommand({
+        sceneId: this.#state.sceneId,
+        prevEnvironmentAssetId,
+        nextEnvironmentAssetId: hdrAssetId,
+        applyFn: (assetId) => this.#applyEnvironmentInternal(assetId),
+        eventBus: this.#eventBus,
+      })
+    );
+    return true;
+  }
+
+  async purgeUnusedAssets(): Promise<number> {
+    return this.#assetImporter.purgeUnused();
+  }
+
   exportSceneJson(): string {
     const children = this.#viewport.getUserSceneChildren() as unknown as SerializableNodeLike[];
     const serialized = serializeScene(children, {
       sceneId: this.#state.sceneId,
+      environmentAssetId: this.#viewport.environmentAssetId,
       getNodeId: (node) => this.#idMap.register(node),
       getNodeMetadata: (node) => this.#viewport.getNodeMetadata(node),
       getNodeFlags: (node) => this.#nodeMeta.getFlags(node),
+      getAssetInfo: (id) => {
+        const entry = this.#assetRegistry.get(id);
+        if (!entry) return null;
+        return {
+          name: entry.name,
+          mimeType: typeof entry.metadata?.mimeType === 'string' ? entry.metadata.mimeType : undefined,
+        };
+      },
+      shouldSkipChild: (node) => this.#viewport.isGltfInternalSubmesh(node),
     });
     return JSON.stringify(serialized, null, 2);
   }
@@ -482,13 +624,48 @@ export class EditorApp {
     const scene = this.#viewport.scene;
     if (!scene) return;
 
+    const pendingGltfRestores: Array<() => Promise<void>> = [];
     this.#suppressAutoSave = true;
     try {
       this.#clearUserScene();
 
       deserializeScene<RedGPU.Display.Mesh>(rawJson, {
-        createNode: ({ id, name, nodeKind, visible, locked, transform, primitiveKind, colorHex }) => {
+        createNode: ({
+          id,
+          name,
+          nodeKind,
+          visible,
+          locked,
+          transform,
+          primitiveKind,
+          colorHex,
+          modelAssetId,
+          textureAssetId,
+        }) => {
           const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
+          if (resolvedKind === NODE_KIND.GLTF_MODEL && modelAssetId) {
+            const groupContainer = this.#viewport.createSceneNode(NODE_KIND.GROUP, {
+              id,
+              name,
+              visible,
+              locked,
+            });
+            if (!groupContainer) return null;
+            this.#applyTransformSnapshot(groupContainer.node, transform);
+            pendingGltfRestores.push(async () => {
+              await this.#replacePlaceholderWithGltfAsync(
+                groupContainer.node,
+                id,
+                name,
+                modelAssetId,
+                transform,
+                visible,
+                locked
+              );
+            });
+            return groupContainer.node;
+          }
+
           const created = this.#viewport.createSceneNode(resolvedKind, {
             id,
             name,
@@ -497,15 +674,10 @@ export class EditorApp {
             locked,
           });
           if (!created) return null;
-          created.node.x = transform.x;
-          created.node.y = transform.y;
-          created.node.z = transform.z;
-          created.node.rotationX = transform.rotationX;
-          created.node.rotationY = transform.rotationY;
-          created.node.rotationZ = transform.rotationZ;
-          created.node.scaleX = transform.scaleX;
-          created.node.scaleY = transform.scaleY;
-          created.node.scaleZ = transform.scaleZ;
+          this.#applyTransformSnapshot(created.node, transform);
+          if (textureAssetId) {
+            this.#applyTextureToMeshInternal(created.node, textureAssetId);
+          }
           return created.node;
         },
         attachChild: (parent, child) => {
@@ -515,11 +687,27 @@ export class EditorApp {
             scene.addChild(child);
           }
         },
+        applyEnvironment: (environmentAssetId) => {
+          if (environmentAssetId) {
+            this.#applyEnvironmentInternal(environmentAssetId);
+          }
+        },
       });
 
       this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+      this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
     } finally {
       this.#suppressAutoSave = false;
+    }
+
+    if (pendingGltfRestores.length > 0) {
+      void Promise.all(pendingGltfRestores.map((task) => task())).then(() => {
+        if (this.#viewport.scene === scene) {
+          this.#viewport.syncLibraryAssetRefCounts();
+          this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+          this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+        }
+      });
     }
   }
 
@@ -532,6 +720,7 @@ export class EditorApp {
       this.#lastSavedAt = null;
       this.#eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: null });
       this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+      this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
     } finally {
       this.#suppressAutoSave = false;
     }
@@ -550,6 +739,7 @@ export class EditorApp {
   async restoreAutoSnapshot(): Promise<boolean> {
     if (!this.#viewport.scene) return false;
     try {
+      await this.hydrateAssetLibrary();
       const record = await this.#autoSaveStore.load();
       if (!record) return false;
       this.importSceneJson(record.sceneJson);
@@ -570,9 +760,90 @@ export class EditorApp {
     this.#keymap.dispose();
     this.#history.clear();
     this.#viewport.unmount();
+    this.#assetImporter.disposeAll();
     this.#assetRegistry.disposeAll();
     this.#idMap.clear();
     this.#eventBus.clear();
+  }
+
+  #applyTransformSnapshot(node: TransformSnapshot, transform: TransformSnapshot): void {
+    node.x = transform.x;
+    node.y = transform.y;
+    node.z = transform.z;
+    node.rotationX = transform.rotationX;
+    node.rotationY = transform.rotationY;
+    node.rotationZ = transform.rotationZ;
+    node.scaleX = transform.scaleX;
+    node.scaleY = transform.scaleY;
+    node.scaleZ = transform.scaleZ;
+  }
+
+  async #replacePlaceholderWithGltfAsync(
+    placeholder: RedGPU.Display.Mesh,
+    id: string,
+    name: string,
+    modelAssetId: string,
+    transform: TransformSnapshot,
+    visible: boolean,
+    locked: boolean
+  ): Promise<void> {
+    const acquired = this.#assetImporter.acquireObjectUrl(modelAssetId);
+    if (!acquired) return;
+    const parent = this.#viewport.findParentContainer(placeholder);
+    if (!parent) return;
+
+    const indexInParent = parent.children.indexOf(placeholder);
+    this.#unregisterSubtreeIds(placeholder, id);
+    this.#viewport.releaseMeshAssets(placeholder);
+    parent.removeChild(placeholder);
+
+    const created = await this.#viewport.instantiateGltfAsset({
+      assetId: modelAssetId,
+      url: acquired.taggedUrl,
+      name,
+      id,
+      visible,
+      locked,
+    });
+    if (!created) return;
+
+    this.#applyTransformSnapshot(created.node, transform);
+    if (typeof parent.addChildAt === 'function' && indexInParent >= 0) {
+      parent.addChildAt(created.node, indexInParent);
+    } else {
+      parent.addChild(created.node);
+    }
+
+    const existingChildren = this.#viewport.getUserSceneChildren(placeholder);
+    for (let i = 0; i < existingChildren.length; i += 1) {
+      created.node.addChild(existingChildren[i]);
+    }
+    this.#syncAssetUsage();
+  }
+
+  #applyTextureToMeshInternal(mesh: RedGPU.Display.Mesh, assetId: string | null): boolean {
+    if (assetId === null) {
+      return this.#viewport.applyTextureToMesh(mesh, null);
+    }
+    const acquired = this.#assetImporter.acquireObjectUrl(assetId);
+    if (!acquired) return false;
+    return this.#viewport.applyTextureToMesh(mesh, {
+      assetId,
+      rawUrl: acquired.rawUrl,
+      mimeType: acquired.mimeType,
+    });
+  }
+
+  #applyEnvironmentInternal(assetId: string | null): boolean {
+    if (assetId === null) {
+      return this.#viewport.applyEnvironmentAsset(null);
+    }
+    const cubeUrls = this.#assetImporter.acquireHdrCubeFaceUrls(assetId);
+    if (!cubeUrls) return false;
+    return this.#viewport.applyEnvironmentAsset({
+      assetId,
+      source: cubeUrls,
+    });
   }
 
   #clearUserScene(): void {
@@ -581,6 +852,7 @@ export class EditorApp {
 
     this.#history.clear();
     this.#state.clearSelection();
+    this.#viewport.applyEnvironmentAsset(null);
 
     const existingChildren = this.#viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {
@@ -588,6 +860,14 @@ export class EditorApp {
       scene.removeChild(child);
       this.#viewport.releaseMeshAssets(child);
       this.#unregisterSubtreeIds(child);
+    }
+    this.#syncAssetUsage();
+  }
+
+  #syncAssetUsage(emitAlways: boolean = false): void {
+    const changed = this.#viewport.syncLibraryAssetRefCounts();
+    if (changed || emitAlways) {
+      this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
     }
   }
 
@@ -641,6 +921,11 @@ export class EditorApp {
       this.#eventBus.on(EDITOR_EVENT.HISTORY_CHANGED, schedule),
       this.#eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, (payload) => {
         if (payload.reason !== 'reset') {
+          schedule();
+        }
+      }),
+      this.#eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, (payload) => {
+        if (payload.reason === 'update') {
           schedule();
         }
       })

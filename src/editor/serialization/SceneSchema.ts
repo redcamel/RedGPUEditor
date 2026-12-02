@@ -15,9 +15,19 @@ export interface SerializedMaterialAsset {
   colorHex: string;
 }
 
+export interface SerializedExternalAsset {
+  id: string;
+  kind: 'texture' | 'gltf' | 'hdr';
+  name: string;
+  mimeType?: string;
+}
+
 export interface SerializedAssetTable {
   geometries: Record<string, SerializedGeometryAsset>;
   materials: Record<string, SerializedMaterialAsset>;
+  textures?: Record<string, SerializedExternalAsset>;
+  gltfModels?: Record<string, SerializedExternalAsset>;
+  hdrEnvironments?: Record<string, SerializedExternalAsset>;
 }
 
 export interface SerializedNode {
@@ -31,12 +41,15 @@ export interface SerializedNode {
   transform: TransformSnapshot;
   geometryId?: string;
   materialId?: string;
+  modelAssetId?: string;
+  textureAssetId?: string;
   children: SerializedNode[];
 }
 
 export interface SerializedScene {
   schemaVersion: string;
   sceneId: string;
+  environmentAssetId?: string;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
 }

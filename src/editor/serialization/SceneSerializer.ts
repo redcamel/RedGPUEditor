@@ -16,10 +16,13 @@ export interface SerializableNodeLike extends TransformSnapshot {
 
 export interface SerializeSceneContext {
   sceneId: string;
+  environmentAssetId?: string | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getPrimitiveMetadata?: (node: object) => EditorNodeMetadata | null;
   getNodeFlags?: (node: object) => NodeEditorFlags;
+  getAssetInfo?: (id: string) => { name: string; mimeType?: string } | null;
+  shouldSkipChild?: (node: object) => boolean;
 }
 
 function serializeNode(
@@ -27,7 +30,7 @@ function serializeNode(
   ctx: SerializeSceneContext,
   assets: SerializedAssetTable
 ): SerializedNode | null {
-  if (isEditorInternal(node)) {
+  if (isEditorInternal(node) || ctx.shouldSkipChild?.(node)) {
     return null;
   }
 
@@ -89,6 +92,32 @@ function serializeNode(
   if (meta?.colorHex && !materialId) {
     result.colorHex = meta.colorHex;
   }
+  if (meta?.modelAssetId) {
+    result.modelAssetId = meta.modelAssetId;
+    if (!assets.gltfModels) assets.gltfModels = {};
+    if (!assets.gltfModels[meta.modelAssetId]) {
+      const info = ctx.getAssetInfo?.(meta.modelAssetId);
+      assets.gltfModels[meta.modelAssetId] = {
+        id: meta.modelAssetId,
+        kind: 'gltf',
+        name: info?.name ?? node.name ?? meta.modelAssetId,
+        ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
+      };
+    }
+  }
+  if (meta?.textureAssetId) {
+    result.textureAssetId = meta.textureAssetId;
+    if (!assets.textures) assets.textures = {};
+    if (!assets.textures[meta.textureAssetId]) {
+      const info = ctx.getAssetInfo?.(meta.textureAssetId);
+      assets.textures[meta.textureAssetId] = {
+        id: meta.textureAssetId,
+        kind: 'texture',
+        name: info?.name ?? meta.textureAssetId,
+        ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
+      };
+    }
+  }
   if (flags) {
     result.visible = flags.visible;
     result.locked = flags.locked;
@@ -114,10 +143,25 @@ export function serializeScene(
     }
   }
 
-  return {
+  const sceneResult: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: ctx.sceneId,
     assets,
     nodes,
   };
+
+  if (ctx.environmentAssetId) {
+    sceneResult.environmentAssetId = ctx.environmentAssetId;
+    const info = ctx.getAssetInfo?.(ctx.environmentAssetId);
+    assets.hdrEnvironments = {
+      [ctx.environmentAssetId]: {
+        id: ctx.environmentAssetId,
+        kind: 'hdr',
+        name: info?.name ?? ctx.environmentAssetId,
+        ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
+      },
+    };
+  }
+
+  return sceneResult;
 }

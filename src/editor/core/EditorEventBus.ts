@@ -10,6 +10,7 @@ export const EDITOR_EVENT = Object.freeze({
   SCENE_CHANGED: 'sceneChanged',
   RENAME_REQUESTED: 'renameRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
+  ASSETS_CHANGED: 'assetsChanged',
 } as const);
 
 export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
@@ -29,6 +30,7 @@ export interface EditorEventMap {
   sceneChanged: { sceneId: string };
   renameRequested: { targetId: string };
   autosaveChanged: { savedAt: number | null };
+  assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
 }
 
 export type EditorEventListener<K extends EditorEventName> = (payload: EditorEventMap[K]) => void;

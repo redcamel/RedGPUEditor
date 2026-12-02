@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
+import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
+import { AssetSlot } from '../../components/AssetSlot';
 import { PropertyRow } from '../../components/PropertyRow';
 import { VectorInput } from '../../components/VectorInput';
 import { useEditorApp } from '../../EditorAppContext';
-import { usePropertyRevision, useSelectedIds } from '../../hooks/useEditorState';
+import {
+  useAssetsRevision,
+  usePropertyRevision,
+  useSelectedIds,
+} from '../../hooks/useEditorState';
 import styles from './InspectorPanel.module.css';
 
 export function InspectorPanel() {
@@ -14,6 +20,17 @@ export function InspectorPanel() {
   const selectedIds = useSelectedIds();
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
   const revision = usePropertyRevision(targetId);
+  const assetsRevision = useAssetsRevision();
+
+  const textureAssets = useMemo(() => {
+    void assetsRevision;
+    return app.assetRegistry.listByKind(ASSET_KIND.TEXTURE);
+  }, [app, assetsRevision]);
+
+  const hdrAssets = useMemo(() => {
+    void assetsRevision;
+    return app.assetRegistry.listByKind(ASSET_KIND.HDR);
+  }, [app, assetsRevision]);
 
   const mesh = targetId ? app.idMap.getObject<RedGPU.Display.Mesh>(targetId) : null;
   const currentName = mesh ? mesh.name || '' : '';
@@ -28,10 +45,30 @@ export function InspectorPanel() {
     }
   }, [currentName, targetId, revision, isEditingName]);
 
+  const environmentSection = (
+    <>
+      <div className={styles.sectionHeader}>Scene Environment</div>
+      <div className={styles.sectionBody}>
+        <PropertyRow label="IBL (HDR)">
+          <AssetSlot
+            acceptKind={ASSET_KIND.HDR}
+            assetId={app.environmentAssetId}
+            assets={hdrAssets}
+            placeholder="None (Drop HDR)"
+            onChange={(assetId) => {
+              app.applyEnvironmentAsset(assetId);
+            }}
+          />
+        </PropertyRow>
+      </div>
+    </>
+  );
+
   if (!targetId) {
     return (
       <div className={styles.panel}>
         <div className={styles.empty}>Select an object in the Viewport or Hierarchy.</div>
+        {environmentSection}
       </div>
     );
   }
@@ -41,6 +78,7 @@ export function InspectorPanel() {
     return (
       <div className={styles.panel}>
         <div className={styles.empty}>Selected object is no longer in the scene.</div>
+        {environmentSection}
       </div>
     );
   }
@@ -179,6 +217,31 @@ export function InspectorPanel() {
           />
         </PropertyRow>
       </div>
+
+      {!isMultiSelect &&
+      nodeMeta &&
+      nodeMeta.nodeKind !== NODE_KIND.GROUP &&
+      nodeMeta.nodeKind !== NODE_KIND.GLTF_MODEL ? (
+        <>
+          <div className={styles.sectionHeader}>Material</div>
+          <div className={styles.sectionBody}>
+            <PropertyRow label="Diffuse">
+              <AssetSlot
+                acceptKind={ASSET_KIND.TEXTURE}
+                assetId={nodeMeta.textureAssetId ?? null}
+                assets={textureAssets}
+                placeholder="None (Drop Texture)"
+                disabled={isLocked}
+                onChange={(assetId) => {
+                  app.applyTextureAsset(targetId, assetId);
+                }}
+              />
+            </PropertyRow>
+          </div>
+        </>
+      ) : null}
+
+      {environmentSection}
     </div>
   );
 }

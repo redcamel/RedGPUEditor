@@ -1,0 +1,78 @@
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: var(--ed-control-height);
+  padding: 0 3px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+}
+
+.slotDragActive {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-drop-bg);
+}
+
+.slotDisabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-muted);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.thumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  cursor: pointer;
+}
+
+.select option {
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+}
+
+.clearButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.clearButton:hover:not(:disabled) {
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}

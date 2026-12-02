@@ -109,3 +109,16 @@ export function useLastSavedAt(): number | null {
 
   return savedAt;
 }
+
+export function useAssetsRevision(): number {
+  const app = useEditorApp();
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, () => {
+      setRevision((prev) => prev + 1);
+    });
+  }, [app]);
+
+  return revision;
+}

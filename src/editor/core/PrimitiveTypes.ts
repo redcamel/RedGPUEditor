@@ -15,6 +15,7 @@ export const NODE_KIND = Object.freeze({
   DIRECTIONAL_LIGHT: 'directionalLight',
   POINT_LIGHT: 'pointLight',
   SPOT_LIGHT: 'spotLight',
+  GLTF_MODEL: 'gltfModel',
 } as const);
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
@@ -24,6 +25,8 @@ export interface EditorNodeMetadata {
   primitiveKind?: PrimitiveKind;
   geometryAssetId?: string;
   materialAssetId?: string;
+  modelAssetId?: string;
+  textureAssetId?: string;
   colorHex?: string;
 }
 

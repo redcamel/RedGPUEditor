@@ -24,3 +24,19 @@
   font-size: var(--ed-text-md);
   text-align: center;
 }
+
+.dropOverlay {
+  position: absolute;
+  inset: var(--ed-space-2);
+  z-index: var(--ed-z-floating);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--ed-accent-secondary);
+  border-radius: var(--ed-radius-md);
+  background-color: var(--ed-drop-bg-subtle);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-sm);
+  font-weight: 600;
+  pointer-events: none;
+}

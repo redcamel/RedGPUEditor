@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
+import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { useEditorApp } from '../../EditorAppContext';
 import styles from './ViewportPanel.module.css';
@@ -10,6 +12,7 @@ export function ViewportPanel() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
+  const [isAssetDragOver, setIsAssetDragOver] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -50,9 +53,65 @@ export function ViewportPanel() {
   }, [app]);
 
   return (
-    <div ref={containerRef} className={styles.viewportContainer}>
+    <div
+      ref={containerRef}
+      className={styles.viewportContainer}
+      onDragOver={(event) => {
+        const types = event.dataTransfer.types;
+        if (types.includes(getAssetKindDragMime(ASSET_KIND.GLTF)) || types.includes('Files')) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+          if (!isAssetDragOver) {
+            setIsAssetDragOver(true);
+          }
+        }
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        if (isAssetDragOver) {
+          setIsAssetDragOver(false);
+        }
+      }}
+      onDrop={(event) => {
+        const rawAsset = event.dataTransfer.getData(ASSET_DRAG_MIME);
+        const droppedFiles = event.dataTransfer.files;
+        if (!rawAsset && (!droppedFiles || droppedFiles.length === 0)) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        setIsAssetDragOver(false);
+
+        if (rawAsset) {
+          try {
+            const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
+            if (parsed.id && parsed.kind === ASSET_KIND.GLTF) {
+              void app.instantiateGltfAsset(parsed.id);
+            }
+          } catch {
+            // Ignore malformed drag payload.
+          }
+          return;
+        }
+
+        if (droppedFiles && droppedFiles.length > 0) {
+          const snapshot = Array.from(droppedFiles);
+          void app.importAssetFiles(snapshot).then((entries) => {
+            for (let i = 0; i < entries.length; i += 1) {
+              if (entries[i].kind === ASSET_KIND.GLTF) {
+                void app.instantiateGltfAsset(entries[i].id);
+              }
+            }
+          });
+        }
+      }}
+    >
       <ViewportToolbar />
       <canvas ref={canvasRef} className={styles.canvas} />
+      {isAssetDragOver ? (
+        <div className={styles.dropOverlay}>
+          Drop 3D Model (.glb/.gltf) to place in Scene (other files import to Asset Browser)
+        </div>
+      ) : null}
       {initError ? <div className={styles.errorOverlay}>{initError}</div> : null}
     </div>
   );

@@ -12,6 +12,7 @@ import {
   useLastSavedAt,
   useSelectedIds,
 } from './hooks/useEditorState';
+import { AssetBrowserPanel } from './panels/assets/AssetBrowserPanel';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
@@ -52,7 +53,7 @@ function StatusBarRight() {
   return (
     <div className={styles.statusSegment}>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.3</span>
+      <span>RedGPU Editor v0.0.4</span>
     </div>
   );
 }
@@ -70,6 +71,7 @@ function downloadJsonFile(filename: string, content: string): void {
 export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const assetInputRef = useRef<HTMLInputElement | null>(null);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
 
   useEffect(() => {
@@ -105,6 +107,12 @@ export function WorkspaceShell() {
         component: InspectorPanel,
         closable: false,
       },
+      {
+        id: 'assets',
+        title: 'Asset Browser',
+        component: AssetBrowserPanel,
+        closable: false,
+      },
     ],
     []
   );
@@ -113,7 +121,7 @@ export function WorkspaceShell() {
     () => ({
       topBar: {
         logoText: 'REDGPU',
-        title: 'Editor v0.0.3',
+        title: 'Editor v0.0.4',
         menus: [
           {
             id: 'file',
@@ -124,6 +132,14 @@ export function WorkspaceShell() {
                 label: 'New Scene',
                 action: () => {
                   void app.newScene();
+                },
+              },
+              {
+                id: 'import-assets',
+                label: 'Import Assets...',
+                dividerBefore: true,
+                action: () => {
+                  assetInputRef.current?.click();
                 },
               },
               {
@@ -321,6 +337,11 @@ export function WorkspaceShell() {
         size: 300,
         minSize: 220,
       },
+      bottomLeftEdgeBar: {
+        children: ['assets'],
+        size: 220,
+        minSize: 150,
+      },
       statusBar: {
         left: StatusBarLeft,
         right: StatusBarRight,
@@ -345,12 +366,29 @@ export function WorkspaceShell() {
           });
         }}
       />
+      <input
+        ref={assetInputRef}
+        type="file"
+        multiple
+        accept=".glb,.gltf,.png,.jpg,.jpeg,.webp,.hdr"
+        className={styles.hiddenFileInput}
+        onChange={(event) => {
+          const files = event.target.files;
+          if (files && files.length > 0) {
+            const snapshot = Array.from(files);
+            event.target.value = '';
+            void app.importAssetFiles(snapshot);
+          } else {
+            event.target.value = '';
+          }
+        }}
+      />
       <RedDokia
         views={views}
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v0.0.1"
+        storageKey="redgpu-editor-layout-v0.0.4"
         onViewResize={(events) => {
           const viewportResize = events.viewport;
           if (viewportResize) {

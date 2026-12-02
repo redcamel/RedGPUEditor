@@ -20,13 +20,24 @@ export function migrateSchema(raw: unknown): SerializedScene {
     throw new Error('Invalid scene JSON: missing assets or nodes.');
   }
 
-  return {
+  const result: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: typeof candidate.sceneId === 'string' ? candidate.sceneId : 'imported-scene',
     assets: {
       geometries: { ...(candidate.assets.geometries ?? {}) },
       materials: { ...(candidate.assets.materials ?? {}) },
+      ...(candidate.assets.textures ? { textures: { ...candidate.assets.textures } } : {}),
+      ...(candidate.assets.gltfModels ? { gltfModels: { ...candidate.assets.gltfModels } } : {}),
+      ...(candidate.assets.hdrEnvironments
+        ? { hdrEnvironments: { ...candidate.assets.hdrEnvironments } }
+        : {}),
     },
     nodes: candidate.nodes,
   };
+
+  if (typeof candidate.environmentAssetId === 'string') {
+    result.environmentAssetId = candidate.environmentAssetId;
+  }
+
+  return result;
 }

@@ -55,6 +55,11 @@ export class ViewportBridge {
   #nodeMetaMap: WeakMap<object, EditorNodeMetadata> = new WeakMap();
   #nodeLightMap: WeakMap<object, LightBinding> = new WeakMap();
   #trackedLightNodes: Set<RedGPU.Display.Mesh> = new Set();
+  #gltfInternalSubmeshes: WeakSet<object> = new WeakSet();
+  #textureCache: Map<string, RedGPU.Resource.BitmapTexture> = new Map();
+  #activeLoadControllers: Set<AbortController> = new Set();
+  #environmentAssetId: string | null = null;
+  #activeIbl: RedGPU.Resource.IBL | null = null;
 
   #canvas: HTMLCanvasElement | null = null;
   #redGPUContext: RedGPU.Context.RedGPUContext | null = null;
@@ -112,6 +117,14 @@ export class ViewportBridge {
 
   get isReady(): boolean {
     return this.#redGPUContext !== null && this.#scene !== null;
+  }
+
+  get environmentAssetId(): string | null {
+    return this.#environmentAssetId;
+  }
+
+  isGltfInternalSubmesh(node: object): boolean {
+    return this.#gltfInternalSubmeshes.has(node);
   }
 
   setBackgroundColor(r: number, g: number, b: number): void {
@@ -357,6 +370,7 @@ export class ViewportBridge {
     const ctx = this.#redGPUContext;
     const scene = this.#scene;
     if (!ctx || !scene) return null;
+    if (kind === NODE_KIND.GLTF_MODEL) return null;
 
     if (kind === NODE_KIND.GROUP) {
       const groupName = options?.name ?? `Group_${this.#idMap.size + 1}`;
@@ -521,6 +535,14 @@ export class ViewportBridge {
     });
     if (!cloned) return null;
 
+    if (meta?.textureAssetId && this.#redGPUContext) {
+      const cachedTex = this.#textureCache.get(meta.textureAssetId);
+      if (cachedTex) {
+        cloned.node.material = new RedGPU.Material.BitmapMaterial(this.#redGPUContext, cachedTex);
+        cloned.metadata.textureAssetId = meta.textureAssetId;
+      }
+    }
+
     cloned.node.x = sourceNode.x + offsetX;
     cloned.node.y = sourceNode.y;
     cloned.node.z = sourceNode.z;
@@ -601,6 +623,162 @@ export class ViewportBridge {
     }
   }
 
+  async instantiateGltfAsset(params: {
+    assetId: string;
+    url: string;
+    name: string;
+    id?: string;
+    visible?: boolean;
+    locked?: boolean;
+  }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {
+    const ctx = this.#redGPUContext;
+    if (!ctx || !this.#scene) return null;
+
+    const abortController = new AbortController();
+    this.#activeLoadControllers.add(abortController);
+    try {
+      const loader = await RedGPU.GLTFLoader.loadAsync(ctx, params.url, {
+        signal: abortController.signal,
+      });
+      if (abortController.signal.aborted || this.#redGPUContext !== ctx) {
+        return null;
+      }
+
+      const rootNode = loader.resultMesh;
+      rootNode.name = params.name;
+      const id = this.#idMap.register(rootNode, params.id);
+      const metadata: EditorNodeMetadata = {
+        nodeKind: NODE_KIND.GLTF_MODEL,
+        modelAssetId: params.assetId,
+      };
+      this.#nodeMetaMap.set(rootNode, metadata);
+
+      this.#attachSubtreeClickPicking(rootNode, rootNode, id, false);
+      this.#applyInitialFlags(rootNode, {
+        visible: params.visible,
+        locked: params.locked,
+      });
+
+      return { node: rootNode, id, metadata };
+    } finally {
+      this.#activeLoadControllers.delete(abortController);
+    }
+  }
+
+  applyTextureToMesh(
+    mesh: RedGPU.Display.Mesh,
+    textureAsset: { assetId: string; rawUrl: string; mimeType: string } | null
+  ): boolean {
+    const ctx = this.#redGPUContext;
+    if (!ctx) return false;
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind === NODE_KIND.GROUP) return false;
+
+    const prevMaterial = mesh.material as unknown as { destroy?: () => void } | undefined;
+
+    if (textureAsset === null) {
+      const originalMaterial = meta.materialAssetId
+        ? this.#assetRegistry.get<RedGPU.Material.PhongMaterial>(meta.materialAssetId)?.resource
+        : null;
+      mesh.material =
+        originalMaterial ?? new RedGPU.Material.PhongMaterial(ctx, meta.colorHex ?? '#5b8def');
+      if (prevMaterial && prevMaterial !== (mesh.material as unknown) && !this.#assetRegistry.getIdByResource(prevMaterial)) {
+        prevMaterial.destroy?.();
+      }
+      meta.textureAssetId = undefined;
+      this.syncLibraryAssetRefCounts();
+      return true;
+    }
+
+    let bitmapTexture = this.#textureCache.get(textureAsset.assetId);
+    if (!bitmapTexture) {
+      bitmapTexture = new RedGPU.Resource.BitmapTexture(ctx, {
+        src: textureAsset.rawUrl,
+        cacheKey: textureAsset.assetId,
+        mimeType: textureAsset.mimeType,
+      });
+      this.#textureCache.set(textureAsset.assetId, bitmapTexture);
+    }
+
+    mesh.material = new RedGPU.Material.BitmapMaterial(ctx, bitmapTexture);
+    if (prevMaterial && prevMaterial !== (mesh.material as unknown) && !this.#assetRegistry.getIdByResource(prevMaterial)) {
+      prevMaterial.destroy?.();
+    }
+    meta.textureAssetId = textureAsset.assetId;
+    this.syncLibraryAssetRefCounts();
+    return true;
+  }
+
+  applyEnvironmentAsset(
+    hdrAsset: {
+      assetId: string;
+      source: string | [string, string, string, string, string, string];
+    } | null
+  ): boolean {
+    const ctx = this.#redGPUContext;
+    const view = this.#view;
+    if (!ctx || !view) return false;
+
+    this.#environmentAssetId = null;
+    if (this.#activeIbl) {
+      view.skybox = null as unknown as RedGPU.Display.SkyBox;
+      view.ibl = null as unknown as RedGPU.Resource.IBL;
+      this.#activeIbl.destroy();
+      this.#activeIbl = null;
+    }
+
+    if (hdrAsset === null) {
+      this.syncLibraryAssetRefCounts();
+      return true;
+    }
+
+    const ibl = new RedGPU.Resource.IBL(ctx, hdrAsset.source);
+    view.ibl = ibl;
+    view.skybox = new RedGPU.Display.SkyBox(ctx, ibl.environmentTexture);
+    this.#activeIbl = ibl;
+    this.#environmentAssetId = hdrAsset.assetId;
+    this.syncLibraryAssetRefCounts();
+    return true;
+  }
+
+  syncLibraryAssetRefCounts(): boolean {
+    const counts = new Map<string, number>();
+
+    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
+      const nodes = this.getUserSceneChildren(container);
+      for (let i = 0; i < nodes.length; i += 1) {
+        const node = nodes[i];
+        const meta = this.#nodeMetaMap.get(node);
+        if (meta?.modelAssetId) {
+          counts.set(meta.modelAssetId, (counts.get(meta.modelAssetId) ?? 0) + 1);
+        }
+        if (meta?.textureAssetId) {
+          counts.set(meta.textureAssetId, (counts.get(meta.textureAssetId) ?? 0) + 1);
+        }
+        walk(node);
+      }
+    };
+
+    if (this.#scene) {
+      walk();
+    }
+    if (this.#environmentAssetId) {
+      counts.set(this.#environmentAssetId, (counts.get(this.#environmentAssetId) ?? 0) + 1);
+    }
+
+    let changed = false;
+    const allEntries = this.#assetRegistry.listByKind();
+    for (let i = 0; i < allEntries.length; i += 1) {
+      const entry = allEntries[i];
+      if (!entry.keepAliveWhenUnused) continue;
+      const nextCount = counts.get(entry.id) ?? 0;
+      if (this.#assetRegistry.setRefCount(entry.id, nextCount)) {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   releaseMeshAssets(mesh: object): void {
     this.detachLightsForSubtree(mesh);
     const meta = this.#nodeMetaMap.get(mesh);
@@ -655,7 +833,7 @@ export class ViewportBridge {
     const children = targetContainer.children;
     for (let i = 0; i < children.length; i += 1) {
       const child = children[i];
-      if (!isEditorInternal(child)) {
+      if (!isEditorInternal(child) && !this.#gltfInternalSubmeshes.has(child)) {
         result.push(child);
       }
     }
@@ -708,6 +886,10 @@ export class ViewportBridge {
 
   unmount(): void {
     this.#mountGeneration += 1;
+    for (const controller of this.#activeLoadControllers) {
+      controller.abort();
+    }
+    this.#activeLoadControllers.clear();
     if (this.#resizeRafId !== 0) {
       cancelAnimationFrame(this.#resizeRafId);
       this.#resizeRafId = 0;
@@ -715,6 +897,22 @@ export class ViewportBridge {
     if (this.#canvasAbortController) {
       this.#canvasAbortController.abort();
       this.#canvasAbortController = null;
+    }
+    if (this.#activeIbl) {
+      if (this.#view) {
+        this.#view.skybox = null as unknown as RedGPU.Display.SkyBox;
+        this.#view.ibl = null as unknown as RedGPU.Resource.IBL;
+      }
+      this.#activeIbl.destroy();
+      this.#activeIbl = null;
+    }
+    this.#environmentAssetId = null;
+    this.#textureCache.clear();
+    if (this.#scene) {
+      const existingChildren = this.getUserSceneChildren();
+      for (let i = 0; i < existingChildren.length; i += 1) {
+        this.releaseMeshAssets(existingChildren[i]);
+      }
     }
     if (this.#selectionHighlighter) {
       this.#selectionHighlighter.dispose();
@@ -742,23 +940,43 @@ export class ViewportBridge {
     this.#scene = null;
     this.#redGPUContext = null;
     this.#canvas = null;
+    this.syncLibraryAssetRefCounts();
   }
 
   get controller(): RedGPU.Camera.OrbitController | null {
     return this.#controller;
   }
 
-  #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {
-    mesh.addListener(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
-      if (isEditorInternal(mesh) || this.#nodeMeta.isLocked(mesh)) return;
+  #attachSubtreeClickPicking(
+    node: RedGPU.Display.Mesh,
+    lockTarget: object,
+    selectId: string,
+    markInternalSubmesh: boolean
+  ): void {
+    if (markInternalSubmesh) {
+      this.#gltfInternalSubmeshes.add(node);
+    }
+    node.addListener?.(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
+      if (isEditorInternal(lockTarget) || this.#nodeMeta.isLocked(lockTarget)) return;
       if (this.#transformGizmo?.isDragging) return;
       this.#meshClickedSincePointerDown = true;
       if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
-        this.#state.toggleSelection(id);
+        this.#state.toggleSelection(selectId);
       } else {
-        this.#state.setSelection([id]);
+        this.#state.setSelection([selectId]);
       }
     });
+
+    const children = (node as { children?: RedGPU.Display.Mesh[] }).children;
+    if (Array.isArray(children)) {
+      for (let i = 0; i < children.length; i += 1) {
+        this.#attachSubtreeClickPicking(children[i], lockTarget, selectId, true);
+      }
+    }
+  }
+
+  #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {
+    this.#attachSubtreeClickPicking(mesh, mesh, id, false);
   }
 
   #applyInitialFlags(node: object, options?: CreateSceneNodeOptions): void {

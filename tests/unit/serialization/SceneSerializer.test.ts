@@ -165,6 +165,100 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(secondJson).toEqual(firstJson);
   });
 
+  it('preserves UUID references for gltfModel, textureAssetId, and environmentAssetId across Round-Trip', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+
+    const gltfNode = createMockNode('HeroCar', { x: 4, y: 0, z: -2 });
+    const internalSubMesh = createMockNode('Wheel_FL');
+    gltfNode.children.push(internalSubMesh);
+
+    const boxNode = createMockNode('TexturedCrate', { y: 1 });
+
+    idMap.register(gltfNode, 'node-car');
+    idMap.register(boxNode, 'node-crate');
+
+    metaMap.set(gltfNode, {
+      nodeKind: NODE_KIND.GLTF_MODEL,
+      modelAssetId: 'uuid-car-glb',
+    });
+    metaMap.set(boxNode, {
+      nodeKind: NODE_KIND.BOX,
+      primitiveKind: PRIMITIVE_KIND.BOX,
+      geometryAssetId: 'geo-box-1',
+      materialAssetId: 'mat-box-1',
+      textureAssetId: 'uuid-wood-png',
+      colorHex: '#5b8def',
+    });
+
+    const assetCatalog: Record<string, { name: string; mimeType: string }> = {
+      'uuid-car-glb': { name: 'hero_car.glb', mimeType: 'model/gltf-binary' },
+      'uuid-wood-png': { name: 'wood.png', mimeType: 'image/png' },
+      'uuid-studio-hdr': { name: 'studio.hdr', mimeType: 'image/vnd.radiance' },
+    };
+
+    const firstJson = serializeScene([gltfNode, boxNode], {
+      sceneId: 'asset-scene',
+      environmentAssetId: 'uuid-studio-hdr',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getAssetInfo: (id) => assetCatalog[id] ?? null,
+      shouldSkipChild: (node) => node === internalSubMesh,
+    });
+
+    expect(firstJson.environmentAssetId).toBe('uuid-studio-hdr');
+    expect(firstJson.assets.gltfModels?.['uuid-car-glb']?.name).toBe('hero_car.glb');
+    expect(firstJson.assets.textures?.['uuid-wood-png']?.name).toBe('wood.png');
+    expect(firstJson.assets.hdrEnvironments?.['uuid-studio-hdr']?.name).toBe('studio.hdr');
+    expect(firstJson.nodes[0].children).toHaveLength(0);
+
+    const restoredRoots: MockNode[] = [];
+    const restoredIdMap = new EditorObjectIdMap();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    let restoredEnvId: string | null = null;
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({ id, name, nodeKind, transform, primitiveKind, colorHex, modelAssetId, textureAssetId }) => {
+        const node = createMockNode(name, transform);
+        restoredIdMap.register(node, id);
+        if (primitiveKind) {
+          restoredMetaMap.set(node, {
+            nodeKind,
+            primitiveKind,
+            geometryAssetId: 'geo-box-1',
+            materialAssetId: 'mat-box-1',
+            textureAssetId,
+            colorHex,
+          });
+        } else {
+          restoredMetaMap.set(node, {
+            nodeKind,
+            modelAssetId,
+            textureAssetId,
+          });
+        }
+        return node;
+      },
+      attachChild: (parent, child) => {
+        if (!parent) restoredRoots.push(child);
+      },
+      applyEnvironment: (envId) => {
+        restoredEnvId = envId;
+      },
+    });
+
+    expect(restoredEnvId).toBe('uuid-studio-hdr');
+    const secondJson = serializeScene(restoredRoots, {
+      sceneId: firstJson.sceneId,
+      environmentAssetId: restoredEnvId,
+      getNodeId: (node) => restoredIdMap.register(node),
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
+      getAssetInfo: (id) => assetCatalog[id] ?? null,
+    });
+
+    expect(secondJson).toEqual(firstJson);
+  });
+
   it('throws on unsupported schemaVersion', () => {
     expect(() =>
       deserializeScene(

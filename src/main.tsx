@@ -4,8 +4,10 @@ import 'reddokia/style.css';
 import './ui/tokens.css';
 import { EditorApp } from './editor/EditorApp';
 import { EditorAppContext } from './ui/EditorAppContext';
+import { applyEditorTheme, loadSavedEditorTheme } from './ui/themes';
 import { WorkspaceShell } from './ui/WorkspaceShell';
 
+applyEditorTheme(loadSavedEditorTheme());
 const editorApp = new EditorApp();
 
 const rootElement = document.getElementById('editor-root');

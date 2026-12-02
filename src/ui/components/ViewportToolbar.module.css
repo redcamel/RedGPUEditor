@@ -9,7 +9,7 @@
   padding: 3px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-md);
-  background-color: rgba(18, 21, 28, 0.88);
+  background-color: var(--ed-surface-floating);
   backdrop-filter: blur(8px);
 }
 
@@ -50,7 +50,7 @@
 
 .buttonActive {
   background-color: var(--ed-accent);
-  color: var(--ed-text-primary);
+  color: var(--ed-text-on-accent);
 }
 
 .buttonActive:hover {

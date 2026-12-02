@@ -82,6 +82,7 @@ export class ViewportBridge {
   #initQueue: Promise<void> = Promise.resolve();
   #initError: string | null = null;
   #readyCallbacks: Array<() => void> = [];
+  #backgroundRgb: [number, number, number] = [18, 21, 28];
 
   constructor(
     eventBus: EditorEventBus,
@@ -111,6 +112,13 @@ export class ViewportBridge {
 
   get isReady(): boolean {
     return this.#redGPUContext !== null && this.#scene !== null;
+  }
+
+  setBackgroundColor(r: number, g: number, b: number): void {
+    this.#backgroundRgb = [r, g, b];
+    if (this.#redGPUContext) {
+      this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(r, g, b, 1);
+    }
   }
 
   get initError(): string | null {
@@ -195,7 +203,12 @@ export class ViewportBridge {
           }
 
           this.#redGPUContext = redGPUContext;
-          redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(18, 21, 28, 1);
+          redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(
+            this.#backgroundRgb[0],
+            this.#backgroundRgb[1],
+            this.#backgroundRgb[2],
+            1
+          );
 
           const scene = new RedGPU.Display.Scene();
           const directionalLight = new RedGPU.Light.DirectionalLight();

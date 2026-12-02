@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
   type RedDokiaLayoutSchema,
@@ -15,6 +15,14 @@ import {
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
+import {
+  EDITOR_THEME_ID,
+  EDITOR_VIEWPORT_BG,
+  REDDOKIA_EDITOR_THEMES,
+  applyEditorTheme,
+  loadSavedEditorTheme,
+  type EditorThemeId,
+} from './themes';
 import styles from './WorkspaceShell.module.css';
 
 function formatSavedTime(timestamp: number): string {
@@ -62,6 +70,13 @@ function downloadJsonFile(filename: string, content: string): void {
 export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
+
+  useEffect(() => {
+    applyEditorTheme(themeId);
+    const [r, g, b] = EDITOR_VIEWPORT_BG[themeId];
+    app.viewport.setBackgroundColor(r, g, b);
+  }, [app, themeId]);
 
   useEffect(() => {
     app.keymap.attach(window);
@@ -266,6 +281,29 @@ export function WorkspaceShell() {
                   controller.resetLayout();
                 },
               },
+              {
+                id: 'view-theme',
+                label: 'Theme',
+                dividerBefore: true,
+                items: [
+                  {
+                    id: 'theme-dark',
+                    label: 'Dark Studio',
+                    action: (controller) => {
+                      setThemeId(EDITOR_THEME_ID.DARK);
+                      controller.setTheme(EDITOR_THEME_ID.DARK);
+                    },
+                  },
+                  {
+                    id: 'theme-light',
+                    label: 'Light Studio',
+                    action: (controller) => {
+                      setThemeId(EDITOR_THEME_ID.LIGHT);
+                      controller.setTheme(EDITOR_THEME_ID.LIGHT);
+                    },
+                  },
+                ],
+              },
             ],
           },
         ],
@@ -310,7 +348,8 @@ export function WorkspaceShell() {
       <RedDokia
         views={views}
         layout={layout}
-        theme="dark"
+        themes={REDDOKIA_EDITOR_THEMES}
+        theme={themeId}
         storageKey="redgpu-editor-layout-v0.0.1"
         onViewResize={(events) => {
           const viewportResize = events.viewport;

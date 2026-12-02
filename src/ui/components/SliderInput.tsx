@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react';
+import styles from './SliderInput.module.css';
+
+export interface SliderInputProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  precision?: number;
+  unit?: string;
+  disabled?: boolean;
+  mergeKeyPrefix: string;
+  ariaLabel?: string;
+  onChange: (nextValue: number, mergeKey?: string) => void;
+}
+
+function roundToPrecision(value: number, precision: number): number {
+  const factor = Math.pow(10, precision);
+  const rounded = Math.round(value * factor) / factor;
+  return Number.isFinite(rounded) ? rounded : 0;
+}
+
+export function SliderInput({
+  value,
+  min,
+  max,
+  step = 0.01,
+  precision = 2,
+  unit,
+  disabled = false,
+  mergeKeyPrefix,
+  ariaLabel,
+  onChange,
+}: SliderInputProps) {
+  const [text, setText] = useState(() => String(roundToPrecision(value, precision)));
+  const [isEditing, setIsEditing] = useState(false);
+  const skipBlurRef = useRef(false);
+  const dragMergeKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setText(String(roundToPrecision(value, precision)));
+    }
+  }, [value, precision, isEditing]);
+
+  const clampSlider = (raw: number): number => {
+    return roundToPrecision(Math.max(min, Math.min(max, raw)), precision);
+  };
+
+  const commitText = () => {
+    const parsed = Number(text);
+    if (Number.isFinite(parsed)) {
+      const rounded = clampSlider(parsed);
+      setText(String(rounded));
+      if (rounded !== value) {
+        onChange(rounded);
+      }
+    } else {
+      setText(String(roundToPrecision(value, precision)));
+    }
+  };
+
+  const sliderValue = Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
+
+  return (
+    <div className={disabled ? `${styles.wrap} ${styles.wrapDisabled}` : styles.wrap}>
+      <input
+        type="range"
+        className={styles.range}
+        min={min}
+        max={max}
+        step={step}
+        disabled={disabled}
+        value={sliderValue}
+        aria-label={ariaLabel}
+        onPointerDown={() => {
+          dragMergeKeyRef.current = `${mergeKeyPrefix}-${Date.now()}`;
+        }}
+        onPointerUp={() => {
+          dragMergeKeyRef.current = null;
+        }}
+        onPointerCancel={() => {
+          dragMergeKeyRef.current = null;
+        }}
+        onChange={(event) => {
+          const next = clampSlider(Number(event.target.value));
+          const key = dragMergeKeyRef.current ?? `${mergeKeyPrefix}-key`;
+          onChange(next, key);
+        }}
+      />
+      <div className={styles.numberWrap}>
+        <input
+          type="text"
+          className={styles.numberInput}
+          disabled={disabled}
+          value={text}
+          aria-label={ariaLabel ? `${ariaLabel} numeric` : undefined}
+          onFocus={() => setIsEditing(true)}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={() => {
+            setIsEditing(false);
+            if (skipBlurRef.current) {
+              skipBlurRef.current = false;
+              return;
+            }
+            commitText();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.currentTarget.blur();
+            } else if (event.key === 'Escape') {
+              skipBlurRef.current = true;
+              setText(String(roundToPrecision(value, precision)));
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        {unit ? <span className={styles.unit}>{unit}</span> : null}
+      </div>
+    </div>
+  );
+}

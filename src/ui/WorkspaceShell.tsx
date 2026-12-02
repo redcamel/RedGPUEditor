@@ -53,7 +53,7 @@ function StatusBarRight() {
   return (
     <div className={styles.statusSegment}>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.4</span>
+      <span>RedGPU Editor v0.0.5</span>
     </div>
   );
 }
@@ -121,7 +121,7 @@ export function WorkspaceShell() {
     () => ({
       topBar: {
         logoText: 'REDGPU',
-        title: 'Editor v0.0.4',
+        title: 'Editor v0.0.5',
         menus: [
           {
             id: 'file',

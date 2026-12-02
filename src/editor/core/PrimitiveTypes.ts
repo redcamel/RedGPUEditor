@@ -1,3 +1,5 @@
+import type { LightSnapshot, PBRMaterialSnapshot } from './LookDevTypes';
+
 export const PRIMITIVE_KIND = Object.freeze({
   BOX: 'box',
   SPHERE: 'sphere',
@@ -28,6 +30,10 @@ export interface EditorNodeMetadata {
   modelAssetId?: string;
   textureAssetId?: string;
   colorHex?: string;
+  pbrState?: PBRMaterialSnapshot;
+  lightState?: LightSnapshot;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
 }
 
 export type EditorPrimitiveMetadata = EditorNodeMetadata;

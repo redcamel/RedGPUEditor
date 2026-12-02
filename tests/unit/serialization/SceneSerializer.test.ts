@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { markEditorInternal } from '../../../src/editor/core/EditorInternalTag';
 import { EditorObjectIdMap } from '../../../src/editor/core/EditorObjectIdMap';
 import {
+  TONE_MAPPING_MODES,
+  createDefaultEnvironmentSnapshot,
+  createDefaultLightSnapshot,
+  createDefaultPBRMaterialSnapshot,
+  type EnvironmentSnapshot,
+} from '../../../src/editor/core/LookDevTypes';
+import {
   NODE_KIND,
   PRIMITIVE_KIND,
   type EditorNodeMetadata,
@@ -254,6 +261,167 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       getNodeId: (node) => restoredIdMap.register(node),
       getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
       getAssetInfo: (id) => assetCatalog[id] ?? null,
+    });
+
+    expect(secondJson).toEqual(firstJson);
+  });
+
+  it('preserves v1.1.0 Look-Dev state (PBR 5 textures + KHR, Light, Shadow, Environment) and migrates v1.0.0 cleanly', () => {
+    const legacyV100Json = JSON.stringify({
+      schemaVersion: '1.0.0',
+      sceneId: 'legacy-scene',
+      assets: { geometries: {}, materials: {} },
+      nodes: [
+        {
+          id: 'legacy-box',
+          name: 'LegacyBox',
+          type: 'mesh',
+          transform: {
+            x: 0,
+            y: 0,
+            z: 0,
+            rotationX: 0,
+            rotationY: 0,
+            rotationZ: 0,
+            scaleX: 1,
+            scaleY: 1,
+            scaleZ: 1,
+          },
+          children: [],
+        },
+      ],
+    });
+
+    const migrated = deserializeScene(legacyV100Json, {
+      createNode: () => null,
+      attachChild: () => {},
+    });
+    expect(migrated.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
+    expect(migrated.nodes).toHaveLength(1);
+
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const pbrBox = createMockNode('LookDevBox', { y: 1 });
+    const dirLight = createMockNode('SunLight', { y: 5 });
+
+    idMap.register(pbrBox, 'box-lookdev');
+    idMap.register(dirLight, 'dir-light-1');
+
+    const pbrState = createDefaultPBRMaterialSnapshot('#ff5533');
+    pbrState.metallicFactor = 0.85;
+    pbrState.roughnessFactor = 0.2;
+    pbrState.useClearcoat = true;
+    pbrState.clearcoatFactor = 0.75;
+    pbrState.baseColorTextureId = 'tex-albedo';
+    pbrState.normalTextureId = 'tex-normal';
+    pbrState.metallicRoughnessTextureId = 'tex-orm';
+    pbrState.occlusionTextureId = 'tex-ao';
+    pbrState.emissiveTextureId = 'tex-emissive';
+
+    const lightState = createDefaultLightSnapshot('directionalLight', '#ffe4b5');
+    lightState.intensity = 85000;
+    lightState.elevation = 32;
+    lightState.azimuth = 140;
+    lightState.enableDebugger = true;
+
+    const envState = createDefaultEnvironmentSnapshot();
+    envState.useSkyAtmosphere = true;
+    envState.cloudCoverage = 0.6;
+    envState.toneMappingMode = TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL;
+    envState.shadowStrength = 0.85;
+
+    metaMap.set(pbrBox, {
+      nodeKind: NODE_KIND.BOX,
+      primitiveKind: PRIMITIVE_KIND.BOX,
+      geometryAssetId: 'geo-box',
+      materialAssetId: 'mat-box',
+      colorHex: pbrState.baseColorHex,
+      textureAssetId: pbrState.baseColorTextureId,
+      pbrState,
+      castShadow: false,
+      receiveShadow: true,
+    });
+    metaMap.set(dirLight, {
+      nodeKind: NODE_KIND.DIRECTIONAL_LIGHT,
+      colorHex: lightState.colorHex,
+      lightState,
+    });
+
+    const firstJson = serializeScene([pbrBox, dirLight], {
+      sceneId: 'lookdev-scene',
+      environment: envState,
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+    });
+
+    expect(firstJson.schemaVersion).toBe('1.1.0');
+    expect(Object.keys(firstJson.assets.textures ?? {}).sort()).toEqual([
+      'tex-albedo',
+      'tex-ao',
+      'tex-emissive',
+      'tex-normal',
+      'tex-orm',
+    ]);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.clearcoatFactor).toBe(0.75);
+    expect(firstJson.nodes[0].castShadow).toBe(false);
+    expect(firstJson.nodes[1].light?.intensity).toBe(85000);
+    expect(firstJson.environment?.useSkyAtmosphere).toBe(true);
+
+    const restoredRoots: MockNode[] = [];
+    const restoredIdMap = new EditorObjectIdMap();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    let restoredEnv: EnvironmentSnapshot | null = null;
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({
+        id,
+        name,
+        nodeKind,
+        transform,
+        primitiveKind,
+        colorHex,
+        pbr,
+        light,
+        castShadow,
+        receiveShadow,
+        textureAssetId,
+      }) => {
+        const node = createMockNode(name, transform);
+        restoredIdMap.register(node, id);
+        if (primitiveKind) {
+          restoredMetaMap.set(node, {
+            nodeKind,
+            primitiveKind,
+            geometryAssetId: 'geo-box',
+            materialAssetId: 'mat-box',
+            colorHex: pbr?.baseColorHex ?? colorHex,
+            textureAssetId,
+            pbrState: pbr,
+            castShadow,
+            receiveShadow,
+          });
+        } else {
+          restoredMetaMap.set(node, {
+            nodeKind,
+            colorHex,
+            lightState: light,
+          });
+        }
+        return node;
+      },
+      attachChild: (_parent, child) => {
+        restoredRoots.push(child);
+      },
+      applyEnvironmentState: (env) => {
+        restoredEnv = env;
+      },
+    });
+
+    const secondJson = serializeScene(restoredRoots, {
+      sceneId: firstJson.sceneId,
+      environment: restoredEnv,
+      getNodeId: (node) => restoredIdMap.register(node),
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
     });
 
     expect(secondJson).toEqual(firstJson);

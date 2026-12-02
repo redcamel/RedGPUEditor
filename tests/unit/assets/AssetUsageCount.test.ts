@@ -2,14 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { ASSET_KIND, AssetRegistry } from '../../../src/editor/core/AssetRegistry';
 import { EditorEventBus } from '../../../src/editor/core/EditorEventBus';
 import { HistoryManager } from '../../../src/editor/core/HistoryManager';
+import {
+  PBR_TEXTURE_CHANNELS,
+  createDefaultPBRMaterialSnapshot,
+  type PBRMaterialSnapshot,
+} from '../../../src/editor/core/LookDevTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../../../src/editor/core/commands/AddObjectCommand';
 import { ApplyEnvironmentCommand } from '../../../src/editor/core/commands/ApplyEnvironmentCommand';
 import { RemoveObjectCommand } from '../../../src/editor/core/commands/RemoveObjectCommand';
+import { SetMaterialPropertyCommand } from '../../../src/editor/core/commands/SetMaterialPropertyCommand';
 
 interface MockSceneNode {
   id: string;
   modelAssetId?: string;
   textureAssetId?: string;
+  pbrState?: PBRMaterialSnapshot;
   children: MockSceneNode[];
 }
 
@@ -39,7 +46,14 @@ function reconcileLibraryCounts(
     for (let i = 0; i < nodes.length; i += 1) {
       const n = nodes[i];
       if (n.modelAssetId) counts.set(n.modelAssetId, (counts.get(n.modelAssetId) ?? 0) + 1);
-      if (n.textureAssetId) counts.set(n.textureAssetId, (counts.get(n.textureAssetId) ?? 0) + 1);
+      if (n.pbrState) {
+        for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+          const texId = n.pbrState[PBR_TEXTURE_CHANNELS[c]];
+          if (texId) counts.set(texId, (counts.get(texId) ?? 0) + 1);
+        }
+      } else if (n.textureAssetId) {
+        counts.set(n.textureAssetId, (counts.get(n.textureAssetId) ?? 0) + 1);
+      }
       walk(n.children);
     }
   };
@@ -169,5 +183,67 @@ describe('AssetUsageCount reconciliation', () => {
     history.undo();
     expect(registry.getRefCount(hdrA)).toBe(1);
     expect(registry.getRefCount(hdrB)).toBe(0);
+  });
+
+  it('tracks multi-channel PBR texture usage accurately across slot updates, deletion, and undo', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+    const registry = new AssetRegistry();
+    const scene = createSceneRoot();
+
+    const texId = registry.register(ASSET_KIND.TEXTURE, {}, { keepAliveWhenUnused: true });
+    const pbrInitial = createDefaultPBRMaterialSnapshot('#5b8def');
+    const pbrTwoSlots: PBRMaterialSnapshot = {
+      ...pbrInitial,
+      baseColorTextureId: texId,
+      emissiveTextureId: texId,
+    };
+    const pbrOneSlot: PBRMaterialSnapshot = {
+      ...pbrTwoSlots,
+      emissiveTextureId: null,
+    };
+
+    const boxNode: MockSceneNode = { id: 'pbr-box', pbrState: pbrTwoSlots, children: [] };
+    scene.addChild(boxNode);
+    reconcileLibraryCounts(registry, scene, null);
+    expect(registry.getRefCount(texId)).toBe(2);
+
+    // Clearing one PBR slot updates refCount from 2 -> 1
+    history.execute(
+      new SetMaterialPropertyCommand({
+        node: boxNode,
+        nodeId: boxNode.id,
+        prev: pbrTwoSlots,
+        next: pbrOneSlot,
+        applyFn: (target, state) => {
+          (target as MockSceneNode).pbrState = state;
+          reconcileLibraryCounts(registry, scene, null);
+          return true;
+        },
+        eventBus: bus,
+        emitAssetsChanged: true,
+      })
+    );
+    expect(registry.getRefCount(texId)).toBe(1);
+
+    // Removing the mesh drops refCount immediately to 0
+    history.execute(
+      new RemoveObjectCommand({
+        parent: scene,
+        object: boxNode,
+        objectId: boxNode.id,
+        eventBus: bus,
+        onAttach: () => reconcileLibraryCounts(registry, scene, null),
+        onDetach: () => reconcileLibraryCounts(registry, scene, null),
+      })
+    );
+    expect(registry.getRefCount(texId)).toBe(0);
+
+    // Undoing mesh deletion restores refCount to 1, and undoing slot clear restores 2
+    history.undo();
+    expect(registry.getRefCount(texId)).toBe(1);
+
+    history.undo();
+    expect(registry.getRefCount(texId)).toBe(2);
   });
 });

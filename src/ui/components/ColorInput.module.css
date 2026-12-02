@@ -1,0 +1,51 @@
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--ed-control-height);
+}
+
+.wrapDisabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.swatchWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: var(--ed-control-height);
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.colorPicker {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hexInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  outline: none;
+}
+
+.hexInput:focus {
+  border-color: var(--ed-accent-secondary);
+}

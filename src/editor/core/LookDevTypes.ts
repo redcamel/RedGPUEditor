@@ -1,0 +1,251 @@
+import type { NodeKind } from './PrimitiveTypes';
+
+export const TONE_MAPPING_MODES = Object.freeze({
+  LINEAR: 'linear',
+  KHRONOS_PBR_NEUTRAL: 'khronosPBRNeutral',
+  ACES_FILMIC_HILL: 'ACESFilmicHill',
+  ACES_FILMIC_NARKOWICZ: 'ACESFilmicNarkowicz',
+} as const);
+
+export type ToneMappingModeValue =
+  (typeof TONE_MAPPING_MODES)[keyof typeof TONE_MAPPING_MODES];
+
+export type PBRTextureChannel =
+  | 'baseColorTextureId'
+  | 'normalTextureId'
+  | 'metallicRoughnessTextureId'
+  | 'occlusionTextureId'
+  | 'emissiveTextureId';
+
+export const PBR_TEXTURE_CHANNELS: PBRTextureChannel[] = [
+  'baseColorTextureId',
+  'normalTextureId',
+  'metallicRoughnessTextureId',
+  'occlusionTextureId',
+  'emissiveTextureId',
+];
+
+export interface PBRMaterialSnapshot {
+  baseColorHex: string;
+  opacity: number;
+  metallicFactor: number;
+  roughnessFactor: number;
+  emissiveHex: string;
+  emissiveStrength: number;
+  normalScale: number;
+  occlusionStrength: number;
+  doubleSided: boolean;
+  unlit: boolean;
+  ior: number;
+  useClearcoat: boolean;
+  clearcoatFactor: number;
+  clearcoatRoughnessFactor: number;
+  useTransmission: boolean;
+  transmissionFactor: number;
+  useSheen: boolean;
+  sheenColorHex: string;
+  sheenRoughnessFactor: number;
+  useIridescence: boolean;
+  iridescenceFactor: number;
+  iridescenceIor: number;
+  useSpecular: boolean;
+  specularFactor: number;
+  specularColorHex: string;
+  useAnisotropy: boolean;
+  anisotropyStrength: number;
+  anisotropyRotation: number;
+  baseColorTextureId: string | null;
+  normalTextureId: string | null;
+  metallicRoughnessTextureId: string | null;
+  occlusionTextureId: string | null;
+  emissiveTextureId: string | null;
+}
+
+export type LightKind = 'directionalLight' | 'pointLight' | 'spotLight';
+
+export interface LightSnapshot {
+  kind: LightKind;
+  colorHex: string;
+  intensity: number;
+  radius: number;
+  innerCutoff: number;
+  outerCutoff: number;
+  elevation: number;
+  azimuth: number;
+  enableDebugger: boolean;
+}
+
+export interface EnvironmentSnapshot {
+  skyboxBlur: number;
+  skyboxOpacity: number;
+  skyboxIntensity: number;
+  useSkyAtmosphere: boolean;
+  cloudCoverage: number;
+  cloudDensity: number;
+  sunSize: number;
+  toneMappingMode: ToneMappingModeValue;
+  toneMappingContrast: number;
+  toneMappingBrightness: number;
+  ambientColorHex: string;
+  ambientLux: number;
+  shadowBias: number;
+  shadowStrength: number;
+}
+
+export function normalizeHexColor(hex: string, fallback: string = '#ffffff'): string {
+  const trimmed = typeof hex === 'string' ? hex.trim() : '';
+  const body = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
+  if (/^[0-9a-fA-F]{6}$/.test(body)) {
+    return `#${body.toLowerCase()}`;
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(body)) {
+    const r = body[0] + body[0];
+    const g = body[1] + body[1];
+    const b = body[2] + body[2];
+    return `#${r}${g}${b}`.toLowerCase();
+  }
+  return fallback;
+}
+
+export function hexToRgb01(hex: string): [number, number, number] {
+  const normalized = normalizeHexColor(hex, '#ffffff');
+  const num = Number.parseInt(normalized.slice(1), 16);
+  const r = ((num >> 16) & 0xff) / 255;
+  const g = ((num >> 8) & 0xff) / 255;
+  const b = (num & 0xff) / 255;
+  return [r, g, b];
+}
+
+function clampByte(v: number): number {
+  const scaled = Math.round(Math.max(0, Math.min(1, v)) * 255);
+  return Math.max(0, Math.min(255, scaled));
+}
+
+export function rgb01ToHex(rgb: number[]): string {
+  const r = clampByte(rgb[0] ?? 1).toString(16).padStart(2, '0');
+  const g = clampByte(rgb[1] ?? 1).toString(16).padStart(2, '0');
+  const b = clampByte(rgb[2] ?? 1).toString(16).padStart(2, '0');
+  return `#${r}${g}${b}`;
+}
+
+export function createDefaultPBRMaterialSnapshot(
+  baseColorHex: string = '#5b8def'
+): PBRMaterialSnapshot {
+  return {
+    baseColorHex: normalizeHexColor(baseColorHex, '#5b8def'),
+    opacity: 1,
+    metallicFactor: 0,
+    roughnessFactor: 0.45,
+    emissiveHex: '#000000',
+    emissiveStrength: 1,
+    normalScale: 1,
+    occlusionStrength: 1,
+    doubleSided: false,
+    unlit: false,
+    ior: 1.5,
+    useClearcoat: false,
+    clearcoatFactor: 0.5,
+    clearcoatRoughnessFactor: 0.1,
+    useTransmission: false,
+    transmissionFactor: 0.5,
+    useSheen: false,
+    sheenColorHex: '#ffffff',
+    sheenRoughnessFactor: 0.4,
+    useIridescence: false,
+    iridescenceFactor: 0.5,
+    iridescenceIor: 1.3,
+    useSpecular: false,
+    specularFactor: 1,
+    specularColorHex: '#ffffff',
+    useAnisotropy: false,
+    anisotropyStrength: 0.5,
+    anisotropyRotation: 0,
+    baseColorTextureId: null,
+    normalTextureId: null,
+    metallicRoughnessTextureId: null,
+    occlusionTextureId: null,
+    emissiveTextureId: null,
+  };
+}
+
+export function clonePBRMaterialSnapshot(src: PBRMaterialSnapshot): PBRMaterialSnapshot {
+  return { ...src };
+}
+
+export function createDefaultLightSnapshot(
+  kind: LightKind,
+  colorHex?: string
+): LightSnapshot {
+  if (kind === 'directionalLight') {
+    return {
+      kind,
+      colorHex: normalizeHexColor(colorHex ?? '#ffffff', '#ffffff'),
+      intensity: 100000,
+      radius: 10,
+      innerCutoff: 15,
+      outerCutoff: 30,
+      elevation: 50,
+      azimuth: 35,
+      enableDebugger: true,
+    };
+  }
+  if (kind === 'spotLight') {
+    return {
+      kind,
+      colorHex: normalizeHexColor(colorHex ?? '#ffffff', '#ffffff'),
+      intensity: 1500,
+      radius: 15,
+      innerCutoff: 18,
+      outerCutoff: 32,
+      elevation: 45,
+      azimuth: 0,
+      enableDebugger: true,
+    };
+  }
+  return {
+    kind: 'pointLight',
+    colorHex: normalizeHexColor(colorHex ?? '#fff4cc', '#fff4cc'),
+    intensity: 1200,
+    radius: 10,
+    innerCutoff: 15,
+    outerCutoff: 30,
+    elevation: 45,
+    azimuth: 0,
+    enableDebugger: true,
+  };
+}
+
+export function cloneLightSnapshot(src: LightSnapshot): LightSnapshot {
+  return { ...src };
+}
+
+export function createDefaultEnvironmentSnapshot(): EnvironmentSnapshot {
+  return {
+    skyboxBlur: 0,
+    skyboxOpacity: 1,
+    skyboxIntensity: 1,
+    useSkyAtmosphere: false,
+    cloudCoverage: 0.4,
+    cloudDensity: 0.7,
+    sunSize: 0.533,
+    toneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
+    toneMappingContrast: 1,
+    toneMappingBrightness: 0,
+    ambientColorHex: '#add8e6',
+    ambientLux: 50,
+    shadowBias: 0.005,
+    shadowStrength: 1,
+  };
+}
+
+export function cloneEnvironmentSnapshot(src: EnvironmentSnapshot): EnvironmentSnapshot {
+  return { ...src };
+}
+
+export function isLightNodeKind(kind: NodeKind | null | undefined): kind is LightKind {
+  return (
+    kind === 'directionalLight' ||
+    kind === 'pointLight' ||
+    kind === 'spotLight'
+  );
+}

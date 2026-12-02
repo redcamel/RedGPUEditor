@@ -1,4 +1,11 @@
 import { isEditorInternal } from '../core/EditorInternalTag';
+import {
+  PBR_TEXTURE_CHANNELS,
+  cloneEnvironmentSnapshot,
+  cloneLightSnapshot,
+  clonePBRMaterialSnapshot,
+  type EnvironmentSnapshot,
+} from '../core/LookDevTypes';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
 import type { NodeEditorFlags } from '../core/SceneNodeMeta';
@@ -17,12 +24,30 @@ export interface SerializableNodeLike extends TransformSnapshot {
 export interface SerializeSceneContext {
   sceneId: string;
   environmentAssetId?: string | null;
+  environment?: EnvironmentSnapshot | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getPrimitiveMetadata?: (node: object) => EditorNodeMetadata | null;
   getNodeFlags?: (node: object) => NodeEditorFlags;
   getAssetInfo?: (id: string) => { name: string; mimeType?: string } | null;
   shouldSkipChild?: (node: object) => boolean;
+}
+
+function registerTextureAsset(
+  textureId: string,
+  ctx: SerializeSceneContext,
+  assets: SerializedAssetTable
+): void {
+  if (!assets.textures) assets.textures = {};
+  if (!assets.textures[textureId]) {
+    const info = ctx.getAssetInfo?.(textureId);
+    assets.textures[textureId] = {
+      id: textureId,
+      kind: 'texture',
+      name: info?.name ?? textureId,
+      ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
+    };
+  }
 }
 
 function serializeNode(
@@ -58,6 +83,7 @@ function serializeNode(
         id: materialId,
         kind: 'material',
         colorHex: meta.colorHex ?? '#ffffff',
+        ...(meta.pbrState ? { pbr: clonePBRMaterialSnapshot(meta.pbrState) } : {}),
       };
     }
   }
@@ -107,16 +133,24 @@ function serializeNode(
   }
   if (meta?.textureAssetId) {
     result.textureAssetId = meta.textureAssetId;
-    if (!assets.textures) assets.textures = {};
-    if (!assets.textures[meta.textureAssetId]) {
-      const info = ctx.getAssetInfo?.(meta.textureAssetId);
-      assets.textures[meta.textureAssetId] = {
-        id: meta.textureAssetId,
-        kind: 'texture',
-        name: info?.name ?? meta.textureAssetId,
-        ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
-      };
+    registerTextureAsset(meta.textureAssetId, ctx, assets);
+  }
+  if (meta?.pbrState) {
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const channelTexId = meta.pbrState[PBR_TEXTURE_CHANNELS[i]];
+      if (channelTexId) {
+        registerTextureAsset(channelTexId, ctx, assets);
+      }
     }
+  }
+  if (meta?.lightState) {
+    result.light = cloneLightSnapshot(meta.lightState);
+  }
+  if (typeof meta?.castShadow === 'boolean') {
+    result.castShadow = meta.castShadow;
+  }
+  if (typeof meta?.receiveShadow === 'boolean') {
+    result.receiveShadow = meta.receiveShadow;
   }
   if (flags) {
     result.visible = flags.visible;
@@ -161,6 +195,10 @@ export function serializeScene(
         ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
       },
     };
+  }
+
+  if (ctx.environment) {
+    sceneResult.environment = cloneEnvironmentSnapshot(ctx.environment);
   }
 
   return sceneResult;

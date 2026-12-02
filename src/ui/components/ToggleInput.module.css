@@ -1,0 +1,49 @@
+.toggleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ed-control-height);
+  cursor: pointer;
+}
+
+.toggleDisabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 30px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: 999px;
+  background-color: var(--ed-bg-3);
+  cursor: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.switchChecked {
+  background-color: var(--ed-accent);
+  border-color: var(--ed-accent);
+}
+
+.thumb {
+  width: 12px;
+  height: 12px;
+  margin-left: 1px;
+  border-radius: 50%;
+  background-color: var(--ed-text-on-accent);
+  transition: transform 0.14s ease;
+}
+
+.switchChecked .thumb {
+  transform: translateX(14px);
+}
+
+.label {
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+}

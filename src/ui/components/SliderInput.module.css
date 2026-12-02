@@ -1,0 +1,55 @@
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--ed-control-height);
+}
+
+.wrapDisabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.range {
+  flex: 1;
+  min-width: 48px;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--ed-accent);
+  cursor: pointer;
+}
+
+.numberWrap {
+  display: inline-flex;
+  align-items: center;
+  width: 62px;
+  height: 100%;
+  padding: 0 4px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+}
+
+.numberWrap:focus-within {
+  border-color: var(--ed-accent-secondary);
+}
+
+.numberInput {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  text-align: right;
+}
+
+.unit {
+  margin-left: 2px;
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  flex-shrink: 0;
+}

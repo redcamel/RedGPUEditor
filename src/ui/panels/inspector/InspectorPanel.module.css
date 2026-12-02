@@ -89,3 +89,47 @@
   font-size: var(--ed-text-xs);
   text-align: center;
 }
+
+.selectInput {
+  width: 100%;
+  height: var(--ed-control-height);
+  padding: 0 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  outline: none;
+  cursor: pointer;
+}
+
+.selectInput:focus {
+  border-color: var(--ed-accent-secondary);
+}
+
+.selectInput option {
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+}
+
+.inlineToggleGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 2px var(--ed-space-2) 4px;
+}
+
+.subGroup {
+  border-top: 1px dashed var(--ed-border);
+  padding-top: var(--ed-space-1);
+  margin-top: var(--ed-space-1);
+}
+
+.subGroupTitle {
+  padding: 2px var(--ed-space-2) 4px;
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

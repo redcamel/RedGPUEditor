@@ -1,4 +1,12 @@
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
+import {
+  cloneEnvironmentSnapshot,
+  cloneLightSnapshot,
+  clonePBRMaterialSnapshot,
+  type EnvironmentSnapshot,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
+} from '../core/LookDevTypes';
 import { NODE_KIND, type NodeKind, type PrimitiveKind } from '../core/PrimitiveTypes';
 import type { SerializedNode, SerializedScene } from './SceneSchema';
 import { migrateSchema } from './migrateSchema';
@@ -14,11 +22,16 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     transform: TransformSnapshot;
     primitiveKind?: PrimitiveKind;
     colorHex?: string;
+    pbr?: PBRMaterialSnapshot;
+    light?: LightSnapshot;
+    castShadow?: boolean;
+    receiveShadow?: boolean;
     modelAssetId?: string;
     textureAssetId?: string;
   }): TNode | null;
   attachChild(parent: TNode | null, child: TNode): void;
   applyEnvironment?: (environmentAssetId: string | null) => void;
+  applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
 }
 
 function hydrateNode<TNode>(
@@ -44,6 +57,10 @@ function hydrateNode<TNode>(
     transform: node.transform,
     primitiveKind: geometryAsset?.primitiveKind,
     colorHex: materialAsset?.colorHex ?? node.colorHex,
+    pbr: materialAsset?.pbr ? clonePBRMaterialSnapshot(materialAsset.pbr) : undefined,
+    light: node.light ? cloneLightSnapshot(node.light) : undefined,
+    castShadow: node.castShadow,
+    receiveShadow: node.receiveShadow,
     modelAssetId: node.modelAssetId,
     textureAssetId: node.textureAssetId,
   });
@@ -68,6 +85,9 @@ export function deserializeScene<TNode>(
   }
 
   factory.applyEnvironment?.(migrated.environmentAssetId ?? null);
+  if (migrated.environment) {
+    factory.applyEnvironmentState?.(cloneEnvironmentSnapshot(migrated.environment));
+  }
 
   return migrated;
 }

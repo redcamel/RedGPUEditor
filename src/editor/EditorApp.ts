@@ -14,9 +14,23 @@ import {
   type PrimitiveKind,
 } from './core/PrimitiveTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
+import {
+  PBR_TEXTURE_CHANNELS,
+  cloneEnvironmentSnapshot,
+  cloneLightSnapshot,
+  clonePBRMaterialSnapshot,
+  createDefaultEnvironmentSnapshot,
+  type EnvironmentSnapshot,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
+} from './core/LookDevTypes';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
 import { ApplyEnvironmentCommand } from './core/commands/ApplyEnvironmentCommand';
 import { ApplyTextureCommand } from './core/commands/ApplyTextureCommand';
+import { SetEnvironmentPropertyCommand } from './core/commands/SetEnvironmentPropertyCommand';
+import { SetLightPropertyCommand } from './core/commands/SetLightPropertyCommand';
+import { SetMaterialPropertyCommand } from './core/commands/SetMaterialPropertyCommand';
+import { SetMeshShadowCommand } from './core/commands/SetMeshShadowCommand';
 import {
   BatchTransformCommand,
   type BatchTransformItem,
@@ -92,6 +106,11 @@ export class EditorApp {
     );
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
       this.applyBatchTransform(items, mergeKey, 'gizmo');
+    });
+    this.#viewport.setTextureSourceResolver((assetId) => {
+      const acquired = this.#assetImporter.acquireObjectUrl(assetId);
+      if (!acquired) return null;
+      return { rawUrl: acquired.rawUrl, mimeType: acquired.mimeType };
     });
 
     this.#registerDefaultKeymaps();
@@ -602,6 +621,156 @@ export class EditorApp {
     return true;
   }
 
+  getPBRMaterialState(nodeId: string): PBRMaterialSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return null;
+    return this.#viewport.getPBRMaterialState(node);
+  }
+
+  setPBRMaterialState(
+    nodeId: string,
+    patch: Partial<PBRMaterialSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#viewport.getPBRMaterialState(node);
+    if (!prev) return false;
+
+    const next = clonePBRMaterialSnapshot({ ...prev, ...patch });
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const texId = next[PBR_TEXTURE_CHANNELS[i]];
+      if (texId !== null) {
+        const entry = this.#assetRegistry.get(texId);
+        if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
+      }
+    }
+
+    let hasAssetChange = false;
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const channel = PBR_TEXTURE_CHANNELS[i];
+      if (prev[channel] !== next[channel]) {
+        hasAssetChange = true;
+        break;
+      }
+    }
+
+    this.#history.execute(
+      new SetMaterialPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#viewport.applyPBRMaterialState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#eventBus,
+        mergeKey,
+        emitAssetsChanged: hasAssetChange,
+      })
+    );
+    return true;
+  }
+
+  setMeshShadowFlags(
+    nodeId: string,
+    patch: { castShadow?: boolean; receiveShadow?: boolean }
+  ): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+
+    const meta = this.#viewport.getNodeMetadata(node);
+    if (!meta || !meta.primitiveKind) return false;
+
+    const prev = {
+      castShadow: meta.castShadow ?? node.castShadow ?? true,
+      receiveShadow: meta.receiveShadow ?? node.receiveShadow ?? true,
+    };
+    const next = {
+      castShadow: patch.castShadow ?? prev.castShadow,
+      receiveShadow: patch.receiveShadow ?? prev.receiveShadow,
+    };
+    if (prev.castShadow === next.castShadow && prev.receiveShadow === next.receiveShadow) {
+      return false;
+    }
+
+    this.#history.execute(
+      new SetMeshShadowCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, flags) =>
+          this.#viewport.setMeshShadowFlags(target as RedGPU.Display.Mesh, flags),
+        eventBus: this.#eventBus,
+      })
+    );
+    return true;
+  }
+
+  getLightState(nodeId: string): LightSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return null;
+    return this.#viewport.getLightState(node);
+  }
+
+  setLightState(
+    nodeId: string,
+    patch: Partial<LightSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#viewport.getLightState(node);
+    if (!prev) return false;
+
+    const next = cloneLightSnapshot({ ...prev, ...patch, kind: prev.kind });
+    if (next.outerCutoff < next.innerCutoff) {
+      next.outerCutoff = next.innerCutoff;
+    }
+
+    this.#history.execute(
+      new SetLightPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#viewport.applyLightState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getEnvironmentState(): EnvironmentSnapshot {
+    return this.#viewport.getEnvironmentState();
+  }
+
+  setEnvironmentState(
+    patch: Partial<EnvironmentSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    if (!this.#viewport.view) return false;
+
+    const prev = this.#viewport.getEnvironmentState();
+    const next = cloneEnvironmentSnapshot({ ...prev, ...patch });
+
+    this.#history.execute(
+      new SetEnvironmentPropertyCommand({
+        sceneId: this.#state.sceneId,
+        prev,
+        next,
+        applyFn: (state) => this.#viewport.applyEnvironmentState(state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
   async purgeUnusedAssets(): Promise<number> {
     const purgedIds = await this.#assetImporter.purgeUnusedIds();
     if (purgedIds.length > 0) {
@@ -615,6 +784,7 @@ export class EditorApp {
     const serialized = serializeScene(children, {
       sceneId: this.#state.sceneId,
       environmentAssetId: this.#viewport.environmentAssetId,
+      environment: this.#viewport.getEnvironmentState(),
       getNodeId: (node) => this.#idMap.register(node),
       getNodeMetadata: (node) => this.#viewport.getNodeMetadata(node),
       getNodeFlags: (node) => this.#nodeMeta.getFlags(node),
@@ -650,6 +820,10 @@ export class EditorApp {
           transform,
           primitiveKind,
           colorHex,
+          pbr,
+          light,
+          castShadow,
+          receiveShadow,
           modelAssetId,
           textureAssetId,
         }) => {
@@ -683,10 +857,14 @@ export class EditorApp {
             colorHex,
             visible,
             locked,
+            pbrState: pbr,
+            lightState: light,
+            castShadow,
+            receiveShadow,
           });
           if (!created) return null;
           this.#applyTransformSnapshot(created.node, transform);
-          if (textureAssetId) {
+          if (!pbr && textureAssetId) {
             this.#applyTextureToMeshInternal(created.node, textureAssetId);
           }
           return created.node;
@@ -703,8 +881,12 @@ export class EditorApp {
             this.#applyEnvironmentInternal(environmentAssetId);
           }
         },
+        applyEnvironmentState: (environment) => {
+          this.#viewport.applyEnvironmentState(environment);
+        },
       });
 
+      this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#state.sceneId });
       this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
       this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
     } finally {
@@ -730,6 +912,7 @@ export class EditorApp {
       await this.#autoSaveStore.clear();
       this.#lastSavedAt = null;
       this.#eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: null });
+      this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#state.sceneId });
       this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
       this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
     } finally {
@@ -987,6 +1170,7 @@ export class EditorApp {
     this.#history.clear();
     this.#state.clearSelection();
     this.#viewport.applyEnvironmentAsset(null);
+    this.#viewport.applyEnvironmentState(createDefaultEnvironmentSnapshot());
 
     const existingChildren = this.#viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {

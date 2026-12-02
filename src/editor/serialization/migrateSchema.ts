@@ -1,4 +1,7 @@
+import { cloneEnvironmentSnapshot } from '../core/LookDevTypes';
 import { SCENE_SCHEMA_VERSION, type SerializedScene } from './SceneSchema';
+
+const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0']);
 
 export function migrateSchema(raw: unknown): SerializedScene {
   if (!raw || typeof raw !== 'object') {
@@ -10,7 +13,7 @@ export function migrateSchema(raw: unknown): SerializedScene {
     throw new Error('Invalid scene JSON: missing schemaVersion.');
   }
 
-  if (candidate.schemaVersion !== SCENE_SCHEMA_VERSION) {
+  if (!SUPPORTED_VERSIONS.has(candidate.schemaVersion)) {
     throw new Error(
       `Unsupported scene schemaVersion "${candidate.schemaVersion}". Expected "${SCENE_SCHEMA_VERSION}".`
     );
@@ -37,6 +40,10 @@ export function migrateSchema(raw: unknown): SerializedScene {
 
   if (typeof candidate.environmentAssetId === 'string') {
     result.environmentAssetId = candidate.environmentAssetId;
+  }
+
+  if (candidate.environment && typeof candidate.environment === 'object') {
+    result.environment = cloneEnvironmentSnapshot(candidate.environment);
   }
 
   return result;

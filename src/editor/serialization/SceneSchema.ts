@@ -1,7 +1,12 @@
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
+import type {
+  EnvironmentSnapshot,
+  LightSnapshot,
+  PBRMaterialSnapshot,
+} from '../core/LookDevTypes';
 import type { NodeKind, PrimitiveKind } from '../core/PrimitiveTypes';
 
-export const SCENE_SCHEMA_VERSION = '1.0.0';
+export const SCENE_SCHEMA_VERSION = '1.1.0';
 
 export interface SerializedGeometryAsset {
   id: string;
@@ -13,6 +18,7 @@ export interface SerializedMaterialAsset {
   id: string;
   kind: 'material';
   colorHex: string;
+  pbr?: PBRMaterialSnapshot;
 }
 
 export interface SerializedExternalAsset {
@@ -43,6 +49,9 @@ export interface SerializedNode {
   materialId?: string;
   modelAssetId?: string;
   textureAssetId?: string;
+  light?: LightSnapshot;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
   children: SerializedNode[];
 }
 
@@ -50,6 +59,7 @@ export interface SerializedScene {
   schemaVersion: string;
   sceneId: string;
   environmentAssetId?: string;
+  environment?: EnvironmentSnapshot;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
 }

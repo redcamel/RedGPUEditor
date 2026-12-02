@@ -122,3 +122,16 @@ export function useAssetsRevision(): number {
 
   return revision;
 }
+
+export function useSceneRevision(): number {
+  const app = useEditorApp();
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, () => {
+      setRevision((prev) => prev + 1);
+    });
+  }, [app]);
+
+  return revision;
+}

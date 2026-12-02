@@ -75,6 +75,8 @@ export function SelectInput<T extends string = string>({
   const listboxId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const suppressClickForKeyRef = useRef<'Enter' | ' ' | null>(null);
+  const clearSuppressTimerRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -86,6 +88,33 @@ export function SelectInput<T extends string = string>({
   );
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : undefined;
   const triggerText = selectedOption?.triggerLabel ?? selectedOption?.label ?? placeholder;
+
+  const clearSuppressClick = useCallback(() => {
+    if (clearSuppressTimerRef.current !== null) {
+      window.clearTimeout(clearSuppressTimerRef.current);
+      clearSuppressTimerRef.current = null;
+    }
+    suppressClickForKeyRef.current = null;
+  }, []);
+
+  const scheduleClearSuppressClick = useCallback((delayMs: number = 0) => {
+    if (clearSuppressTimerRef.current !== null) {
+      window.clearTimeout(clearSuppressTimerRef.current);
+    }
+    clearSuppressTimerRef.current = window.setTimeout(() => {
+      suppressClickForKeyRef.current = null;
+      clearSuppressTimerRef.current = null;
+    }, delayMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearSuppressTimerRef.current !== null) {
+        window.clearTimeout(clearSuppressTimerRef.current);
+        clearSuppressTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const closeMenu = useCallback((refocusTrigger: boolean = false) => {
     setIsOpen(false);
@@ -232,6 +261,10 @@ export function SelectInput<T extends string = string>({
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         event.stopPropagation();
+        suppressClickForKeyRef.current = event.key;
+        if (event.key === 'Enter') {
+          scheduleClearSuppressClick(120);
+        }
         if (activeIndex >= 0) {
           commitIndex(activeIndex);
         } else {
@@ -251,7 +284,7 @@ export function SelectInput<T extends string = string>({
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [activeIndex, closeMenu, commitIndex, isOpen, options]);
+  }, [activeIndex, closeMenu, commitIndex, isOpen, options, scheduleClearSuppressClick]);
 
   useEffect(() => {
     if (!isOpen || activeIndex < 0 || !menuRef.current) return;
@@ -295,7 +328,12 @@ export function SelectInput<T extends string = string>({
         disabled={disabled}
         data-testid={dataTestId}
         className={triggerClassName}
-        onClick={() => {
+        onClick={(event) => {
+          if (suppressClickForKeyRef.current && event.detail === 0) {
+            clearSuppressClick();
+            return;
+          }
+          clearSuppressClick();
           if (isOpen) {
             closeMenu(false);
           } else {
@@ -303,6 +341,15 @@ export function SelectInput<T extends string = string>({
           }
         }}
         onKeyDown={handleTriggerKeyDown}
+        onKeyUp={(event) => {
+          if (suppressClickForKeyRef.current && event.key === suppressClickForKeyRef.current) {
+            if (event.key === ' ') {
+              event.preventDefault();
+            }
+            scheduleClearSuppressClick(0);
+          }
+        }}
+        onBlur={clearSuppressClick}
       >
         <span className={styles.triggerLabel}>{triggerText}</span>
         <span className={isOpen ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}>

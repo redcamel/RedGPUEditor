@@ -1368,15 +1368,42 @@ export class ViewportBridge {
   syncWaterRegistration(node: object, attached: boolean): void {
     const scene = this.#scene;
     if (!scene) return;
+
     const meta = this.#nodeMetaMap.get(node);
-    if (meta?.nodeKind !== NODE_KIND.WATER_LAKE) return;
-    const lake = node as unknown as RedGPU.Water.Lake;
-    if (attached) {
-      if (!scene.waterChildren.includes(lake)) {
-        scene.addWater(lake);
+    if (meta?.nodeKind === NODE_KIND.WATER_LAKE) {
+      const lake = node as unknown as RedGPU.Water.Lake;
+      const lakeAsChild = node as unknown as RedGPU.Display.Mesh;
+      if (attached) {
+        if (scene.children.includes(lakeAsChild) && !scene.waterChildren.includes(lake)) {
+          scene.addWater(lake);
+        }
+      } else if (scene.waterChildren.includes(lake)) {
+        if (scene.children.includes(lakeAsChild)) {
+          scene.removeWater(lake);
+        } else {
+          const prevParent = (
+            lakeAsChild as unknown as {
+              parent?: { addChild?: (child: RedGPU.Display.Mesh) => unknown } | null;
+            }
+          ).parent;
+          scene.addChild(lakeAsChild);
+          scene.removeWater(lake);
+          if (
+            prevParent &&
+            prevParent !== (scene as unknown) &&
+            typeof prevParent.addChild === 'function'
+          ) {
+            prevParent.addChild(lakeAsChild);
+          }
+        }
       }
-    } else if (scene.waterChildren.includes(lake)) {
-      scene.removeWater(lake);
+    }
+
+    const container = node as { children?: object[] };
+    if (Array.isArray(container.children)) {
+      for (let i = 0; i < container.children.length; i += 1) {
+        this.syncWaterRegistration(container.children[i], attached);
+      }
     }
   }
 

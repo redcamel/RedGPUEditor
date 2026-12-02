@@ -1457,6 +1457,7 @@ export class EditorApp {
         eventBus: this.#eventBus,
         onAttach: (clone) => {
           this.#viewport.attachLightsForSubtree(clone);
+          this.#viewport.syncWaterRegistration(clone, true);
           this.#syncAssetUsage();
         },
         onDetach: (clone) => {
@@ -1659,7 +1660,9 @@ export class EditorApp {
     for (let i = 0; i < existingChildren.length; i += 1) {
       const child = existingChildren[i];
       this.#viewport.syncWaterRegistration(child, false);
-      scene.removeChild(child);
+      if (scene.children.includes(child)) {
+        scene.removeChild(child);
+      }
       this.#viewport.releaseMeshAssets(child);
       this.#unregisterSubtreeIds(child);
     }

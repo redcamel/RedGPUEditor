@@ -1,3 +1,12 @@
+import {
+  Activity,
+  Box,
+  Code2,
+  Folder,
+  ListTree,
+  SlidersHorizontal,
+  Terminal,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
@@ -102,42 +111,49 @@ export function WorkspaceShell() {
       {
         id: 'hierarchy',
         title: 'Hierarchy',
+        icon: ListTree,
         component: HierarchyPanel,
         closable: false,
       },
       {
         id: 'viewport',
         title: '3D Viewport',
+        icon: Box,
         component: ViewportPanel,
         closable: false,
       },
       {
         id: 'inspector',
         title: 'Inspector',
+        icon: SlidersHorizontal,
         component: InspectorPanel,
         closable: false,
       },
       {
         id: 'assets',
         title: 'Asset Browser',
+        icon: Folder,
         component: AssetBrowserPanel,
         closable: false,
       },
       {
         id: 'console',
         title: 'Console',
+        icon: Terminal,
         component: ConsolePanel,
         closable: false,
       },
       {
         id: 'profiler',
         title: 'Profiler',
+        icon: Activity,
         component: ProfilerPanel,
         closable: false,
       },
       {
         id: 'shader',
         title: 'Shader Studio',
+        icon: Code2,
         component: ShaderEditorPanel,
         closable: false,
       },

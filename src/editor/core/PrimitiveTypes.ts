@@ -6,9 +6,25 @@ export const PRIMITIVE_KIND = Object.freeze({
 
 export type PrimitiveKind = (typeof PRIMITIVE_KIND)[keyof typeof PRIMITIVE_KIND];
 
-export interface EditorPrimitiveMetadata {
-  primitiveKind: PrimitiveKind;
-  geometryAssetId: string;
-  materialAssetId: string;
-  colorHex: string;
+export const NODE_KIND = Object.freeze({
+  BOX: 'box',
+  SPHERE: 'sphere',
+  PLANE: 'plane',
+  GROUP: 'group',
+  CAMERA: 'camera',
+  DIRECTIONAL_LIGHT: 'directionalLight',
+  POINT_LIGHT: 'pointLight',
+  SPOT_LIGHT: 'spotLight',
+} as const);
+
+export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
+
+export interface EditorNodeMetadata {
+  nodeKind: NodeKind;
+  primitiveKind?: PrimitiveKind;
+  geometryAssetId?: string;
+  materialAssetId?: string;
+  colorHex?: string;
 }
+
+export type EditorPrimitiveMetadata = EditorNodeMetadata;

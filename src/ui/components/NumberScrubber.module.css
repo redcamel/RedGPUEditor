@@ -12,6 +12,11 @@
   border-color: var(--ed-accent-secondary);
 }
 
+.scrubberDisabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
 .axisBadge {
   display: inline-flex;
   align-items: center;

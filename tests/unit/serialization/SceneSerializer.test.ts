@@ -1,25 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { markEditorInternal } from '../../../src/editor/core/EditorInternalTag';
 import { EditorObjectIdMap } from '../../../src/editor/core/EditorObjectIdMap';
+import {
+  NODE_KIND,
+  PRIMITIVE_KIND,
+  type EditorNodeMetadata,
+} from '../../../src/editor/core/PrimitiveTypes';
+import { SceneNodeMeta } from '../../../src/editor/core/SceneNodeMeta';
 import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
 import { deserializeScene } from '../../../src/editor/serialization/SceneDeserializer';
 import {
   serializeScene,
   type SerializableNodeLike,
 } from '../../../src/editor/serialization/SceneSerializer';
-import {
-  PRIMITIVE_KIND,
-  type EditorPrimitiveMetadata,
-} from '../../../src/editor/core/PrimitiveTypes';
 
 interface MockNode extends SerializableNodeLike {
   name: string;
+  visible?: boolean;
   children: MockNode[];
 }
 
 function createMockNode(name: string, overrides?: Partial<MockNode>): MockNode {
   return {
     name,
+    visible: true,
     x: 0,
     y: 0,
     z: 0,
@@ -35,60 +39,109 @@ function createMockNode(name: string, overrides?: Partial<MockNode>): MockNode {
 }
 
 describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
-  it('excludes editor-internal helper objects and preserves full Round-Trip integrity', () => {
+  it('excludes editor-internal helper objects and preserves full Round-Trip integrity across all node kinds & flags', () => {
     const idMap = new EditorObjectIdMap();
-    const metaMap = new WeakMap<object, EditorPrimitiveMetadata>();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const nodeMeta = new SceneNodeMeta();
 
     const editorGrid = markEditorInternal(createMockNode('EditorGrid'));
     const editorAxis = markEditorInternal(createMockNode('EditorAxis'));
 
-    const parentBox = createMockNode('HeroBox', { x: 2, y: 1.5, z: -3, rotationY: 45 });
-    const childSphere = createMockNode('ChildSphere', { x: 0.5, scaleX: 2, scaleY: 2, scaleZ: 2 });
-    parentBox.children.push(childSphere);
+    const groupNode = createMockNode('MainGroup', { x: 1, y: 2, z: 3 });
+    const boxNode = createMockNode('HeroBox', { x: 2, y: 1.5, z: -3, rotationY: 45 });
+    const sphereNode = createMockNode('ChildSphere', { x: 0.5, scaleX: 2, scaleY: 2, scaleZ: 2 });
+    const planeNode = createMockNode('FloorPlane');
+    const pointLightNode = createMockNode('KeyPointLight', { y: 4 });
+    const spotLightNode = createMockNode('RimSpotLight', { x: -3, y: 5 });
+    const dirLightNode = createMockNode('SunDirLight', { y: 8 });
+    const cameraNode = createMockNode('CutsceneCam', { z: 6 });
 
-    const boxId = idMap.register(parentBox, 'node-box-1');
-    const sphereId = idMap.register(childSphere, 'node-sphere-1');
+    groupNode.children.push(boxNode, pointLightNode, spotLightNode, dirLightNode, cameraNode);
+    boxNode.children.push(sphereNode);
 
-    metaMap.set(parentBox, {
+    idMap.register(groupNode, 'node-group-1');
+    idMap.register(boxNode, 'node-box-1');
+    idMap.register(sphereNode, 'node-sphere-1');
+    idMap.register(planeNode, 'node-plane-1');
+    idMap.register(pointLightNode, 'node-pl-1');
+    idMap.register(spotLightNode, 'node-sl-1');
+    idMap.register(dirLightNode, 'node-dl-1');
+    idMap.register(cameraNode, 'node-cam-1');
+
+    metaMap.set(groupNode, { nodeKind: NODE_KIND.GROUP });
+    metaMap.set(boxNode, {
+      nodeKind: NODE_KIND.BOX,
       primitiveKind: PRIMITIVE_KIND.BOX,
       geometryAssetId: 'geo-box',
       materialAssetId: 'mat-blue',
       colorHex: '#5b8def',
     });
-    metaMap.set(childSphere, {
+    metaMap.set(sphereNode, {
+      nodeKind: NODE_KIND.SPHERE,
       primitiveKind: PRIMITIVE_KIND.SPHERE,
       geometryAssetId: 'geo-sphere',
       materialAssetId: 'mat-red',
       colorHex: '#e03e52',
     });
+    metaMap.set(planeNode, {
+      nodeKind: NODE_KIND.PLANE,
+      primitiveKind: PRIMITIVE_KIND.PLANE,
+      geometryAssetId: 'geo-plane',
+      materialAssetId: 'mat-cyan',
+      colorHex: '#38bdf8',
+    });
+    metaMap.set(pointLightNode, { nodeKind: NODE_KIND.POINT_LIGHT, colorHex: '#facc15' });
+    metaMap.set(spotLightNode, { nodeKind: NODE_KIND.SPOT_LIGHT, colorHex: '#fb923c' });
+    metaMap.set(dirLightNode, { nodeKind: NODE_KIND.DIRECTIONAL_LIGHT, colorHex: '#fde68a' });
+    metaMap.set(cameraNode, { nodeKind: NODE_KIND.CAMERA, colorHex: '#38bdf8' });
 
-    const firstJson = serializeScene([editorGrid, parentBox, editorAxis], {
+    nodeMeta.setVisible(sphereNode, false);
+    nodeMeta.setLocked(boxNode, true);
+
+    const firstJson = serializeScene([editorGrid, groupNode, planeNode, editorAxis], {
       sceneId: 'studio-scene',
       getNodeId: (node) => idMap.register(node),
-      getPrimitiveMetadata: (node) => metaMap.get(node) ?? null,
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getNodeFlags: (node) => nodeMeta.getFlags(node),
     });
 
     expect(firstJson.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
-    expect(firstJson.nodes).toHaveLength(1);
-    expect(firstJson.nodes[0].id).toBe(boxId);
-    expect(firstJson.nodes[0].children[0].id).toBe(sphereId);
+    expect(firstJson.nodes).toHaveLength(2);
+    expect(firstJson.nodes[0].nodeKind).toBe(NODE_KIND.GROUP);
+    expect(firstJson.nodes[0].children[0].locked).toBe(true);
+    expect(firstJson.nodes[0].children[0].children[0].visible).toBe(false);
     expect(JSON.stringify(firstJson)).not.toContain('EditorGrid');
     expect(JSON.stringify(firstJson)).not.toContain('EditorAxis');
 
     const restoredRoots: MockNode[] = [];
     const restoredIdMap = new EditorObjectIdMap();
-    const restoredMetaMap = new WeakMap<object, EditorPrimitiveMetadata>();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    const restoredNodeMeta = new SceneNodeMeta();
 
     deserializeScene<MockNode>(JSON.stringify(firstJson), {
-      createNode: ({ id, name, transform, primitiveKind, colorHex }) => {
+      createNode: ({ id, name, nodeKind, visible, locked, transform, primitiveKind, colorHex }) => {
         const node = createMockNode(name, transform);
         restoredIdMap.register(node, id);
+        restoredNodeMeta.setVisible(node, visible);
+        restoredNodeMeta.setLocked(node, locked);
+
         if (primitiveKind) {
           restoredMetaMap.set(node, {
+            nodeKind,
             primitiveKind,
-            geometryAssetId: primitiveKind === PRIMITIVE_KIND.BOX ? 'geo-box' : 'geo-sphere',
-            materialAssetId: primitiveKind === PRIMITIVE_KIND.BOX ? 'mat-blue' : 'mat-red',
+            geometryAssetId: `geo-${primitiveKind}`,
+            materialAssetId:
+              primitiveKind === PRIMITIVE_KIND.BOX
+                ? 'mat-blue'
+                : primitiveKind === PRIMITIVE_KIND.SPHERE
+                  ? 'mat-red'
+                  : 'mat-cyan',
             colorHex: colorHex ?? '#ffffff',
+          });
+        } else {
+          restoredMetaMap.set(node, {
+            nodeKind,
+            colorHex,
           });
         }
         return node;
@@ -105,7 +158,8 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     const secondJson = serializeScene(restoredRoots, {
       sceneId: firstJson.sceneId,
       getNodeId: (node) => restoredIdMap.register(node),
-      getPrimitiveMetadata: (node) => restoredMetaMap.get(node) ?? null,
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
+      getNodeFlags: (node) => restoredNodeMeta.getFlags(node),
     });
 
     expect(secondJson).toEqual(firstJson);

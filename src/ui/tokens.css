@@ -10,6 +10,7 @@
   --ed-border-strong: rgba(255, 255, 255, 0.16);
 
   /* Text */
+  --ed-text-bright: #ffffff;
   --ed-text-primary: #e6eaf2;
   --ed-text-secondary: #94a3b8;
   --ed-text-muted: #64748b;

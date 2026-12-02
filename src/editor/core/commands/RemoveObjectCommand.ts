@@ -7,6 +7,8 @@ export interface RemoveObjectCommandParams<TChild = unknown> {
   object: TChild;
   objectId: string;
   eventBus: EditorEventBus;
+  onAttach?: (object: TChild) => void;
+  onDetach?: (object: TChild) => void;
   onPermanentRemove?: (object: TChild, objectId: string) => void;
 }
 
@@ -16,6 +18,8 @@ export class RemoveObjectCommand<TChild = unknown> implements EditorCommand {
   #object: TChild;
   #objectId: string;
   #eventBus: EditorEventBus;
+  #onAttach?: (object: TChild) => void;
+  #onDetach?: (object: TChild) => void;
   #onPermanentRemove?: (object: TChild, objectId: string) => void;
   #isRemoved: boolean = false;
 
@@ -24,11 +28,14 @@ export class RemoveObjectCommand<TChild = unknown> implements EditorCommand {
     this.#object = params.object;
     this.#objectId = params.objectId;
     this.#eventBus = params.eventBus;
+    this.#onAttach = params.onAttach;
+    this.#onDetach = params.onDetach;
     this.#onPermanentRemove = params.onPermanentRemove;
   }
 
   execute(): void {
     this.#parent.removeChild(this.#object);
+    this.#onDetach?.(this.#object);
     this.#isRemoved = true;
     this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, {
       reason: 'remove',
@@ -38,6 +45,7 @@ export class RemoveObjectCommand<TChild = unknown> implements EditorCommand {
 
   undo(): void {
     this.#parent.addChild(this.#object);
+    this.#onAttach?.(this.#object);
     this.#isRemoved = false;
     this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, {
       reason: 'add',

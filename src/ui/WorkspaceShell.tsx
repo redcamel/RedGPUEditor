@@ -4,23 +4,38 @@ import {
   type RedDokiaLayoutSchema,
   type RedDokiaViewSchema,
 } from 'reddokia/react';
-import { PRIMITIVE_KIND } from '../editor/core/PrimitiveTypes';
+import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
+import { NODE_KIND } from '../editor/core/PrimitiveTypes';
 import { useEditorApp } from './EditorAppContext';
-import { useHistoryStatus, useSelectedIds } from './hooks/useEditorState';
+import {
+  useHistoryStatus,
+  useLastSavedAt,
+  useSelectedIds,
+} from './hooks/useEditorState';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
 import styles from './WorkspaceShell.module.css';
 
+function formatSavedTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
 function StatusBarLeft() {
   const selectedIds = useSelectedIds();
   const history = useHistoryStatus();
+  const savedAt = useLastSavedAt();
   return (
     <div className={styles.statusSegment}>
       <span>Selected: {selectedIds.length}</span>
       <span>
         Undo: {history.undoCount} / Redo: {history.redoCount}
       </span>
+      <span>{savedAt ? `Saved ${formatSavedTime(savedAt)}` : 'Unsaved'}</span>
     </div>
   );
 }
@@ -29,7 +44,7 @@ function StatusBarRight() {
   return (
     <div className={styles.statusSegment}>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.1</span>
+      <span>RedGPU Editor v0.0.3</span>
     </div>
   );
 }
@@ -83,15 +98,31 @@ export function WorkspaceShell() {
     () => ({
       topBar: {
         logoText: 'REDGPU',
-        title: 'Editor v0.0.1',
+        title: 'Editor v0.0.3',
         menus: [
           {
             id: 'file',
             label: 'File',
             items: [
               {
+                id: 'new-scene',
+                label: 'New Scene',
+                action: () => {
+                  void app.newScene();
+                },
+              },
+              {
+                id: 'save-snapshot',
+                label: 'Save Snapshot',
+                shortcut: 'Ctrl+S',
+                action: () => {
+                  void app.saveAutoSnapshot();
+                },
+              },
+              {
                 id: 'export-json',
                 label: 'Export scene.redgpu.json',
+                dividerBefore: true,
                 action: () => {
                   const json = app.exportSceneJson();
                   downloadJsonFile('scene.redgpu.json', json);
@@ -99,7 +130,7 @@ export function WorkspaceShell() {
               },
               {
                 id: 'import-json',
-                label: 'Import scene.redgpu.json...',
+                label: 'Open scene.redgpu.json...',
                 action: () => {
                   fileInputRef.current?.click();
                 },
@@ -127,6 +158,27 @@ export function WorkspaceShell() {
                 },
               },
               {
+                id: 'duplicate',
+                label: 'Duplicate Selected',
+                shortcut: 'Ctrl+D',
+                dividerBefore: true,
+                action: () => {
+                  app.duplicateSelectedObjects();
+                },
+              },
+              {
+                id: 'rename',
+                label: 'Rename Selected',
+                shortcut: 'F2',
+                action: () => {
+                  const primaryId = app.state.primarySelectedId;
+                  if (!primaryId) return;
+                  const target = app.idMap.getObject(primaryId);
+                  if (!target || app.nodeMeta.isLocked(target)) return;
+                  app.eventBus.emit(EDITOR_EVENT.RENAME_REQUESTED, { targetId: primaryId });
+                },
+              },
+              {
                 id: 'delete',
                 label: 'Delete Selected',
                 shortcut: 'Del',
@@ -146,21 +198,59 @@ export function WorkspaceShell() {
                 id: 'create-box',
                 label: 'Box',
                 action: () => {
-                  app.addPrimitive(PRIMITIVE_KIND.BOX);
+                  app.addNode(NODE_KIND.BOX);
                 },
               },
               {
                 id: 'create-sphere',
                 label: 'Sphere',
                 action: () => {
-                  app.addPrimitive(PRIMITIVE_KIND.SPHERE);
+                  app.addNode(NODE_KIND.SPHERE);
                 },
               },
               {
                 id: 'create-plane',
                 label: 'Plane',
                 action: () => {
-                  app.addPrimitive(PRIMITIVE_KIND.PLANE);
+                  app.addNode(NODE_KIND.PLANE);
+                },
+              },
+              {
+                id: 'create-group',
+                label: 'Empty Group',
+                dividerBefore: true,
+                action: () => {
+                  app.addNode(NODE_KIND.GROUP);
+                },
+              },
+              {
+                id: 'create-point-light',
+                label: 'Point Light',
+                dividerBefore: true,
+                action: () => {
+                  app.addNode(NODE_KIND.POINT_LIGHT);
+                },
+              },
+              {
+                id: 'create-spot-light',
+                label: 'Spot Light',
+                action: () => {
+                  app.addNode(NODE_KIND.SPOT_LIGHT);
+                },
+              },
+              {
+                id: 'create-dir-light',
+                label: 'Directional Light',
+                action: () => {
+                  app.addNode(NODE_KIND.DIRECTIONAL_LIGHT);
+                },
+              },
+              {
+                id: 'create-camera',
+                label: 'Camera',
+                dividerBefore: true,
+                action: () => {
+                  app.addNode(NODE_KIND.CAMERA);
                 },
               },
             ],
@@ -182,8 +272,8 @@ export function WorkspaceShell() {
       },
       leftTopEdgeBar: {
         children: ['hierarchy'],
-        size: 260,
-        minSize: 180,
+        size: 280,
+        minSize: 200,
       },
       contents: {
         children: ['viewport'],

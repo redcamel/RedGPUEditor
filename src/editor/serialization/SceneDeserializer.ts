@@ -1,5 +1,5 @@
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
-import type { PrimitiveKind } from '../core/PrimitiveTypes';
+import { NODE_KIND, type NodeKind, type PrimitiveKind } from '../core/PrimitiveTypes';
 import type { SerializedNode, SerializedScene } from './SceneSchema';
 import { migrateSchema } from './migrateSchema';
 
@@ -8,6 +8,9 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     id: string;
     name: string;
     type: 'mesh' | 'group';
+    nodeKind: NodeKind;
+    visible: boolean;
+    locked: boolean;
     transform: TransformSnapshot;
     primitiveKind?: PrimitiveKind;
     colorHex?: string;
@@ -23,14 +26,21 @@ function hydrateNode<TNode>(
 ): void {
   const geometryAsset = node.geometryId ? scene.assets.geometries[node.geometryId] : undefined;
   const materialAsset = node.materialId ? scene.assets.materials[node.materialId] : undefined;
+  const resolvedKind: NodeKind =
+    node.nodeKind ??
+    geometryAsset?.primitiveKind ??
+    (node.type === 'group' ? NODE_KIND.GROUP : NODE_KIND.BOX);
 
   const created = factory.createNode({
     id: node.id,
     name: node.name,
     type: node.type,
+    nodeKind: resolvedKind,
+    visible: node.visible ?? true,
+    locked: node.locked ?? false,
     transform: node.transform,
     primitiveKind: geometryAsset?.primitiveKind,
-    colorHex: materialAsset?.colorHex,
+    colorHex: materialAsset?.colorHex ?? node.colorHex,
   });
 
   if (!created) return;

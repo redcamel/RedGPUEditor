@@ -8,6 +8,8 @@ export const EDITOR_EVENT = Object.freeze({
   SNAP_CHANGED: 'snapChanged',
   PLAY_STATE_CHANGED: 'playStateChanged',
   SCENE_CHANGED: 'sceneChanged',
+  RENAME_REQUESTED: 'renameRequested',
+  AUTOSAVE_CHANGED: 'autosaveChanged',
 } as const);
 
 export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
@@ -25,6 +27,8 @@ export interface EditorEventMap {
   snapChanged: { enabled: boolean };
   playStateChanged: { isPlaying: boolean };
   sceneChanged: { sceneId: string };
+  renameRequested: { targetId: string };
+  autosaveChanged: { savedAt: number | null };
 }
 
 export type EditorEventListener<K extends EditorEventName> = (payload: EditorEventMap[K]) => void;

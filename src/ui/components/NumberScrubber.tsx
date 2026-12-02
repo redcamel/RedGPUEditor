@@ -6,6 +6,7 @@ export interface NumberScrubberProps {
   value: number;
   step?: number;
   accentColor?: string;
+  disabled?: boolean;
   onChange: (nextValue: number, mergeKey?: string) => void;
 }
 
@@ -19,6 +20,7 @@ export function NumberScrubber({
   value,
   step = 0.1,
   accentColor,
+  disabled = false,
   onChange,
 }: NumberScrubberProps) {
   const [text, setText] = useState(() => formatNumber(value));
@@ -46,6 +48,7 @@ export function NumberScrubber({
   };
 
   const handleBadgePointerDown = (event: React.PointerEvent<HTMLSpanElement>) => {
+    if (disabled) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragSessionRef.current = {
@@ -74,7 +77,7 @@ export function NumberScrubber({
   };
 
   return (
-    <div className={styles.scrubber}>
+    <div className={disabled ? `${styles.scrubber} ${styles.scrubberDisabled}` : styles.scrubber}>
       <span
         className={styles.axisBadge}
         style={accentColor ? { backgroundColor: accentColor } : undefined}
@@ -89,6 +92,7 @@ export function NumberScrubber({
       <input
         type="text"
         className={styles.input}
+        disabled={disabled}
         value={text}
         onFocus={() => setIsEditing(true)}
         onChange={(event) => setText(event.target.value)}

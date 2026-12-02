@@ -96,3 +96,16 @@ export function useHistoryStatus(): {
 
   return status;
 }
+
+export function useLastSavedAt(): number | null {
+  const app = useEditorApp();
+  const [savedAt, setSavedAt] = useState<number | null>(() => app.lastSavedAt);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.AUTOSAVE_CHANGED, (payload) => {
+      setSavedAt(payload.savedAt);
+    });
+  }, [app]);
+
+  return savedAt;
+}

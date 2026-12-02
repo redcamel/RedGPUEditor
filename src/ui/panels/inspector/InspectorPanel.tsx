@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
+import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import { PropertyRow } from '../../components/PropertyRow';
 import { VectorInput } from '../../components/VectorInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -11,7 +13,20 @@ export function InspectorPanel() {
   const app = useEditorApp();
   const selectedIds = useSelectedIds();
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
-  usePropertyRevision(targetId);
+  const revision = usePropertyRevision(targetId);
+
+  const mesh = targetId ? app.idMap.getObject<RedGPU.Display.Mesh>(targetId) : null;
+  const currentName = mesh ? mesh.name || '' : '';
+
+  const [nameDraft, setNameDraft] = useState(currentName);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const skipBlurNameRef = useRef(false);
+
+  useEffect(() => {
+    if (!isEditingName) {
+      setNameDraft(currentName);
+    }
+  }, [currentName, targetId, revision, isEditingName]);
 
   if (!targetId) {
     return (
@@ -21,7 +36,6 @@ export function InspectorPanel() {
     );
   }
 
-  const mesh = app.idMap.getObject<RedGPU.Display.Mesh>(targetId);
   const transform = app.getObjectTransform(targetId);
   if (!mesh || !transform) {
     return (
@@ -32,12 +46,21 @@ export function InspectorPanel() {
   }
 
   const isMultiSelect = selectedIds.length > 1;
+  const nodeMeta = app.viewport.getNodeMetadata(mesh);
+  const flags = app.nodeMeta.getFlags(mesh);
+  const isLocked = !isMultiSelect && flags.locked;
+
+  const commitName = () => {
+    app.renameObject(targetId, nameDraft);
+  };
 
   const updateTransformField = (
     key: keyof TransformSnapshot,
     nextValue: number,
     mergeKey?: string
   ) => {
+    if (isLocked) return;
+
     if (!isMultiSelect) {
       const current = app.getObjectTransform(targetId);
       if (!current) return;
@@ -55,7 +78,7 @@ export function InspectorPanel() {
       const id = selectedIds[i];
       const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
-      if (!itemMesh || !itemCurrent) continue;
+      if (!itemMesh || !itemCurrent || app.nodeMeta.isLocked(itemMesh)) continue;
       batchItems.push({
         target: itemMesh as unknown as TransformSnapshot,
         targetId: id,
@@ -70,15 +93,44 @@ export function InspectorPanel() {
   return (
     <div className={styles.panel}>
       <div className={styles.sectionHeader}>
-        {isMultiSelect ? `Selection (${selectedIds.length} objects)` : 'Object'}
+        <span>{isMultiSelect ? `Selection (${selectedIds.length} objects)` : 'Object'}</span>
+        {isLocked ? (
+          <span className={styles.lockedBadge}>Locked</span>
+        ) : !isMultiSelect ? (
+          <span className={styles.kindBadge}>{nodeMeta?.nodeKind ?? NODE_KIND.BOX}</span>
+        ) : null}
       </div>
       <div className={styles.sectionBody}>
         <PropertyRow label="Name">
-          <div className={styles.nameDisplay}>
-            {isMultiSelect
-              ? `${selectedIds.length} objects selected`
-              : mesh.name || targetId.slice(0, 8)}
-          </div>
+          {isMultiSelect ? (
+            <div className={styles.nameDisplay}>{selectedIds.length} objects selected</div>
+          ) : (
+            <input
+              type="text"
+              className={styles.nameInput}
+              disabled={isLocked}
+              value={nameDraft}
+              onFocus={() => setIsEditingName(true)}
+              onChange={(event) => setNameDraft(event.target.value)}
+              onBlur={() => {
+                setIsEditingName(false);
+                if (skipBlurNameRef.current) {
+                  skipBlurNameRef.current = false;
+                  return;
+                }
+                commitName();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.currentTarget.blur();
+                } else if (event.key === 'Escape') {
+                  skipBlurNameRef.current = true;
+                  setNameDraft(currentName);
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+          )}
         </PropertyRow>
         {!isMultiSelect ? (
           <PropertyRow label="UUID">
@@ -95,6 +147,7 @@ export function InspectorPanel() {
             y={transform.y}
             z={transform.z}
             step={0.1}
+            disabled={isLocked}
             onChange={(axis, value, mergeKey) => updateTransformField(axis, value, mergeKey)}
           />
         </PropertyRow>
@@ -104,6 +157,7 @@ export function InspectorPanel() {
             y={transform.rotationY}
             z={transform.rotationZ}
             step={1}
+            disabled={isLocked}
             onChange={(axis, value, mergeKey) => {
               const field =
                 axis === 'x' ? 'rotationX' : axis === 'y' ? 'rotationY' : 'rotationZ';
@@ -117,6 +171,7 @@ export function InspectorPanel() {
             y={transform.scaleY}
             z={transform.scaleZ}
             step={0.05}
+            disabled={isLocked}
             onChange={(axis, value, mergeKey) => {
               const field = axis === 'x' ? 'scaleX' : axis === 'y' ? 'scaleY' : 'scaleZ';
               updateTransformField(field, value, mergeKey);

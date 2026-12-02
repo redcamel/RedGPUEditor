@@ -4,25 +4,57 @@ import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { isEditorInternal, markEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
+import {
+  NODE_KIND,
+  PRIMITIVE_KIND,
+  type EditorNodeMetadata,
+  type EditorPrimitiveMetadata,
+  type NodeKind,
+  type PrimitiveKind,
+} from '../core/PrimitiveTypes';
+import { SceneNodeMeta } from '../core/SceneNodeMeta';
+import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import { EditorCameraController } from './EditorCameraController';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 
-import {
+export {
+  NODE_KIND,
   PRIMITIVE_KIND,
+  type EditorNodeMetadata,
   type EditorPrimitiveMetadata,
+  type NodeKind,
   type PrimitiveKind,
-} from '../core/PrimitiveTypes';
+};
 
-export { PRIMITIVE_KIND, type EditorPrimitiveMetadata, type PrimitiveKind };
+type DynamicLightInstance =
+  | RedGPU.Light.PointLight
+  | RedGPU.Light.SpotLight
+  | RedGPU.Light.DirectionalLight;
+
+interface LightBinding {
+  kind: 'pointLight' | 'spotLight' | 'directionalLight';
+  light: DynamicLightInstance;
+}
+
+export interface CreateSceneNodeOptions {
+  id?: string;
+  name?: string;
+  colorHex?: string;
+  visible?: boolean;
+  locked?: boolean;
+}
 
 export class ViewportBridge {
   #eventBus: EditorEventBus;
   #state: EditorState;
   #idMap: EditorObjectIdMap;
   #assetRegistry: AssetRegistry;
-  #primitiveMetaMap: WeakMap<object, EditorPrimitiveMetadata> = new WeakMap();
+  #nodeMeta: SceneNodeMeta;
+  #nodeMetaMap: WeakMap<object, EditorNodeMetadata> = new WeakMap();
+  #nodeLightMap: WeakMap<object, LightBinding> = new WeakMap();
+  #trackedLightNodes: Set<RedGPU.Display.Mesh> = new Set();
 
   #canvas: HTMLCanvasElement | null = null;
   #redGPUContext: RedGPU.Context.RedGPUContext | null = null;
@@ -55,12 +87,14 @@ export class ViewportBridge {
     eventBus: EditorEventBus,
     state: EditorState,
     idMap: EditorObjectIdMap,
-    assetRegistry: AssetRegistry
+    assetRegistry: AssetRegistry,
+    nodeMeta: SceneNodeMeta = new SceneNodeMeta()
   ) {
     this.#eventBus = eventBus;
     this.#state = state;
     this.#idMap = idMap;
     this.#assetRegistry = assetRegistry;
+    this.#nodeMeta = nodeMeta;
   }
 
   get redGPUContext(): RedGPU.Context.RedGPUContext | null {
@@ -83,12 +117,18 @@ export class ViewportBridge {
     return this.#initError;
   }
 
-  onReady(callback: () => void): void {
+  onReady(callback: () => void): () => void {
     if (this.isReady) {
       callback();
-      return;
+      return () => {};
     }
     this.#readyCallbacks.push(callback);
+    return () => {
+      const idx = this.#readyCallbacks.indexOf(callback);
+      if (idx !== -1) {
+        this.#readyCallbacks.splice(idx, 1);
+      }
+    };
   }
 
   setBatchTransformHandler(
@@ -114,8 +154,25 @@ export class ViewportBridge {
     return targets;
   }
 
+  getTransformableSelectedTargets(): GizmoTargetEntry[] {
+    const selectedIds = this.#state.selectedIds;
+    const targets: GizmoTargetEntry[] = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (mesh && !this.#nodeMeta.isLocked(mesh)) {
+        targets.push({ id, mesh });
+      }
+    }
+    return targets;
+  }
+
+  getNodeMetadata(node: object): EditorNodeMetadata | null {
+    return this.#nodeMetaMap.get(node) ?? null;
+  }
+
   getPrimitiveMetadata(mesh: object): EditorPrimitiveMetadata | null {
-    return this.#primitiveMetaMap.get(mesh) ?? null;
+    return this.getNodeMetadata(mesh);
   }
 
   async mount(canvas: HTMLCanvasElement): Promise<void> {
@@ -167,7 +224,7 @@ export class ViewportBridge {
             canvas,
             state: this.#state,
             eventBus: this.#eventBus,
-            getSelectedTargets: () => this.getSelectedTargets(),
+            getSelectedTargets: () => this.getTransformableSelectedTargets(),
             onApplyTransforms: (items, mergeKey) => {
               this.#onApplyBatchTransform?.(items, mergeKey);
             },
@@ -195,7 +252,6 @@ export class ViewportBridge {
             'pointerup',
             (event) => {
               if (event.button !== 0 || gizmo.isDragging) return;
-              // Never clear existing selection when holding Ctrl/Meta/Shift for multi-select
               if (
                 event.ctrlKey ||
                 event.metaKey ||
@@ -210,7 +266,6 @@ export class ViewportBridge {
                 event.clientY - this.#pointerDownPos.y
               );
               if (dist >= 4) return;
-              // Wait 2 animation frames so async WebGPU picking readback completes first
               requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                   if (!this.#meshClickedSincePointerDown && !gizmo.isDragging) {
@@ -228,6 +283,7 @@ export class ViewportBridge {
             const dt = (timeMs - this.#lastFrameTimeMs) * 0.001;
             this.#lastFrameTimeMs = timeMs;
             flyController.update(dt);
+            this.#syncLightsFromProxies();
             gizmo.update();
           });
 
@@ -281,9 +337,108 @@ export class ViewportBridge {
     });
   }
 
+  createSceneNode(
+    kind: NodeKind,
+    options?: CreateSceneNodeOptions
+  ): { node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null {
+    const ctx = this.#redGPUContext;
+    const scene = this.#scene;
+    if (!ctx || !scene) return null;
+
+    if (kind === NODE_KIND.GROUP) {
+      const groupName = options?.name ?? `Group_${this.#idMap.size + 1}`;
+      const group = new RedGPU.Display.Group3D(groupName);
+      const groupAsMesh = group as unknown as RedGPU.Display.Mesh;
+      const id = this.#idMap.register(group, options?.id);
+      const metadata: EditorNodeMetadata = { nodeKind: NODE_KIND.GROUP };
+      this.#nodeMetaMap.set(group, metadata);
+      this.#applyInitialFlags(group, options);
+      return { node: groupAsMesh, id, metadata };
+    }
+
+    if (
+      kind === NODE_KIND.BOX ||
+      kind === NODE_KIND.SPHERE ||
+      kind === NODE_KIND.PLANE
+    ) {
+      const primitive = this.createPrimitiveMesh(kind, options);
+      if (!primitive) return null;
+      this.#applyInitialFlags(primitive.mesh, options);
+      return { node: primitive.mesh, id: primitive.id, metadata: primitive.metadata };
+    }
+
+    let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
+    let defaultName = 'Node';
+    let defaultColor = '#ffffff';
+
+    if (kind === NODE_KIND.POINT_LIGHT) {
+      proxyGeometry = new RedGPU.Primitive.Sphere(ctx, 0.22, 12, 8);
+      defaultName = 'PointLight';
+      defaultColor = '#facc15';
+    } else if (kind === NODE_KIND.SPOT_LIGHT) {
+      proxyGeometry = new RedGPU.Primitive.Cylinder(ctx, 0.04, 0.22, 0.42, 12, 1);
+      defaultName = 'SpotLight';
+      defaultColor = '#fb923c';
+    } else if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
+      proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.3, 0.3, 0.3);
+      defaultName = 'DirectionalLight';
+      defaultColor = '#fde68a';
+    } else {
+      proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.36, 0.24, 0.48);
+      defaultName = 'Camera';
+      defaultColor = '#38bdf8';
+    }
+
+    const colorHex = options?.colorHex ?? defaultColor;
+    const material = new RedGPU.Material.ColorMaterial(ctx, colorHex);
+    const geometryAssetId = this.#assetRegistry.register(ASSET_KIND.GEOMETRY, proxyGeometry, {
+      name: `${defaultName}ProxyGeo`,
+      initialRefCount: 1,
+      metadata: { nodeKind: kind },
+    });
+    const materialAssetId = this.#assetRegistry.register(ASSET_KIND.MATERIAL, material, {
+      name: `${defaultName}ProxyMat`,
+      initialRefCount: 1,
+      metadata: { colorHex },
+    });
+
+    const mesh = new RedGPU.Display.Mesh(ctx, proxyGeometry, material);
+    mesh.name = options?.name ?? `${defaultName}_${this.#idMap.size + 1}`;
+    const id = this.#idMap.register(mesh, options?.id);
+
+    const metadata: EditorNodeMetadata = {
+      nodeKind: kind,
+      geometryAssetId,
+      materialAssetId,
+      colorHex,
+    };
+    this.#nodeMetaMap.set(mesh, metadata);
+    this.#attachClickPicking(mesh, id);
+
+    if (kind === NODE_KIND.POINT_LIGHT) {
+      const light = new RedGPU.Light.PointLight('#fff4cc', 1200);
+      this.#nodeLightMap.set(mesh, { kind: 'pointLight', light });
+      this.#trackedLightNodes.add(mesh);
+      scene.lightManager.addPointLight(light);
+    } else if (kind === NODE_KIND.SPOT_LIGHT) {
+      const light = new RedGPU.Light.SpotLight('#ffffff', 1500);
+      this.#nodeLightMap.set(mesh, { kind: 'spotLight', light });
+      this.#trackedLightNodes.add(mesh);
+      scene.lightManager.addSpotLight(light);
+    } else if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
+      const light = new RedGPU.Light.DirectionalLight([-1, -2, -1], '#ffffff', 100000);
+      this.#nodeLightMap.set(mesh, { kind: 'directionalLight', light });
+      this.#trackedLightNodes.add(mesh);
+      scene.lightManager.addDirectionalLight(light);
+    }
+
+    this.#applyInitialFlags(mesh, options);
+    return { node: mesh, id, metadata };
+  }
+
   createPrimitiveMesh(
     kind: PrimitiveKind,
-    options?: { id?: string; name?: string; colorHex?: string }
+    options?: CreateSceneNodeOptions
   ): { mesh: RedGPU.Display.Mesh; id: string; metadata: EditorPrimitiveMetadata } | null {
     const ctx = this.#redGPUContext;
     if (!ctx) return null;
@@ -324,44 +479,171 @@ export class ViewportBridge {
     mesh.name = options?.name ?? `${defaultName}_${this.#idMap.size + 1}`;
     const id = this.#idMap.register(mesh, options?.id);
 
-    const metadata: EditorPrimitiveMetadata = {
+    const metadata: EditorNodeMetadata = {
+      nodeKind: kind,
       primitiveKind: kind,
       geometryAssetId,
       materialAssetId,
       colorHex,
     };
-    this.#primitiveMetaMap.set(mesh, metadata);
-
-    mesh.addListener(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
-      if (isEditorInternal(mesh)) return;
-      if (this.#transformGizmo?.isDragging) return;
-      this.#meshClickedSincePointerDown = true;
-      if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
-        this.#state.toggleSelection(id);
-      } else {
-        this.#state.setSelection([id]);
-      }
-    });
+    this.#nodeMetaMap.set(mesh, metadata);
+    this.#attachClickPicking(mesh, id);
 
     return { mesh, id, metadata };
   }
 
-  releaseMeshAssets(mesh: object): void {
-    const meta = this.#primitiveMetaMap.get(mesh);
-    if (!meta) return;
-    this.#assetRegistry.release(meta.geometryAssetId);
-    this.#assetRegistry.release(meta.materialAssetId);
-    this.#primitiveMetaMap.delete(mesh);
+  cloneSceneNode(
+    sourceNode: RedGPU.Display.Mesh,
+    offsetX: number = 0.5
+  ): { node: RedGPU.Display.Mesh; id: string } | null {
+    const meta = this.#nodeMetaMap.get(sourceNode);
+    const kind: NodeKind = meta?.nodeKind ?? NODE_KIND.BOX;
+    const flags = this.#nodeMeta.getFlags(sourceNode);
+
+    const cloned = this.createSceneNode(kind, {
+      name: `${sourceNode.name || kind}_copy`,
+      colorHex: meta?.colorHex,
+      visible: flags.visible,
+      locked: false,
+    });
+    if (!cloned) return null;
+
+    cloned.node.x = sourceNode.x + offsetX;
+    cloned.node.y = sourceNode.y;
+    cloned.node.z = sourceNode.z;
+    cloned.node.rotationX = sourceNode.rotationX;
+    cloned.node.rotationY = sourceNode.rotationY;
+    cloned.node.rotationZ = sourceNode.rotationZ;
+    cloned.node.scaleX = sourceNode.scaleX;
+    cloned.node.scaleY = sourceNode.scaleY;
+    cloned.node.scaleZ = sourceNode.scaleZ;
+
+    const children = this.getUserSceneChildren(sourceNode);
+    for (let i = 0; i < children.length; i += 1) {
+      const childClone = this.cloneSceneNode(children[i], 0);
+      if (childClone) {
+        cloned.node.addChild(childClone.node);
+      }
+    }
+
+    return { node: cloned.node, id: cloned.id };
   }
 
-  getUserSceneChildren(): RedGPU.Display.Mesh[] {
-    if (!this.#scene) return [];
+  attachLightsForSubtree(node: object): void {
+    const scene = this.#scene;
+    if (!scene) return;
+    const binding = this.#nodeLightMap.get(node);
+    if (binding) {
+      const lm = scene.lightManager;
+      if (binding.kind === 'pointLight' && !lm.pointLights.includes(binding.light as RedGPU.Light.PointLight)) {
+        lm.addPointLight(binding.light as RedGPU.Light.PointLight);
+      } else if (binding.kind === 'spotLight' && !lm.spotLights.includes(binding.light as RedGPU.Light.SpotLight)) {
+        lm.addSpotLight(binding.light as RedGPU.Light.SpotLight);
+      } else if (
+        binding.kind === 'directionalLight' &&
+        !lm.directionalLights.includes(binding.light as RedGPU.Light.DirectionalLight)
+      ) {
+        lm.addDirectionalLight(binding.light as RedGPU.Light.DirectionalLight);
+      }
+      this.#trackedLightNodes.add(node as RedGPU.Display.Mesh);
+      this.syncNodeFlags(node);
+    }
+
+    const container = node as { children?: object[] };
+    if (Array.isArray(container.children)) {
+      for (let i = 0; i < container.children.length; i += 1) {
+        this.attachLightsForSubtree(container.children[i]);
+      }
+    }
+  }
+
+  detachLightsForSubtree(node: object): void {
+    const scene = this.#scene;
+    if (!scene) return;
+    const binding = this.#nodeLightMap.get(node);
+    if (binding) {
+      const lm = scene.lightManager;
+      if (binding.kind === 'pointLight') {
+        lm.removePointLight(binding.light as RedGPU.Light.PointLight);
+      } else if (binding.kind === 'spotLight') {
+        lm.removeSpotLight(binding.light as RedGPU.Light.SpotLight);
+      } else if (binding.kind === 'directionalLight') {
+        lm.removeDirectionalLight(binding.light as RedGPU.Light.DirectionalLight);
+      }
+      this.#trackedLightNodes.delete(node as RedGPU.Display.Mesh);
+    }
+
+    const container = node as { children?: object[] };
+    if (Array.isArray(container.children)) {
+      for (let i = 0; i < container.children.length; i += 1) {
+        this.detachLightsForSubtree(container.children[i]);
+      }
+    }
+  }
+
+  syncNodeFlags(node: object): void {
+    const binding = this.#nodeLightMap.get(node);
+    if (binding) {
+      binding.light.intensityMultiplier = this.#nodeMeta.isVisible(node) ? 1 : 0;
+    }
+  }
+
+  releaseMeshAssets(mesh: object): void {
+    this.detachLightsForSubtree(mesh);
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (meta) {
+      if (meta.geometryAssetId) {
+        this.#assetRegistry.release(meta.geometryAssetId);
+      }
+      if (meta.materialAssetId) {
+        this.#assetRegistry.release(meta.materialAssetId);
+      }
+      this.#nodeMetaMap.delete(mesh);
+    }
+
+    const container = mesh as { children?: object[] };
+    if (Array.isArray(container.children)) {
+      for (let i = 0; i < container.children.length; i += 1) {
+        this.releaseMeshAssets(container.children[i]);
+      }
+    }
+  }
+
+  findParentContainer(
+    targetNode: object
+  ): SceneContainerLike<RedGPU.Display.Mesh> | null {
+    const scene = this.#scene;
+    if (!scene) return null;
+
+    const search = (
+      container: SceneContainerLike<RedGPU.Display.Mesh>
+    ): SceneContainerLike<RedGPU.Display.Mesh> | null => {
+      const children = container.children;
+      for (let i = 0; i < children.length; i += 1) {
+        const child = children[i];
+        if (child === targetNode) {
+          return container;
+        }
+        if (Array.isArray(child.children) && child.children.length > 0) {
+          const found = search(child as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+
+    return search(scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+  }
+
+  getUserSceneChildren(container?: { children: RedGPU.Display.Mesh[] }): RedGPU.Display.Mesh[] {
+    const targetContainer = container ?? this.#scene;
+    if (!targetContainer) return [];
     const result: RedGPU.Display.Mesh[] = [];
-    const children = this.#scene.children;
+    const children = targetContainer.children;
     for (let i = 0; i < children.length; i += 1) {
       const child = children[i];
       if (!isEditorInternal(child)) {
-        result.push(child as RedGPU.Display.Mesh);
+        result.push(child);
       }
     }
     return result;
@@ -440,16 +722,55 @@ export class ViewportBridge {
     if (this.#redGPUContext && !this.#redGPUContext.destroyed) {
       this.#redGPUContext.destroy();
     }
+    this.#trackedLightNodes.clear();
     this.#renderer = null;
     this.#view = null;
     this.#controller = null;
     this.#scene = null;
     this.#redGPUContext = null;
     this.#canvas = null;
-    this.#readyCallbacks.length = 0;
   }
 
   get controller(): RedGPU.Camera.OrbitController | null {
     return this.#controller;
+  }
+
+  #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {
+    mesh.addListener(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
+      if (isEditorInternal(mesh) || this.#nodeMeta.isLocked(mesh)) return;
+      if (this.#transformGizmo?.isDragging) return;
+      this.#meshClickedSincePointerDown = true;
+      if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
+        this.#state.toggleSelection(id);
+      } else {
+        this.#state.setSelection([id]);
+      }
+    });
+  }
+
+  #applyInitialFlags(node: object, options?: CreateSceneNodeOptions): void {
+    const visible = options?.visible ?? true;
+    const locked = options?.locked ?? false;
+    this.#nodeMeta.setVisible(node, visible);
+    this.#nodeMeta.setLocked(node, locked);
+    this.syncNodeFlags(node);
+  }
+
+  #syncLightsFromProxies(): void {
+    for (const proxy of this.#trackedLightNodes) {
+      const binding = this.#nodeLightMap.get(proxy);
+      if (!binding) continue;
+      if (binding.kind === 'pointLight') {
+        const light = binding.light as RedGPU.Light.PointLight;
+        light.x = proxy.x;
+        light.y = proxy.y;
+        light.z = proxy.z;
+      } else if (binding.kind === 'spotLight') {
+        const light = binding.light as RedGPU.Light.SpotLight;
+        light.x = proxy.x;
+        light.y = proxy.y;
+        light.z = proxy.z;
+      }
+    }
   }
 }

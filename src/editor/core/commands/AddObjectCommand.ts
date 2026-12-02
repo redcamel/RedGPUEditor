@@ -4,6 +4,7 @@ import type { EditorCommand } from './EditorCommand';
 export interface SceneContainerLike<TChild = unknown> {
   children: TChild[];
   addChild(child: TChild): unknown;
+  addChildAt?(child: TChild, index: number): unknown;
   removeChild(child: TChild): unknown;
 }
 
@@ -12,6 +13,8 @@ export interface AddObjectCommandParams<TChild = unknown> {
   object: TChild;
   objectId: string;
   eventBus: EditorEventBus;
+  onAttach?: (object: TChild) => void;
+  onDetach?: (object: TChild) => void;
   onPermanentDiscard?: (object: TChild, objectId: string) => void;
 }
 
@@ -21,6 +24,8 @@ export class AddObjectCommand<TChild = unknown> implements EditorCommand {
   #object: TChild;
   #objectId: string;
   #eventBus: EditorEventBus;
+  #onAttach?: (object: TChild) => void;
+  #onDetach?: (object: TChild) => void;
   #onPermanentDiscard?: (object: TChild, objectId: string) => void;
   #isAttached: boolean = false;
 
@@ -29,11 +34,14 @@ export class AddObjectCommand<TChild = unknown> implements EditorCommand {
     this.#object = params.object;
     this.#objectId = params.objectId;
     this.#eventBus = params.eventBus;
+    this.#onAttach = params.onAttach;
+    this.#onDetach = params.onDetach;
     this.#onPermanentDiscard = params.onPermanentDiscard;
   }
 
   execute(): void {
     this.#parent.addChild(this.#object);
+    this.#onAttach?.(this.#object);
     this.#isAttached = true;
     this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, {
       reason: 'add',
@@ -43,6 +51,7 @@ export class AddObjectCommand<TChild = unknown> implements EditorCommand {
 
   undo(): void {
     this.#parent.removeChild(this.#object);
+    this.#onDetach?.(this.#object);
     this.#isAttached = false;
     this.#eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, {
       reason: 'remove',

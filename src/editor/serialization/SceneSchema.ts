@@ -1,5 +1,5 @@
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
-import type { PrimitiveKind } from '../core/PrimitiveTypes';
+import type { NodeKind, PrimitiveKind } from '../core/PrimitiveTypes';
 
 export const SCENE_SCHEMA_VERSION = '1.0.0';
 
@@ -24,6 +24,10 @@ export interface SerializedNode {
   id: string;
   name: string;
   type: 'mesh' | 'group';
+  nodeKind?: NodeKind;
+  visible?: boolean;
+  locked?: boolean;
+  colorHex?: string;
   transform: TransformSnapshot;
   geometryId?: string;
   materialId?: string;

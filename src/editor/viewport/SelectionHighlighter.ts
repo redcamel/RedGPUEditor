@@ -23,15 +23,17 @@ export class SelectionHighlighter {
     const nextSelected = new Set(this.#getSelectedMeshes());
 
     for (const prevMesh of this.#activeMeshes) {
-      if (!nextSelected.has(prevMesh)) {
+      if (!nextSelected.has(prevMesh) && 'enableDebugger' in prevMesh) {
         prevMesh.enableDebugger = false;
       }
     }
 
     for (const nextMesh of nextSelected) {
-      nextMesh.enableDebugger = true;
-      if (nextMesh.drawDebugger) {
-        nextMesh.drawDebugger.debugMode = 'OBB';
+      if ('enableDebugger' in nextMesh) {
+        nextMesh.enableDebugger = true;
+        if (nextMesh.drawDebugger) {
+          nextMesh.drawDebugger.debugMode = 'OBB';
+        }
       }
     }
 
@@ -44,7 +46,9 @@ export class SelectionHighlighter {
       this.#unsubscribe = null;
     }
     for (const mesh of this.#activeMeshes) {
-      mesh.enableDebugger = false;
+      if ('enableDebugger' in mesh) {
+        mesh.enableDebugger = false;
+      }
     }
     this.#activeMeshes.clear();
   }

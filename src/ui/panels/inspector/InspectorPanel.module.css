@@ -9,6 +9,9 @@
 }
 
 .sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 6px var(--ed-space-2);
   border-top: 1px solid var(--ed-border);
   border-bottom: 1px solid var(--ed-border);
@@ -18,6 +21,29 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.kindBadge {
+  padding: 1px 6px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-accent-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.lockedBadge {
+  padding: 1px 6px;
+  border: 1px solid var(--ed-status-warn);
+  border-radius: var(--ed-radius-sm);
+  color: var(--ed-status-warn);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .sectionBody {
@@ -32,8 +58,29 @@
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+}
+
+.nameInput {
+  width: 100%;
+  height: var(--ed-control-height);
+  padding: 0 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
   color: var(--ed-text-primary);
   font-size: var(--ed-text-xs);
+  outline: none;
+}
+
+.nameInput:focus {
+  border-color: var(--ed-accent-secondary);
+}
+
+.nameInput:disabled {
+  opacity: 0.5;
 }
 
 .empty {

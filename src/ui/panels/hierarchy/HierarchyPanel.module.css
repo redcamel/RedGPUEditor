@@ -9,6 +9,7 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ed-space-1);
   padding: var(--ed-space-1) var(--ed-space-2);
@@ -19,9 +20,9 @@
 .actionButton {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   height: var(--ed-control-height);
-  padding: 0 7px;
+  padding: 0 6px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-3);
@@ -35,8 +36,14 @@
   background-color: var(--ed-accent);
 }
 
-.deleteButton {
+.iconTools {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.iconButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -49,18 +56,75 @@
   cursor: pointer;
 }
 
-.deleteButton:hover:not(:disabled) {
+.iconButton:hover:not(:disabled) {
+  border-color: var(--ed-border-strong);
+  color: var(--ed-text-primary);
+  background-color: var(--ed-bg-3);
+}
+
+.iconButtonDanger:hover:not(:disabled) {
   color: var(--ed-status-err);
   border-color: var(--ed-status-err);
 }
 
-.deleteButton:disabled {
+.iconButton:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
+.searchBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--ed-space-2);
+  border-bottom: 1px solid var(--ed-border);
+  background-color: var(--ed-bg-1);
+}
+
+.searchIcon {
+  color: var(--ed-text-muted);
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  outline: none;
+}
+
+.searchInput:focus {
+  border-color: var(--ed-accent-secondary);
+}
+
+.clearSearchButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.clearSearchButton:hover {
+  color: var(--ed-text-primary);
+}
+
 .list {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   padding: var(--ed-space-1) 0;
 }
@@ -68,12 +132,14 @@
 .item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: var(--ed-row-height);
-  padding: 0 var(--ed-space-2);
+  padding-right: 6px;
   cursor: pointer;
   user-select: none;
   border-left: 2px solid transparent;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
   color: var(--ed-text-secondary);
 }
 
@@ -86,6 +152,155 @@
   background-color: var(--ed-bg-3);
   border-left-color: var(--ed-accent);
   color: var(--ed-text-primary);
+}
+
+.itemDropInside {
+  background-color: rgba(56, 189, 248, 0.16);
+  outline: 1px solid var(--ed-accent-secondary);
+  outline-offset: -1px;
+}
+
+.itemDropBefore {
+  box-shadow: inset 0 2px 0 0 var(--ed-accent-secondary);
+}
+
+.itemDropAfter {
+  box-shadow: inset 0 -2px 0 0 var(--ed-accent-secondary);
+}
+
+.itemHidden {
+  opacity: 0.45;
+}
+
+.itemLocked .nodeName {
+  font-style: italic;
+}
+
+.chevronSpacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.chevronButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.chevronButton:hover {
+  color: var(--ed-text-primary);
+}
+
+.nodeIcon {
+  flex-shrink: 0;
+  color: var(--ed-text-secondary);
+}
+
+.nodeName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ed-text-xs);
+}
+
+.renameInput {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--ed-accent-secondary);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  outline: none;
+}
+
+.rowFlags {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.flagButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  opacity: 0.35;
+  cursor: pointer;
+}
+
+.item:hover .flagButton {
+  opacity: 1;
+}
+
+.flagButton:hover {
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.flagButtonVisible {
+  color: var(--ed-text-bright);
+  opacity: 1;
+}
+
+.flagButtonVisible:hover {
+  color: var(--ed-text-bright);
+}
+
+.flagButtonHidden {
+  color: var(--ed-text-muted);
+  opacity: 1;
+}
+
+.flagButtonLocked {
+  color: var(--ed-status-warn);
+  opacity: 1;
+}
+
+.rootDropZone {
+  flex: 1;
+  min-height: 40px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  font-size: var(--ed-text-xs);
+  color: var(--ed-text-muted);
+}
+
+.rootDropZoneHint {
+  border: 1px dashed var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  margin: 4px 6px;
+}
+
+.rootDropZoneActive {
+  background-color: rgba(56, 189, 248, 0.08);
+  outline: 1px dashed var(--ed-accent-secondary);
+  outline-offset: -4px;
+  color: var(--ed-accent-secondary);
 }
 
 .empty {

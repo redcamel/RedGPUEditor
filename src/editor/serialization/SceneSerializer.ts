@@ -1,6 +1,7 @@
 import { isEditorInternal } from '../core/EditorInternalTag';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
-import type { EditorPrimitiveMetadata } from '../core/PrimitiveTypes';
+import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import type { NodeEditorFlags } from '../core/SceneNodeMeta';
 import {
   SCENE_SCHEMA_VERSION,
   type SerializedAssetTable,
@@ -16,7 +17,9 @@ export interface SerializableNodeLike extends TransformSnapshot {
 export interface SerializeSceneContext {
   sceneId: string;
   getNodeId: (node: object) => string;
-  getPrimitiveMetadata: (node: object) => EditorPrimitiveMetadata | null;
+  getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
+  getPrimitiveMetadata?: (node: object) => EditorNodeMetadata | null;
+  getNodeFlags?: (node: object) => NodeEditorFlags;
 }
 
 function serializeNode(
@@ -29,11 +32,13 @@ function serializeNode(
   }
 
   const id = ctx.getNodeId(node);
-  const meta = ctx.getPrimitiveMetadata(node);
+  const meta = ctx.getNodeMetadata?.(node) ?? ctx.getPrimitiveMetadata?.(node) ?? null;
+  const nodeKind = meta?.nodeKind ?? meta?.primitiveKind ?? NODE_KIND.GROUP;
+
   let geometryId: string | undefined;
   let materialId: string | undefined;
 
-  if (meta) {
+  if (meta?.primitiveKind && meta.geometryAssetId && meta.materialAssetId) {
     geometryId = meta.geometryAssetId;
     materialId = meta.materialAssetId;
 
@@ -49,7 +54,7 @@ function serializeNode(
       assets.materials[materialId] = {
         id: materialId,
         kind: 'material',
-        colorHex: meta.colorHex,
+        colorHex: meta.colorHex ?? '#ffffff',
       };
     }
   }
@@ -64,15 +69,32 @@ function serializeNode(
     }
   }
 
-  return {
+  const flags = ctx.getNodeFlags ? ctx.getNodeFlags(node) : null;
+
+  const result: SerializedNode = {
     id,
     name: node.name ?? id,
-    type: meta ? 'mesh' : 'group',
+    type: nodeKind === NODE_KIND.GROUP ? 'group' : 'mesh',
+    nodeKind,
     transform: captureTransform(node),
-    geometryId,
-    materialId,
     children: serializedChildren,
   };
+
+  if (geometryId) {
+    result.geometryId = geometryId;
+  }
+  if (materialId) {
+    result.materialId = materialId;
+  }
+  if (meta?.colorHex && !materialId) {
+    result.colorHex = meta.colorHex;
+  }
+  if (flags) {
+    result.visible = flags.visible;
+    result.locked = flags.locked;
+  }
+
+  return result;
 }
 
 export function serializeScene(

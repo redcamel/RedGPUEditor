@@ -14,6 +14,11 @@ import {
   type EditorNodeMetadata,
 } from '../../../src/editor/core/PrimitiveTypes';
 import {
+  CONVOLUTION_PRESET,
+  GENERAL_POST_EFFECT_KIND,
+  createGeneralPostEffectEntry,
+} from '../../../src/editor/core/PostEffectCatalog';
+import {
   AA_MODE,
   createDefaultCameraSnapshot,
   createDefaultPostEffectSnapshot,
@@ -751,6 +756,69 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
     });
 
+    expect(secondJson).toEqual(firstJson);
+  });
+
+  it('preserves Built-in (HeightFog/LensFlare/LensDistortion) and ordered General Post Effects across Round-Trip', () => {
+    const bcEntry = createGeneralPostEffectEntry(
+      GENERAL_POST_EFFECT_KIND.BRIGHTNESS_CONTRAST,
+      'gefx-bc-1'
+    );
+    bcEntry.params.brightness = 25;
+    bcEntry.params.contrast = 12;
+
+    const blurEntry = createGeneralPostEffectEntry(
+      GENERAL_POST_EFFECT_KIND.DIRECTIONAL_BLUR,
+      'gefx-dblur-1'
+    );
+    blurEntry.enabled = false;
+    blurEntry.params.angle = 45;
+    blurEntry.params.amount = 22;
+
+    const convEntry = createGeneralPostEffectEntry(
+      GENERAL_POST_EFFECT_KIND.CONVOLUTION,
+      'gefx-conv-1'
+    );
+    convEntry.params.preset = CONVOLUTION_PRESET.SHARPEN;
+
+    const postEffectState: PostEffectSnapshot = {
+      ...createDefaultPostEffectSnapshot(),
+      useHeightFog: true,
+      heightFogDensity: 0.06,
+      heightFogBaseHeight: 1.5,
+      heightFogHeight: 18,
+      heightFogFar: 80,
+      heightFogColorHex: '#93c5fd',
+      useLensFlare: true,
+      lensFlareIntensity: 1.6,
+      lensFlareThreshold: 2.2,
+      useLensDistortion: true,
+      lensDistortionStrength: -0.25,
+      generalEffects: [bcEntry, blurEntry, convEntry],
+    };
+
+    const firstJson = serializeScene([], {
+      sceneId: 'postfx-roundtrip',
+      postEffect: postEffectState,
+      getNodeId: () => 'unused',
+    });
+
+    let restoredPostEffect: PostEffectSnapshot | null = null;
+    deserializeScene(JSON.stringify(firstJson), {
+      createNode: () => null,
+      attachChild: () => {},
+      applyPostEffectState: (pfx) => {
+        restoredPostEffect = pfx;
+      },
+    });
+
+    const secondJson = serializeScene([], {
+      sceneId: firstJson.sceneId,
+      postEffect: restoredPostEffect,
+      getNodeId: () => 'unused',
+    });
+
+    expect(restoredPostEffect).toEqual(postEffectState);
     expect(secondJson).toEqual(firstJson);
   });
 });

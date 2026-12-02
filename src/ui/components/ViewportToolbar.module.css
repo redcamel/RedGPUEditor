@@ -1,33 +1,39 @@
 .toolbar {
-  position: absolute;
-  top: var(--ed-space-2);
-  left: var(--ed-space-2);
-  right: var(--ed-space-2);
-  z-index: var(--ed-z-base);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 100%;
+  height: 28px;
+  gap: var(--ed-space-2);
+  padding: 0 var(--ed-space-2);
+  border-bottom: 1px solid var(--ed-border);
+  background-color: var(--ed-bg-2);
+  overflow: hidden;
+  user-select: none;
+}
+
+.section {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  width: fit-content;
-  max-width: calc(100% - var(--ed-space-4));
   gap: var(--ed-space-1);
-  padding: 3px;
-  border: 1px solid var(--ed-border-strong);
-  border-radius: var(--ed-radius-md);
-  background-color: var(--ed-surface-floating);
-  backdrop-filter: blur(8px);
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .group {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .divider {
   width: 1px;
-  height: 16px;
+  height: 14px;
   margin: 0 2px;
   background-color: var(--ed-border-strong);
+  flex-shrink: 0;
 }
 
 .button {
@@ -36,15 +42,22 @@
   justify-content: center;
   gap: 4px;
   height: var(--ed-control-height);
-  padding: 0 7px;
+  padding: 0 6px;
   border: 1px solid transparent;
   border-radius: var(--ed-radius-sm);
   background: transparent;
   color: var(--ed-text-secondary);
   font-size: var(--ed-text-xs);
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
+  flex-shrink: 0;
+}
+
+.iconButton {
+  width: 24px;
+  padding: 0;
 }
 
 .button:hover {
@@ -59,6 +72,7 @@
 
 .buttonActive:hover {
   background-color: var(--ed-accent-hover);
+  color: var(--ed-text-on-accent);
 }
 
 .buttonSecondaryActive {
@@ -72,12 +86,13 @@
   padding: 0 6px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
+  background-color: var(--ed-bg-1);
   color: var(--ed-text-primary);
   font-size: var(--ed-text-xs);
   font-weight: 500;
   cursor: pointer;
   outline: none;
+  flex-shrink: 0;
 }
 
 .select:hover {
@@ -88,25 +103,12 @@
   border-color: var(--ed-accent-secondary);
 }
 
-.buttonPlayActive {
-  background-color: var(--ed-status-ok);
-  color: var(--ed-text-on-accent);
-}
-
-.buttonPlayActive:hover {
-  background-color: var(--ed-status-ok);
-  color: var(--ed-text-on-accent);
+.select option {
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
 }
 
 .button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.playbackTimer {
-  padding: 0 5px;
-  font-family: var(--ed-font-mono);
-  font-size: 10px;
-  color: var(--ed-status-ok);
-  font-weight: 600;
 }

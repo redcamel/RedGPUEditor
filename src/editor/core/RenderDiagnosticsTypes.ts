@@ -1,3 +1,8 @@
+import {
+  cloneGeneralPostEffectEntry,
+  type GeneralPostEffectEntry,
+} from './PostEffectCatalog';
+
 export const AA_MODE = Object.freeze({
   NONE: 'none',
   MSAA: 'msaa',
@@ -62,12 +67,24 @@ export interface PostEffectSnapshot {
   fogNear: number;
   fogFar: number;
   fogColorHex: string;
+  useHeightFog: boolean;
+  heightFogDensity: number;
+  heightFogBaseHeight: number;
+  heightFogHeight: number;
+  heightFogFar: number;
+  heightFogColorHex: string;
+  useLensFlare: boolean;
+  lensFlareIntensity: number;
+  lensFlareThreshold: number;
+  useLensDistortion: boolean;
+  lensDistortionStrength: number;
   useVignetting: boolean;
   vignettingIntensity: number;
   useChromaticAberration: boolean;
   chromaticIntensity: number;
   useFilmGrain: boolean;
   filmGrainIntensity: number;
+  generalEffects: GeneralPostEffectEntry[];
 }
 
 export interface CameraSnapshot {
@@ -128,17 +145,34 @@ export function createDefaultPostEffectSnapshot(): PostEffectSnapshot {
     fogNear: 5,
     fogFar: 40,
     fogColorHex: '#c8d2ff',
+    useHeightFog: false,
+    heightFogDensity: 0.02,
+    heightFogBaseHeight: 0,
+    heightFogHeight: 20,
+    heightFogFar: 50,
+    heightFogColorHex: '#c8d2ff',
+    useLensFlare: false,
+    lensFlareIntensity: 1.1,
+    lensFlareThreshold: 1.8,
+    useLensDistortion: false,
+    lensDistortionStrength: 0,
     useVignetting: false,
     vignettingIntensity: 0.4,
     useChromaticAberration: false,
     chromaticIntensity: 0.3,
     useFilmGrain: false,
     filmGrainIntensity: 0.06,
+    generalEffects: [],
   };
 }
 
 export function clonePostEffectSnapshot(src: PostEffectSnapshot): PostEffectSnapshot {
-  return { ...src };
+  return {
+    ...src,
+    generalEffects: Array.isArray(src.generalEffects)
+      ? src.generalEffects.map(cloneGeneralPostEffectEntry)
+      : [],
+  };
 }
 
 export function createDefaultCameraSnapshot(): CameraSnapshot {

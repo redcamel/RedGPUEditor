@@ -1,34 +1,25 @@
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import {
-  TONE_MAPPING_MODES,
   isLightNodeKind,
-  type EnvironmentSnapshot,
   type LightSnapshot,
   type PBRMaterialSnapshot,
-  type ToneMappingModeValue,
 } from '../../../editor/core/LookDevTypes';
 import {
   NODE_KIND,
   isTextureTargetMetadata,
 } from '../../../editor/core/PrimitiveTypes';
-import {
-  AA_MODE,
-  type AAMode,
-  type CameraSnapshot,
-  type PostEffectSnapshot,
-} from '../../../editor/core/RenderDiagnosticsTypes';
+import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
 import {
   PHYSICS_BODY_MODE,
   PHYSICS_COLLIDER_SHAPE,
   type LakeSnapshot,
-  type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
   type PhysicsBodyMode,
   type PhysicsBodySnapshot,
   type PhysicsColliderShape,
-  type WindSnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
@@ -44,18 +35,10 @@ import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
   usePropertyRevision,
-  useSceneRevision,
   useSelectedIds,
   useViewportConfig,
 } from '../../hooks/useEditorState';
 import styles from './InspectorPanel.module.css';
-
-const TONE_MAPPING_LABELS: Array<{ value: ToneMappingModeValue; label: string }> = [
-  { value: TONE_MAPPING_MODES.ACES_FILMIC_HILL, label: 'ACES Filmic (Hill)' },
-  { value: TONE_MAPPING_MODES.ACES_FILMIC_NARKOWICZ, label: 'ACES Filmic (Narkowicz)' },
-  { value: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL, label: 'Khronos PBR Neutral' },
-  { value: TONE_MAPPING_MODES.LINEAR, label: 'Linear' },
-];
 
 export function InspectorPanel() {
   const app = useEditorApp();
@@ -63,37 +46,11 @@ export function InspectorPanel() {
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
   const revision = usePropertyRevision(targetId);
   const assetsRevision = useAssetsRevision();
-  const sceneRevision = useSceneRevision();
 
   const textureAssets = useMemo(() => {
     void assetsRevision;
     return app.assetRegistry.listByKind(ASSET_KIND.TEXTURE);
   }, [app, assetsRevision]);
-
-  const hdrAssets = useMemo(() => {
-    void assetsRevision;
-    return app.assetRegistry.listByKind(ASSET_KIND.HDR);
-  }, [app, assetsRevision]);
-
-  const envState = useMemo(() => {
-    void sceneRevision;
-    return app.getEnvironmentState();
-  }, [app, sceneRevision]);
-
-  const postEffectState = useMemo(() => {
-    void sceneRevision;
-    return app.getPostEffectState();
-  }, [app, sceneRevision]);
-
-  const windState = useMemo(() => {
-    void sceneRevision;
-    return app.getWindState();
-  }, [app, sceneRevision]);
-
-  const landscapeState = useMemo(() => {
-    void sceneRevision;
-    return app.getLandscapeState();
-  }, [app, sceneRevision]);
 
   const viewportConfig = useViewportConfig();
 
@@ -110,645 +67,10 @@ export function InspectorPanel() {
     }
   }, [currentName, targetId, revision, isEditingName]);
 
-  const updateEnvironment = (
-    patch: Partial<EnvironmentSnapshot>,
-    mergeKey?: string
-  ) => {
-    app.setEnvironmentState(patch, mergeKey);
-  };
-
-  const updatePostEffect = (
-    patch: Partial<PostEffectSnapshot>,
-    mergeKey?: string
-  ) => {
-    app.setPostEffectState(patch, mergeKey);
-  };
-
-  const updateWind = (patch: Partial<WindSnapshot>, mergeKey?: string) => {
-    app.setWindState(patch, mergeKey);
-  };
-
-  const updateLandscape = (patch: Partial<LandscapeSnapshot>, mergeKey?: string) => {
-    app.setLandscapeState(patch, mergeKey);
-  };
-
-  const hasIbl = Boolean(app.environmentAssetId);
-
-  const environmentSection = (
-    <CollapsibleSection title="Scene Environment" defaultOpen={true}>
-      <PropertyRow label="IBL (HDR)">
-        <AssetSlot
-          acceptKind={ASSET_KIND.HDR}
-          assetId={app.environmentAssetId}
-          assets={hdrAssets}
-          placeholder="None (Drop HDR)"
-          onChange={(assetId) => {
-            app.applyEnvironmentAsset(assetId);
-          }}
-        />
-      </PropertyRow>
-
-      {hasIbl ? (
-        <div className={styles.subGroup}>
-          <div className={styles.subGroupTitle}>SkyBox</div>
-          <PropertyRow label="Blur">
-            <SliderInput
-              value={envState.skyboxBlur}
-              min={0}
-              max={1}
-              step={0.01}
-              mergeKeyPrefix="env-skybox-blur"
-              ariaLabel="SkyBox Blur"
-              onChange={(val, mk) => updateEnvironment({ skyboxBlur: val }, mk)}
-            />
-          </PropertyRow>
-          <PropertyRow label="Opacity">
-            <SliderInput
-              value={envState.skyboxOpacity}
-              min={0}
-              max={1}
-              step={0.01}
-              mergeKeyPrefix="env-skybox-opacity"
-              ariaLabel="SkyBox Opacity"
-              onChange={(val, mk) => updateEnvironment({ skyboxOpacity: val }, mk)}
-            />
-          </PropertyRow>
-          <PropertyRow label="Intensity">
-            <SliderInput
-              value={envState.skyboxIntensity}
-              min={0}
-              max={3}
-              step={0.05}
-              mergeKeyPrefix="env-skybox-intensity"
-              ariaLabel="SkyBox Intensity"
-              onChange={(val, mk) => updateEnvironment({ skyboxIntensity: val }, mk)}
-            />
-          </PropertyRow>
-        </div>
-      ) : null}
-
-      <div className={styles.subGroup}>
-        <div className={styles.subGroupTitle}>Atmosphere & Sky</div>
-        <PropertyRow label="SkyAtmosphere">
-          <ToggleInput
-            checked={envState.useSkyAtmosphere}
-            label={envState.useSkyAtmosphere ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle SkyAtmosphere"
-            onChange={(checked) => updateEnvironment({ useSkyAtmosphere: checked })}
-          />
-        </PropertyRow>
-        {envState.useSkyAtmosphere ? (
-          <>
-            <PropertyRow label="Cloud Cover">
-              <SliderInput
-                value={envState.cloudCoverage}
-                min={0}
-                max={1}
-                step={0.01}
-                mergeKeyPrefix="env-cloud-cov"
-                ariaLabel="Cloud Coverage"
-                onChange={(val, mk) => updateEnvironment({ cloudCoverage: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Cloud Density">
-              <SliderInput
-                value={envState.cloudDensity}
-                min={0}
-                max={1}
-                step={0.01}
-                mergeKeyPrefix="env-cloud-den"
-                ariaLabel="Cloud Density"
-                onChange={(val, mk) => updateEnvironment({ cloudDensity: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Sun Size">
-              <SliderInput
-                value={envState.sunSize}
-                min={0.05}
-                max={5}
-                step={0.05}
-                mergeKeyPrefix="env-sun-size"
-                ariaLabel="Sun Size"
-                onChange={(val, mk) => updateEnvironment({ sunSize: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <div className={styles.subGroupTitle}>Tone Mapping</div>
-        <PropertyRow label="Mode">
-          <select
-            className={styles.selectInput}
-            value={envState.toneMappingMode}
-            aria-label="Tone Mapping Mode"
-            onChange={(event) => {
-              updateEnvironment({
-                toneMappingMode: event.target.value as ToneMappingModeValue,
-              });
-            }}
-          >
-            {TONE_MAPPING_LABELS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </PropertyRow>
-        <PropertyRow label="Contrast">
-          <SliderInput
-            value={envState.toneMappingContrast}
-            min={0}
-            max={2}
-            step={0.02}
-            mergeKeyPrefix="env-tm-contrast"
-            ariaLabel="Tone Mapping Contrast"
-            onChange={(val, mk) => updateEnvironment({ toneMappingContrast: val }, mk)}
-          />
-        </PropertyRow>
-        <PropertyRow label="Brightness">
-          <SliderInput
-            value={envState.toneMappingBrightness}
-            min={-1}
-            max={1}
-            step={0.02}
-            mergeKeyPrefix="env-tm-brightness"
-            ariaLabel="Tone Mapping Brightness"
-            onChange={(val, mk) => updateEnvironment({ toneMappingBrightness: val }, mk)}
-          />
-        </PropertyRow>
-      </div>
-
-      <div className={styles.subGroup}>
-        <div className={styles.subGroupTitle}>Ambient Light</div>
-        <PropertyRow label="Color">
-          <ColorInput
-            value={envState.ambientColorHex}
-            mergeKeyPrefix="env-ambient-color"
-            ariaLabel="Ambient Light Color"
-            onChange={(hex, mk) => updateEnvironment({ ambientColorHex: hex }, mk)}
-          />
-        </PropertyRow>
-        <PropertyRow label="Lux">
-          <SliderInput
-            value={envState.ambientLux}
-            min={0}
-            max={500}
-            step={1}
-            precision={0}
-            unit="lx"
-            mergeKeyPrefix="env-ambient-lux"
-            ariaLabel="Ambient Light Lux"
-            onChange={(val, mk) => updateEnvironment({ ambientLux: val }, mk)}
-          />
-        </PropertyRow>
-      </div>
-
-      <div className={styles.subGroup}>
-        <div className={styles.subGroupTitle}>Shadows (CSM)</div>
-        <PropertyRow label="Bias">
-          <SliderInput
-            value={envState.shadowBias}
-            min={0}
-            max={0.05}
-            step={0.0005}
-            precision={4}
-            mergeKeyPrefix="env-shadow-bias"
-            ariaLabel="Shadow Bias"
-            onChange={(val, mk) => updateEnvironment({ shadowBias: val }, mk)}
-          />
-        </PropertyRow>
-        <PropertyRow label="Strength">
-          <SliderInput
-            value={envState.shadowStrength}
-            min={0}
-            max={1}
-            step={0.02}
-            mergeKeyPrefix="env-shadow-strength"
-            ariaLabel="Shadow Strength"
-            onChange={(val, mk) => updateEnvironment({ shadowStrength: val }, mk)}
-          />
-        </PropertyRow>
-      </div>
-
-      <div className={styles.subGroup}>
-        <div className={styles.subGroupTitle}>Wind</div>
-        <PropertyRow label="Enabled">
-          <ToggleInput
-            checked={windState.enabled}
-            label={windState.enabled ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Wind"
-            onChange={(checked) => updateWind({ enabled: checked })}
-          />
-        </PropertyRow>
-        {windState.enabled ? (
-          <>
-            <PropertyRow label="Direction">
-              <SliderInput
-                value={windState.directionAngle}
-                min={0}
-                max={360}
-                step={1}
-                precision={0}
-                unit="°"
-                mergeKeyPrefix="env-wind-dir"
-                ariaLabel="Wind Direction"
-                onChange={(val, mk) => updateWind({ directionAngle: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Speed">
-              <SliderInput
-                value={windState.speed}
-                min={0}
-                max={10}
-                step={0.1}
-                mergeKeyPrefix="env-wind-spd"
-                ariaLabel="Wind Speed"
-                onChange={(val, mk) => updateWind({ speed: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Strength">
-              <SliderInput
-                value={windState.strength}
-                min={0}
-                max={10}
-                step={0.1}
-                mergeKeyPrefix="env-wind-str"
-                ariaLabel="Wind Strength"
-                onChange={(val, mk) => updateWind({ strength: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <div className={styles.subGroupTitle}>Landscape Terrain</div>
-        <PropertyRow label="Terrain">
-          <ToggleInput
-            checked={landscapeState.enabled}
-            label={landscapeState.enabled ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Landscape"
-            onChange={(checked) => updateLandscape({ enabled: checked })}
-          />
-        </PropertyRow>
-        {landscapeState.enabled ? (
-          <>
-            <PropertyRow label="Height Scale">
-              <SliderInput
-                value={landscapeState.heightScale}
-                min={1}
-                max={120}
-                step={1}
-                precision={0}
-                mergeKeyPrefix="env-land-h"
-                ariaLabel="Landscape Height Scale"
-                onChange={(val, mk) => updateLandscape({ heightScale: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Wireframe">
-              <ToggleInput
-                checked={landscapeState.wireframe}
-                label={landscapeState.wireframe ? 'On' : 'Off'}
-                ariaLabel="Landscape Wireframe"
-                onChange={(checked) => updateLandscape({ wireframe: checked })}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-    </CollapsibleSection>
-  );
-
-  const postEffectSection = (
-    <CollapsibleSection title="Post-Processing & AA" defaultOpen={false}>
-      <PropertyRow label="Anti-Aliasing">
-        <select
-          className={styles.selectInput}
-          value={postEffectState.aaMode}
-          aria-label="Anti-Aliasing Mode"
-          onChange={(event) => {
-            updatePostEffect({ aaMode: event.target.value as AAMode });
-          }}
-        >
-          <option value={AA_MODE.NONE}>None</option>
-          <option value={AA_MODE.MSAA}>MSAA</option>
-          <option value={AA_MODE.FXAA}>FXAA</option>
-          <option value={AA_MODE.TAA}>TAA</option>
-        </select>
-      </PropertyRow>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="Bloom">
-          <ToggleInput
-            checked={postEffectState.useBloom}
-            label={postEffectState.useBloom ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Bloom"
-            onChange={(checked) => updatePostEffect({ useBloom: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useBloom ? (
-          <>
-            <PropertyRow label="Intensity">
-              <SliderInput
-                value={postEffectState.bloomIntensity}
-                min={0}
-                max={3}
-                step={0.05}
-                mergeKeyPrefix="pfx-bloom-int"
-                ariaLabel="Bloom Intensity"
-                onChange={(val, mk) => updatePostEffect({ bloomIntensity: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Threshold">
-              <SliderInput
-                value={postEffectState.bloomThreshold}
-                min={0}
-                max={5}
-                step={0.05}
-                mergeKeyPrefix="pfx-bloom-thr"
-                ariaLabel="Bloom Threshold"
-                onChange={(val, mk) => updatePostEffect({ bloomThreshold: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Radius">
-              <SliderInput
-                value={postEffectState.bloomRadius}
-                min={0}
-                max={1}
-                step={0.02}
-                mergeKeyPrefix="pfx-bloom-rad"
-                ariaLabel="Bloom Radius"
-                onChange={(val, mk) => updatePostEffect({ bloomRadius: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="SSAO">
-          <ToggleInput
-            checked={postEffectState.useSSAO}
-            label={postEffectState.useSSAO ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle SSAO"
-            onChange={(checked) => updatePostEffect({ useSSAO: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useSSAO ? (
-          <>
-            <PropertyRow label="Intensity">
-              <SliderInput
-                value={postEffectState.ssaoIntensity}
-                min={0}
-                max={5}
-                step={0.05}
-                mergeKeyPrefix="pfx-ssao-int"
-                ariaLabel="SSAO Intensity"
-                onChange={(val, mk) => updatePostEffect({ ssaoIntensity: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Radius">
-              <SliderInput
-                value={postEffectState.ssaoRadius}
-                min={0.05}
-                max={3}
-                step={0.05}
-                mergeKeyPrefix="pfx-ssao-rad"
-                ariaLabel="SSAO Radius"
-                onChange={(val, mk) => updatePostEffect({ ssaoRadius: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="SSR">
-          <ToggleInput
-            checked={postEffectState.useSSR}
-            label={postEffectState.useSSR ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle SSR"
-            onChange={(checked) => updatePostEffect({ useSSR: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useSSR ? (
-          <>
-            <PropertyRow label="Intensity">
-              <SliderInput
-                value={postEffectState.ssrIntensity}
-                min={0}
-                max={3}
-                step={0.05}
-                mergeKeyPrefix="pfx-ssr-int"
-                ariaLabel="SSR Intensity"
-                onChange={(val, mk) => updatePostEffect({ ssrIntensity: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Max Dist">
-              <SliderInput
-                value={postEffectState.ssrMaxDistance}
-                min={1}
-                max={50}
-                step={0.5}
-                mergeKeyPrefix="pfx-ssr-dist"
-                ariaLabel="SSR Max Distance"
-                onChange={(val, mk) => updatePostEffect({ ssrMaxDistance: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="Depth of Field">
-          <ToggleInput
-            checked={postEffectState.useDOF}
-            label={postEffectState.useDOF ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle DOF"
-            onChange={(checked) => updatePostEffect({ useDOF: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useDOF ? (
-          <>
-            <PropertyRow label="Focus Dist">
-              <SliderInput
-                value={postEffectState.dofFocusDistance}
-                min={0.2}
-                max={100}
-                step={0.2}
-                mergeKeyPrefix="pfx-dof-focus"
-                ariaLabel="DOF Focus Distance"
-                onChange={(val, mk) => updatePostEffect({ dofFocusDistance: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Aperture">
-              <SliderInput
-                value={postEffectState.dofAperture}
-                min={0.5}
-                max={16}
-                step={0.1}
-                mergeKeyPrefix="pfx-dof-aper"
-                ariaLabel="DOF Aperture"
-                onChange={(val, mk) => updatePostEffect({ dofAperture: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Focal Length">
-              <SliderInput
-                value={postEffectState.dofFocalLength}
-                min={12}
-                max={200}
-                step={1}
-                precision={0}
-                unit="mm"
-                mergeKeyPrefix="pfx-dof-fl"
-                ariaLabel="DOF Focal Length"
-                onChange={(val, mk) => updatePostEffect({ dofFocalLength: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="Fog">
-          <ToggleInput
-            checked={postEffectState.useFog}
-            label={postEffectState.useFog ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Fog"
-            onChange={(checked) => updatePostEffect({ useFog: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useFog ? (
-          <>
-            <PropertyRow label="Fog Color">
-              <ColorInput
-                value={postEffectState.fogColorHex}
-                mergeKeyPrefix="pfx-fog-color"
-                ariaLabel="Fog Color"
-                onChange={(hex, mk) => updatePostEffect({ fogColorHex: hex }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Density">
-              <SliderInput
-                value={postEffectState.fogDensity}
-                min={0}
-                max={0.25}
-                step={0.005}
-                precision={3}
-                mergeKeyPrefix="pfx-fog-den"
-                ariaLabel="Fog Density"
-                onChange={(val, mk) => updatePostEffect({ fogDensity: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Near">
-              <SliderInput
-                value={postEffectState.fogNear}
-                min={0}
-                max={50}
-                step={0.5}
-                mergeKeyPrefix="pfx-fog-near"
-                ariaLabel="Fog Near Distance"
-                onChange={(val, mk) => updatePostEffect({ fogNear: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow label="Far">
-              <SliderInput
-                value={postEffectState.fogFar}
-                min={1}
-                max={200}
-                step={1}
-                precision={0}
-                mergeKeyPrefix="pfx-fog-far"
-                ariaLabel="Fog Far Distance"
-                onChange={(val, mk) => updatePostEffect({ fogFar: val }, mk)}
-              />
-            </PropertyRow>
-          </>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="Vignetting">
-          <ToggleInput
-            checked={postEffectState.useVignetting}
-            label={postEffectState.useVignetting ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Vignetting"
-            onChange={(checked) => updatePostEffect({ useVignetting: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useVignetting ? (
-          <PropertyRow label="Intensity">
-            <SliderInput
-              value={postEffectState.vignettingIntensity}
-              min={0}
-              max={2}
-              step={0.05}
-              mergeKeyPrefix="pfx-vig-int"
-              ariaLabel="Vignetting Intensity"
-              onChange={(val, mk) => updatePostEffect({ vignettingIntensity: val }, mk)}
-            />
-          </PropertyRow>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="Chromatic Abr">
-          <ToggleInput
-            checked={postEffectState.useChromaticAberration}
-            label={postEffectState.useChromaticAberration ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Chromatic Aberration"
-            onChange={(checked) => updatePostEffect({ useChromaticAberration: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useChromaticAberration ? (
-          <PropertyRow label="Intensity">
-            <SliderInput
-              value={postEffectState.chromaticIntensity}
-              min={0}
-              max={2}
-              step={0.05}
-              mergeKeyPrefix="pfx-chrom-int"
-              ariaLabel="Chromatic Aberration Intensity"
-              onChange={(val, mk) => updatePostEffect({ chromaticIntensity: val }, mk)}
-            />
-          </PropertyRow>
-        ) : null}
-      </div>
-
-      <div className={styles.subGroup}>
-        <PropertyRow label="Film Grain">
-          <ToggleInput
-            checked={postEffectState.useFilmGrain}
-            label={postEffectState.useFilmGrain ? 'Enabled' : 'Disabled'}
-            ariaLabel="Toggle Film Grain"
-            onChange={(checked) => updatePostEffect({ useFilmGrain: checked })}
-          />
-        </PropertyRow>
-        {postEffectState.useFilmGrain ? (
-          <PropertyRow label="Intensity">
-            <SliderInput
-              value={postEffectState.filmGrainIntensity}
-              min={0}
-              max={0.5}
-              step={0.01}
-              mergeKeyPrefix="pfx-grain-int"
-              ariaLabel="Film Grain Intensity"
-              onChange={(val, mk) => updatePostEffect({ filmGrainIntensity: val }, mk)}
-            />
-          </PropertyRow>
-        ) : null}
-      </div>
-    </CollapsibleSection>
-  );
-
   if (!targetId) {
     return (
-      <div className={styles.panel}>
+      <div className={styles.panel} data-testid="inspector-panel">
         <div className={styles.empty}>Select an object in the Viewport or Hierarchy.</div>
-        {environmentSection}
-        {postEffectSection}
       </div>
     );
   }
@@ -756,10 +78,8 @@ export function InspectorPanel() {
   const transform = app.getObjectTransform(targetId);
   if (!mesh || !transform) {
     return (
-      <div className={styles.panel}>
+      <div className={styles.panel} data-testid="inspector-panel">
         <div className={styles.empty}>Selected object is no longer in the scene.</div>
-        {environmentSection}
-        {postEffectSection}
       </div>
     );
   }
@@ -829,6 +149,60 @@ export function InspectorPanel() {
     app.applyBatchTransform(batchItems, mergeKey, 'inspector');
   };
 
+  const resetTransform = () => {
+    if (isLocked) return;
+
+    const identityTransform: TransformSnapshot = {
+      x: 0,
+      y: 0,
+      z: 0,
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      scaleX: 1,
+      scaleY: 1,
+      scaleZ: 1,
+    };
+
+    const isIdentity = (value: TransformSnapshot) =>
+      value.x === 0 &&
+      value.y === 0 &&
+      value.z === 0 &&
+      value.rotationX === 0 &&
+      value.rotationY === 0 &&
+      value.rotationZ === 0 &&
+      value.scaleX === 1 &&
+      value.scaleY === 1 &&
+      value.scaleZ === 1;
+
+    if (!isMultiSelect) {
+      const current = app.getObjectTransform(targetId);
+      if (!current || isIdentity(current)) return;
+      app.setObjectTransform(targetId, current, identityTransform, undefined, 'inspector');
+      return;
+    }
+
+    const batchItems: BatchTransformItem[] = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
+      const itemCurrent = app.getObjectTransform(id);
+      if (!itemMesh || !itemCurrent || app.nodeMeta.isLocked(itemMesh) || isIdentity(itemCurrent)) {
+        continue;
+      }
+      batchItems.push({
+        target: itemMesh as unknown as TransformSnapshot,
+        targetId: id,
+        prev: itemCurrent,
+        next: identityTransform,
+      });
+    }
+
+    if (batchItems.length > 0) {
+      app.applyBatchTransform(batchItems, undefined, 'inspector');
+    }
+  };
+
   const updatePbr = (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setPBRMaterialState(targetId, patch, mergeKey);
@@ -866,7 +240,7 @@ export function InspectorPanel() {
   ) : null;
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-testid="inspector-panel">
       <CollapsibleSection
         title={isMultiSelect ? `Selection (${selectedIds.length} objects)` : 'Object'}
         badge={objectBadge}
@@ -926,7 +300,24 @@ export function InspectorPanel() {
         ) : null}
       </CollapsibleSection>
 
-      <CollapsibleSection title="Transform" defaultOpen={true}>
+      <CollapsibleSection
+        title="Transform"
+        defaultOpen={true}
+        headerActions={
+          <button
+            type="button"
+            className={styles.sectionActionButton}
+            data-testid="transform-reset-btn"
+            title="Reset Transform (Pos 0, Rot 0, Scale 1)"
+            aria-label="Reset Transform"
+            disabled={isLocked}
+            onClick={resetTransform}
+          >
+            <RotateCcw size={10} />
+            <span>Reset</span>
+          </button>
+        }
+      >
         <PropertyRow label="Position">
           <VectorInput
             x={transform.x}
@@ -1875,9 +1266,6 @@ export function InspectorPanel() {
           </PropertyRow>
         </CollapsibleSection>
       ) : null}
-
-      {environmentSection}
-      {postEffectSection}
     </div>
   );
 }

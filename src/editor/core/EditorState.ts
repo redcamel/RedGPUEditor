@@ -161,10 +161,6 @@ export class EditorState {
     return true;
   }
 
-  isSelected(id: string): boolean {
-    return this.#selectedIds.includes(id);
-  }
-
   setGizmoMode(mode: GizmoMode): void {
     if (this.#gizmoMode === mode) return;
     this.#gizmoMode = mode;

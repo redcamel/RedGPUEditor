@@ -10,12 +10,15 @@ import {
   Lightbulb,
   Lock,
   Package,
+  Plus,
   Search,
+  Sparkles,
   Square,
   Sun,
   Trash2,
   Unlock,
   Video,
+  Waves,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -46,6 +49,8 @@ function renderNodeIcon(kind: NodeKind) {
     return <Lightbulb size={12} className={styles.nodeIcon} />;
   }
   if (kind === NODE_KIND.CAMERA) return <Video size={12} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.PARTICLE_EMITTER) return <Sparkles size={12} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.WATER_LAKE) return <Waves size={12} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.GLTF_MODEL) return <Package size={12} className={styles.nodeIcon} />;
   return <Box size={12} className={styles.nodeIcon} />;
 }
@@ -56,6 +61,7 @@ export function HierarchyPanel() {
   const revision = useHierarchyRevision();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
@@ -66,6 +72,7 @@ export function HierarchyPanel() {
   } | null>(null);
   const draggedIdRef = useRef<string | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const createMenuRef = useRef<HTMLDivElement | null>(null);
   const skipNextBlurRef = useRef(false);
 
   const treeEntries = useMemo(() => {
@@ -146,6 +153,36 @@ export function HierarchyPanel() {
       renameInputRef.current.select();
     }
   }, [editingId]);
+
+  useEffect(() => {
+    if (!isCreateMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (createMenuRef.current && target && createMenuRef.current.contains(target)) {
+        return;
+      }
+      setIsCreateMenuOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCreateMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isCreateMenuOpen]);
+
+  const handleAddNodeFromMenu = (kind: NodeKind) => {
+    app.addNode(kind);
+    setIsCreateMenuOpen(false);
+  };
 
   const commitRename = () => {
     if (!editingId) return;
@@ -365,61 +402,150 @@ export function HierarchyPanel() {
 
   return (
     <div className={styles.panel}>
-      <div className={styles.toolbar}>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => app.addNode(NODE_KIND.BOX)}
-          title="Add Box"
-        >
-          <Box size={11} />
-          <span>Box</span>
-        </button>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => app.addNode(NODE_KIND.SPHERE)}
-          title="Add Sphere"
-        >
-          <Circle size={11} />
-          <span>Sphere</span>
-        </button>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => app.addNode(NODE_KIND.PLANE)}
-          title="Add Plane"
-        >
-          <Square size={11} />
-          <span>Plane</span>
-        </button>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => app.addNode(NODE_KIND.GROUP)}
-          title="Add Empty Group"
-        >
-          <Folder size={11} />
-          <span>Group</span>
-        </button>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => app.addNode(NODE_KIND.POINT_LIGHT)}
-          title="Add Point Light"
-        >
-          <Lightbulb size={11} />
-          <span>Light</span>
-        </button>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => app.addNode(NODE_KIND.CAMERA)}
-          title="Add Camera"
-        >
-          <Video size={11} />
-          <span>Cam</span>
-        </button>
+      <div className={styles.header} data-testid="hierarchy-header">
+        <div ref={createMenuRef} className={styles.createDropdown}>
+          <button
+            type="button"
+            className={
+              isCreateMenuOpen
+                ? `${styles.addTrigger} ${styles.addTriggerOpen}`
+                : styles.addTrigger
+            }
+            data-testid="hierarchy-add-menu"
+            aria-label="Add Scene Object"
+            aria-expanded={isCreateMenuOpen}
+            aria-haspopup="menu"
+            title="Add Scene Object"
+            onClick={() => setIsCreateMenuOpen((prev) => !prev)}
+          >
+            <Plus size={12} />
+            <ChevronDown size={11} />
+          </button>
+
+          {isCreateMenuOpen ? (
+            <div className={styles.createMenu} role="menu" aria-label="Create Scene Object">
+              <div className={styles.createMenuGroupLabel}>Primitives</div>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.BOX)}
+              >
+                <Box size={12} />
+                <span>Box</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.SPHERE)}
+              >
+                <Circle size={12} />
+                <span>Sphere</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.PLANE)}
+              >
+                <Square size={12} />
+                <span>Plane</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.GROUP)}
+              >
+                <Folder size={12} />
+                <span>Empty Group</span>
+              </button>
+
+              <div className={styles.createMenuDivider} />
+              <div className={styles.createMenuGroupLabel}>Lights</div>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.POINT_LIGHT)}
+              >
+                <Lightbulb size={12} />
+                <span>Point Light</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.SPOT_LIGHT)}
+              >
+                <Lightbulb size={12} />
+                <span>Spot Light</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.DIRECTIONAL_LIGHT)}
+              >
+                <Sun size={12} />
+                <span>Directional Light</span>
+              </button>
+
+              <div className={styles.createMenuDivider} />
+              <div className={styles.createMenuGroupLabel}>Scene Objects</div>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.CAMERA)}
+              >
+                <Video size={12} />
+                <span>Camera</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.PARTICLE_EMITTER)}
+              >
+                <Sparkles size={12} />
+                <span>Particle Emitter</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.createMenuItem}
+                onClick={() => handleAddNodeFromMenu(NODE_KIND.WATER_LAKE)}
+              >
+                <Waves size={12} />
+                <span>Water (Lake)</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className={styles.searchBox}>
+          <Search size={12} className={styles.searchIcon} />
+          <input
+            type="text"
+            className={styles.searchInput}
+            placeholder="Search..."
+            aria-label="Search hierarchy"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              className={styles.clearSearchButton}
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+            >
+              <X size={11} />
+            </button>
+          ) : null}
+        </div>
 
         <div className={styles.iconTools}>
           <button
@@ -427,6 +553,7 @@ export function HierarchyPanel() {
             className={styles.iconButton}
             disabled={!hasUnlockedSelection}
             onClick={() => app.duplicateSelectedObjects()}
+            aria-label="Duplicate Selected"
             title="Duplicate Selected (Ctrl+D)"
           >
             <Copy size={12} />
@@ -436,32 +563,12 @@ export function HierarchyPanel() {
             className={`${styles.iconButton} ${styles.iconButtonDanger}`}
             disabled={!hasUnlockedSelection}
             onClick={() => app.removeSelectedObjects()}
+            aria-label="Delete Selected"
             title="Delete Selected (Del)"
           >
             <Trash2 size={12} />
           </button>
         </div>
-      </div>
-
-      <div className={styles.searchBar}>
-        <Search size={12} className={styles.searchIcon} />
-        <input
-          type="text"
-          className={styles.searchInput}
-          placeholder="Search hierarchy..."
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-        />
-        {searchQuery ? (
-          <button
-            type="button"
-            className={styles.clearSearchButton}
-            onClick={() => setSearchQuery('')}
-            aria-label="Clear search"
-          >
-            <X size={11} />
-          </button>
-        ) : null}
       </div>
 
       <div className={styles.list} onClick={() => app.state.clearSelection()}>

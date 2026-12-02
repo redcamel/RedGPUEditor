@@ -45,7 +45,6 @@ export interface SerializeSceneContext {
   landscape?: LandscapeSnapshot | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
-  getPrimitiveMetadata?: (node: object) => EditorNodeMetadata | null;
   getNodeFlags?: (node: object) => NodeEditorFlags;
   getAssetInfo?: (id: string) => { name: string; mimeType?: string } | null;
   shouldSkipChild?: (node: object) => boolean;
@@ -78,7 +77,7 @@ function serializeNode(
   }
 
   const id = ctx.getNodeId(node);
-  const meta = ctx.getNodeMetadata?.(node) ?? ctx.getPrimitiveMetadata?.(node) ?? null;
+  const meta = ctx.getNodeMetadata?.(node) ?? null;
   const nodeKind = meta?.nodeKind ?? meta?.primitiveKind ?? NODE_KIND.GROUP;
 
   let geometryId: string | undefined;

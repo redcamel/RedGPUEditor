@@ -8,21 +8,6 @@
   overflow-y: auto;
 }
 
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px var(--ed-space-2);
-  border-top: 1px solid var(--ed-border);
-  border-bottom: 1px solid var(--ed-border);
-  background-color: var(--ed-bg-2);
-  color: var(--ed-text-secondary);
-  font-size: var(--ed-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .kindBadge {
   padding: 1px 6px;
   border: 1px solid var(--ed-border-strong);
@@ -44,10 +29,6 @@
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
-}
-
-.sectionBody {
-  padding: var(--ed-space-1) 0 var(--ed-space-2);
 }
 
 .nameDisplay {
@@ -197,4 +178,30 @@
 .inlineMiniBtnActive {
   border-color: var(--ed-status-ok);
   color: var(--ed-status-ok);
+}
+
+.sectionActionButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-1);
+  color: var(--ed-text-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sectionActionButton:hover:not(:disabled) {
+  border-color: var(--ed-border-strong);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.sectionActionButton:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

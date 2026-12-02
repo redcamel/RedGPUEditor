@@ -22,6 +22,22 @@ import {
 } from '../../hooks/useEditorState';
 import styles from './ShaderEditorPanel.module.css';
 
+function resolveMatchingPresetId(
+  snapshot: CustomShaderSnapshot | null | undefined
+): ShaderPresetId {
+  if (!snapshot) return SHADER_PRESET_ID.PLASMA_WAVE;
+  const presets = Object.values(SHADER_PRESETS);
+  for (let i = 0; i < presets.length; i += 1) {
+    if (
+      presets[i].label === snapshot.label ||
+      presets[i].fragmentBody === snapshot.fragmentBody
+    ) {
+      return presets[i].id;
+    }
+  }
+  return SHADER_PRESET_ID.PLASMA_WAVE;
+}
+
 export function ShaderEditorPanel() {
   const app = useEditorApp();
   const selectedIds = useSelectedIds();
@@ -35,13 +51,14 @@ export function ShaderEditorPanel() {
   const [draft, setDraft] = useState<CustomShaderSnapshot>(() =>
     savedShaderState ? cloneCustomShaderSnapshot(savedShaderState) : createDefaultCustomShaderSnapshot()
   );
-  const [selectedPreset, setSelectedPreset] = useState<ShaderPresetId>(
-    SHADER_PRESET_ID.PLASMA_WAVE
+  const [selectedPreset, setSelectedPreset] = useState<ShaderPresetId>(() =>
+    resolveMatchingPresetId(savedShaderState)
   );
 
   useEffect(() => {
     if (savedShaderState) {
       setDraft(cloneCustomShaderSnapshot(savedShaderState));
+      setSelectedPreset(resolveMatchingPresetId(savedShaderState));
     }
   }, [targetId, propRevision]);
 

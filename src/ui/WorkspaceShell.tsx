@@ -5,17 +5,26 @@ import {
   Folder,
   ListTree,
   SlidersHorizontal,
+  Sparkles,
+  Sun,
   Terminal,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
+  type RedDokiaController,
   type RedDokiaLayoutSchema,
+  type RedDokiaTopBarSchema,
   type RedDokiaViewSchema,
 } from 'reddokia/react';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import { NODE_KIND } from '../editor/core/PrimitiveTypes';
-import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
+import {
+  VIEWPORT_LAYOUT,
+  formatBytesToMB,
+  type ViewportLayout,
+} from '../editor/core/RenderDiagnosticsTypes';
+import { TopBarSimulationControls } from './components/TopBarSimulationControls';
 import { useEditorApp } from './EditorAppContext';
 import {
   useHistoryStatus,
@@ -23,11 +32,18 @@ import {
   usePerformanceMetrics,
   useSelectedIds,
 } from './hooks/useEditorState';
+import {
+  WORKSPACE_LAYOUT_PRESET,
+  buildWorkspaceLayoutPreset,
+  type WorkspaceLayoutPresetId,
+} from './layoutPresets';
 import { AssetBrowserPanel } from './panels/assets/AssetBrowserPanel';
 import { ConsolePanel } from './panels/console/ConsolePanel';
+import { EnvironmentPanel } from './panels/environment/EnvironmentPanel';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
 import { ProfilerPanel } from './panels/profiler/ProfilerPanel';
+import { RenderingPanel } from './panels/rendering/RenderingPanel';
 import { ShaderEditorPanel } from './panels/shader/ShaderEditorPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
 import {
@@ -72,7 +88,7 @@ function StatusBarRight() {
       <span>Tri: {metrics.triangles.toLocaleString()}</span>
       <span>VRAM: {formatBytesToMB(metrics.vramTotalBytes)}</span>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.7</span>
+      <span>RedGPU Editor v0.0.8</span>
     </div>
   );
 }
@@ -130,6 +146,20 @@ export function WorkspaceShell() {
         closable: false,
       },
       {
+        id: 'environment',
+        title: 'Environment',
+        icon: Sun,
+        component: EnvironmentPanel,
+        closable: false,
+      },
+      {
+        id: 'rendering',
+        title: 'Rendering',
+        icon: Sparkles,
+        component: RenderingPanel,
+        closable: false,
+      },
+      {
         id: 'assets',
         title: 'Asset Browser',
         icon: Folder,
@@ -161,12 +191,26 @@ export function WorkspaceShell() {
     []
   );
 
-  const layout = useMemo<RedDokiaLayoutSchema>(
-    () => ({
-      topBar: {
-        logoText: 'REDGPU',
-        title: 'Editor v0.0.7',
-        menus: [
+  const layout = useMemo<RedDokiaLayoutSchema>(() => {
+    const statusBar = {
+      left: StatusBarLeft,
+      right: StatusBarRight,
+    };
+
+    const applyPreset = (
+      controller: RedDokiaController,
+      presetId: WorkspaceLayoutPresetId,
+      viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE
+    ) => {
+      app.setViewportLayout(viewportLayout);
+      controller.setLayout(buildWorkspaceLayoutPreset(presetId, topBar, statusBar));
+    };
+
+    const topBar: RedDokiaTopBarSchema = {
+      logoText: 'REDGPU',
+      title: 'Editor v0.0.8',
+      right: TopBarSimulationControls,
+      menus: [
           {
             id: 'file',
             label: 'File',
@@ -350,9 +394,55 @@ export function WorkspaceShell() {
             label: 'View',
             items: [
               {
+                id: 'view-layout-preset',
+                label: 'Layout Preset',
+                items: [
+                  {
+                    id: 'preset-default',
+                    label: 'Default Studio',
+                    action: (controller) => {
+                      applyPreset(controller, WORKSPACE_LAYOUT_PRESET.DEFAULT);
+                    },
+                  },
+                  {
+                    id: 'preset-lookdev',
+                    label: 'Look-Dev & Lighting',
+                    action: (controller) => {
+                      applyPreset(controller, WORKSPACE_LAYOUT_PRESET.LOOK_DEV);
+                    },
+                  },
+                  {
+                    id: 'preset-shader',
+                    label: 'Shader Coding',
+                    action: (controller) => {
+                      applyPreset(controller, WORKSPACE_LAYOUT_PRESET.SHADER);
+                    },
+                  },
+                  {
+                    id: 'preset-4view',
+                    label: '4-View CAD',
+                    action: (controller) => {
+                      applyPreset(
+                        controller,
+                        WORKSPACE_LAYOUT_PRESET.QUAD_VIEW,
+                        VIEWPORT_LAYOUT.QUAD
+                      );
+                    },
+                  },
+                  {
+                    id: 'preset-minimal',
+                    label: 'Minimal / Preview',
+                    action: (controller) => {
+                      applyPreset(controller, WORKSPACE_LAYOUT_PRESET.MINIMAL);
+                    },
+                  },
+                ],
+              },
+              {
                 id: 'reset-layout',
                 label: 'Reset Layout',
                 action: (controller) => {
+                  app.setViewportLayout(VIEWPORT_LAYOUT.SINGLE);
                   controller.resetLayout();
                 },
               },
@@ -382,32 +472,10 @@ export function WorkspaceShell() {
             ],
           },
         ],
-      },
-      leftTopEdgeBar: {
-        children: ['hierarchy'],
-        size: 280,
-        minSize: 200,
-      },
-      contents: {
-        children: ['viewport'],
-      },
-      rightTopEdgeBar: {
-        children: ['inspector'],
-        size: 300,
-        minSize: 220,
-      },
-      bottomLeftEdgeBar: {
-        children: ['assets', 'console', 'profiler', 'shader'],
-        size: 220,
-        minSize: 150,
-      },
-      statusBar: {
-        left: StatusBarLeft,
-        right: StatusBarRight,
-      },
-    }),
-    [app]
-  );
+    };
+
+    return buildWorkspaceLayoutPreset(WORKSPACE_LAYOUT_PRESET.DEFAULT, topBar, statusBar);
+  }, [app]);
 
   return (
     <div className={styles.shellRoot}>
@@ -447,13 +515,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v0.0.7"
-        onViewResize={(events) => {
-          const viewportResize = events.viewport;
-          if (viewportResize) {
-            app.viewport.requestResize(viewportResize.width, viewportResize.height);
-          }
-        }}
+        storageKey="redgpu-editor-layout-v0.0.8"
       />
     </div>
   );

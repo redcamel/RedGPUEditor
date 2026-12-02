@@ -9,9 +9,7 @@ import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
 import {
   NODE_KIND,
-  isTextureTargetMetadata,
   type NodeKind,
-  type PrimitiveKind,
 } from './core/PrimitiveTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import {
@@ -25,12 +23,18 @@ import {
   type PBRMaterialSnapshot,
 } from './core/LookDevTypes';
 import {
+  createGeneralPostEffectEntry,
+  reorderGeneralPostEffects,
+  type GeneralPostEffectDropPosition,
+  type GeneralPostEffectKind,
+  type GeneralPostEffectParamValue,
+} from './core/PostEffectCatalog';
+import {
   cloneCameraSnapshot,
   clonePostEffectSnapshot,
   createDefaultPostEffectSnapshot,
   type CameraPreset,
   type CameraSnapshot,
-  type ConsoleLevel,
   type PerformanceMetricsSnapshot,
   type PostEffectSnapshot,
   type ShadingMode,
@@ -38,7 +42,6 @@ import {
 } from './core/RenderDiagnosticsTypes';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
 import { ApplyEnvironmentCommand } from './core/commands/ApplyEnvironmentCommand';
-import { ApplyTextureCommand } from './core/commands/ApplyTextureCommand';
 import { SetCameraPropertyCommand } from './core/commands/SetCameraPropertyCommand';
 import { SetEnvironmentPropertyCommand } from './core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from './core/commands/SetLightPropertyCommand';
@@ -225,20 +228,12 @@ export class EditorApp {
     return this.#assetRegistry;
   }
 
-  get assetImporter(): AssetImporter {
-    return this.#assetImporter;
-  }
-
   get environmentAssetId(): string | null {
     return this.#viewport.environmentAssetId;
   }
 
   get nodeMeta(): SceneNodeMeta {
     return this.#nodeMeta;
-  }
-
-  get autoSaveStore(): AutoSaveStore {
-    return this.#autoSaveStore;
   }
 
   get consoleStore(): ConsoleLogStore {
@@ -304,10 +299,6 @@ export class EditorApp {
 
     this.#state.setSelection([created.id]);
     return created.id;
-  }
-
-  addPrimitive(kind: PrimitiveKind): string | null {
-    return this.addNode(kind);
   }
 
   removeObjectById(id: string): boolean {
@@ -662,35 +653,6 @@ export class EditorApp {
     return created.id;
   }
 
-  applyTextureAsset(nodeId: string, textureAssetId: string | null): boolean {
-    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!node || this.#nodeMeta.isLocked(node)) return false;
-
-    const meta = this.#viewport.getNodeMetadata(node);
-    if (!isTextureTargetMetadata(meta)) return false;
-
-    if (textureAssetId !== null) {
-      const entry = this.#assetRegistry.get(textureAssetId);
-      if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
-    }
-
-    const prevTextureAssetId = meta.textureAssetId ?? null;
-    if (prevTextureAssetId === textureAssetId) return false;
-
-    this.#history.execute(
-      new ApplyTextureCommand({
-        node,
-        nodeId,
-        prevTextureAssetId,
-        nextTextureAssetId: textureAssetId,
-        applyFn: (target, assetId) =>
-          this.#applyTextureToMeshInternal(target as RedGPU.Display.Mesh, assetId),
-        eventBus: this.#eventBus,
-      })
-    );
-    return true;
-  }
-
   applyEnvironmentAsset(hdrAssetId: string | null): boolean {
     if (!this.#viewport.view) return false;
 
@@ -869,10 +831,6 @@ export class EditorApp {
     this.#consoleStore.clear();
   }
 
-  logConsole(level: ConsoleLevel, source: string, message: string): void {
-    this.#consoleStore.push(level, source, message);
-  }
-
   getPostEffectState(): PostEffectSnapshot {
     return this.#viewport.getPostEffectState();
   }
@@ -897,6 +855,81 @@ export class EditorApp {
       })
     );
     return true;
+  }
+
+  addGeneralPostEffect(kind: GeneralPostEffectKind): string {
+    const prev = this.#viewport.getPostEffectState();
+    const entry = createGeneralPostEffectEntry(kind);
+    const ok = this.setPostEffectState({
+      generalEffects: [...prev.generalEffects, entry],
+    });
+    return ok ? entry.id : '';
+  }
+
+  removeGeneralPostEffect(effectId: string): boolean {
+    const prev = this.#viewport.getPostEffectState();
+    const nextList = prev.generalEffects.filter((item) => item.id !== effectId);
+    if (nextList.length === prev.generalEffects.length) return false;
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  moveGeneralPostEffect(effectId: string, direction: -1 | 1): boolean {
+    const prev = this.#viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0) return false;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= prev.generalEffects.length) return false;
+
+    const nextList = prev.generalEffects.slice();
+    const moved = nextList[index];
+    nextList[index] = nextList[targetIndex];
+    nextList[targetIndex] = moved;
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  reorderGeneralPostEffect(
+    sourceId: string,
+    targetId: string,
+    position: GeneralPostEffectDropPosition
+  ): boolean {
+    const prev = this.#viewport.getPostEffectState();
+    const nextList = reorderGeneralPostEffects(prev.generalEffects, sourceId, targetId, position);
+    if (!nextList) return false;
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  toggleGeneralPostEffect(effectId: string, enabled: boolean): boolean {
+    const prev = this.#viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0 || prev.generalEffects[index].enabled === enabled) return false;
+
+    const nextList = prev.generalEffects.slice();
+    nextList[index] = { ...nextList[index], enabled };
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  updateGeneralPostEffectParam(
+    effectId: string,
+    key: string,
+    value: GeneralPostEffectParamValue,
+    mergeKey?: string
+  ): boolean {
+    const prev = this.#viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0) return false;
+
+    const target = prev.generalEffects[index];
+    if (target.params[key] === value) return false;
+
+    const nextList = prev.generalEffects.slice();
+    nextList[index] = {
+      ...target,
+      params: {
+        ...target.params,
+        [key]: value,
+      },
+    };
+    return this.setPostEffectState({ generalEffects: nextList }, mergeKey);
   }
 
   getCameraState(nodeId: string): CameraSnapshot | null {

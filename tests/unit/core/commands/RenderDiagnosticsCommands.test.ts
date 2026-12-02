@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { EDITOR_EVENT, EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
 import { HistoryManager } from '../../../../src/editor/core/HistoryManager';
 import {
+  CONVOLUTION_PRESET,
+  GENERAL_POST_EFFECT_KIND,
+  createGeneralPostEffectEntry,
+} from '../../../../src/editor/core/PostEffectCatalog';
+import {
   AA_MODE,
   cloneCameraSnapshot,
   clonePostEffectSnapshot,
@@ -144,5 +149,78 @@ describe('v0.0.6 Render & Camera Inspector Commands', () => {
     expect(onPropChanged).toHaveBeenCalledWith(
       expect.objectContaining({ targetId: 'cam-1', property: 'camera' })
     );
+  });
+
+  it('SetPostEffectPropertyCommand isolates generalEffects deep clones across add, reorder, param merge, and remove', () => {
+    const eventBus = new EditorEventBus();
+    const history = new HistoryManager(eventBus);
+    let activeState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
+
+    const applyFn = (next: PostEffectSnapshot): boolean => {
+      activeState = clonePostEffectSnapshot(next);
+      return true;
+    };
+
+    const e1 = createGeneralPostEffectEntry(GENERAL_POST_EFFECT_KIND.GRAYSCALE, 'efx-gray');
+    const e2 = createGeneralPostEffectEntry(GENERAL_POST_EFFECT_KIND.CONVOLUTION, 'efx-conv');
+
+    const s0 = clonePostEffectSnapshot(activeState);
+    const s1 = clonePostEffectSnapshot({ ...s0, generalEffects: [e1] });
+    const s2 = clonePostEffectSnapshot({ ...s1, generalEffects: [e1, e2] });
+    const s3 = clonePostEffectSnapshot({
+      ...s2,
+      generalEffects: [
+        e1,
+        { ...e2, params: { ...e2.params, preset: CONVOLUTION_PRESET.EMBOSS } },
+      ],
+    });
+    const s4 = clonePostEffectSnapshot({
+      ...s3,
+      generalEffects: [s3.generalEffects[1], s3.generalEffects[0]],
+    });
+    const s5 = clonePostEffectSnapshot({
+      ...s4,
+      generalEffects: [s4.generalEffects[0]],
+    });
+
+    history.execute(
+      new SetPostEffectPropertyCommand({ sceneId: 'scene-1', prev: s0, next: s1, applyFn, eventBus })
+    );
+    history.execute(
+      new SetPostEffectPropertyCommand({ sceneId: 'scene-1', prev: s1, next: s2, applyFn, eventBus })
+    );
+    history.execute(
+      new SetPostEffectPropertyCommand({
+        sceneId: 'scene-1',
+        prev: s2,
+        next: s3,
+        applyFn,
+        eventBus,
+        mergeKey: 'gefx-efx-conv-preset',
+      })
+    );
+    history.execute(
+      new SetPostEffectPropertyCommand({ sceneId: 'scene-1', prev: s3, next: s4, applyFn, eventBus })
+    );
+    history.execute(
+      new SetPostEffectPropertyCommand({ sceneId: 'scene-1', prev: s4, next: s5, applyFn, eventBus })
+    );
+
+    expect(activeState.generalEffects.map((e) => e.id)).toEqual(['efx-conv']);
+    expect(activeState.generalEffects[0].params.preset).toBe(CONVOLUTION_PRESET.EMBOSS);
+
+    // Undo remove -> restores reordered stack
+    history.undo();
+    expect(activeState.generalEffects.map((e) => e.id)).toEqual(['efx-conv', 'efx-gray']);
+
+    // Undo reorder -> restores original order
+    history.undo();
+    expect(activeState.generalEffects.map((e) => e.id)).toEqual(['efx-gray', 'efx-conv']);
+
+    // Redo back to reordered + verify deep clone isolation
+    history.redo();
+    activeState.generalEffects[0].params.preset = CONVOLUTION_PRESET.NORMAL;
+    history.undo();
+    expect(activeState.generalEffects[1].params.preset).toBe(CONVOLUTION_PRESET.EMBOSS);
   });
 });

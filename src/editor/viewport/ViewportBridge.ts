@@ -9,7 +9,6 @@ import {
   PRIMITIVE_KIND,
   isTextureTargetMetadata,
   type EditorNodeMetadata,
-  type EditorPrimitiveMetadata,
   type NodeKind,
   type PrimitiveKind,
 } from '../core/PrimitiveTypes';
@@ -27,6 +26,12 @@ import {
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
+import {
+  CONVOLUTION_PRESET,
+  GENERAL_POST_EFFECT_KIND,
+  type GeneralPostEffectEntry,
+  type GeneralPostEffectKind,
+} from '../core/PostEffectCatalog';
 import {
   AA_MODE,
   CAMERA_PRESET,
@@ -78,19 +83,15 @@ import { EditorCameraController } from './EditorCameraController';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 
-export {
-  NODE_KIND,
-  PRIMITIVE_KIND,
-  type EditorNodeMetadata,
-  type EditorPrimitiveMetadata,
-  type NodeKind,
-  type PrimitiveKind,
-};
-
 type DynamicLightInstance =
   | RedGPU.Light.PointLight
   | RedGPU.Light.SpotLight
   | RedGPU.Light.DirectionalLight;
+
+type RedGPUGeneralPostEffect =
+  | RedGPU.PostEffect.Core.ASingleComputePassPostEffect
+  | RedGPU.PostEffect.Core.ASingleRenderPassPostEffect
+  | RedGPU.PostEffect.Core.AMultiPassPostEffect;
 
 interface LightBinding {
   kind: 'pointLight' | 'spotLight' | 'directionalLight';
@@ -132,6 +133,8 @@ export class ViewportBridge {
   #skyAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
   #environmentState: EnvironmentSnapshot = createDefaultEnvironmentSnapshot();
   #postEffectState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
+  #generalEffectInstances: Map<string, RedGPUGeneralPostEffect> = new Map();
+  #activeGeneralEffectSignature: string = '';
   #shadingMode: ShadingMode = SHADING_MODE.LIT;
   #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
   #quadAuxViews: RedGPU.Display.View3D[] = [];
@@ -306,10 +309,6 @@ export class ViewportBridge {
     };
   }
 
-  get gizmo(): TransformGizmo | null {
-    return this.#transformGizmo;
-  }
-
   getSelectedTargets(): GizmoTargetEntry[] {
     const selectedIds = this.#state.selectedIds;
     const targets: GizmoTargetEntry[] = [];
@@ -339,10 +338,6 @@ export class ViewportBridge {
 
   getNodeMetadata(node: object): EditorNodeMetadata | null {
     return this.#nodeMetaMap.get(node) ?? null;
-  }
-
-  getPrimitiveMetadata(mesh: object): EditorPrimitiveMetadata | null {
-    return this.getNodeMetadata(mesh);
   }
 
   async mount(canvas: HTMLCanvasElement): Promise<void> {
@@ -708,7 +703,7 @@ export class ViewportBridge {
   createPrimitiveMesh(
     kind: PrimitiveKind,
     options?: CreateSceneNodeOptions
-  ): { mesh: RedGPU.Display.Mesh; id: string; metadata: EditorPrimitiveMetadata } | null {
+  ): { mesh: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null {
     const ctx = this.#redGPUContext;
     if (!ctx) return null;
 
@@ -1167,6 +1162,28 @@ export class ViewportBridge {
       fog.fogColor.setColorByHEX(normalized.fogColorHex);
     }
 
+    bem.useHeightFog = normalized.useHeightFog;
+    if (normalized.useHeightFog) {
+      const heightFog = bem.heightFog;
+      heightFog.density = normalized.heightFogDensity;
+      heightFog.baseHeight = normalized.heightFogBaseHeight;
+      heightFog.height = Math.max(0.1, normalized.heightFogHeight);
+      heightFog.farDistance = Math.max(0.1, normalized.heightFogFar);
+      heightFog.fogColor.setColorByHEX(normalized.heightFogColorHex);
+    }
+
+    bem.useLensFlare = normalized.useLensFlare;
+    if (normalized.useLensFlare) {
+      const lensFlare = bem.lensFlare;
+      lensFlare.intensity = normalized.lensFlareIntensity;
+      lensFlare.threshold = normalized.lensFlareThreshold;
+    }
+
+    bem.useLensDistortion = normalized.useLensDistortion;
+    if (normalized.useLensDistortion) {
+      bem.lensDistortion.distortion = normalized.lensDistortionStrength;
+    }
+
     bem.useVignetting = normalized.useVignetting;
     if (normalized.useVignetting) {
       bem.vignetting.intensity = normalized.vignettingIntensity;
@@ -1181,6 +1198,8 @@ export class ViewportBridge {
     if (normalized.useFilmGrain) {
       bem.filmGrain.filmGrainIntensity = normalized.filmGrainIntensity;
     }
+
+    this.#syncGeneralPostEffects(ctx, view, normalized.generalEffects);
 
     return true;
   }
@@ -2149,6 +2168,8 @@ export class ViewportBridge {
     this.#viewportLayout = VIEWPORT_LAYOUT.SINGLE;
     this.#shadingMode = SHADING_MODE.LIT;
     this.#pipCameraNodeId = null;
+    this.#generalEffectInstances.clear();
+    this.#activeGeneralEffectSignature = '';
     this.#postEffectState = createDefaultPostEffectSnapshot();
     this.#frameRingCursor = 0;
     this.#frameRingCount = 0;
@@ -2633,5 +2654,123 @@ export class ViewportBridge {
 
   #defaultColliderShapeForNode(meta: EditorNodeMetadata): 'box' | 'sphere' | 'capsule' | 'cylinder' {
     return meta.primitiveKind === PRIMITIVE_KIND.SPHERE ? 'sphere' : 'box';
+  }
+
+  #syncGeneralPostEffects(
+    ctx: RedGPU.Context.RedGPUContext,
+    view: RedGPU.Display.View3D,
+    entries: GeneralPostEffectEntry[]
+  ): void {
+    const manager = view.postEffectManager;
+    if (!manager) return;
+
+    const enabledEntries: GeneralPostEffectEntry[] = [];
+    const signatureParts: string[] = [];
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (!entry.enabled) continue;
+      enabledEntries.push(entry);
+      signatureParts.push(`${entry.id}:${entry.kind}`);
+    }
+    const nextSignature = signatureParts.join('|');
+
+    if (nextSignature === this.#activeGeneralEffectSignature) {
+      for (let i = 0; i < enabledEntries.length; i += 1) {
+        const entry = enabledEntries[i];
+        const cached = this.#generalEffectInstances.get(entry.id);
+        if (cached) {
+          this.#applyGeneralEffectParams(cached, entry);
+        }
+      }
+      return;
+    }
+
+    manager.removeAllEffect();
+    this.#generalEffectInstances.clear();
+    this.#activeGeneralEffectSignature = nextSignature;
+
+    for (let i = 0; i < enabledEntries.length; i += 1) {
+      const entry = enabledEntries[i];
+      const instance = this.#createGeneralEffectInstance(ctx, entry.kind);
+      if (!instance) continue;
+      this.#applyGeneralEffectParams(instance, entry);
+      this.#generalEffectInstances.set(entry.id, instance);
+      manager.addEffect(instance);
+    }
+  }
+
+  #createGeneralEffectInstance(
+    ctx: RedGPU.Context.RedGPUContext,
+    kind: GeneralPostEffectKind
+  ): RedGPUGeneralPostEffect | null {
+    switch (kind) {
+      case GENERAL_POST_EFFECT_KIND.BRIGHTNESS_CONTRAST:
+        return new RedGPU.PostEffect.BrightnessContrast(ctx);
+      case GENERAL_POST_EFFECT_KIND.COLOR_BALANCE:
+        return new RedGPU.PostEffect.ColorBalance(ctx);
+      case GENERAL_POST_EFFECT_KIND.COLOR_TEMPERATURE_TINT:
+        return new RedGPU.PostEffect.ColorTemperatureTint(ctx);
+      case GENERAL_POST_EFFECT_KIND.GRAYSCALE:
+        return new RedGPU.PostEffect.Grayscale(ctx);
+      case GENERAL_POST_EFFECT_KIND.HUE_SATURATION:
+        return new RedGPU.PostEffect.HueSaturation(ctx);
+      case GENERAL_POST_EFFECT_KIND.INVERT:
+        return new RedGPU.PostEffect.Invert(ctx);
+      case GENERAL_POST_EFFECT_KIND.THRESHOLD:
+        return new RedGPU.PostEffect.Threshold(ctx);
+      case GENERAL_POST_EFFECT_KIND.VIBRANCE:
+        return new RedGPU.PostEffect.Vibrance(ctx);
+      case GENERAL_POST_EFFECT_KIND.BLUR:
+        return new RedGPU.PostEffect.Blur(ctx);
+      case GENERAL_POST_EFFECT_KIND.GAUSSIAN_BLUR:
+        return new RedGPU.PostEffect.GaussianBlur(ctx);
+      case GENERAL_POST_EFFECT_KIND.BLUR_X:
+        return new RedGPU.PostEffect.BlurX(ctx);
+      case GENERAL_POST_EFFECT_KIND.BLUR_Y:
+        return new RedGPU.PostEffect.BlurY(ctx);
+      case GENERAL_POST_EFFECT_KIND.DIRECTIONAL_BLUR:
+        return new RedGPU.PostEffect.DirectionalBlur(ctx);
+      case GENERAL_POST_EFFECT_KIND.RADIAL_BLUR:
+        return new RedGPU.PostEffect.RadialBlur(ctx);
+      case GENERAL_POST_EFFECT_KIND.ZOOM_BLUR:
+        return new RedGPU.PostEffect.ZoomBlur(ctx);
+      case GENERAL_POST_EFFECT_KIND.SHARPEN:
+        return new RedGPU.PostEffect.Sharpen(ctx);
+      case GENERAL_POST_EFFECT_KIND.CONVOLUTION:
+        return new RedGPU.PostEffect.Convolution(ctx);
+      default:
+        return null;
+    }
+  }
+
+  #applyGeneralEffectParams(
+    instance: RedGPUGeneralPostEffect,
+    entry: GeneralPostEffectEntry
+  ): void {
+    if (
+      entry.kind === GENERAL_POST_EFFECT_KIND.CONVOLUTION &&
+      instance instanceof RedGPU.PostEffect.Convolution
+    ) {
+      const preset = entry.params.preset;
+      if (preset === CONVOLUTION_PRESET.NORMAL) {
+        instance.kernel = RedGPU.PostEffect.Convolution.NORMAL;
+      } else if (preset === CONVOLUTION_PRESET.SHARPEN) {
+        instance.kernel = RedGPU.PostEffect.Convolution.SHARPEN;
+      } else if (preset === CONVOLUTION_PRESET.BLUR) {
+        instance.kernel = RedGPU.PostEffect.Convolution.BLUR;
+      } else if (preset === CONVOLUTION_PRESET.EMBOSS) {
+        instance.kernel = RedGPU.PostEffect.Convolution.EMBOSS;
+      } else {
+        instance.kernel = RedGPU.PostEffect.Convolution.EDGE;
+      }
+      return;
+    }
+
+    const target = instance as unknown as Record<string, unknown>;
+    const params = entry.params;
+    for (const key in params) {
+      if (key === 'preset') continue;
+      target[key] = params[key];
+    }
   }
 }

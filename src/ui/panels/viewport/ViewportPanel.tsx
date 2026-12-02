@@ -16,7 +16,7 @@ import styles from './ViewportPanel.module.css';
 
 export function ViewportPanel() {
   const app = useEditorApp();
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [isAssetDragOver, setIsAssetDragOver] = useState(false);
@@ -32,8 +32,8 @@ export function ViewportPanel() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
+    const canvasStage = canvasStageRef.current;
+    if (!canvas || !canvasStage) return;
 
     let disposed = false;
 
@@ -57,7 +57,7 @@ export function ViewportPanel() {
       if (!entry) return;
       app.viewport.requestResize(entry.contentRect.width, entry.contentRect.height);
     });
-    observer.observe(container);
+    observer.observe(canvasStage);
 
     return () => {
       disposed = true;
@@ -69,105 +69,107 @@ export function ViewportPanel() {
   }, [app]);
 
   return (
-    <div
-      ref={containerRef}
-      className={styles.viewportContainer}
-      onDragOver={(event) => {
-        const types = event.dataTransfer.types;
-        if (types.includes(getAssetKindDragMime(ASSET_KIND.GLTF)) || types.includes('Files')) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'copy';
-          if (!isAssetDragOver) {
-            setIsAssetDragOver(true);
-          }
-        }
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        if (isAssetDragOver) {
-          setIsAssetDragOver(false);
-        }
-      }}
-      onDrop={(event) => {
-        const rawAsset = event.dataTransfer.getData(ASSET_DRAG_MIME);
-        const droppedFiles = event.dataTransfer.files;
-        if (!rawAsset && (!droppedFiles || droppedFiles.length === 0)) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-        setIsAssetDragOver(false);
-
-        if (rawAsset) {
-          try {
-            const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
-            if (parsed.id && parsed.kind === ASSET_KIND.GLTF) {
-              void app.instantiateGltfAsset(parsed.id);
-            }
-          } catch {
-            // Ignore malformed drag payload.
-          }
-          return;
-        }
-
-        if (droppedFiles && droppedFiles.length > 0) {
-          const snapshot = Array.from(droppedFiles);
-          void app.importAssetFiles(snapshot).then((entries) => {
-            for (let i = 0; i < entries.length; i += 1) {
-              if (entries[i].kind === ASSET_KIND.GLTF) {
-                void app.instantiateGltfAsset(entries[i].id);
-              }
-            }
-          });
-        }
-      }}
-    >
+    <div className={styles.viewportContainer}>
       <ViewportToolbar />
-      <canvas ref={canvasRef} className={styles.canvas} />
-      {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
-        <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
-          <div className={styles.quadDividerH} />
-          <div className={styles.quadDividerV} />
-          <span className={styles.quadLabelTL}>Perspective</span>
-          <span className={styles.quadLabelTR}>Top (Ortho)</span>
-          <span className={styles.quadLabelBL}>Front (Ortho)</span>
-          <span className={styles.quadLabelBR}>Right (Ortho)</span>
-        </div>
-      ) : null}
-      {viewportConfig.pipCameraNodeId ? (
-        <div className={styles.pipFrame} data-testid="camera-pip-overlay">
-          <div className={styles.pipBadge}>
-            <span>PIP: {pipCameraName}</span>
-            <button
-              type="button"
-              className={styles.pipCloseBtn}
-              title="Close Camera Preview"
-              aria-label="Close Camera Preview"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                app.setPipCameraNode(null);
-              }}
-            >
-              ×
-            </button>
+      <div
+        ref={canvasStageRef}
+        className={styles.canvasStage}
+        onDragOver={(event) => {
+          const types = event.dataTransfer.types;
+          if (types.includes(getAssetKindDragMime(ASSET_KIND.GLTF)) || types.includes('Files')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            if (!isAssetDragOver) {
+              setIsAssetDragOver(true);
+            }
+          }
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+          if (isAssetDragOver) {
+            setIsAssetDragOver(false);
+          }
+        }}
+        onDrop={(event) => {
+          const rawAsset = event.dataTransfer.getData(ASSET_DRAG_MIME);
+          const droppedFiles = event.dataTransfer.files;
+          if (!rawAsset && (!droppedFiles || droppedFiles.length === 0)) return;
+
+          event.preventDefault();
+          event.stopPropagation();
+          setIsAssetDragOver(false);
+
+          if (rawAsset) {
+            try {
+              const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
+              if (parsed.id && parsed.kind === ASSET_KIND.GLTF) {
+                void app.instantiateGltfAsset(parsed.id);
+              }
+            } catch {
+              // Ignore malformed drag payload.
+            }
+            return;
+          }
+
+          if (droppedFiles && droppedFiles.length > 0) {
+            const snapshot = Array.from(droppedFiles);
+            void app.importAssetFiles(snapshot).then((entries) => {
+              for (let i = 0; i < entries.length; i += 1) {
+                if (entries[i].kind === ASSET_KIND.GLTF) {
+                  void app.instantiateGltfAsset(entries[i].id);
+                }
+              }
+            });
+          }
+        }}
+      >
+        <canvas ref={canvasRef} className={styles.canvas} />
+        {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
+          <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
+            <div className={styles.quadDividerH} />
+            <div className={styles.quadDividerV} />
+            <span className={styles.quadLabelTL}>Perspective</span>
+            <span className={styles.quadLabelTR}>Top (Ortho)</span>
+            <span className={styles.quadLabelBL}>Front (Ortho)</span>
+            <span className={styles.quadLabelBR}>Right (Ortho)</span>
           </div>
-        </div>
-      ) : null}
-      {playback.state !== PLAYBACK_STATE.EDIT ? (
-        <div className={styles.simulationFrame} data-testid="simulation-overlay">
-          <span className={styles.simulationBadge}>
-            {playback.state === PLAYBACK_STATE.PLAYING
-              ? 'Simulation Playing'
-              : 'Simulation Paused'}
-          </span>
-        </div>
-      ) : null}
-      {isAssetDragOver ? (
-        <div className={styles.dropOverlay}>
-          Drop 3D Model (.glb/.gltf) to place in Scene (other files import to Asset Browser)
-        </div>
-      ) : null}
-      {initError ? <div className={styles.errorOverlay}>{initError}</div> : null}
+        ) : null}
+        {viewportConfig.pipCameraNodeId ? (
+          <div className={styles.pipFrame} data-testid="camera-pip-overlay">
+            <div className={styles.pipBadge}>
+              <span>PIP: {pipCameraName}</span>
+              <button
+                type="button"
+                className={styles.pipCloseBtn}
+                title="Close Camera Preview"
+                aria-label="Close Camera Preview"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  app.setPipCameraNode(null);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {playback.state !== PLAYBACK_STATE.EDIT ? (
+          <div className={styles.simulationFrame} data-testid="simulation-overlay">
+            <span className={styles.simulationBadge}>
+              {playback.state === PLAYBACK_STATE.PLAYING
+                ? 'Simulation Playing'
+                : 'Simulation Paused'}
+            </span>
+          </div>
+        ) : null}
+        {isAssetDragOver ? (
+          <div className={styles.dropOverlay}>
+            Drop 3D Model (.glb/.gltf) to place in Scene (other files import to Asset Browser)
+          </div>
+        ) : null}
+        {initError ? <div className={styles.errorOverlay}>{initError}</div> : null}
+      </div>
     </div>
   );
 }

@@ -86,13 +86,6 @@ export class AssetRegistry {
     return true;
   }
 
-  updateMetadata(id: string, patch: Record<string, unknown>): boolean {
-    const entry = this.#entriesById.get(id);
-    if (!entry) return false;
-    entry.metadata = { ...(entry.metadata ?? {}), ...patch };
-    return true;
-  }
-
   findByContentKey(contentKey: string): AssetEntry | null {
     for (const entry of this.#entriesById.values()) {
       if (entry.metadata?.contentKey === contentKey) {

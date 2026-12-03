@@ -3,13 +3,17 @@ import {
   applySnap,
   clampScale,
   closestPointParamOnAxis,
+  composeAxisAngleMat3Deg,
+  composeRotationMat3FromEulerDeg,
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
   computeSignedRotationAngleDeg,
   extractBasisAxisFromMat4ColMajor,
+  extractEulerDegFromMat3ColMajor,
   extractEulerDegFromMat4ColMajor,
   intersectRayPlane,
   invertMat4ColMajor,
+  multiplyMat3ColMajor,
   screenToWorldRay,
   transformDirectionByMat4ColMajor,
 } from '../../../src/editor/viewport/gizmo/GizmoMath';
@@ -127,7 +131,7 @@ describe('GizmoMath', () => {
     expect(worldRoundTrip[2]).toBeCloseTo(-3.0, 5);
   });
 
-  it('extracts orthonormal basis axes and ZYX Euler degrees from a scaled modelMatrix', () => {
+  it('extracts orthonormal basis axes and RedGPU XYZ (Rx*Ry*Rz) Euler degrees from a scaled modelMatrix', () => {
     const ax = new Float32Array(3);
     const ay = new Float32Array(3);
     const az = new Float32Array(3);
@@ -153,5 +157,44 @@ describe('GizmoMath', () => {
     expect(outEuler[0]).toBeCloseTo(25, 4);
     expect(outEuler[1]).toBeCloseTo(-35, 4);
     expect(outEuler[2]).toBeCloseTo(40, 4);
+  });
+
+  it('composes world and local axis-angle rotations cleanly on an already-rotated object', () => {
+    // Object already rotated by (35, 50, -25) in RedGPU Rx*Ry*Rz order
+    const initRot = new Float32Array(9);
+    composeRotationMat3FromEulerDeg(35, 50, -25, initRot);
+
+    // 1. World-space +90 deg rotation around World Z (0, 0, 1):
+    //    Every column (x, y, z) of initRot must map to (-y, x, z)
+    const deltaWorldZ = new Float32Array(9);
+    composeAxisAngleMat3Deg([0, 0, 1], 90, deltaWorldZ);
+    const rotatedWorld = new Float32Array(9);
+    multiplyMat3ColMajor(deltaWorldZ, initRot, rotatedWorld);
+
+    const outEuler = new Float32Array(3);
+    extractEulerDegFromMat3ColMajor(rotatedWorld, outEuler);
+    const recomposed = new Float32Array(9);
+    composeRotationMat3FromEulerDeg(outEuler[0], outEuler[1], outEuler[2], recomposed);
+
+    for (let col = 0; col < 3; col += 1) {
+      const base = col * 3;
+      expect(recomposed[base]).toBeCloseTo(-initRot[base + 1], 4);
+      expect(recomposed[base + 1]).toBeCloseTo(initRot[base], 4);
+      expect(recomposed[base + 2]).toBeCloseTo(initRot[base + 2], 4);
+    }
+
+    // 2. Local-space +45 deg rotation around the object's own local X axis:
+    //    Local X column must remain invariant after composition & Euler round-trip
+    const localX = new Float32Array([initRot[0], initRot[1], initRot[2]]);
+    const deltaLocalX = new Float32Array(9);
+    composeAxisAngleMat3Deg(localX, 45, deltaLocalX);
+    const rotatedLocal = new Float32Array(9);
+    multiplyMat3ColMajor(deltaLocalX, initRot, rotatedLocal);
+
+    extractEulerDegFromMat3ColMajor(rotatedLocal, outEuler);
+    composeRotationMat3FromEulerDeg(outEuler[0], outEuler[1], outEuler[2], recomposed);
+    expect(recomposed[0]).toBeCloseTo(localX[0], 4);
+    expect(recomposed[1]).toBeCloseTo(localX[1], 4);
+    expect(recomposed[2]).toBeCloseTo(localX[2], 4);
   });
 });

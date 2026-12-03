@@ -212,7 +212,8 @@ export function computeConstantScreenScale(
 }
 
 /**
- * Computes the unit local X (0), Y (1), or Z (2) basis vector from Euler angles in degrees (Z * Y * X order).
+ * Computes the unit local X (0), Y (1), or Z (2) basis vector from Euler angles in degrees
+ * matching RedGPU's intrinsic XYZ (`R = Rx * Ry * Rz`) matrix order.
  */
 export function computeLocalAxisFromEulerDeg(
   rotXDeg: number,
@@ -232,20 +233,208 @@ export function computeLocalAxisFromEulerDeg(
   const cz = Math.cos(rz);
   const sz = Math.sin(rz);
 
-  // Rotation matrix R = Rz * Ry * Rx (column vectors are local X, Y, Z axes)
+  // Rotation matrix R = Rx * Ry * Rz (column vectors are local X, Y, Z axes)
   if (axisIndex === 0) {
     outAxis[0] = cy * cz;
-    outAxis[1] = cy * sz;
-    outAxis[2] = -sy;
+    outAxis[1] = cx * sz + sx * sy * cz;
+    outAxis[2] = sx * sz - cx * sy * cz;
   } else if (axisIndex === 1) {
-    outAxis[0] = sx * sy * cz - cx * sz;
-    outAxis[1] = sx * sy * sz + cx * cz;
-    outAxis[2] = sx * cy;
+    outAxis[0] = -cy * sz;
+    outAxis[1] = cx * cz - sx * sy * sz;
+    outAxis[2] = sx * cz + cx * sy * sz;
   } else {
-    outAxis[0] = cx * sy * cz + sx * sz;
-    outAxis[1] = cx * sy * sz - sx * cz;
+    outAxis[0] = sy;
+    outAxis[1] = -sx * cy;
     outAxis[2] = cx * cy;
   }
+}
+
+/**
+ * Composes a column-major 3x3 rotation matrix (`R = Rx * Ry * Rz`, matching RedGPU)
+ * from Euler angles in degrees without heap allocations (Zero-GC).
+ */
+export function composeRotationMat3FromEulerDeg(
+  rotXDeg: number,
+  rotYDeg: number,
+  rotZDeg: number,
+  outMat3: Float32Array
+): void {
+  const rx = rotXDeg * DEG_TO_RAD;
+  const ry = rotYDeg * DEG_TO_RAD;
+  const rz = rotZDeg * DEG_TO_RAD;
+
+  const cx = Math.cos(rx);
+  const sx = Math.sin(rx);
+  const cy = Math.cos(ry);
+  const sy = Math.sin(ry);
+  const cz = Math.cos(rz);
+  const sz = Math.sin(rz);
+
+  // Column 0
+  outMat3[0] = cy * cz;
+  outMat3[1] = cx * sz + sx * sy * cz;
+  outMat3[2] = sx * sz - cx * sy * cz;
+  // Column 1
+  outMat3[3] = -cy * sz;
+  outMat3[4] = cx * cz - sx * sy * sz;
+  outMat3[5] = sx * cz + cx * sy * sz;
+  // Column 2
+  outMat3[6] = sy;
+  outMat3[7] = -sx * cy;
+  outMat3[8] = cx * cy;
+}
+
+/**
+ * Composes a column-major 3x3 right-handed rotation matrix around `axis` by `angleDeg`
+ * using Rodrigues' rotation formula without heap allocations (Zero-GC).
+ */
+export function composeAxisAngleMat3Deg(
+  axis: Float32Array | number[],
+  angleDeg: number,
+  outMat3: Float32Array
+): void {
+  const len = Math.hypot(axis[0], axis[1], axis[2]);
+  if (len < EPSILON || Math.abs(angleDeg) < EPSILON) {
+    outMat3[0] = 1; outMat3[1] = 0; outMat3[2] = 0;
+    outMat3[3] = 0; outMat3[4] = 1; outMat3[5] = 0;
+    outMat3[6] = 0; outMat3[7] = 0; outMat3[8] = 1;
+    return;
+  }
+
+  const invLen = 1 / len;
+  const ux = axis[0] * invLen;
+  const uy = axis[1] * invLen;
+  const uz = axis[2] * invLen;
+
+  const rad = angleDeg * DEG_TO_RAD;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const t = 1 - c;
+
+  // Column 0
+  outMat3[0] = t * ux * ux + c;
+  outMat3[1] = t * ux * uy + s * uz;
+  outMat3[2] = t * ux * uz - s * uy;
+  // Column 1
+  outMat3[3] = t * ux * uy - s * uz;
+  outMat3[4] = t * uy * uy + c;
+  outMat3[5] = t * uy * uz + s * ux;
+  // Column 2
+  outMat3[6] = t * ux * uz + s * uy;
+  outMat3[7] = t * uy * uz - s * ux;
+  outMat3[8] = t * uz * uz + c;
+}
+
+/**
+ * Multiplies two column-major 3x3 matrices (`out = a * b`) without heap allocations (Zero-GC).
+ */
+export function multiplyMat3ColMajor(
+  a: Float32Array | number[],
+  b: Float32Array | number[],
+  outMat3: Float32Array
+): void {
+  const a00 = a[0], a10 = a[1], a20 = a[2];
+  const a01 = a[3], a11 = a[4], a21 = a[5];
+  const a02 = a[6], a12 = a[7], a22 = a[8];
+
+  const b00 = b[0], b10 = b[1], b20 = b[2];
+  const b01 = b[3], b11 = b[4], b21 = b[5];
+  const b02 = b[6], b12 = b[7], b22 = b[8];
+
+  outMat3[0] = a00 * b00 + a01 * b10 + a02 * b20;
+  outMat3[1] = a10 * b00 + a11 * b10 + a12 * b20;
+  outMat3[2] = a20 * b00 + a21 * b10 + a22 * b20;
+
+  outMat3[3] = a00 * b01 + a01 * b11 + a02 * b21;
+  outMat3[4] = a10 * b01 + a11 * b11 + a12 * b21;
+  outMat3[5] = a20 * b01 + a21 * b11 + a22 * b21;
+
+  outMat3[6] = a00 * b02 + a01 * b12 + a02 * b22;
+  outMat3[7] = a10 * b02 + a11 * b12 + a12 * b22;
+  outMat3[8] = a20 * b02 + a21 * b12 + a22 * b22;
+}
+
+/**
+ * Extracts the orthonormalized 3x3 rotation matrix from a column-major 4x4 transform matrix (Zero-GC).
+ */
+export function extractOrthonormalMat3FromMat4ColMajor(
+  m: Float32Array | number[],
+  outMat3: Float32Array
+): boolean {
+  const lx = Math.hypot(m[0], m[1], m[2]);
+  const ly = Math.hypot(m[4], m[5], m[6]);
+  const lz = Math.hypot(m[8], m[9], m[10]);
+  if (lx < EPSILON || ly < EPSILON || lz < EPSILON) {
+    outMat3[0] = 1; outMat3[1] = 0; outMat3[2] = 0;
+    outMat3[3] = 0; outMat3[4] = 1; outMat3[5] = 0;
+    outMat3[6] = 0; outMat3[7] = 0; outMat3[8] = 1;
+    return false;
+  }
+
+  outMat3[0] = m[0] / lx;
+  outMat3[1] = m[1] / lx;
+  outMat3[2] = m[2] / lx;
+
+  outMat3[3] = m[4] / ly;
+  outMat3[4] = m[5] / ly;
+  outMat3[5] = m[6] / ly;
+
+  outMat3[6] = m[8] / lz;
+  outMat3[7] = m[9] / lz;
+  outMat3[8] = m[10] / lz;
+  return true;
+}
+
+/**
+ * Transposes a 3x3 matrix (`out = transpose(m)`) without heap allocations (Zero-GC).
+ * For orthonormal rotation matrices, transpose equals the exact inverse.
+ */
+export function transposeMat3ColMajor(
+  m: Float32Array | number[],
+  outMat3: Float32Array
+): void {
+  const m00 = m[0], m10 = m[1], m20 = m[2];
+  const m01 = m[3], m11 = m[4], m21 = m[5];
+  const m02 = m[6], m12 = m[7], m22 = m[8];
+
+  outMat3[0] = m00; outMat3[1] = m01; outMat3[2] = m02;
+  outMat3[3] = m10; outMat3[4] = m11; outMat3[5] = m12;
+  outMat3[6] = m20; outMat3[7] = m21; outMat3[8] = m22;
+}
+
+/**
+ * Decomposes a column-major orthonormal 3x3 rotation matrix into Euler angles in degrees
+ * (`R = Rx * Ry * Rz`, matching RedGPU) into `outEulerDeg` [rotXDeg, rotYDeg, rotZDeg] (Zero-GC).
+ */
+export function extractEulerDegFromMat3ColMajor(
+  r: Float32Array | number[],
+  outEulerDeg: Float32Array
+): void {
+  const x0 = r[0];
+  const y0 = r[3];
+  const y1 = r[4];
+  const y2 = r[5];
+  const z0 = r[6];
+  const z1 = r[7];
+  const z2 = r[8];
+
+  const sinY = Math.max(-1, Math.min(1, z0));
+  const ry = Math.asin(sinY);
+  const cosY = Math.cos(ry);
+
+  let rx: number;
+  let rz: number;
+  if (Math.abs(cosY) > 1e-5) {
+    rx = Math.atan2(-z1, z2);
+    rz = Math.atan2(-y0, x0);
+  } else {
+    rz = 0;
+    rx = Math.atan2(y2, y1);
+  }
+
+  outEulerDeg[0] = rx * RAD_TO_DEG;
+  outEulerDeg[1] = ry * RAD_TO_DEG;
+  outEulerDeg[2] = rz * RAD_TO_DEG;
 }
 
 /**
@@ -421,7 +610,7 @@ export function extractBasisAxisFromMat4ColMajor(
 
 /**
  * Decomposes the orthonormalized rotation of a column-major 4x4 matrix into
- * Euler angles in degrees (Z * Y * X order, matching `computeLocalAxisFromEulerDeg`)
+ * Euler angles in degrees (`R = Rx * Ry * Rz`, matching RedGPU)
  * into `outEulerDeg` [rotXDeg, rotYDeg, rotZDeg] without heap allocations (Zero-GC).
  */
 export function extractEulerDegFromMat4ColMajor(
@@ -439,25 +628,25 @@ export function extractEulerDegFromMat4ColMajor(
   }
 
   const x0 = m[0] / lx;
-  const x1 = m[1] / lx;
-  const x2 = m[2] / lx;
   const y0 = m[4] / ly;
   const y1 = m[5] / ly;
   const y2 = m[6] / ly;
+  const z0 = m[8] / lz;
+  const z1 = m[9] / lz;
   const z2 = m[10] / lz;
 
-  const sinY = Math.max(-1, Math.min(1, -x2));
+  const sinY = Math.max(-1, Math.min(1, z0));
   const ry = Math.asin(sinY);
   const cosY = Math.cos(ry);
 
   let rx: number;
   let rz: number;
-  if (Math.abs(cosY) > EPSILON) {
-    rx = Math.atan2(y2, z2);
-    rz = Math.atan2(x1, x0);
+  if (Math.abs(cosY) > 1e-5) {
+    rx = Math.atan2(-z1, z2);
+    rz = Math.atan2(-y0, x0);
   } else {
     rz = 0;
-    rx = sinY >= 0 ? Math.atan2(y0, y1) : Math.atan2(-y0, y1);
+    rx = Math.atan2(y2, y1);
   }
 
   outEulerDeg[0] = rx * RAD_TO_DEG;

@@ -12,17 +12,23 @@ import {
   applySnap,
   clampScale,
   closestPointParamOnAxis,
+  composeAxisAngleMat3Deg,
+  composeRotationMat3FromEulerDeg,
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
   computeSignedRotationAngleDeg,
   distanceRayToPoint,
   distanceRayToSegment,
   extractBasisAxisFromMat4ColMajor,
+  extractEulerDegFromMat3ColMajor,
   extractEulerDegFromMat4ColMajor,
+  extractOrthonormalMat3FromMat4ColMajor,
   intersectRayPlane,
   invertMat4ColMajor,
+  multiplyMat3ColMajor,
   screenToWorldRay,
   transformDirectionByMat4ColMajor,
+  transposeMat3ColMajor,
 } from './GizmoMath';
 import {
   GIZMO_AXIS,
@@ -31,6 +37,17 @@ import {
   type GizmoAxis,
   type GizmoSnapConfig,
 } from './GizmoTypes';
+
+const RAD_TO_DEG = 180 / Math.PI;
+const ROTATE_RING_THICKNESS = 0.018;
+const ROTATE_FULL_RING_THICKNESS = 0.02;
+const ROTATE_SILHOUETTE_RADIUS = 1.055;
+const ROTATE_SILHOUETTE_THICKNESS = 0.01;
+const ROTATE_SILHOUETTE_COLOR = '#cbd5e1';
+const ROTATE_ARC_OPACITY = 0.95;
+const ROTATE_DIM_OPACITY = 0.16;
+const ROTATE_SILHOUETTE_OPACITY = 0.34;
+const ROTATE_SILHOUETTE_DRAG_OPACITY = 0.18;
 
 export interface GizmoTargetEntry {
   id: string;
@@ -61,6 +78,9 @@ interface DragTargetSnapshot {
   initial: TransformSnapshot;
   hasInvParentWorld: boolean;
   invParentWorld: Float32Array;
+  initialWorldRot: Float32Array;
+  hasInvParentRot: boolean;
+  invParentRot: Float32Array;
 }
 
 export class TransformGizmo {
@@ -78,6 +98,16 @@ export class TransformGizmo {
   #translateGroup: RedGPU.Display.Group3D;
   #rotateGroup: RedGPU.Display.Group3D;
   #scaleGroup: RedGPU.Display.Group3D;
+
+  #rotateArcX: RedGPU.Display.Mesh | null = null;
+  #rotateArcY: RedGPU.Display.Mesh | null = null;
+  #rotateArcZ: RedGPU.Display.Mesh | null = null;
+  #rotateFullX: RedGPU.Display.Mesh | null = null;
+  #rotateFullY: RedGPU.Display.Mesh | null = null;
+  #rotateFullZ: RedGPU.Display.Mesh | null = null;
+  #rotateSilhouetteYaw: RedGPU.Display.Group3D | null = null;
+  #rotateSilhouetteRing: RedGPU.Display.Mesh | null = null;
+  #rotateSilhouetteMat: EditorDebuggerColorMaterial | null = null;
 
   #axisMaterials: Map<GizmoAxis, AxisMaterialBinding> = new Map();
   #abortController: AbortController = new AbortController();
@@ -125,6 +155,10 @@ export class TransformGizmo {
   #worldPosScratch: Float32Array = new Float32Array(3);
   #worldEulerScratch: Float32Array = new Float32Array(3);
   #localDeltaScratch: Float32Array = new Float32Array(3);
+  #rotDeltaMat3: Float32Array = new Float32Array(9);
+  #rotWorldMat3: Float32Array = new Float32Array(9);
+  #rotLocalMat3: Float32Array = new Float32Array(9);
+  #rotEulerScratch: Float32Array = new Float32Array(3);
   #currentScreenScale: number = 1;
   #startAxisParam: number = 0;
 
@@ -242,6 +276,10 @@ export class TransformGizmo {
     this.#rootGroup.scaleX = screenScale;
     this.#rootGroup.scaleY = screenScale;
     this.#rootGroup.scaleZ = screenScale;
+
+    if (this.#state.gizmoMode === GIZMO_MODE.ROTATE) {
+      this.#updateRotateFacing(targets);
+    }
   }
 
   dispose(): void {
@@ -330,27 +368,175 @@ export class TransformGizmo {
   }
 
   #buildRotateHandles(): void {
-    // RedGPU.Primitive.Torus lies on the XZ plane (normal = +Y) by default
-    const ringGeoX = new RedGPU.Primitive.Torus(this.#ctx, 0.99, 0.032, 48, 12);
-    const ringGeoY = new RedGPU.Primitive.Torus(this.#ctx, 1.0, 0.032, 48, 12);
-    const ringGeoZ = new RedGPU.Primitive.Torus(this.#ctx, 1.01, 0.032, 48, 12);
+    // RedGPU.Primitive.Torus lies on the XZ plane (normal = +Y) with position (-r*sin(theta), 0, -r*cos(theta)).
+    // Creating a 180-degree arc from +PI/2 to +3*PI/2 centers the front apex (theta = PI) along +Z.
+    const arcGeoX = new RedGPU.Primitive.Torus(
+      this.#ctx,
+      0.995,
+      ROTATE_RING_THICKNESS,
+      32,
+      10,
+      Math.PI * 0.5,
+      Math.PI,
+      true,
+      true
+    );
+    const arcGeoY = new RedGPU.Primitive.Torus(
+      this.#ctx,
+      1.0,
+      ROTATE_RING_THICKNESS,
+      32,
+      10,
+      Math.PI * 0.5,
+      Math.PI,
+      true,
+      true
+    );
+    const arcGeoZ = new RedGPU.Primitive.Torus(
+      this.#ctx,
+      1.005,
+      ROTATE_RING_THICKNESS,
+      32,
+      10,
+      Math.PI * 0.5,
+      Math.PI,
+      true,
+      true
+    );
 
-    // X-axis rotation ring (lies on YZ plane, normal = +X)
+    const fullGeoX = new RedGPU.Primitive.Torus(this.#ctx, 0.995, ROTATE_FULL_RING_THICKNESS, 56, 10);
+    const fullGeoY = new RedGPU.Primitive.Torus(this.#ctx, 1.0, ROTATE_FULL_RING_THICKNESS, 56, 10);
+    const fullGeoZ = new RedGPU.Primitive.Torus(this.#ctx, 1.005, ROTATE_FULL_RING_THICKNESS, 56, 10);
+
+    // X-axis rotation ring (YZ plane, normal = +X): holder rotationZ = -90 maps local +Y->+X, +X->-Y, +Z->+Z
     const matX = this.#getOrCreateMaterial(GIZMO_AXIS.X, GIZMO_COLORS.X);
-    const ringX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, ringGeoX, matX));
-    ringX.rotationZ = 90;
-    this.#rotateGroup.addChild(ringX);
+    const holderX = markEditorInternal(new RedGPU.Display.Group3D('GizmoRotateHolderX'));
+    holderX.rotationZ = -90;
+    this.#rotateArcX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, arcGeoX, matX));
+    this.#rotateFullX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, fullGeoX, matX));
+    holderX.addChild(this.#rotateArcX);
+    holderX.addChild(this.#rotateFullX);
+    this.#rotateGroup.addChild(holderX as unknown as RedGPU.Display.Mesh);
 
-    // Y-axis rotation ring (lies on XZ plane, normal = +Y)
+    // Y-axis rotation ring (XZ plane, normal = +Y)
     const matY = this.#getOrCreateMaterial(GIZMO_AXIS.Y, GIZMO_COLORS.Y);
-    const ringY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, ringGeoY, matY));
-    this.#rotateGroup.addChild(ringY);
+    const holderY = markEditorInternal(new RedGPU.Display.Group3D('GizmoRotateHolderY'));
+    this.#rotateArcY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, arcGeoY, matY));
+    this.#rotateFullY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, fullGeoY, matY));
+    holderY.addChild(this.#rotateArcY);
+    holderY.addChild(this.#rotateFullY);
+    this.#rotateGroup.addChild(holderY as unknown as RedGPU.Display.Mesh);
 
-    // Z-axis rotation ring (lies on XY plane, normal = +Z)
+    // Z-axis rotation ring (XY plane, normal = +Z): holder rotationX = 90 maps local +Y->+Z, +X->+X, +Z->-Y
     const matZ = this.#getOrCreateMaterial(GIZMO_AXIS.Z, GIZMO_COLORS.Z);
-    const ringZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, ringGeoZ, matZ));
-    ringZ.rotationX = 90;
-    this.#rotateGroup.addChild(ringZ);
+    const holderZ = markEditorInternal(new RedGPU.Display.Group3D('GizmoRotateHolderZ'));
+    holderZ.rotationX = 90;
+    this.#rotateArcZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, arcGeoZ, matZ));
+    this.#rotateFullZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, fullGeoZ, matZ));
+    holderZ.addChild(this.#rotateArcZ);
+    holderZ.addChild(this.#rotateFullZ);
+    this.#rotateGroup.addChild(holderZ as unknown as RedGPU.Display.Mesh);
+
+    // Camera-facing outer silhouette ring for clear spherical depth perception
+    const silhouetteMat = new EditorDebuggerColorMaterial(this.#ctx, ROTATE_SILHOUETTE_COLOR);
+    silhouetteMat.opacity = ROTATE_SILHOUETTE_OPACITY;
+    this.#rotateSilhouetteMat = silhouetteMat;
+
+    const silhouetteGeo = new RedGPU.Primitive.Torus(
+      this.#ctx,
+      ROTATE_SILHOUETTE_RADIUS,
+      ROTATE_SILHOUETTE_THICKNESS,
+      64,
+      8
+    );
+    const silhouetteYaw = markEditorInternal(new RedGPU.Display.Group3D('GizmoRotateSilhouette'));
+    const silhouetteRing = this.#configureHandleMesh(
+      new RedGPU.Display.Mesh(this.#ctx, silhouetteGeo, silhouetteMat)
+    );
+    silhouetteRing.rotationX = 90;
+    silhouetteYaw.addChild(silhouetteRing);
+    this.#rotateGroup.addChild(silhouetteYaw as unknown as RedGPU.Display.Mesh);
+    this.#rotateSilhouetteYaw = silhouetteYaw;
+    this.#rotateSilhouetteRing = silhouetteRing;
+
+    this.#syncRotateVisualState();
+  }
+
+  #setMeshVisible(mesh: RedGPU.Display.Mesh | null, visible: boolean): void {
+    if (!mesh) return;
+    const s = visible ? 1 : 0;
+    mesh.scaleX = s;
+    mesh.scaleY = s;
+    mesh.scaleZ = s;
+  }
+
+  #syncRotateVisualState(): void {
+    const draggingRotate = this.#isDragging && this.#state.gizmoMode === GIZMO_MODE.ROTATE;
+    const active = draggingRotate ? this.#activeAxis : GIZMO_AXIS.NONE;
+
+    const applyAxis = (
+      axis: GizmoAxis,
+      arc: RedGPU.Display.Mesh | null,
+      full: RedGPU.Display.Mesh | null
+    ) => {
+      if (!draggingRotate) {
+        this.#setMeshVisible(arc, true);
+        this.#setMeshVisible(full, false);
+        if (arc) arc.opacity = ROTATE_ARC_OPACITY;
+        if (full) full.opacity = 1;
+        return;
+      }
+
+      const isActive = active === axis;
+      this.#setMeshVisible(arc, !isActive);
+      this.#setMeshVisible(full, isActive);
+      if (arc) arc.opacity = ROTATE_DIM_OPACITY;
+      if (full) full.opacity = 1;
+    };
+
+    applyAxis(GIZMO_AXIS.X, this.#rotateArcX, this.#rotateFullX);
+    applyAxis(GIZMO_AXIS.Y, this.#rotateArcY, this.#rotateFullY);
+    applyAxis(GIZMO_AXIS.Z, this.#rotateArcZ, this.#rotateFullZ);
+
+    if (this.#rotateSilhouetteMat) {
+      this.#rotateSilhouetteMat.opacity = draggingRotate
+        ? ROTATE_SILHOUETTE_DRAG_OPACITY
+        : ROTATE_SILHOUETTE_OPACITY;
+    }
+  }
+
+  #updateRotateFacing(targets: GizmoTargetEntry[]): void {
+    const dx = this.#cameraPos[0] - this.#pivotPos[0];
+    const dy = this.#cameraPos[1] - this.#pivotPos[1];
+    const dz = this.#cameraPos[2] - this.#pivotPos[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) return;
+
+    const invLen = 1 / len;
+    const tx = dx * invLen;
+    const ty = dy * invLen;
+    const tz = dz * invLen;
+
+    this.#resolveCurrentBasis(targets);
+    const cx = tx * this.#hitAxisX[0] + ty * this.#hitAxisX[1] + tz * this.#hitAxisX[2];
+    const cy = tx * this.#hitAxisY[0] + ty * this.#hitAxisY[1] + tz * this.#hitAxisY[2];
+    const cz = tx * this.#hitAxisZ[0] + ty * this.#hitAxisZ[1] + tz * this.#hitAxisZ[2];
+
+    if (this.#rotateArcY && cx * cx + cz * cz > 1e-6) {
+      this.#rotateArcY.rotationY = Math.atan2(cx, cz) * RAD_TO_DEG;
+    }
+    if (this.#rotateArcX && cy * cy + cz * cz > 1e-6) {
+      this.#rotateArcX.rotationY = Math.atan2(-cy, cz) * RAD_TO_DEG;
+    }
+    if (this.#rotateArcZ && cx * cx + cy * cy > 1e-6) {
+      this.#rotateArcZ.rotationY = Math.atan2(cx, -cy) * RAD_TO_DEG;
+    }
+
+    if (this.#rotateSilhouetteYaw && this.#rotateSilhouetteRing) {
+      const clampedY = cy < -1 ? -1 : cy > 1 ? 1 : cy;
+      this.#rotateSilhouetteYaw.rotationY = Math.atan2(cx, cz) * RAD_TO_DEG;
+      this.#rotateSilhouetteRing.rotationX = 90 - Math.asin(clampedY) * RAD_TO_DEG;
+    }
   }
 
   #buildScaleHandles(): void {
@@ -481,6 +667,7 @@ export class TransformGizmo {
     this.#setGroupVisible(this.#translateGroup, mode === GIZMO_MODE.TRANSLATE);
     this.#setGroupVisible(this.#rotateGroup, mode === GIZMO_MODE.ROTATE);
     this.#setGroupVisible(this.#scaleGroup, mode === GIZMO_MODE.SCALE);
+    this.#syncRotateVisualState();
   }
 
   #setGroupVisible(group: RedGPU.Display.Group3D, visible: boolean): void {
@@ -605,38 +792,99 @@ export class TransformGizmo {
       }
 
       // 2. Axis arrows (X, Y, Z)
-      return this.#hitTestLinearAxes(0.08 * s, 1.28 * s, 0.14 * s);
+      return this.#hitTestLinearAxes(0.08 * s, 1.28 * s, 0.16 * s);
     }
 
     if (mode === GIZMO_MODE.ROTATE) {
       const ringRadius = 1.0 * s;
-      const ringThreshold = 0.15 * s;
+      const ringThreshold = 0.18 * s;
+      const camDx = this.#cameraPos[0] - px;
+      const camDy = this.#cameraPos[1] - py;
+      const camDz = this.#cameraPos[2] - pz;
+      const camLen = Math.hypot(camDx, camDy, camDz);
+      const invCamLen = camLen > 1e-6 ? 1 / camLen : 0;
+      const toCamX = camDx * invCamLen;
+      const toCamY = camDy * invCamLen;
+      const toCamZ = camDz * invCamLen;
+      const frontMargin = -0.22 * s;
+
+      // Closest point on ray to pivot (fallback projection for grazing/edge-on ring views)
+      const toPivotX = px - this.#rayOrigin[0];
+      const toPivotY = py - this.#rayOrigin[1];
+      const toPivotZ = pz - this.#rayOrigin[2];
+      const tPivot = Math.max(
+        0,
+        toPivotX * this.#rayDir[0] + toPivotY * this.#rayDir[1] + toPivotZ * this.#rayDir[2]
+      );
+      const nearX = this.#rayOrigin[0] + this.#rayDir[0] * tPivot - px;
+      const nearY = this.#rayOrigin[1] + this.#rayDir[1] * tPivot - py;
+      const nearZ = this.#rayOrigin[2] + this.#rayDir[2] * tPivot - pz;
+
       let bestAxis: GizmoAxis = GIZMO_AXIS.NONE;
-      let bestError = ringThreshold;
+      let bestDist = ringThreshold;
 
       for (let i = 0; i < this.#hitRings.length; i += 1) {
         const r = this.#hitRings[i];
-        if (intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#pivotPos, r.normal, this.#hitPlanePoint)) {
-          const dist = Math.hypot(
-            this.#hitPlanePoint[0] - px,
-            this.#hitPlanePoint[1] - py,
-            this.#hitPlanePoint[2] - pz
-          );
-          const err = Math.abs(dist - ringRadius);
-          if (err < bestError) {
-            bestError = err;
-            bestAxis = r.axis;
-          }
+        const nx = r.normal[0];
+        const ny = r.normal[1];
+        const nz = r.normal[2];
+        const rayDotN = Math.abs(
+          this.#rayDir[0] * nx + this.#rayDir[1] * ny + this.#rayDir[2] * nz
+        );
+
+        let hx = 0;
+        let hy = 0;
+        let hz = 0;
+        let hasCandidate = false;
+
+        if (
+          rayDotN > 0.15 &&
+          intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#pivotPos, r.normal, this.#hitPlanePoint)
+        ) {
+          hx = this.#hitPlanePoint[0] - px;
+          hy = this.#hitPlanePoint[1] - py;
+          hz = this.#hitPlanePoint[2] - pz;
+          hasCandidate = true;
+        } else {
+          // Grazing angle: project ray's closest point to pivot onto the ring plane
+          const projDot = nearX * nx + nearY * ny + nearZ * nz;
+          hx = nearX - projDot * nx;
+          hy = nearY - projDot * ny;
+          hz = nearZ - projDot * nz;
+          hasCandidate = true;
+        }
+
+        if (!hasCandidate) continue;
+        const hLen = Math.hypot(hx, hy, hz);
+        if (hLen < 1e-5) continue;
+
+        const scaleToRing = ringRadius / hLen;
+        const rx = hx * scaleToRing;
+        const ry = hy * scaleToRing;
+        const rz = hz * scaleToRing;
+
+        // Ignore clicks on the hidden back hemisphere of the rotate rings
+        if (invCamLen > 0 && rx * toCamX + ry * toCamY + rz * toCamZ < frontMargin) {
+          continue;
+        }
+
+        this.#hitPlanePoint[0] = px + rx;
+        this.#hitPlanePoint[1] = py + ry;
+        this.#hitPlanePoint[2] = pz + rz;
+        const rayDist = distanceRayToPoint(this.#rayOrigin, this.#rayDir, this.#hitPlanePoint);
+        if (rayDist < bestDist) {
+          bestDist = rayDist;
+          bestAxis = r.axis;
         }
       }
       return bestAxis;
     }
 
     // Scale mode: center uniform cube first, then X/Y/Z handles
-    if (distanceRayToPoint(this.#rayOrigin, this.#rayDir, this.#pivotPos) <= 0.22 * s) {
+    if (distanceRayToPoint(this.#rayOrigin, this.#rayDir, this.#pivotPos) <= 0.24 * s) {
       return GIZMO_AXIS.XYZ;
     }
-    return this.#hitTestLinearAxes(0.12 * s, 1.18 * s, 0.14 * s);
+    return this.#hitTestLinearAxes(0.12 * s, 1.18 * s, 0.16 * s);
   }
 
   #hitTestLinearAxes(
@@ -708,12 +956,36 @@ export class TransformGizmo {
         : null;
       const invParentWorld = new Float32Array(16);
       const hasInvParentWorld = parentMat ? invertMat4ColMajor(parentMat, invParentWorld) : false;
+
+      const initial = captureTransform(t.mesh as unknown as TransformSnapshot);
+      const initialWorldRot = new Float32Array(9);
+      const invParentRot = new Float32Array(9);
+      let hasInvParentRot = false;
+
+      const targetWorldMat = this.#getValidModelMatrix(t.mesh);
+      if (targetWorldMat && extractOrthonormalMat3FromMat4ColMajor(targetWorldMat, initialWorldRot)) {
+        if (parentMat && extractOrthonormalMat3FromMat4ColMajor(parentMat, this.#rotLocalMat3)) {
+          transposeMat3ColMajor(this.#rotLocalMat3, invParentRot);
+          hasInvParentRot = true;
+        }
+      } else {
+        composeRotationMat3FromEulerDeg(
+          initial.rotationX,
+          initial.rotationY,
+          initial.rotationZ,
+          initialWorldRot
+        );
+      }
+
       return {
         id: t.id,
         mesh: t.mesh,
-        initial: captureTransform(t.mesh as unknown as TransformSnapshot),
+        initial,
         hasInvParentWorld,
         invParentWorld,
+        initialWorldRot,
+        hasInvParentRot,
+        invParentRot,
       };
     });
 
@@ -771,6 +1043,7 @@ export class TransformGizmo {
     this.#activeAxis = axis;
     this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
     this.#setHoveredAxis(axis);
+    this.#syncRotateVisualState();
 
     this.#savedSpeedRotation = this.#controller.speedRotation;
     this.#controller.speedRotation = 0.01;
@@ -847,15 +1120,25 @@ export class TransformGizmo {
 
       const rawAngle = computeSignedRotationAngleDeg(this.#planeNormal, this.#startVec, this.#currentVec);
       const angle = applySnap(rawAngle, this.#snapConfig.rotateStepDeg, useSnap);
+      composeAxisAngleMat3Deg(this.#planeNormal, angle, this.#rotDeltaMat3);
 
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
         const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+
+        multiplyMat3ColMajor(this.#rotDeltaMat3, entry.initialWorldRot, this.#rotWorldMat3);
+        if (entry.hasInvParentRot) {
+          multiplyMat3ColMajor(entry.invParentRot, this.#rotWorldMat3, this.#rotLocalMat3);
+          extractEulerDegFromMat3ColMajor(this.#rotLocalMat3, this.#rotEulerScratch);
+        } else {
+          extractEulerDegFromMat3ColMajor(this.#rotWorldMat3, this.#rotEulerScratch);
+        }
+
         const next: TransformSnapshot = {
           ...entry.initial,
-          rotationX: entry.initial.rotationX + (axis === GIZMO_AXIS.X ? angle : 0),
-          rotationY: entry.initial.rotationY + (axis === GIZMO_AXIS.Y ? angle : 0),
-          rotationZ: entry.initial.rotationZ + (axis === GIZMO_AXIS.Z ? angle : 0),
+          rotationX: this.#rotEulerScratch[0],
+          rotationY: this.#rotEulerScratch[1],
+          rotationZ: this.#rotEulerScratch[2],
         };
         batchItems.push({
           target: entry.mesh as unknown as TransformSnapshot,
@@ -910,5 +1193,6 @@ export class TransformGizmo {
     this.#controller.speedRotation = this.#savedSpeedRotation;
     this.#canvas.style.cursor = '';
     this.#setHoveredAxis(GIZMO_AXIS.NONE);
+    this.#syncRotateVisualState();
   }
 }

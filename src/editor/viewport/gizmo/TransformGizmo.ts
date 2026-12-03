@@ -1,4 +1,5 @@
 import * as RedGPU from 'redgpu';
+import { EditorDebuggerColorMaterial } from './EditorDebuggerColorMaterial';
 import { EDITOR_EVENT, EditorEventBus } from '../../core/EditorEventBus';
 import { markEditorInternal } from '../../core/EditorInternalTag';
 import { EditorState, GIZMO_MODE, TRANSFORM_SPACE } from '../../core/EditorState';
@@ -51,7 +52,7 @@ export interface TransformGizmoOptions {
 interface AxisMaterialBinding {
   axis: GizmoAxis;
   baseHex: string;
-  material: RedGPU.Material.ColorMaterial;
+  material: EditorDebuggerColorMaterial;
 }
 
 interface DragTargetSnapshot {
@@ -254,10 +255,10 @@ export class TransformGizmo {
     this.#axisMaterials.clear();
   }
 
-  #getOrCreateMaterial(axis: GizmoAxis, hex: string): RedGPU.Material.ColorMaterial {
+  #getOrCreateMaterial(axis: GizmoAxis, hex: string): EditorDebuggerColorMaterial {
     const existing = this.#axisMaterials.get(axis);
     if (existing) return existing.material;
-    const material = new RedGPU.Material.ColorMaterial(this.#ctx, hex);
+    const material = new EditorDebuggerColorMaterial(this.#ctx, hex);
     this.#axisMaterials.set(axis, { axis, baseHex: hex, material });
     return material;
   }

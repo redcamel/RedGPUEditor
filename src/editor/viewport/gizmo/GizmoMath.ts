@@ -377,6 +377,96 @@ export function distanceRayToSegment(
 }
 
 /**
+ * Transforms a 3D direction vector (w = 0, ignoring translation) by a column-major 4x4 matrix
+ * into `out` without heap allocations (Zero-GC).
+ */
+export function transformDirectionByMat4ColMajor(
+  m: Float32Array | number[],
+  dx: number,
+  dy: number,
+  dz: number,
+  out: Float32Array
+): void {
+  out[0] = m[0] * dx + m[4] * dy + m[8] * dz;
+  out[1] = m[1] * dx + m[5] * dy + m[9] * dz;
+  out[2] = m[2] * dx + m[6] * dy + m[10] * dz;
+}
+
+/**
+ * Extracts the normalized world-space X (0), Y (1), or Z (2) basis vector from a
+ * column-major 4x4 transform matrix without heap allocations (Zero-GC).
+ */
+export function extractBasisAxisFromMat4ColMajor(
+  m: Float32Array | number[],
+  axisIndex: 0 | 1 | 2,
+  outAxis: Float32Array
+): boolean {
+  const offset = axisIndex * 4;
+  const x = m[offset];
+  const y = m[offset + 1];
+  const z = m[offset + 2];
+  const len = Math.hypot(x, y, z);
+  if (len < EPSILON) {
+    outAxis[0] = axisIndex === 0 ? 1 : 0;
+    outAxis[1] = axisIndex === 1 ? 1 : 0;
+    outAxis[2] = axisIndex === 2 ? 1 : 0;
+    return false;
+  }
+  const invLen = 1 / len;
+  outAxis[0] = x * invLen;
+  outAxis[1] = y * invLen;
+  outAxis[2] = z * invLen;
+  return true;
+}
+
+/**
+ * Decomposes the orthonormalized rotation of a column-major 4x4 matrix into
+ * Euler angles in degrees (Z * Y * X order, matching `computeLocalAxisFromEulerDeg`)
+ * into `outEulerDeg` [rotXDeg, rotYDeg, rotZDeg] without heap allocations (Zero-GC).
+ */
+export function extractEulerDegFromMat4ColMajor(
+  m: Float32Array | number[],
+  outEulerDeg: Float32Array
+): boolean {
+  const lx = Math.hypot(m[0], m[1], m[2]);
+  const ly = Math.hypot(m[4], m[5], m[6]);
+  const lz = Math.hypot(m[8], m[9], m[10]);
+  if (lx < EPSILON || ly < EPSILON || lz < EPSILON) {
+    outEulerDeg[0] = 0;
+    outEulerDeg[1] = 0;
+    outEulerDeg[2] = 0;
+    return false;
+  }
+
+  const x0 = m[0] / lx;
+  const x1 = m[1] / lx;
+  const x2 = m[2] / lx;
+  const y0 = m[4] / ly;
+  const y1 = m[5] / ly;
+  const y2 = m[6] / ly;
+  const z2 = m[10] / lz;
+
+  const sinY = Math.max(-1, Math.min(1, -x2));
+  const ry = Math.asin(sinY);
+  const cosY = Math.cos(ry);
+
+  let rx: number;
+  let rz: number;
+  if (Math.abs(cosY) > EPSILON) {
+    rx = Math.atan2(y2, z2);
+    rz = Math.atan2(x1, x0);
+  } else {
+    rz = 0;
+    rx = sinY >= 0 ? Math.atan2(y0, y1) : Math.atan2(-y0, y1);
+  }
+
+  outEulerDeg[0] = rx * RAD_TO_DEG;
+  outEulerDeg[1] = ry * RAD_TO_DEG;
+  outEulerDeg[2] = rz * RAD_TO_DEG;
+  return true;
+}
+
+/**
  * Computes the shortest Euclidean distance between a world-space ray (t >= 0)
  * and a 3D point without heap allocations (Zero-GC).
  */

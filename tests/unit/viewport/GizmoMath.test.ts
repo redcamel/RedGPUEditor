@@ -6,8 +6,12 @@ import {
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
   computeSignedRotationAngleDeg,
+  extractBasisAxisFromMat4ColMajor,
+  extractEulerDegFromMat4ColMajor,
   intersectRayPlane,
+  invertMat4ColMajor,
   screenToWorldRay,
+  transformDirectionByMat4ColMajor,
 } from '../../../src/editor/viewport/gizmo/GizmoMath';
 
 describe('GizmoMath', () => {
@@ -85,5 +89,69 @@ describe('GizmoMath', () => {
     expect(origin[0]).toBeCloseTo(0, 5);
     expect(origin[2]).toBeCloseTo(0, 5);
     expect(dir[2]).toBeCloseTo(1, 5);
+  });
+
+  it('converts world translation delta into rotated and scaled parent local space', () => {
+    // Parent rotated -90 deg around X (Yup2Zup style) with scale (2, 0.5, 4) and translation (10, -3, 7)
+    const ax = new Float32Array(3);
+    const ay = new Float32Array(3);
+    const az = new Float32Array(3);
+    computeLocalAxisFromEulerDeg(-90, 0, 0, 0, ax);
+    computeLocalAxisFromEulerDeg(-90, 0, 0, 1, ay);
+    computeLocalAxisFromEulerDeg(-90, 0, 0, 2, az);
+
+    const parentWorld = new Float32Array([
+      ax[0] * 2, ax[1] * 2, ax[2] * 2, 0,
+      ay[0] * 0.5, ay[1] * 0.5, ay[2] * 0.5, 0,
+      az[0] * 4, az[1] * 4, az[2] * 4, 0,
+      10, -3, 7, 1,
+    ]);
+
+    const invParent = new Float32Array(16);
+    expect(invertMat4ColMajor(parentWorld, invParent)).toBe(true);
+
+    const localDelta = new Float32Array(3);
+    transformDirectionByMat4ColMajor(invParent, 1.5, 2.0, -3.0, localDelta);
+
+    // Re-applying parentWorld to localDelta must reproduce the exact world drag vector
+    const worldRoundTrip = new Float32Array(3);
+    transformDirectionByMat4ColMajor(
+      parentWorld,
+      localDelta[0],
+      localDelta[1],
+      localDelta[2],
+      worldRoundTrip
+    );
+    expect(worldRoundTrip[0]).toBeCloseTo(1.5, 5);
+    expect(worldRoundTrip[1]).toBeCloseTo(2.0, 5);
+    expect(worldRoundTrip[2]).toBeCloseTo(-3.0, 5);
+  });
+
+  it('extracts orthonormal basis axes and ZYX Euler degrees from a scaled modelMatrix', () => {
+    const ax = new Float32Array(3);
+    const ay = new Float32Array(3);
+    const az = new Float32Array(3);
+    computeLocalAxisFromEulerDeg(25, -35, 40, 0, ax);
+    computeLocalAxisFromEulerDeg(25, -35, 40, 1, ay);
+    computeLocalAxisFromEulerDeg(25, -35, 40, 2, az);
+
+    const modelMat = new Float32Array([
+      ax[0] * 2, ax[1] * 2, ax[2] * 2, 0,
+      ay[0] * 3, ay[1] * 3, ay[2] * 3, 0,
+      az[0] * 0.5, az[1] * 0.5, az[2] * 0.5, 0,
+      4, -2, 8, 1,
+    ]);
+
+    const outAxis = new Float32Array(3);
+    expect(extractBasisAxisFromMat4ColMajor(modelMat, 0, outAxis)).toBe(true);
+    expect(outAxis[0]).toBeCloseTo(ax[0], 5);
+    expect(outAxis[1]).toBeCloseTo(ax[1], 5);
+    expect(outAxis[2]).toBeCloseTo(ax[2], 5);
+
+    const outEuler = new Float32Array(3);
+    expect(extractEulerDegFromMat4ColMajor(modelMat, outEuler)).toBe(true);
+    expect(outEuler[0]).toBeCloseTo(25, 4);
+    expect(outEuler[1]).toBeCloseTo(-35, 4);
+    expect(outEuler[2]).toBeCloseTo(40, 4);
   });
 });

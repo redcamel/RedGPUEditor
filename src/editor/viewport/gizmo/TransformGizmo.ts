@@ -16,9 +16,12 @@ import {
   computeSignedRotationAngleDeg,
   distanceRayToPoint,
   distanceRayToSegment,
+  extractBasisAxisFromMat4ColMajor,
+  extractEulerDegFromMat4ColMajor,
   intersectRayPlane,
   invertMat4ColMajor,
   screenToWorldRay,
+  transformDirectionByMat4ColMajor,
 } from './GizmoMath';
 import {
   GIZMO_AXIS,
@@ -55,6 +58,8 @@ interface DragTargetSnapshot {
   id: string;
   mesh: RedGPU.Display.Mesh;
   initial: TransformSnapshot;
+  hasInvParentWorld: boolean;
+  invParentWorld: Float32Array;
 }
 
 export class TransformGizmo {
@@ -103,7 +108,13 @@ export class TransformGizmo {
   #hitAxisX: Float32Array = new Float32Array(3);
   #hitAxisY: Float32Array = new Float32Array(3);
   #hitAxisZ: Float32Array = new Float32Array(3);
+  #dragAxisX: Float32Array = new Float32Array(3);
+  #dragAxisY: Float32Array = new Float32Array(3);
+  #dragAxisZ: Float32Array = new Float32Array(3);
   #hitPlanePoint: Float32Array = new Float32Array(3);
+  #worldPosScratch: Float32Array = new Float32Array(3);
+  #worldEulerScratch: Float32Array = new Float32Array(3);
+  #localDeltaScratch: Float32Array = new Float32Array(3);
   #currentScreenScale: number = 1;
   #startAxisParam: number = 0;
 
@@ -159,10 +170,10 @@ export class TransformGizmo {
     let sumY = 0;
     let sumZ = 0;
     for (let i = 0; i < targets.length; i += 1) {
-      const m = targets[i].mesh;
-      sumX += m.x;
-      sumY += m.y;
-      sumZ += m.z;
+      this.#readMeshWorldPosition(targets[i].mesh, this.#worldPosScratch);
+      sumX += this.#worldPosScratch[0];
+      sumY += this.#worldPosScratch[1];
+      sumZ += this.#worldPosScratch[2];
     }
     const invCount = 1 / targets.length;
     this.#pivotPos[0] = sumX * invCount;
@@ -175,9 +186,16 @@ export class TransformGizmo {
 
     if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL) {
       const primary = targets[0].mesh;
-      this.#rootGroup.rotationX = primary.rotationX;
-      this.#rootGroup.rotationY = primary.rotationY;
-      this.#rootGroup.rotationZ = primary.rotationZ;
+      const worldMat = this.#getValidModelMatrix(primary);
+      if (worldMat && extractEulerDegFromMat4ColMajor(worldMat, this.#worldEulerScratch)) {
+        this.#rootGroup.rotationX = this.#worldEulerScratch[0];
+        this.#rootGroup.rotationY = this.#worldEulerScratch[1];
+        this.#rootGroup.rotationZ = this.#worldEulerScratch[2];
+      } else {
+        this.#rootGroup.rotationX = primary.rotationX;
+        this.#rootGroup.rotationY = primary.rotationY;
+        this.#rootGroup.rotationZ = primary.rotationZ;
+      }
     } else {
       this.#rootGroup.rotationX = 0;
       this.#rootGroup.rotationY = 0;
@@ -468,9 +486,54 @@ export class TransformGizmo {
     return screenToWorldRay(ndcX, ndcY, this.#invViewProj, this.#rayOrigin, this.#rayDir);
   }
 
+  #getValidModelMatrix(node: unknown): Float32Array | null {
+    const mat = (node as { modelMatrix?: Float32Array } | null | undefined)?.modelMatrix;
+    if (!mat || mat.length < 16) return null;
+    if (
+      !Number.isFinite(mat[0]) ||
+      !Number.isFinite(mat[5]) ||
+      !Number.isFinite(mat[10]) ||
+      !Number.isFinite(mat[12]) ||
+      !Number.isFinite(mat[13]) ||
+      !Number.isFinite(mat[14]) ||
+      mat[15] === 0
+    ) {
+      return null;
+    }
+    return mat;
+  }
+
+  #readMeshWorldPosition(mesh: RedGPU.Display.Mesh, out: Float32Array): void {
+    const parent = (mesh as unknown as { parent?: unknown }).parent;
+    const parentMat = parent && parent !== (this.#scene as unknown)
+      ? this.#getValidModelMatrix(parent)
+      : null;
+    if (parentMat) {
+      const x = mesh.x;
+      const y = mesh.y;
+      const z = mesh.z;
+      out[0] = parentMat[0] * x + parentMat[4] * y + parentMat[8] * z + parentMat[12];
+      out[1] = parentMat[1] * x + parentMat[5] * y + parentMat[9] * z + parentMat[13];
+      out[2] = parentMat[2] * x + parentMat[6] * y + parentMat[10] * z + parentMat[14];
+      return;
+    }
+    out[0] = mesh.x;
+    out[1] = mesh.y;
+    out[2] = mesh.z;
+  }
+
   #resolveCurrentBasis(targets: GizmoTargetEntry[]): void {
     if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL && targets.length > 0) {
       const m = targets[0].mesh;
+      const worldMat = this.#getValidModelMatrix(m);
+      if (
+        worldMat &&
+        extractBasisAxisFromMat4ColMajor(worldMat, 0, this.#hitAxisX) &&
+        extractBasisAxisFromMat4ColMajor(worldMat, 1, this.#hitAxisY) &&
+        extractBasisAxisFromMat4ColMajor(worldMat, 2, this.#hitAxisZ)
+      ) {
+        return;
+      }
       computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 0, this.#hitAxisX);
       computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 1, this.#hitAxisY);
       computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 2, this.#hitAxisZ);
@@ -596,21 +659,15 @@ export class TransformGizmo {
   }
 
   #resolveAxisVector(axis: GizmoAxis, out: Float32Array): void {
-    const axisIndex: 0 | 1 | 2 = axis === GIZMO_AXIS.X ? 0 : axis === GIZMO_AXIS.Y ? 1 : 2;
-    if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL && this.#dragTargets.length > 0) {
-      const initial = this.#dragTargets[0].initial;
-      computeLocalAxisFromEulerDeg(
-        initial.rotationX,
-        initial.rotationY,
-        initial.rotationZ,
-        axisIndex,
-        out
-      );
-    } else {
-      out[0] = axisIndex === 0 ? 1 : 0;
-      out[1] = axisIndex === 1 ? 1 : 0;
-      out[2] = axisIndex === 2 ? 1 : 0;
-    }
+    const src =
+      axis === GIZMO_AXIS.X
+        ? this.#dragAxisX
+        : axis === GIZMO_AXIS.Y
+          ? this.#dragAxisY
+          : this.#dragAxisZ;
+    out[0] = src[0];
+    out[1] = src[1];
+    out[2] = src[2];
   }
 
   #resolvePlaneNormal(axis: GizmoAxis, out: Float32Array): void {
@@ -629,11 +686,26 @@ export class TransformGizmo {
     const targets = this.#getSelectedTargets();
     if (targets.length === 0) return;
 
-    this.#dragTargets = targets.map((t) => ({
-      id: t.id,
-      mesh: t.mesh,
-      initial: captureTransform(t.mesh as unknown as TransformSnapshot),
-    }));
+    this.#resolveCurrentBasis(targets);
+    this.#dragAxisX.set(this.#hitAxisX);
+    this.#dragAxisY.set(this.#hitAxisY);
+    this.#dragAxisZ.set(this.#hitAxisZ);
+
+    this.#dragTargets = targets.map((t) => {
+      const parent = (t.mesh as unknown as { parent?: unknown }).parent;
+      const parentMat = parent && parent !== (this.#scene as unknown)
+        ? this.#getValidModelMatrix(parent)
+        : null;
+      const invParentWorld = new Float32Array(16);
+      const hasInvParentWorld = parentMat ? invertMat4ColMajor(parentMat, invParentWorld) : false;
+      return {
+        id: t.id,
+        mesh: t.mesh,
+        initial: captureTransform(t.mesh as unknown as TransformSnapshot),
+        hasInvParentWorld,
+        invParentWorld,
+      };
+    });
 
     if (!this.#computeMouseRay(clientX, clientY)) {
       this.#dragTargets = [];
@@ -727,11 +799,26 @@ export class TransformGizmo {
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
         const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        let localDx = dx;
+        let localDy = dy;
+        let localDz = dz;
+        if (entry.hasInvParentWorld) {
+          transformDirectionByMat4ColMajor(
+            entry.invParentWorld,
+            dx,
+            dy,
+            dz,
+            this.#localDeltaScratch
+          );
+          localDx = this.#localDeltaScratch[0];
+          localDy = this.#localDeltaScratch[1];
+          localDz = this.#localDeltaScratch[2];
+        }
         const next: TransformSnapshot = {
           ...entry.initial,
-          x: entry.initial.x + dx,
-          y: entry.initial.y + dy,
-          z: entry.initial.z + dz,
+          x: entry.initial.x + localDx,
+          y: entry.initial.y + localDy,
+          z: entry.initial.z + localDz,
         };
         batchItems.push({
           target: entry.mesh as unknown as TransformSnapshot,

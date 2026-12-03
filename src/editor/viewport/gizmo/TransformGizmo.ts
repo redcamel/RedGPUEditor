@@ -86,6 +86,7 @@ export class TransformGizmo {
   #hoveredAxis: GizmoAxis = GIZMO_AXIS.NONE;
   #activeAxis: GizmoAxis = GIZMO_AXIS.NONE;
   #isDragging: boolean = false;
+  #lastDragEndMs: number = -Infinity;
   #dragMergeKey: string = '';
   #dragTargets: DragTargetSnapshot[] = [];
   #savedSpeedRotation: number = 3;
@@ -173,6 +174,10 @@ export class TransformGizmo {
 
   get isDragging(): boolean {
     return this.#isDragging;
+  }
+
+  wasRecentlyDragging(windowMs: number = 250): boolean {
+    return this.#isDragging || performance.now() - this.#lastDragEndMs < windowMs;
   }
 
   get snapEnabled(): boolean {
@@ -898,6 +903,7 @@ export class TransformGizmo {
   #endDrag(): void {
     if (!this.#isDragging) return;
     this.#isDragging = false;
+    this.#lastDragEndMs = performance.now();
     this.#activeAxis = GIZMO_AXIS.NONE;
     this.#dragTargets = [];
     this.#controller.speedRotation = this.#savedSpeedRotation;

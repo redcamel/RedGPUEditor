@@ -199,6 +199,7 @@ export class ViewportBridge {
     alt: false,
   };
   #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
+  #lastPointerDragDist: number = 0;
   #meshClickedSincePointerDown: boolean = false;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #textureSourceResolver:
@@ -456,6 +457,7 @@ export class ViewportBridge {
               this.#lastPointerDownModifiers.alt = event.altKey;
               this.#pointerDownPos.x = event.clientX;
               this.#pointerDownPos.y = event.clientY;
+              this.#lastPointerDragDist = 0;
               this.#meshClickedSincePointerDown = false;
             },
             { capture: true, signal: canvasEvents.signal }
@@ -463,7 +465,13 @@ export class ViewportBridge {
           canvas.addEventListener(
             'pointerup',
             (event) => {
-              if (event.button !== 0 || gizmo.isDragging) return;
+              if (event.button !== 0) return;
+              const dist = Math.hypot(
+                event.clientX - this.#pointerDownPos.x,
+                event.clientY - this.#pointerDownPos.y
+              );
+              this.#lastPointerDragDist = dist;
+              if (gizmo.wasRecentlyDragging() || dist >= 4) return;
               if (
                 event.ctrlKey ||
                 event.metaKey ||
@@ -473,20 +481,15 @@ export class ViewportBridge {
               ) {
                 return;
               }
-              const dist = Math.hypot(
-                event.clientX - this.#pointerDownPos.x,
-                event.clientY - this.#pointerDownPos.y
-              );
-              if (dist >= 4) return;
               requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                  if (!this.#meshClickedSincePointerDown && !gizmo.isDragging) {
+                  if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
                     this.#state.clearSelection();
                   }
                 });
               });
             },
-            { signal: canvasEvents.signal }
+            { capture: true, signal: canvasEvents.signal }
           );
 
           this.#lastFrameTimeMs = performance.now();
@@ -2210,7 +2213,7 @@ export class ViewportBridge {
   ): void {
     node.addListener?.(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
       if (isEditorInternal(lockTarget) || this.#nodeMeta.isLocked(lockTarget)) return;
-      if (this.#transformGizmo?.isDragging) return;
+      if (this.#transformGizmo?.wasRecentlyDragging() || this.#lastPointerDragDist >= 4) return;
       this.#meshClickedSincePointerDown = true;
       const selectId = resolveSelectId();
       if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {

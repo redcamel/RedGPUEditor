@@ -295,3 +295,47 @@
   border-color: var(--ed-accent-secondary);
   background-color: var(--ed-bg-3);
 }
+
+.scaleRowWrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.scaleVectorSlot {
+  flex: 1;
+  min-width: 0;
+}
+
+.scaleLockButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ed-control-height);
+  height: var(--ed-control-height);
+  padding: 0;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.scaleLockButton:hover:not(:disabled) {
+  border-color: var(--ed-border-strong);
+  color: var(--ed-text-primary);
+  background-color: var(--ed-bg-3);
+}
+
+.scaleLockButtonActive {
+  background-color: color-mix(in srgb, var(--ed-accent-secondary) 16%, transparent);
+  border-color: color-mix(in srgb, var(--ed-accent-secondary) 32%, transparent);
+  color: var(--ed-accent-secondary);
+}
+
+.scaleLockButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

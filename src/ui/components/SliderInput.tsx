@@ -1,5 +1,6 @@
 import { Slider } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
+import { parseMathExpression } from '../utils/parseMathExpression';
 import styles from './SliderInput.module.css';
 
 export interface SliderInputProps {
@@ -49,8 +50,8 @@ export function SliderInput({
   };
 
   const commitText = () => {
-    const parsed = Number(text);
-    if (Number.isFinite(parsed)) {
+    const parsed = parseMathExpression(text);
+    if (parsed !== null) {
       const rounded = clampSlider(parsed);
       setText(String(rounded));
       if (rounded !== value) {

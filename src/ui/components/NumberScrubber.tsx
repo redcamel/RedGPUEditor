@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { parseMathExpression } from '../utils/parseMathExpression';
 import styles from './NumberScrubber.module.css';
 
 export interface NumberScrubberProps {
@@ -39,9 +40,13 @@ export function NumberScrubber({
   }, [value, isEditing]);
 
   const commitText = () => {
-    const parsed = Number(text);
-    if (Number.isFinite(parsed) && parsed !== value) {
-      onChange(parsed);
+    const parsed = parseMathExpression(text);
+    if (parsed !== null) {
+      const rounded = Math.round(parsed * 1000) / 1000;
+      setText(formatNumber(rounded));
+      if (rounded !== value) {
+        onChange(rounded);
+      }
     } else {
       setText(formatNumber(value));
     }

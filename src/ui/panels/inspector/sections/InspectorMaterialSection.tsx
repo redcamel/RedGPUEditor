@@ -3,14 +3,22 @@ import {
   countActivePbrExtensions,
   type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
+import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { MaterialPreviewSphere } from '../../../components/MaterialPreviewSphere';
 import { PropertyRow } from '../../../components/PropertyRow';
+import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from '../InspectorPanel.module.css';
+
+const PBR_PRESET_OPTIONS: SelectOption<string>[] = PBR_PRESETS.map((preset) => ({
+  value: preset.id,
+  label: preset.label,
+  group: preset.group,
+}));
 
 interface InspectorMaterialSectionProps {
   targetId: string;
@@ -33,6 +41,24 @@ export function InspectorMaterialSection({
   return (
     <CollapsibleSection title="Material (PBR)" defaultOpen={true}>
       <MaterialPreviewSphere pbr={pbrState} />
+
+      <PropertyRow label="Preset">
+        <SelectInput
+          value=""
+          placeholder="Apply Preset..."
+          ariaLabel="Material PBR Preset"
+          title="Apply PBR Material Preset"
+          disabled={isLocked}
+          options={PBR_PRESET_OPTIONS}
+          dataTestId="pbr-preset-select"
+          onChange={(presetId) => {
+            const patch = buildPbrPresetPatch(presetId);
+            if (patch) {
+              onUpdatePbr(patch);
+            }
+          }}
+        />
+      </PropertyRow>
 
       <PropertyRow label="Base Color">
         <ColorInput

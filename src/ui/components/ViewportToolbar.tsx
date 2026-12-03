@@ -116,54 +116,56 @@ export function ViewportToolbar() {
 
         <span className={styles.divider} />
 
-        <button
-          type="button"
-          className={
-            viewportConfig.showGrid
-              ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
-              : `${styles.button} ${styles.iconButton}`
-          }
-          onClick={() => app.setShowGrid(!viewportConfig.showGrid)}
-          aria-label="Toggle Grid"
-          aria-pressed={viewportConfig.showGrid}
-          title="Toggle Viewport Grid"
-        >
-          <Grid3x3 size={14} />
-        </button>
+        <div className={styles.segmentedGroup} role="group" aria-label="Viewport Overlays">
+          <button
+            type="button"
+            className={
+              viewportConfig.showGrid
+                ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+                : `${styles.button} ${styles.iconButton}`
+            }
+            onClick={() => app.setShowGrid(!viewportConfig.showGrid)}
+            aria-label="Toggle Grid"
+            aria-pressed={viewportConfig.showGrid}
+            title="Toggle Viewport Grid"
+          >
+            <Grid3x3 size={14} />
+          </button>
 
-        <button
-          type="button"
-          className={
-            viewportConfig.showAxis
-              ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
-              : `${styles.button} ${styles.iconButton}`
-          }
-          onClick={() => app.setShowAxis(!viewportConfig.showAxis)}
-          aria-label="Toggle Axis"
-          aria-pressed={viewportConfig.showAxis}
-          title="Toggle World Axis"
-        >
-          <Axis3d size={14} />
-        </button>
+          <button
+            type="button"
+            className={
+              viewportConfig.showAxis
+                ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+                : `${styles.button} ${styles.iconButton}`
+            }
+            onClick={() => app.setShowAxis(!viewportConfig.showAxis)}
+            aria-label="Toggle Axis"
+            aria-pressed={viewportConfig.showAxis}
+            title="Toggle World Axis"
+          >
+            <Axis3d size={14} />
+          </button>
 
-        <button
-          type="button"
-          className={
-            viewportConfig.showViewCube
-              ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
-              : `${styles.button} ${styles.iconButton}`
-          }
-          onClick={() => app.setShowViewCube(!viewportConfig.showViewCube)}
-          aria-label="Toggle ViewCube"
-          aria-pressed={viewportConfig.showViewCube}
-          title="Toggle ViewCube"
-        >
-          <BoxIcon size={14} />
-        </button>
+          <button
+            type="button"
+            className={
+              viewportConfig.showViewCube
+                ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+                : `${styles.button} ${styles.iconButton}`
+            }
+            onClick={() => app.setShowViewCube(!viewportConfig.showViewCube)}
+            aria-label="Toggle ViewCube"
+            aria-pressed={viewportConfig.showViewCube}
+            title="Toggle ViewCube"
+          >
+            <BoxIcon size={14} />
+          </button>
+        </div>
       </div>
 
       <div className={styles.section}>
-        <div className={styles.group} role="group" aria-label="Transform Gizmo Mode">
+        <div className={styles.segmentedGroup} role="group" aria-label="Transform Gizmo Mode">
           <button
             type="button"
             className={

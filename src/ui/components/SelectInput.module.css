@@ -31,7 +31,9 @@
 
 .triggerCompact {
   width: auto;
-  height: 24px;
+  height: 26px;
+  padding: 0 7px 0 9px;
+  gap: 5px;
   background-color: var(--ed-bg-1);
   font-size: var(--ed-text-xs);
   font-weight: 500;

@@ -212,8 +212,8 @@ export function WorkspaceShell() {
     };
 
     const topBar: RedDokiaTopBarSchema = {
-      logoText: 'REDGPU',
-      title: `Editor v${EDITOR_VERSION}`,
+      logoText: 'RG',
+      title: 'RedGPU Editor',
       right: TopBarSimulationControls,
       menus: [
           {

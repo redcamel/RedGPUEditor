@@ -39,6 +39,43 @@ export const GLTF_SUBNODE_ROLE = Object.freeze({
 
 export type GltfSubnodeRole = (typeof GLTF_SUBNODE_ROLE)[keyof typeof GLTF_SUBNODE_ROLE];
 
+export const MESH_CULL_MODE = Object.freeze({
+  BACK: 'back',
+  FRONT: 'front',
+  NONE: 'none',
+} as const);
+
+export type MeshCullMode = (typeof MESH_CULL_MODE)[keyof typeof MESH_CULL_MODE];
+
+export interface MeshRenderStateSnapshot {
+  opacity: number;
+  transparent: boolean;
+  castShadow: boolean;
+  receiveShadow: boolean;
+  cullMode: MeshCullMode;
+  ignoreFrustumCulling: boolean;
+}
+
+export const DEFAULT_MESH_RENDER_STATE: MeshRenderStateSnapshot = Object.freeze({
+  opacity: 1,
+  transparent: false,
+  castShadow: true,
+  receiveShadow: true,
+  cullMode: MESH_CULL_MODE.BACK,
+  ignoreFrustumCulling: false,
+});
+
+export function cloneMeshRenderState(state: MeshRenderStateSnapshot): MeshRenderStateSnapshot {
+  return {
+    opacity: state.opacity,
+    transparent: state.transparent,
+    castShadow: state.castShadow,
+    receiveShadow: state.receiveShadow,
+    cullMode: state.cullMode,
+    ignoreFrustumCulling: state.ignoreFrustumCulling,
+  };
+}
+
 export interface EditorNodeMetadata {
   nodeKind: NodeKind;
   primitiveKind?: PrimitiveKind;
@@ -57,6 +94,7 @@ export interface EditorNodeMetadata {
   particleState?: ParticleEmitterSnapshot;
   lakeState?: LakeSnapshot;
   customShaderState?: CustomShaderSnapshot;
+  meshRenderState?: MeshRenderStateSnapshot;
   castShadow?: boolean;
   receiveShadow?: boolean;
 }

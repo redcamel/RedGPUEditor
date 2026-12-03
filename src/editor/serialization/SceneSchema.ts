@@ -4,7 +4,11 @@ import type {
   LightSnapshot,
   PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
-import type { NodeKind, PrimitiveKind } from '../core/PrimitiveTypes';
+import type {
+  MeshRenderStateSnapshot,
+  NodeKind,
+  PrimitiveKind,
+} from '../core/PrimitiveTypes';
 import type {
   CameraSnapshot,
   PostEffectSnapshot,
@@ -69,6 +73,7 @@ export interface SerializedNode {
   particle?: ParticleEmitterSnapshot;
   lake?: LakeSnapshot;
   customShader?: CustomShaderSnapshot;
+  meshRenderState?: Partial<MeshRenderStateSnapshot>;
   castShadow?: boolean;
   receiveShadow?: boolean;
   children: SerializedNode[];

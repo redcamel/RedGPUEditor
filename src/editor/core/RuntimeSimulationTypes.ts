@@ -1,4 +1,5 @@
 import type { TransformSnapshot } from './commands/SetTransformCommand';
+import type { MeshRenderStateSnapshot } from './PrimitiveTypes';
 
 export const PLAYBACK_STATE = Object.freeze({
   EDIT: 'edit',
@@ -107,6 +108,7 @@ export interface GltfSubmeshInfo {
 export interface GltfSubnodeOverride {
   visible?: boolean;
   transform?: Partial<TransformSnapshot>;
+  meshRenderState?: Partial<MeshRenderStateSnapshot>;
 }
 
 export interface GltfSubnodeBreadcrumbItem {

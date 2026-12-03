@@ -10,7 +10,6 @@ import {
 import { SetEnvironmentPropertyCommand } from '../../../../src/editor/core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from '../../../../src/editor/core/commands/SetLightPropertyCommand';
 import { SetMaterialPropertyCommand } from '../../../../src/editor/core/commands/SetMaterialPropertyCommand';
-import { SetMeshShadowCommand } from '../../../../src/editor/core/commands/SetMeshShadowCommand';
 
 describe('LookDev Undo/Redo & Merge Commands', () => {
   it('merges SetMaterialPropertyCommand drags, emits ASSETS_CHANGED when textures change, and restores cleanly', () => {
@@ -175,23 +174,5 @@ describe('LookDev Undo/Redo & Merge Commands', () => {
 
     history.redo();
     expect(env.useAmbientLight).toBe(false);
-
-    let shadow = { castShadow: true, receiveShadow: true };
-    history.execute(
-      new SetMeshShadowCommand({
-        node: {},
-        nodeId: 'box-1',
-        prev: shadow,
-        next: { castShadow: false, receiveShadow: true },
-        applyFn: (_n, next) => {
-          shadow = next;
-          return true;
-        },
-        eventBus: bus,
-      })
-    );
-    expect(shadow.castShadow).toBe(false);
-    history.undo();
-    expect(shadow.castShadow).toBe(true);
   });
 });

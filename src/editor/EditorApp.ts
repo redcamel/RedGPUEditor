@@ -10,6 +10,7 @@ import { KeymapManager } from './core/KeymapManager';
 import {
   NODE_KIND,
   isGltfSubnodeMetadata,
+  type MeshRenderStateSnapshot,
   type NodeKind,
 } from './core/PrimitiveTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
@@ -48,7 +49,7 @@ import { SetCameraPropertyCommand } from './core/commands/SetCameraPropertyComma
 import { SetEnvironmentPropertyCommand } from './core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from './core/commands/SetLightPropertyCommand';
 import { SetMaterialPropertyCommand } from './core/commands/SetMaterialPropertyCommand';
-import { SetMeshShadowCommand } from './core/commands/SetMeshShadowCommand';
+import { SetMeshRenderStateCommand } from './core/commands/SetMeshRenderStateCommand';
 import { SetPostEffectPropertyCommand } from './core/commands/SetPostEffectPropertyCommand';
 import {
   SetNodeComponentCommand,
@@ -101,6 +102,11 @@ import {
   type TransformSnapshot,
 } from './core/commands/SetTransformCommand';
 import { AutoSaveStore } from './serialization/AutoSaveStore';
+import {
+  loadViewportPrefs,
+  saveViewportPrefs,
+  type ViewportPrefsSnapshot,
+} from './serialization/ViewportPrefsStore';
 import { deserializeScene } from './serialization/SceneDeserializer';
 import {
   serializeScene,
@@ -128,6 +134,8 @@ export class EditorApp {
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
   #suppressAutoSave: boolean = false;
+  #viewportPrefs: ViewportPrefsSnapshot;
+  #applyingViewportPrefs: boolean = false;
   #lastSimInspectorTick: number = -1;
   #eventUnsubscribers: Array<() => void> = [];
 
@@ -204,8 +212,15 @@ export class EditorApp {
       return { rawUrl: acquired.rawUrl, mimeType: acquired.mimeType };
     });
 
+    this.#viewportPrefs = loadViewportPrefs();
+    this.#state.setGizmoMode(this.#viewportPrefs.gizmoMode);
+    this.#state.setTransformSpace(this.#viewportPrefs.transformSpace);
+    this.#state.setSnapEnabled(this.#viewportPrefs.snapEnabled);
+    this.#applySavedViewportPrefs();
+
     this.#registerDefaultKeymaps();
     this.#bindAutoSaveListeners();
+    this.#bindViewportPrefsPersistence();
   }
 
   get eventBus(): EditorEventBus {
@@ -735,36 +750,65 @@ export class EditorApp {
     return true;
   }
 
-  setMeshShadowFlags(
+  isMeshRenderTarget(nodeId: string): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.isMeshRenderTarget(node) : false;
+  }
+
+  hasMeshMaterial(nodeId: string): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.hasMeshMaterial(node) : false;
+  }
+
+  getMeshRenderState(nodeId: string): MeshRenderStateSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getMeshRenderState(node) : null;
+  }
+
+  setMeshRenderState(
     nodeId: string,
-    patch: { castShadow?: boolean; receiveShadow?: boolean }
+    patch: Partial<MeshRenderStateSnapshot>,
+    mergeKey?: string
   ): boolean {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!node || this.#nodeMeta.isLocked(node)) return false;
+    if (!node || this.isNodeEffectivelyLocked(nodeId)) return false;
 
-    const meta = this.#viewport.getNodeMetadata(node);
-    if (!meta || !meta.primitiveKind) return false;
+    const prev = this.#viewport.getMeshRenderState(node);
+    if (!prev) return false;
 
-    const prev = {
-      castShadow: meta.castShadow ?? node.castShadow ?? true,
-      receiveShadow: meta.receiveShadow ?? node.receiveShadow ?? true,
-    };
-    const next = {
+    const next: MeshRenderStateSnapshot = {
+      opacity:
+        typeof patch.opacity === 'number' && Number.isFinite(patch.opacity)
+          ? Math.max(0, Math.min(1, patch.opacity))
+          : prev.opacity,
+      transparent: patch.transparent ?? prev.transparent,
       castShadow: patch.castShadow ?? prev.castShadow,
       receiveShadow: patch.receiveShadow ?? prev.receiveShadow,
+      cullMode: patch.cullMode ?? prev.cullMode,
+      ignoreFrustumCulling: patch.ignoreFrustumCulling ?? prev.ignoreFrustumCulling,
     };
-    if (prev.castShadow === next.castShadow && prev.receiveShadow === next.receiveShadow) {
+
+    if (
+      Math.abs(prev.opacity - next.opacity) < 1e-4 &&
+      prev.transparent === next.transparent &&
+      prev.castShadow === next.castShadow &&
+      prev.receiveShadow === next.receiveShadow &&
+      prev.cullMode === next.cullMode &&
+      prev.ignoreFrustumCulling === next.ignoreFrustumCulling
+    ) {
       return false;
     }
 
     this.#history.execute(
-      new SetMeshShadowCommand({
-        node,
+      new SetMeshRenderStateCommand({
         nodeId,
         prev,
         next,
-        applyFn: (target, flags) =>
-          this.#viewport.setMeshShadowFlags(target as RedGPU.Display.Mesh, flags),
+        mergeKey,
+        applyFn: (id, state) => {
+          const target = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+          return target ? this.#viewport.applyMeshRenderState(target, state) : false;
+        },
         eventBus: this.#eventBus,
       })
     );
@@ -1009,7 +1053,13 @@ export class EditorApp {
     this.#viewport.setViewportLayout(layout);
   }
 
+  getCameraPreset(): CameraPreset {
+    return this.#viewportPrefs.cameraPreset;
+  }
+
   applyCameraPreset(preset: CameraPreset): void {
+    this.#viewportPrefs.cameraPreset = preset;
+    this.#persistViewportPrefs();
     this.#viewport.applyCameraPreset(preset);
   }
 
@@ -1354,6 +1404,7 @@ export class EditorApp {
           particle,
           lake,
           customShader,
+          meshRenderState,
           castShadow,
           receiveShadow,
           modelAssetId,
@@ -1379,6 +1430,7 @@ export class EditorApp {
                 transform,
                 visible,
                 locked,
+                meshRenderState,
                 gltfSubnodeOverrides
               );
               if (physics) {
@@ -1413,6 +1465,7 @@ export class EditorApp {
             particleState: particle,
             lakeState: lake,
             customShaderState: customShader,
+            meshRenderState,
             castShadow,
             receiveShadow,
           });
@@ -1688,6 +1741,7 @@ export class EditorApp {
     transform: TransformSnapshot,
     visible: boolean,
     locked: boolean,
+    meshRenderState?: Partial<MeshRenderStateSnapshot>,
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>
   ): Promise<void> {
     const scene = this.#viewport.scene;
@@ -1706,6 +1760,7 @@ export class EditorApp {
         id,
         visible,
         locked,
+        meshRenderState,
         gltfSubnodeOverrides,
       });
     } catch {
@@ -1907,6 +1962,56 @@ export class EditorApp {
     }
 
     return { x, y, z };
+  }
+
+  #persistViewportPrefs(): void {
+    if (this.#applyingViewportPrefs) return;
+    saveViewportPrefs(this.#viewportPrefs);
+  }
+
+  #applySavedViewportPrefs(): void {
+    this.#applyingViewportPrefs = true;
+    try {
+      const prefs = this.#viewportPrefs;
+      this.#viewport.setShowGrid(prefs.showGrid);
+      this.#viewport.setShowAxis(prefs.showAxis);
+      this.#viewport.setShadingMode(prefs.shadingMode);
+      this.#viewport.setViewportLayout(prefs.viewportLayout);
+      if (this.#viewport.isReady && prefs.cameraPreset !== 'perspective') {
+        this.#viewport.applyCameraPreset(prefs.cameraPreset);
+      }
+    } finally {
+      this.#applyingViewportPrefs = false;
+    }
+  }
+
+  #bindViewportPrefsPersistence(): void {
+    this.#eventUnsubscribers.push(
+      this.#eventBus.on(EDITOR_EVENT.SCENE_CHANGED, ({ sceneId }) => {
+        if (sceneId === 'editor-scene-1' && this.#viewport.isReady) {
+          this.#applySavedViewportPrefs();
+        }
+      }),
+      this.#eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, ({ mode }) => {
+        this.#viewportPrefs.gizmoMode = mode;
+        this.#persistViewportPrefs();
+      }),
+      this.#eventBus.on(EDITOR_EVENT.TRANSFORM_SPACE_CHANGED, ({ space }) => {
+        this.#viewportPrefs.transformSpace = space;
+        this.#persistViewportPrefs();
+      }),
+      this.#eventBus.on(EDITOR_EVENT.SNAP_CHANGED, ({ enabled }) => {
+        this.#viewportPrefs.snapEnabled = enabled;
+        this.#persistViewportPrefs();
+      }),
+      this.#eventBus.on(EDITOR_EVENT.VIEWPORT_CONFIG_CHANGED, (cfg) => {
+        this.#viewportPrefs.shadingMode = cfg.shadingMode;
+        this.#viewportPrefs.showGrid = cfg.showGrid;
+        this.#viewportPrefs.showAxis = cfg.showAxis;
+        this.#viewportPrefs.viewportLayout = cfg.layout;
+        this.#persistViewportPrefs();
+      })
+    );
   }
 
   #bindAutoSaveListeners(): void {

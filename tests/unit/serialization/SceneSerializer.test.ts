@@ -9,6 +9,8 @@ import {
   type EnvironmentSnapshot,
 } from '../../../src/editor/core/LookDevTypes';
 import {
+  DEFAULT_MESH_RENDER_STATE,
+  MESH_CULL_MODE,
   NODE_KIND,
   PRIMITIVE_KIND,
   type EditorNodeMetadata,
@@ -894,6 +896,160 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       getNodeId: (node) => restoredIdMap.register(node),
       getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
       getGltfSubnodeOverrides: (node) => restoredOverridesStore.get(node),
+    });
+
+    expect(secondJson).toEqual(firstJson);
+  });
+
+  it('round-trips meshRenderState deltas and omits field when matching defaults', () => {
+    const defaultBox = createMockNode('DefaultBox');
+    const customMesh = createMockNode('GlassBox');
+    const gltfTruck = createMockNode('Truck.glb');
+
+    const metaMap = new WeakMap<object, EditorNodeMetadata>([
+      [
+        defaultBox,
+        {
+          nodeKind: NODE_KIND.BOX,
+          primitiveKind: PRIMITIVE_KIND.BOX,
+          geometryAssetId: 'geo-1',
+          materialAssetId: 'mat-1',
+          colorHex: '#ffffff',
+          meshRenderState: { ...DEFAULT_MESH_RENDER_STATE },
+        },
+      ],
+      [
+        customMesh,
+        {
+          nodeKind: NODE_KIND.BOX,
+          primitiveKind: PRIMITIVE_KIND.BOX,
+          geometryAssetId: 'geo-2',
+          materialAssetId: 'mat-2',
+          colorHex: '#66ccff',
+          meshRenderState: {
+            opacity: 0.45,
+            transparent: true,
+            castShadow: false,
+            receiveShadow: true,
+            cullMode: MESH_CULL_MODE.NONE,
+            ignoreFrustumCulling: true,
+          },
+        },
+      ],
+      [
+        gltfTruck,
+        {
+          nodeKind: NODE_KIND.GLTF_MODEL,
+          modelAssetId: 'gltf-truck',
+          meshRenderState: {
+            ...DEFAULT_MESH_RENDER_STATE,
+            opacity: 0.75,
+            transparent: true,
+          },
+        },
+      ],
+    ]);
+
+    const overridesStore = new WeakMap<
+      object,
+      Record<string, { meshRenderState: { opacity: number; cullMode: 'none' } }>
+    >([
+      [
+        gltfTruck,
+        {
+          'Cesium_Milk_Truck/Node/Wheels': {
+            meshRenderState: {
+              opacity: 0.5,
+              cullMode: MESH_CULL_MODE.NONE,
+            },
+          },
+        },
+      ],
+    ]);
+
+    const idLookup = new Map<object, string>([
+      [defaultBox, 'box-default'],
+      [customMesh, 'box-glass'],
+      [gltfTruck, 'truck-root'],
+    ]);
+
+    const firstJson = serializeScene([defaultBox, customMesh, gltfTruck], {
+      sceneId: 'mesh-render-state-roundtrip',
+      getNodeId: (node) => idLookup.get(node) ?? 'unknown',
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getGltfSubnodeOverrides: (node) => overridesStore.get(node),
+    });
+
+    // Default values must be omitted for v1.3.0 backwards compatibility
+    expect(firstJson.nodes[0]?.meshRenderState).toBeUndefined();
+    expect(firstJson.nodes[1]?.meshRenderState).toEqual({
+      opacity: 0.45,
+      transparent: true,
+      castShadow: false,
+      cullMode: MESH_CULL_MODE.NONE,
+      ignoreFrustumCulling: true,
+    });
+    expect(firstJson.nodes[2]?.meshRenderState).toEqual({
+      opacity: 0.75,
+      transparent: true,
+    });
+    expect(firstJson.nodes[2]?.gltfSubnodeOverrides).toEqual({
+      'Cesium_Milk_Truck/Node/Wheels': {
+        meshRenderState: {
+          opacity: 0.5,
+          cullMode: MESH_CULL_MODE.NONE,
+        },
+      },
+    });
+
+    const restoredRoots: MockNode[] = [];
+    const restoredIdMap = new EditorObjectIdMap();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    const restoredOverrides = new WeakMap<
+      object,
+      NonNullable<(typeof firstJson.nodes)[number]['gltfSubnodeOverrides']>
+    >();
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({
+        id,
+        name,
+        nodeKind,
+        transform,
+        primitiveKind,
+        colorHex,
+        modelAssetId,
+        meshRenderState,
+        gltfSubnodeOverrides,
+      }) => {
+        const node = createMockNode(name, transform);
+        restoredIdMap.register(node, id);
+        restoredMetaMap.set(node, {
+          nodeKind,
+          primitiveKind,
+          geometryAssetId: primitiveKind ? `geo-${id === 'box-default' ? '1' : '2'}` : undefined,
+          materialAssetId: primitiveKind ? `mat-${id === 'box-default' ? '1' : '2'}` : undefined,
+          colorHex,
+          modelAssetId,
+          meshRenderState: meshRenderState
+            ? { ...DEFAULT_MESH_RENDER_STATE, ...meshRenderState }
+            : undefined,
+        });
+        if (gltfSubnodeOverrides) {
+          restoredOverrides.set(node, gltfSubnodeOverrides);
+        }
+        return node;
+      },
+      attachChild: (parent, child) => {
+        if (!parent) restoredRoots.push(child);
+      },
+    });
+
+    const secondJson = serializeScene(restoredRoots, {
+      sceneId: firstJson.sceneId,
+      getNodeId: (node) => restoredIdMap.register(node),
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
+      getGltfSubnodeOverrides: (node) => restoredOverrides.get(node),
     });
 
     expect(secondJson).toEqual(firstJson);

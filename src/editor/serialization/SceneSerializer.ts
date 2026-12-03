@@ -7,13 +7,20 @@ import {
   type EnvironmentSnapshot,
 } from '../core/LookDevTypes';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
-import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import {
+  DEFAULT_MESH_RENDER_STATE,
+  NODE_KIND,
+  type EditorNodeMetadata,
+} from '../core/PrimitiveTypes';
 import {
   cloneCameraSnapshot,
   clonePostEffectSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
-import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
+import {
+  cloneGltfSubnodeOverrides,
+  computeMeshRenderStateDelta,
+} from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
@@ -185,6 +192,12 @@ function serializeNode(
   }
   if (meta?.customShaderState) {
     result.customShader = cloneCustomShaderSnapshot(meta.customShaderState);
+  }
+  if (meta?.meshRenderState) {
+    const delta = computeMeshRenderStateDelta(DEFAULT_MESH_RENDER_STATE, meta.meshRenderState);
+    if (delta) {
+      result.meshRenderState = delta;
+    }
   }
   if (typeof meta?.castShadow === 'boolean') {
     result.castShadow = meta.castShadow;

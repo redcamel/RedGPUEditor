@@ -7,7 +7,12 @@ import {
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
-import { NODE_KIND, type NodeKind, type PrimitiveKind } from '../core/PrimitiveTypes';
+import {
+  NODE_KIND,
+  type MeshRenderStateSnapshot,
+  type NodeKind,
+  type PrimitiveKind,
+} from '../core/PrimitiveTypes';
 import {
   cloneCameraSnapshot,
   clonePostEffectSnapshot,
@@ -51,6 +56,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     particle?: ParticleEmitterSnapshot;
     lake?: LakeSnapshot;
     customShader?: CustomShaderSnapshot;
+    meshRenderState?: Partial<MeshRenderStateSnapshot>;
     castShadow?: boolean;
     receiveShadow?: boolean;
     modelAssetId?: string;
@@ -95,6 +101,7 @@ function hydrateNode<TNode>(
     particle: node.particle ? cloneParticleEmitterSnapshot(node.particle) : undefined,
     lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
     customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,
+    meshRenderState: node.meshRenderState ? { ...node.meshRenderState } : undefined,
     castShadow: node.castShadow,
     receiveShadow: node.receiveShadow,
     modelAssetId: node.modelAssetId,

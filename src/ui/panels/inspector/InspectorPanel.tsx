@@ -8,9 +8,11 @@ import {
   type PBRMaterialSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import {
+  MESH_CULL_MODE,
   NODE_KIND,
   isGltfSubnodeMetadata,
   isTextureTargetMetadata,
+  type MeshCullMode,
 } from '../../../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
 import {
@@ -45,6 +47,12 @@ import styles from './InspectorPanel.module.css';
 const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] = [
   { value: 'perspective', label: 'Perspective' },
   { value: 'orthographic', label: 'Orthographic' },
+];
+
+const MESH_CULL_MODE_OPTIONS: SelectOption<MeshCullMode>[] = [
+  { value: MESH_CULL_MODE.BACK, label: 'Back' },
+  { value: MESH_CULL_MODE.FRONT, label: 'Front' },
+  { value: MESH_CULL_MODE.NONE, label: 'None (Double-Sided)' },
 ];
 
 const PHYSICS_BODY_MODE_OPTIONS: SelectOption<PhysicsBodyMode>[] = [
@@ -108,6 +116,10 @@ export function InspectorPanel() {
   const nodeMeta = app.viewport.getNodeMetadata(mesh);
   const isGltfSubnode = !isMultiSelect && isGltfSubnodeMetadata(nodeMeta);
   const isLocked = !isMultiSelect && app.isNodeEffectivelyLocked(targetId);
+  const isVisible = !isMultiSelect && app.nodeMeta.isVisible(mesh);
+  const isMeshRenderTarget = !isMultiSelect && app.isMeshRenderTarget(targetId);
+  const hasMeshMaterial = isMeshRenderTarget && app.hasMeshMaterial(targetId);
+  const meshRenderState = isMeshRenderTarget ? app.getMeshRenderState(targetId) : null;
   const isPbrTarget = !isMultiSelect && isTextureTargetMetadata(nodeMeta);
   const pbrState = isPbrTarget ? app.getPBRMaterialState(targetId) : null;
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
@@ -353,21 +365,15 @@ export function InspectorPanel() {
             <div className={styles.nameDisplay}>{targetId.slice(0, 13)}</div>
           </PropertyRow>
         ) : null}
-        {isPbrTarget ? (
-          <div className={styles.inlineToggleGrid}>
+        {!isMultiSelect ? (
+          <PropertyRow label="Visible">
             <ToggleInput
-              checked={nodeMeta?.castShadow ?? mesh.castShadow ?? true}
+              checked={isVisible}
               disabled={isLocked}
-              label="Cast Shadow"
-              onChange={(checked) => app.setMeshShadowFlags(targetId, { castShadow: checked })}
+              label={isVisible ? 'Visible' : 'Hidden'}
+              onChange={(checked) => app.setNodeVisibility(targetId, checked)}
             />
-            <ToggleInput
-              checked={nodeMeta?.receiveShadow ?? mesh.receiveShadow ?? true}
-              disabled={isLocked}
-              label="Receive Shadow"
-              onChange={(checked) => app.setMeshShadowFlags(targetId, { receiveShadow: checked })}
-            />
-          </div>
+          </PropertyRow>
         ) : null}
       </CollapsibleSection>
 
@@ -427,6 +433,70 @@ export function InspectorPanel() {
           />
         </PropertyRow>
       </CollapsibleSection>
+
+      {isMeshRenderTarget && meshRenderState ? (
+        <CollapsibleSection title="Mesh" defaultOpen={true}>
+          <PropertyRow label="Opacity">
+            <SliderInput
+              value={meshRenderState.opacity}
+              min={0}
+              max={1}
+              step={0.01}
+              disabled={isLocked}
+              mergeKeyPrefix={`mesh-opacity-${targetId}`}
+              ariaLabel="Mesh Opacity"
+              onChange={(val, mk) => app.setMeshRenderState(targetId, { opacity: val }, mk)}
+            />
+          </PropertyRow>
+          {hasMeshMaterial ? (
+            <>
+              <PropertyRow label="Transparent">
+                <ToggleInput
+                  checked={meshRenderState.transparent}
+                  disabled={isLocked}
+                  label={meshRenderState.transparent ? 'Enabled' : 'Opaque'}
+                  onChange={(checked) =>
+                    app.setMeshRenderState(targetId, { transparent: checked })
+                  }
+                />
+              </PropertyRow>
+              <PropertyRow label="Cull Mode">
+                <SelectInput
+                  value={meshRenderState.cullMode}
+                  options={MESH_CULL_MODE_OPTIONS}
+                  disabled={isLocked}
+                  ariaLabel="Mesh Cull Mode"
+                  onChange={(cullMode) => app.setMeshRenderState(targetId, { cullMode })}
+                />
+              </PropertyRow>
+            </>
+          ) : null}
+          <div className={styles.inlineToggleGrid}>
+            <ToggleInput
+              checked={meshRenderState.castShadow}
+              disabled={isLocked}
+              label="Cast Shadow"
+              onChange={(checked) => app.setMeshRenderState(targetId, { castShadow: checked })}
+            />
+            <ToggleInput
+              checked={meshRenderState.receiveShadow}
+              disabled={isLocked}
+              label="Receive Shadow"
+              onChange={(checked) => app.setMeshRenderState(targetId, { receiveShadow: checked })}
+            />
+          </div>
+          <PropertyRow label="Frustum Cull">
+            <ToggleInput
+              checked={meshRenderState.ignoreFrustumCulling}
+              disabled={isLocked}
+              label="Ignore Culling"
+              onChange={(checked) =>
+                app.setMeshRenderState(targetId, { ignoreFrustumCulling: checked })
+              }
+            />
+          </PropertyRow>
+        </CollapsibleSection>
+      ) : null}
 
       {isPbrTarget && pbrState ? (
         <CollapsibleSection title="Material (PBR)" defaultOpen={true}>

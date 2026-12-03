@@ -1,4 +1,5 @@
 import type { TransformSnapshot } from './commands/SetTransformCommand';
+import type { MeshRenderStateSnapshot } from './PrimitiveTypes';
 import type { GltfSubnodeOverride } from './RuntimeSimulationTypes';
 
 const GLTF_SUBNODE_ID_SEPARATOR = '::gltf::';
@@ -84,11 +85,47 @@ export function assignGltfNodePaths<T extends GltfTreeNodeLike>(
   return result;
 }
 
+export function computeMeshRenderStateDelta(
+  baseline: MeshRenderStateSnapshot,
+  current: MeshRenderStateSnapshot,
+  epsilon: number = 1e-4
+): Partial<MeshRenderStateSnapshot> | undefined {
+  const diff: Partial<MeshRenderStateSnapshot> = {};
+  let hasDiff = false;
+  if (Math.abs(current.opacity - baseline.opacity) > epsilon) {
+    diff.opacity = current.opacity;
+    hasDiff = true;
+  }
+  if (current.transparent !== baseline.transparent) {
+    diff.transparent = current.transparent;
+    hasDiff = true;
+  }
+  if (current.castShadow !== baseline.castShadow) {
+    diff.castShadow = current.castShadow;
+    hasDiff = true;
+  }
+  if (current.receiveShadow !== baseline.receiveShadow) {
+    diff.receiveShadow = current.receiveShadow;
+    hasDiff = true;
+  }
+  if (current.cullMode !== baseline.cullMode) {
+    diff.cullMode = current.cullMode;
+    hasDiff = true;
+  }
+  if (current.ignoreFrustumCulling !== baseline.ignoreFrustumCulling) {
+    diff.ignoreFrustumCulling = current.ignoreFrustumCulling;
+    hasDiff = true;
+  }
+  return hasDiff ? diff : undefined;
+}
+
 export function computeGltfSubnodeOverride(
   initial: TransformSnapshot,
   current: TransformSnapshot,
   visible: boolean,
-  epsilon: number = 1e-5
+  epsilon: number = 1e-5,
+  initialRenderState?: MeshRenderStateSnapshot,
+  currentRenderState?: MeshRenderStateSnapshot
 ): GltfSubnodeOverride | null {
   const transformDiff: Partial<TransformSnapshot> = {};
   let hasTransformDiff = false;
@@ -102,7 +139,12 @@ export function computeGltfSubnodeOverride(
     }
   }
 
-  if (visible && !hasTransformDiff) {
+  const renderStateDiff =
+    initialRenderState && currentRenderState
+      ? computeMeshRenderStateDelta(initialRenderState, currentRenderState)
+      : undefined;
+
+  if (visible && !hasTransformDiff && !renderStateDiff) {
     return null;
   }
 
@@ -113,6 +155,9 @@ export function computeGltfSubnodeOverride(
   if (hasTransformDiff) {
     override.transform = transformDiff;
   }
+  if (renderStateDiff) {
+    override.meshRenderState = renderStateDiff;
+  }
   return override;
 }
 
@@ -120,6 +165,7 @@ export function cloneGltfSubnodeOverride(src: GltfSubnodeOverride): GltfSubnodeO
   return {
     ...(src.visible !== undefined ? { visible: src.visible } : {}),
     ...(src.transform ? { transform: { ...src.transform } } : {}),
+    ...(src.meshRenderState ? { meshRenderState: { ...src.meshRenderState } } : {}),
   };
 }
 

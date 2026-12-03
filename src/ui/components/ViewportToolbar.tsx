@@ -56,7 +56,7 @@ export function ViewportToolbar() {
   const space = useTransformSpace();
   const snapEnabled = useSnapEnabled();
   const viewportConfig = useViewportConfig();
-  const [preset, setPreset] = useState<CameraPreset>(CAMERA_PRESET.PERSPECTIVE);
+  const [preset, setPreset] = useState<CameraPreset>(() => app.getCameraPreset());
 
   return (
     <div

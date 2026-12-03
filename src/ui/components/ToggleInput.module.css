@@ -4,6 +4,7 @@
   gap: 8px;
   height: var(--ed-control-height);
   cursor: pointer;
+  user-select: none;
 }
 
 .toggleDisabled {
@@ -25,12 +26,18 @@
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
-.switchChecked {
+.switch:focus-visible {
+  outline: 1px solid var(--ed-accent-secondary);
+  outline-offset: 1px;
+}
+
+.switch[data-state='checked'] {
   background-color: var(--ed-accent);
   border-color: var(--ed-accent);
 }
 
 .thumb {
+  display: block;
   width: 12px;
   height: 12px;
   margin-left: 1px;
@@ -39,7 +46,7 @@
   transition: transform 0.14s ease;
 }
 
-.switchChecked .thumb {
+.thumb[data-state='checked'] {
   transform: translateX(14px);
 }
 

@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Collapsible } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import styles from './CollapsibleSection.module.css';
 
@@ -35,42 +36,35 @@ export function CollapsibleSection({
 }: CollapsibleSectionProps) {
   const [open, setOpen] = useState(() => readPersistedOpen(storageKey, defaultOpen));
 
-  const toggleOpen = () => {
-    setOpen((prev) => {
-      const next = !prev;
-      if (storageKey && typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem(storageKey, next ? '1' : '0');
-        } catch {
-          // Ignore storage write errors.
-        }
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (storageKey && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(storageKey, next ? '1' : '0');
+      } catch {
+        // Ignore storage write errors.
       }
-      return next;
-    });
+    }
   };
 
   return (
-    <div className={styles.section}>
+    <Collapsible.Root className={styles.section} open={open} onOpenChange={handleOpenChange}>
       <div className={compact ? `${styles.headerRow} ${styles.headerRowCompact}` : styles.headerRow}>
-        <button
+        <Collapsible.Trigger
           type="button"
           className={compact ? `${styles.header} ${styles.headerCompact}` : styles.header}
-          aria-expanded={open}
-          onClick={toggleOpen}
         >
           <span className={styles.titleGroup}>
             {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             <span>{title}</span>
           </span>
           {badge ?? null}
-        </button>
+        </Collapsible.Trigger>
         {headerActions ? <div className={styles.headerActions}>{headerActions}</div> : null}
       </div>
-      {open ? (
-        <div className={compact ? `${styles.body} ${styles.bodyCompact}` : styles.body}>
-          {children}
-        </div>
-      ) : null}
-    </div>
+      <Collapsible.Content className={compact ? `${styles.body} ${styles.bodyCompact}` : styles.body}>
+        {children}
+      </Collapsible.Content>
+    </Collapsible.Root>
   );
 }

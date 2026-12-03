@@ -19,12 +19,12 @@
   user-select: none;
 }
 
-.trigger:hover:not(:disabled) {
+.trigger:hover:not([data-disabled]) {
   border-color: var(--ed-border-strong);
 }
 
 .trigger:focus-visible,
-.triggerOpen {
+.trigger[data-state='open'] {
   border-color: var(--ed-accent-secondary);
   background-color: var(--ed-bg-3);
 }
@@ -50,17 +50,17 @@
   background: transparent;
 }
 
-.triggerInline:hover:not(:disabled) {
+.triggerInline:hover:not([data-disabled]) {
   border-color: transparent;
 }
 
-.triggerInline.triggerOpen,
+.triggerInline[data-state='open'],
 .triggerInline:focus-visible {
   border-color: transparent;
   background-color: transparent;
 }
 
-.trigger:disabled {
+.trigger[data-disabled] {
   opacity: 0.48;
   cursor: default;
 }
@@ -82,23 +82,29 @@
   transition: transform 0.12s ease;
 }
 
-.chevronOpen {
+.trigger[data-state='open'] .chevron {
   transform: rotate(180deg);
   color: var(--ed-accent-secondary);
 }
 
 .menu {
-  position: fixed;
   z-index: var(--ed-z-dropdown);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  overflow-y: auto;
-  padding: 4px;
+  min-width: max(var(--select-menu-min-width, 136px), var(--radix-select-trigger-width));
+  max-height: min(260px, var(--radix-select-content-available-height));
+  overflow: hidden;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-md);
   background-color: var(--ed-bg-2);
   box-shadow: var(--ed-shadow-dropdown);
+}
+
+.viewport {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  max-height: inherit;
+  overflow-y: auto;
 }
 
 .groupLabel {
@@ -131,20 +137,22 @@
   font-family: var(--ed-font-sans);
   font-size: var(--ed-text-sm);
   text-align: left;
+  outline: none;
   cursor: pointer;
+  user-select: none;
 }
 
-.optionHighlighted {
+.option[data-highlighted] {
   background-color: var(--ed-bg-3);
   color: var(--ed-text-primary);
 }
 
-.optionSelected {
+.option[data-state='checked'] {
   color: var(--ed-accent-secondary);
   font-weight: 600;
 }
 
-.optionDisabled {
+.option[data-disabled] {
   opacity: 0.4;
   cursor: default;
 }
@@ -158,7 +166,7 @@
   flex-shrink: 0;
 }
 
-.optionSelected .optionIcon {
+.option[data-state='checked'] .optionIcon {
   color: var(--ed-accent-secondary);
 }
 
@@ -175,6 +183,7 @@
   align-items: center;
   justify-content: center;
   width: 14px;
+  margin-left: auto;
   color: var(--ed-accent-secondary);
   flex-shrink: 0;
 }

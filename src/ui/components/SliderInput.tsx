@@ -1,3 +1,4 @@
+import { Slider } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import styles from './SliderInput.module.css';
 
@@ -64,30 +65,32 @@ export function SliderInput({
 
   return (
     <div className={disabled ? `${styles.wrap} ${styles.wrapDisabled}` : styles.wrap}>
-      <input
-        type="range"
-        className={styles.range}
+      <Slider.Root
+        className={styles.sliderRoot}
         min={min}
         max={max}
         step={step}
         disabled={disabled}
-        value={sliderValue}
-        aria-label={ariaLabel}
+        value={[sliderValue]}
         onPointerDown={() => {
           dragMergeKeyRef.current = `${mergeKeyPrefix}-${Date.now()}`;
         }}
-        onPointerUp={() => {
-          dragMergeKeyRef.current = null;
-        }}
-        onPointerCancel={() => {
-          dragMergeKeyRef.current = null;
-        }}
-        onChange={(event) => {
-          const next = clampSlider(Number(event.target.value));
+        onValueChange={(values) => {
+          const raw = values[0];
+          if (raw === undefined) return;
+          const next = clampSlider(raw);
           const key = dragMergeKeyRef.current ?? `${mergeKeyPrefix}-key`;
           onChange(next, key);
         }}
-      />
+        onValueCommit={() => {
+          dragMergeKeyRef.current = null;
+        }}
+      >
+        <Slider.Track className={styles.sliderTrack}>
+          <Slider.Range className={styles.sliderRange} />
+        </Slider.Track>
+        <Slider.Thumb className={styles.sliderThumb} aria-label={ariaLabel} />
+      </Slider.Root>
       <div className={styles.numberWrap}>
         <input
           type="text"

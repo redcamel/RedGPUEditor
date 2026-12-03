@@ -1,3 +1,4 @@
+import { Switch } from 'radix-ui';
 import styles from './ToggleInput.module.css';
 
 export interface ToggleInputProps {
@@ -16,31 +17,17 @@ export function ToggleInput({
   onChange,
 }: ToggleInputProps) {
   return (
-    <div
-      className={disabled ? `${styles.toggleRow} ${styles.toggleDisabled}` : styles.toggleRow}
-      onClick={() => {
-        if (!disabled) {
-          onChange(!checked);
-        }
-      }}
-    >
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={ariaLabel ?? label}
+    <label className={disabled ? `${styles.toggleRow} ${styles.toggleDisabled}` : styles.toggleRow}>
+      <Switch.Root
+        className={styles.switch}
+        checked={checked}
         disabled={disabled}
-        className={checked ? `${styles.switch} ${styles.switchChecked}` : styles.switch}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (!disabled) {
-            onChange(!checked);
-          }
-        }}
+        aria-label={ariaLabel ?? label}
+        onCheckedChange={onChange}
       >
-        <span className={styles.thumb} />
-      </button>
+        <Switch.Thumb className={styles.thumb} />
+      </Switch.Root>
       {label ? <span className={styles.label}>{label}</span> : null}
-    </div>
+    </label>
   );
 }

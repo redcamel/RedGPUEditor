@@ -252,7 +252,7 @@ export interface GltfRuntimeNodeLike {
 
 const AUTO_MATERIAL_NAME_RE = /^(?:PBRMaterial|ColorMaterial|PhongMaterial|BitmapMaterial)_Instance_\d+$/i;
 
-export function sanitizeMaterialDisplayName(name?: string | null): string | null {
+function sanitizeMaterialDisplayName(name?: string | null): string | null {
   if (!name) return null;
   const trimmed = name.trim();
   if (!trimmed || AUTO_MATERIAL_NAME_RE.test(trimmed)) return null;

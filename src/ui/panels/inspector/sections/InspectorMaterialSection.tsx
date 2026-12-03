@@ -208,14 +208,14 @@ export function InspectorMaterialSection({
       </CollapsibleSection>
 
       <CollapsibleSection
-        key={`${targetId}-khr-${hasActiveExtensions ? 'active' : 'idle'}`}
         title="PBR Extensions (KHR)"
         badge={
           hasActiveExtensions ? (
             <span className={styles.kindBadge}>{activeExtCount} active</span>
           ) : undefined
         }
-        defaultOpen={hasActiveExtensions}
+        defaultOpen={true}
+        storageKey="redgpu-editor-ui-pbr-khr-open"
         compact={true}
       >
         <PropertyRow label="Clearcoat">

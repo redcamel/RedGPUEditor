@@ -5,6 +5,7 @@ import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
 import { PLAYBACK_STATE } from '../../../editor/core/RuntimeSimulationTypes';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
+import { ViewportViewCube } from './ViewportViewCube';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useHierarchyRevision,
@@ -123,6 +124,10 @@ export function ViewportPanel() {
         }}
       >
         <canvas ref={canvasRef} className={styles.canvas} />
+        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
+        playback.state === PLAYBACK_STATE.EDIT ? (
+          <ViewportViewCube />
+        ) : null}
         {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
           <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
             <div className={styles.quadDividerH} />

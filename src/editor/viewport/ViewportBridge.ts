@@ -201,6 +201,9 @@ export class ViewportBridge {
   #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
   #lastPointerDragDist: number = 0;
   #meshClickedSincePointerDown: boolean = false;
+  #lastNotifiedPan: number = NaN;
+  #lastNotifiedTilt: number = NaN;
+  #cameraOrientationListeners: Set<(pan: number, tilt: number) => void> = new Set();
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #textureSourceResolver:
     | ((assetId: string) => { rawUrl: string; mimeType: string } | null)
@@ -505,6 +508,7 @@ export class ViewportBridge {
             this.#onRuntimeFrame?.(dt);
             this.#advanceActiveShaderTime(dt);
             gizmo.update();
+            this.#notifyCameraOrientationIfChanged();
             this.#recordFrameSample(timeMs, dtMs);
           });
 
@@ -1381,6 +1385,56 @@ export class ViewportBridge {
       controller.pan = 35;
       controller.tilt = -28;
       controller.distance = 12;
+    }
+  }
+
+  getCameraOrientation(out: Float32Array): boolean {
+    const controller = this.#controller;
+    if (!controller || out.length < 2) return false;
+    out[0] = controller.pan;
+    out[1] = controller.tilt;
+    return true;
+  }
+
+  setCameraOrientation(panDeg: number, tiltDeg: number): void {
+    const controller = this.#controller;
+    if (!controller) return;
+    controller.pan = panDeg;
+    controller.tilt = Math.max(-89.9, Math.min(89.9, tiltDeg));
+  }
+
+  orbitCameraByDelta(deltaPanDeg: number, deltaTiltDeg: number): void {
+    const controller = this.#controller;
+    if (!controller) return;
+    controller.pan = controller.pan + deltaPanDeg;
+    controller.tilt = Math.max(-89.9, Math.min(89.9, controller.tilt + deltaTiltDeg));
+  }
+
+  onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
+    this.#cameraOrientationListeners.add(listener);
+    if (this.#controller) {
+      listener(this.#controller.pan, this.#controller.tilt);
+    }
+    return () => {
+      this.#cameraOrientationListeners.delete(listener);
+    };
+  }
+
+  #notifyCameraOrientationIfChanged(): void {
+    const controller = this.#controller;
+    if (!controller || this.#cameraOrientationListeners.size === 0) return;
+    const pan = controller.pan;
+    const tilt = controller.tilt;
+    if (
+      Math.abs(pan - this.#lastNotifiedPan) < 1e-3 &&
+      Math.abs(tilt - this.#lastNotifiedTilt) < 1e-3
+    ) {
+      return;
+    }
+    this.#lastNotifiedPan = pan;
+    this.#lastNotifiedTilt = tilt;
+    for (const listener of this.#cameraOrientationListeners) {
+      listener(pan, tilt);
     }
   }
 

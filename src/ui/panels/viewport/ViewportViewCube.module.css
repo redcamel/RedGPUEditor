@@ -1,0 +1,36 @@
+.wrapper {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--ed-bg-1) 65%, transparent);
+  border: 1px solid var(--ed-border);
+  backdrop-filter: blur(4px);
+  z-index: 6;
+  user-select: none;
+  touch-action: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.wrapper:hover {
+  background-color: color-mix(in srgb, var(--ed-bg-2) 82%, transparent);
+  border-color: var(--ed-border-strong);
+}
+
+.canvas {
+  display: block;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.canvasHoverAxis {
+  cursor: pointer;
+}
+
+.canvasDragging {
+  cursor: grabbing;
+}

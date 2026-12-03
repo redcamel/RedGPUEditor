@@ -27,14 +27,11 @@ import {
   type PostEffectSnapshot,
 } from '../../../src/editor/core/RenderDiagnosticsTypes';
 import {
-  PHYSICS_BODY_MODE,
-  PHYSICS_COLLIDER_SHAPE,
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
   createDefaultLandscapeSnapshot,
   createDefaultParticleEmitterSnapshot,
-  createDefaultPhysicsBodySnapshot,
   createDefaultWindSnapshot,
   type LandscapeSnapshot,
   type WindSnapshot,
@@ -622,21 +619,14 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
 
     const idMap = new EditorObjectIdMap();
     const metaMap = new WeakMap<object, EditorNodeMetadata>();
-    const physBox = createMockNode('FallingBox', { y: 3 });
+    const shaderBox = createMockNode('ShaderBox', { y: 3 });
     const particleNode = createMockNode('Sparks', { y: 0.5 });
     const lakeNode = createMockNode('EmeraldLake', { y: -0.2 });
 
-    idMap.register(physBox, 'phys-box-1');
+    idMap.register(shaderBox, 'shader-box-1');
     idMap.register(particleNode, 'particle-1');
     idMap.register(lakeNode, 'lake-1');
 
-    const physicsState = {
-      ...createDefaultPhysicsBodySnapshot(PHYSICS_COLLIDER_SHAPE.BOX),
-      enabled: true,
-      bodyType: PHYSICS_BODY_MODE.DYNAMIC,
-      mass: 4.2,
-      restitution: 0.65,
-    };
     const customShaderState = {
       ...createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE),
       enabled: true,
@@ -654,13 +644,12 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       opacity: 0.92,
     };
 
-    metaMap.set(physBox, {
+    metaMap.set(shaderBox, {
       nodeKind: NODE_KIND.BOX,
       primitiveKind: PRIMITIVE_KIND.BOX,
       geometryAssetId: 'geo-box',
       materialAssetId: 'mat-box',
       colorHex: '#38bdf8',
-      physicsState,
       customShaderState,
     });
     metaMap.set(particleNode, {
@@ -685,7 +674,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       wireframe: true,
     };
 
-    const firstJson = serializeScene([physBox, particleNode, lakeNode], {
+    const firstJson = serializeScene([shaderBox, particleNode, lakeNode], {
       sceneId: 'runtime-world-v130',
       wind: windState,
       landscape: landscapeState,
@@ -696,7 +685,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(firstJson.schemaVersion).toBe('1.3.0');
     expect(firstJson.wind).toEqual(windState);
     expect(firstJson.landscape).toEqual(landscapeState);
-    expect(firstJson.nodes[0]?.physics).toEqual(physicsState);
     expect(firstJson.nodes[0]?.customShader?.enabled).toBe(true);
     expect(firstJson.nodes[1]?.particle?.particleNum).toBe(1200);
     expect(firstJson.nodes[2]?.lake?.width).toBe(48);
@@ -715,7 +703,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
         transform,
         primitiveKind,
         colorHex,
-        physics,
         particle,
         lake,
         customShader,
@@ -732,7 +719,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
               }
             : {}),
           ...(colorHex ? { colorHex } : {}),
-          ...(physics ? { physicsState: physics } : {}),
           ...(particle ? { particleState: particle } : {}),
           ...(lake ? { lakeState: lake } : {}),
           ...(customShader ? { customShaderState: customShader } : {}),
@@ -1073,6 +1059,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
           textureAssetId: 'uuid-legacy-tex',
           castShadow: false,
           receiveShadow: false,
+          physics: { enabled: true, bodyType: 'dynamic', shape: 'box', mass: 2 },
           transform: {
             x: 0,
             y: 0,
@@ -1099,5 +1086,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect('castShadow' in migrated.nodes[0]).toBe(false);
     expect('receiveShadow' in migrated.nodes[0]).toBe(false);
     expect('textureAssetId' in migrated.nodes[0]).toBe(false);
+    expect('physics' in migrated.nodes[0]).toBe(false);
   });
 });

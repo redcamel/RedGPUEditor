@@ -4,7 +4,6 @@ import type {
   CustomShaderSnapshot,
   LakeSnapshot,
   ParticleEmitterSnapshot,
-  PhysicsBodySnapshot,
 } from './RuntimeSimulationTypes';
 
 export const PRIMITIVE_KIND = Object.freeze({
@@ -89,7 +88,6 @@ export interface EditorNodeMetadata {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
-  physicsState?: PhysicsBodySnapshot;
   particleState?: ParticleEmitterSnapshot;
   lakeState?: LakeSnapshot;
   customShaderState?: CustomShaderSnapshot;

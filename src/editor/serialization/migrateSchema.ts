@@ -27,13 +27,16 @@ interface LegacySerializedNodeInput extends SerializedNode {
   castShadow?: boolean;
   receiveShadow?: boolean;
   textureAssetId?: string;
+  physics?: unknown;
 }
 
 function normalizeNodeRecursive(
   rawNode: LegacySerializedNodeInput,
   assets: SerializedAssetTable
 ): SerializedNode {
-  const { castShadow, receiveShadow, textureAssetId, children, ...rest } = rawNode;
+  const { castShadow, receiveShadow, textureAssetId, physics: droppedPhysics, children, ...rest } =
+    rawNode;
+  void droppedPhysics;
   const next: SerializedNode = {
     ...rest,
     children: Array.isArray(children)

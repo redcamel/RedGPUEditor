@@ -59,7 +59,6 @@ import {
   cloneLakeSnapshot,
   cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
-  clonePhysicsBodySnapshot,
   cloneWindSnapshot,
   createDefaultLandscapeSnapshot,
   createDefaultWindSnapshot,
@@ -71,7 +70,6 @@ import {
   type LakeSnapshot,
   type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
-  type PhysicsBodySnapshot,
   type PlaybackState,
   type WindSnapshot,
 } from './core/RuntimeSimulationTypes';
@@ -166,14 +164,12 @@ export class EditorApp {
       eventBus: this.#eventBus,
       captureSceneTransforms: () => this.#captureAllNodeTransforms(),
       restoreSceneTransforms: (snapshot) => this.#restoreAllNodeTransforms(snapshot),
-      onStartSimulation: async () => {
+      onStartSimulation: () => {
         this.#lastSimInspectorTick = -1;
         this.#viewport.setGizmoInteractionLocked(true);
         this.#viewport.setShaderPaused(false);
-        await this.#viewport.startPhysicsSimulationAsync();
       },
-      onStepSimulation: (dtSec, elapsedSec) => {
-        this.#viewport.stepPhysicsSimulation(dtSec);
+      onStepSimulation: (_dtSec, elapsedSec) => {
         const tick = Math.floor(elapsedSec * 10);
         if (tick !== this.#lastSimInspectorTick) {
           this.#lastSimInspectorTick = tick;
@@ -194,7 +190,6 @@ export class EditorApp {
         this.#viewport.setShaderPaused(false);
       },
       onStopSimulation: () => {
-        this.#viewport.stopPhysicsSimulation();
         this.#viewport.setShaderPaused(false);
         this.#viewport.setGizmoInteractionLocked(false);
       },
@@ -1150,28 +1145,6 @@ export class EditorApp {
     return true;
   }
 
-  getPhysicsState(nodeId: string): PhysicsBodySnapshot | null {
-    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    return node ? this.#viewport.getPhysicsState(node) : null;
-  }
-
-  setPhysicsState(
-    nodeId: string,
-    patch: Partial<PhysicsBodySnapshot>,
-    mergeKey?: string
-  ): boolean {
-    return this.#executeNodeComponentEdit(
-      nodeId,
-      'SetPhysics',
-      'physics',
-      (n) => this.#viewport.getPhysicsState(n),
-      (n, s) => this.#viewport.applyPhysicsState(n, s),
-      clonePhysicsBodySnapshot,
-      patch,
-      mergeKey
-    );
-  }
-
   getParticleState(nodeId: string): ParticleEmitterSnapshot | null {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     return node ? this.#viewport.getParticleState(node) : null;
@@ -1399,7 +1372,6 @@ export class EditorApp {
           pbr,
           light,
           camera,
-          physics,
           particle,
           lake,
           customShader,
@@ -1429,12 +1401,6 @@ export class EditorApp {
                 meshRenderState,
                 gltfSubnodeOverrides
               );
-              if (physics) {
-                const restoredNode = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
-                if (restoredNode) {
-                  this.#viewport.applyPhysicsState(restoredNode, physics);
-                }
-              }
             });
             return groupContainer.node;
           }
@@ -1448,7 +1414,6 @@ export class EditorApp {
             pbrState: pbr,
             lightState: light,
             cameraState: camera,
-            physicsState: physics,
             particleState: particle,
             lakeState: lake,
             customShaderState: customShader,

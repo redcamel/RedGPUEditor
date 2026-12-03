@@ -5,13 +5,11 @@ import {
   SetSceneSimulationCommand,
 } from '../../../../src/editor/core/commands/RuntimePropertyCommands';
 import {
-  PHYSICS_BODY_MODE,
-  PHYSICS_COLLIDER_SHAPE,
-  clonePhysicsBodySnapshot,
+  cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
-  createDefaultPhysicsBodySnapshot,
+  createDefaultParticleEmitterSnapshot,
   createDefaultWindSnapshot,
-  type PhysicsBodySnapshot,
+  type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../../../../src/editor/core/RuntimeSimulationTypes';
 
@@ -21,71 +19,71 @@ describe('RuntimePropertyCommands', () => {
     const events: Array<{ targetId: string; property: string; source?: string }> = [];
     eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => events.push(payload));
 
-    const node = { id: 'box-1' };
-    let currentState = createDefaultPhysicsBodySnapshot(PHYSICS_COLLIDER_SHAPE.BOX);
-    const applyFn = vi.fn((_target: object, state: PhysicsBodySnapshot) => {
-      currentState = clonePhysicsBodySnapshot(state);
+    const node = { id: 'emitter-1' };
+    let currentState = createDefaultParticleEmitterSnapshot();
+    const applyFn = vi.fn((_target: object, state: ParticleEmitterSnapshot) => {
+      currentState = cloneParticleEmitterSnapshot(state);
     });
 
-    const prev = clonePhysicsBodySnapshot(currentState);
-    const mid = { ...prev, enabled: true, mass: 2.5, bodyType: PHYSICS_BODY_MODE.DYNAMIC };
-    const finalState = { ...mid, mass: 8.0, restitution: 0.75 };
+    const prev = cloneParticleEmitterSnapshot(currentState);
+    const mid = { ...prev, particleNum: 800, maxEndY: 6.5 };
+    const finalState = { ...mid, particleNum: 2000, useBillboard: false };
 
-    const cmd1 = new SetNodeComponentCommand<PhysicsBodySnapshot>({
-      name: 'Set Physics Mass',
-      property: 'physics',
+    const cmd1 = new SetNodeComponentCommand<ParticleEmitterSnapshot>({
+      name: 'Set Particle Count',
+      property: 'particle',
       node,
-      nodeId: 'box-1',
+      nodeId: 'emitter-1',
       prev,
       next: mid,
-      cloneFn: clonePhysicsBodySnapshot,
+      cloneFn: cloneParticleEmitterSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'physics:box-1:mass',
+      mergeKey: 'particle:emitter-1:count',
     });
 
-    const cmd2 = new SetNodeComponentCommand<PhysicsBodySnapshot>({
-      name: 'Set Physics Mass',
-      property: 'physics',
+    const cmd2 = new SetNodeComponentCommand<ParticleEmitterSnapshot>({
+      name: 'Set Particle Count',
+      property: 'particle',
       node,
-      nodeId: 'box-1',
+      nodeId: 'emitter-1',
       prev: mid,
       next: finalState,
-      cloneFn: clonePhysicsBodySnapshot,
+      cloneFn: cloneParticleEmitterSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'physics:box-1:mass',
+      mergeKey: 'particle:emitter-1:count',
     });
 
-    const otherPropertyCmd = new SetNodeComponentCommand<PhysicsBodySnapshot>({
-      name: 'Set Physics Friction',
-      property: 'physicsOther',
+    const otherPropertyCmd = new SetNodeComponentCommand<ParticleEmitterSnapshot>({
+      name: 'Set Particle Life',
+      property: 'particleOther',
       node,
-      nodeId: 'box-1',
+      nodeId: 'emitter-1',
       prev: mid,
       next: finalState,
-      cloneFn: clonePhysicsBodySnapshot,
+      cloneFn: cloneParticleEmitterSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'physics:box-1:mass',
+      mergeKey: 'particle:emitter-1:count',
     });
 
     cmd1.execute();
-    expect(currentState.mass).toBe(2.5);
+    expect(currentState.particleNum).toBe(800);
     expect(cmd1.canMerge(cmd2)).toBe(true);
     expect(cmd1.canMerge(otherPropertyCmd)).toBe(false);
 
     cmd1.merge(cmd2);
     cmd1.execute();
-    expect(currentState.mass).toBe(8.0);
-    expect(currentState.restitution).toBe(0.75);
+    expect(currentState.particleNum).toBe(2000);
+    expect(currentState.useBillboard).toBe(false);
 
     cmd1.undo();
     expect(currentState).toEqual(prev);
-    expect(events[0]).toEqual({ targetId: 'box-1', property: 'physics', source: 'inspector' });
+    expect(events[0]).toEqual({ targetId: 'emitter-1', property: 'particle', source: 'inspector' });
     expect(events[events.length - 1]).toEqual({
-      targetId: 'box-1',
-      property: 'physics',
+      targetId: 'emitter-1',
+      property: 'particle',
       source: 'history',
     });
   });

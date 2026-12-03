@@ -17,7 +17,6 @@ import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes
 import type {
   LakeSnapshot,
   ParticleEmitterSnapshot,
-  PhysicsBodySnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
 import type { BatchTransformItem } from '../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
@@ -44,7 +43,6 @@ import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
 import {
   InspectorLakeSection,
   InspectorParticleSection,
-  InspectorPhysicsSection,
 } from './sections/InspectorSimulationSection';
 
 const MESH_CULL_MODE_OPTIONS: SelectOption<MeshCullMode>[] = [
@@ -112,7 +110,6 @@ export function InspectorPanel() {
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
   const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
   const isPipActive = isCameraTarget && viewportConfig.pipCameraNodeId === targetId;
-  const physicsState = !isMultiSelect && !isGltfSubnode ? app.getPhysicsState(targetId) : null;
   const particleState =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.PARTICLE_EMITTER
       ? app.getParticleState(targetId)
@@ -245,11 +242,6 @@ export function InspectorPanel() {
   const updateCamera = (patch: Partial<CameraSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setCameraState(targetId, patch, mergeKey);
-  };
-
-  const updatePhysics = (patch: Partial<PhysicsBodySnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setPhysicsState(targetId, patch, mergeKey);
   };
 
   const updateParticle = (patch: Partial<ParticleEmitterSnapshot>, mergeKey?: string) => {
@@ -511,15 +503,6 @@ export function InspectorPanel() {
           isPipActive={isPipActive}
           onUpdateCamera={updateCamera}
           onTogglePip={() => app.setPipCameraNode(isPipActive ? null : targetId)}
-        />
-      ) : null}
-
-      {physicsState ? (
-        <InspectorPhysicsSection
-          targetId={targetId}
-          physicsState={physicsState}
-          isLocked={isLocked}
-          onUpdatePhysics={updatePhysics}
         />
       ) : null}
 

@@ -57,7 +57,7 @@ export class RuntimeSandboxController {
       this.#elapsedSec = 0;
       this.#lastEmitElapsedSec = 0;
       await this.#hooks.onStartSimulation?.();
-      // Guard against stop() called while async physics init was running.
+      // Guard against stop() called while async simulation startup was running.
       if (!this.#isStarting) return;
       this.#state = PLAYBACK_STATE.PLAYING;
       this.#emitPlaybackChanged();

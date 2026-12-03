@@ -25,14 +25,12 @@ import {
   cloneLakeSnapshot,
   cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
-  clonePhysicsBodySnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type GltfSubnodeOverride,
   type LakeSnapshot,
   type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
-  type PhysicsBodySnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { SerializedNode, SerializedScene } from './SceneSchema';
@@ -52,7 +50,6 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     pbr?: PBRMaterialSnapshot;
     light?: LightSnapshot;
     camera?: CameraSnapshot;
-    physics?: PhysicsBodySnapshot;
     particle?: ParticleEmitterSnapshot;
     lake?: LakeSnapshot;
     customShader?: CustomShaderSnapshot;
@@ -94,7 +91,6 @@ function hydrateNode<TNode>(
     pbr: materialAsset?.pbr ? clonePBRMaterialSnapshot(materialAsset.pbr) : undefined,
     light: node.light ? cloneLightSnapshot(node.light) : undefined,
     camera: node.camera ? cloneCameraSnapshot(node.camera) : undefined,
-    physics: node.physics ? clonePhysicsBodySnapshot(node.physics) : undefined,
     particle: node.particle ? cloneParticleEmitterSnapshot(node.particle) : undefined,
     lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
     customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,

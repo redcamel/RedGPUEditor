@@ -65,13 +65,11 @@ import {
   cloneLakeSnapshot,
   cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
-  clonePhysicsBodySnapshot,
   cloneWindSnapshot,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
   createDefaultLandscapeSnapshot,
   createDefaultParticleEmitterSnapshot,
-  createDefaultPhysicsBodySnapshot,
   createDefaultWindSnapshot,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
@@ -80,7 +78,6 @@ import {
   type LakeSnapshot,
   type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
-  type PhysicsBodySnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
@@ -121,7 +118,6 @@ export interface CreateSceneNodeOptions {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
-  physicsState?: PhysicsBodySnapshot;
   particleState?: ParticleEmitterSnapshot;
   lakeState?: LakeSnapshot;
   customShaderState?: CustomShaderSnapshot;
@@ -173,8 +169,6 @@ export class ViewportBridge {
   #activeShaderMeshes: Set<RedGPU.Display.Mesh> = new Set();
   #shaderElapsedSec: number = 0;
   #shaderPaused: boolean = false;
-  #physicsWorld: RedGPU.Physics.IPhysicsEngine | null = null;
-  #activePhysicsBodies: RedGPU.Physics.IPhysicsBody[] = [];
   #onRuntimeFrame: ((dtSec: number) => void) | null = null;
   #gizmoInteractionLocked: boolean = false;
 
@@ -789,9 +783,6 @@ export class ViewportBridge {
       materialAssetId,
       colorHex,
       pbrState,
-      physicsState: options?.physicsState
-        ? clonePhysicsBodySnapshot(options.physicsState)
-        : undefined,
       customShaderState: options?.customShaderState
         ? cloneCustomShaderSnapshot(options.customShaderState)
         : undefined,
@@ -823,7 +814,6 @@ export class ViewportBridge {
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
-      physicsState: meta?.physicsState ? clonePhysicsBodySnapshot(meta.physicsState) : undefined,
       particleState: meta?.particleState
         ? cloneParticleEmitterSnapshot(meta.particleState)
         : undefined,
@@ -924,7 +914,6 @@ export class ViewportBridge {
     id?: string;
     visible?: boolean;
     locked?: boolean;
-    physicsState?: PhysicsBodySnapshot;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {
@@ -947,9 +936,6 @@ export class ViewportBridge {
       const metadata: EditorNodeMetadata = {
         nodeKind: NODE_KIND.GLTF_MODEL,
         modelAssetId: params.assetId,
-        ...(params.physicsState
-          ? { physicsState: clonePhysicsBodySnapshot(params.physicsState) }
-          : {}),
       };
       this.#nodeMetaMap.set(rootNode, metadata);
       this.#gltfLoaderMap.set(rootNode, loader);
@@ -1549,29 +1535,6 @@ export class ViewportBridge {
     return true;
   }
 
-  getPhysicsState(mesh: RedGPU.Display.Mesh): PhysicsBodySnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta) return null;
-    if (
-      !meta.primitiveKind &&
-      meta.nodeKind !== NODE_KIND.GLTF_MODEL &&
-      meta.nodeKind !== NODE_KIND.GROUP
-    ) {
-      return null;
-    }
-    if (meta.physicsState) {
-      return clonePhysicsBodySnapshot(meta.physicsState);
-    }
-    return createDefaultPhysicsBodySnapshot(this.#defaultColliderShapeForNode(meta));
-  }
-
-  applyPhysicsState(mesh: RedGPU.Display.Mesh, nextState: PhysicsBodySnapshot): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta) return false;
-    meta.physicsState = clonePhysicsBodySnapshot(nextState);
-    return true;
-  }
-
   getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
     const meta = this.#nodeMetaMap.get(mesh);
     if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return null;
@@ -1880,76 +1843,6 @@ export class ViewportBridge {
     return true;
   }
 
-  async startPhysicsSimulationAsync(): Promise<void> {
-    this.stopPhysicsSimulation();
-    const scene = this.#scene;
-    if (!scene) return;
-
-    const targets: Array<{ mesh: RedGPU.Display.Mesh; state: PhysicsBodySnapshot }> = [];
-    const collect = (container?: { children: RedGPU.Display.Mesh[] }) => {
-      const nodes = this.getUserSceneChildren(container);
-      for (let i = 0; i < nodes.length; i += 1) {
-        const n = nodes[i];
-        const meta = this.#nodeMetaMap.get(n);
-        if (meta?.physicsState?.enabled) {
-          targets.push({ mesh: n, state: meta.physicsState });
-        }
-        collect(n);
-      }
-    };
-    collect();
-
-    if (targets.length === 0) return;
-
-    const { RapierPhysics } = await import('redgpu/physics/rapier');
-    if (this.#scene !== scene) return;
-
-    const physics = new RapierPhysics();
-    await physics.init();
-    if (this.#scene !== scene) {
-      physics.destroy();
-      return;
-    }
-
-    for (let i = 0; i < targets.length; i += 1) {
-      const { mesh, state } = targets[i];
-      const body = physics.createBody(mesh, {
-        type: state.bodyType,
-        shape: state.shape,
-        mass: state.mass,
-        friction: state.friction,
-        restitution: state.restitution,
-        linearDamping: state.linearDamping,
-        angularDamping: state.angularDamping,
-        isSensor: state.isSensor,
-      });
-      this.#activePhysicsBodies.push(body);
-    }
-
-    this.#physicsWorld = physics;
-  }
-
-  stepPhysicsSimulation(dtSec: number): void {
-    if (this.#physicsWorld) {
-      this.#physicsWorld.step(dtSec);
-    }
-  }
-
-  stopPhysicsSimulation(): void {
-    if (this.#physicsWorld) {
-      for (let i = 0; i < this.#activePhysicsBodies.length; i += 1) {
-        try {
-          this.#physicsWorld.removeBody(this.#activePhysicsBodies[i]);
-        } catch {
-          // Ignore already removed body.
-        }
-      }
-      this.#activePhysicsBodies.length = 0;
-      this.#physicsWorld.destroy?.();
-      this.#physicsWorld = null;
-    }
-  }
-
   applyEnvironmentAsset(
     hdrAsset: {
       assetId: string;
@@ -2248,7 +2141,6 @@ export class ViewportBridge {
     }
     this.#savedLitMaterials = new WeakMap();
     this.#savedWireCastShadow = new WeakMap();
-    this.stopPhysicsSimulation();
     if (this.#landscape) {
       if (this.#scene) {
         this.#scene.landscape = null;
@@ -2757,9 +2649,4 @@ export class ViewportBridge {
       }
     }
   }
-
-  #defaultColliderShapeForNode(meta: EditorNodeMetadata): 'box' | 'sphere' | 'capsule' | 'cylinder' {
-    return meta.primitiveKind === PRIMITIVE_KIND.SPHERE ? 'sphere' : 'box';
-  }
-
 }

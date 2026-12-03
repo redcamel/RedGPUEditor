@@ -10,37 +10,7 @@ export const PLAYBACK_STATE = Object.freeze({
 
 export type PlaybackState = (typeof PLAYBACK_STATE)[keyof typeof PLAYBACK_STATE];
 
-export const PHYSICS_BODY_MODE = Object.freeze({
-  DYNAMIC: 'dynamic',
-  STATIC: 'static',
-  KINEMATIC: 'kinematic',
-} as const);
-
-export type PhysicsBodyMode = (typeof PHYSICS_BODY_MODE)[keyof typeof PHYSICS_BODY_MODE];
-
-export const PHYSICS_COLLIDER_SHAPE = Object.freeze({
-  BOX: 'box',
-  SPHERE: 'sphere',
-  CAPSULE: 'capsule',
-  CYLINDER: 'cylinder',
-} as const);
-
-export type PhysicsColliderShape =
-  (typeof PHYSICS_COLLIDER_SHAPE)[keyof typeof PHYSICS_COLLIDER_SHAPE];
-
 export type ShaderUniformKind = 'float' | 'vec2' | 'vec3' | 'vec4' | 'color';
-
-export interface PhysicsBodySnapshot {
-  enabled: boolean;
-  bodyType: PhysicsBodyMode;
-  shape: PhysicsColliderShape;
-  mass: number;
-  friction: number;
-  restitution: number;
-  linearDamping: number;
-  angularDamping: number;
-  isSensor: boolean;
-}
 
 export interface WindSnapshot {
   enabled: boolean;
@@ -222,26 +192,6 @@ return vec4<f32>(uniforms.uColor.rgb * scan * (0.4 + lineMask), alpha);`,
     transparent: true,
   },
 });
-
-export function createDefaultPhysicsBodySnapshot(
-  shape: PhysicsColliderShape = PHYSICS_COLLIDER_SHAPE.BOX
-): PhysicsBodySnapshot {
-  return {
-    enabled: false,
-    bodyType: PHYSICS_BODY_MODE.DYNAMIC,
-    shape,
-    mass: 1,
-    friction: 0.5,
-    restitution: 0.25,
-    linearDamping: 0.05,
-    angularDamping: 0.05,
-    isSensor: false,
-  };
-}
-
-export function clonePhysicsBodySnapshot(src: PhysicsBodySnapshot): PhysicsBodySnapshot {
-  return { ...src };
-}
 
 export function createDefaultWindSnapshot(): WindSnapshot {
   return {

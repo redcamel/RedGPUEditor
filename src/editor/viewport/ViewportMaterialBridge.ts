@@ -233,7 +233,6 @@ export function captureLiveMeshRenderState(
   savedWireCastShadow: WeakMap<object, boolean>
 ): MeshRenderStateSnapshot {
   const rawMesh = mesh as unknown as {
-    opacity?: number;
     castShadow?: boolean;
     receiveShadow?: boolean;
     ignoreFrustumCulling?: boolean;
@@ -259,14 +258,9 @@ export function captureLiveMeshRenderState(
     }
   }
 
-  const rawOpacity =
-    typeof rawMesh.opacity === 'number' && Number.isFinite(rawMesh.opacity)
-      ? Math.max(0, Math.min(1, rawMesh.opacity))
-      : DEFAULT_MESH_RENDER_STATE.opacity;
   const savedWireCast = savedWireCastShadow.get(mesh);
 
   return {
-    opacity: rawOpacity,
     transparent: Boolean(sampleMat?.transparent ?? DEFAULT_MESH_RENDER_STATE.transparent),
     castShadow:
       savedWireCast !== undefined
@@ -288,21 +282,16 @@ export function captureLiveMeshRenderState(
 export function applyRenderStateToSingleMesh(
   target: RedGPU.Display.Mesh,
   state: MeshRenderStateSnapshot,
-  applyOpacity: boolean,
   shadingMode: ShadingMode,
   savedWireCastShadow: WeakMap<object, boolean>
 ): void {
   const raw = target as unknown as {
-    opacity?: number;
     castShadow?: boolean;
     receiveShadow?: boolean;
     ignoreFrustumCulling?: boolean;
     material?: { transparent?: boolean };
     primitiveState?: { cullMode?: string };
   };
-  if (applyOpacity && typeof raw.opacity === 'number') {
-    raw.opacity = state.opacity;
-  }
   raw.receiveShadow = state.receiveShadow;
   raw.ignoreFrustumCulling = state.ignoreFrustumCulling;
   if (shadingMode === SHADING_MODE.WIREFRAME) {

@@ -1076,7 +1076,6 @@ export class ViewportBridge {
     if (!meta || !this.isMeshRenderTarget(mesh)) return false;
 
     const normalized: MeshRenderStateSnapshot = {
-      opacity: Math.max(0, Math.min(1, Number.isFinite(state.opacity) ? state.opacity : 1)),
       transparent: Boolean(state.transparent),
       castShadow: Boolean(state.castShadow),
       receiveShadow: Boolean(state.receiveShadow),
@@ -1088,11 +1087,9 @@ export class ViewportBridge {
 
     const isGltfRoot = meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta);
     if (isGltfRoot) {
-      (mesh as unknown as { opacity: number }).opacity = normalized.opacity;
       applyRenderStateToSingleMesh(
         mesh,
         normalized,
-        false,
         this.#shadingMode,
         this.#savedWireCastShadow
       );
@@ -1102,7 +1099,6 @@ export class ViewportBridge {
           applyRenderStateToSingleMesh(
             sub,
             normalized,
-            false,
             this.#shadingMode,
             this.#savedWireCastShadow
           );
@@ -1128,7 +1124,6 @@ export class ViewportBridge {
     applyRenderStateToSingleMesh(
       mesh,
       normalized,
-      true,
       this.#shadingMode,
       this.#savedWireCastShadow
     );

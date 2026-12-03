@@ -31,27 +31,62 @@
   letter-spacing: 0;
 }
 
-.nameDisplay {
+.objectHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ed-space-1);
+  padding: var(--ed-space-2);
+  border-bottom: 1px solid var(--ed-border);
+  background-color: var(--ed-bg-2);
+  flex-shrink: 0;
+}
+
+.objectHeaderRow {
   display: flex;
   align-items: center;
-  height: var(--ed-control-height);
-  padding: 0 6px;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
-  color: var(--ed-text-secondary);
+  gap: var(--ed-space-1);
+  min-width: 0;
+}
+
+.multiSelectTitle {
+  font-size: var(--ed-text-sm);
+  font-weight: 600;
+  color: var(--ed-text-primary);
+}
+
+.objectMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  min-height: 22px;
+}
+
+.objectMetaActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+  flex-shrink: 0;
+}
+
+.objectUuid {
+  color: var(--ed-text-muted);
   font-family: var(--ed-font-mono);
   font-size: var(--ed-text-xs);
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nameInput {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: var(--ed-control-height);
   padding: 0 6px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
+  background-color: var(--ed-bg-1);
   color: var(--ed-text-primary);
   font-size: var(--ed-text-sm);
   font-weight: 500;
@@ -71,13 +106,6 @@
   color: var(--ed-text-muted);
   font-size: var(--ed-text-sm);
   text-align: center;
-}
-
-.inlineToggleGrid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 2px var(--ed-space-2) 4px;
 }
 
 .subGroup {
@@ -190,17 +218,33 @@
 .breadcrumbBar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 2px;
-  padding: 4px var(--ed-space-2);
-  margin: 0 var(--ed-space-2) 4px;
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
+  min-width: 0;
+  overflow: hidden;
+  padding-bottom: var(--ed-space-1);
+  border-bottom: 1px solid var(--ed-border);
+}
+
+.breadcrumbChunk {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.breadcrumbChunk:last-child {
+  flex-shrink: 0;
+  max-width: 55%;
 }
 
 .breadcrumbItem {
-  padding: 1px 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 3px;
   border: none;
   border-radius: var(--ed-radius-sm);
   background: transparent;
@@ -215,7 +259,11 @@
 }
 
 .breadcrumbCurrent {
-  padding: 1px 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 3px;
   color: var(--ed-text-primary);
   font-size: var(--ed-text-xs);
   font-weight: 600;

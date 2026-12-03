@@ -47,7 +47,6 @@ export const MESH_CULL_MODE = Object.freeze({
 export type MeshCullMode = (typeof MESH_CULL_MODE)[keyof typeof MESH_CULL_MODE];
 
 export interface MeshRenderStateSnapshot {
-  opacity: number;
   transparent: boolean;
   castShadow: boolean;
   receiveShadow: boolean;
@@ -56,7 +55,6 @@ export interface MeshRenderStateSnapshot {
 }
 
 export const DEFAULT_MESH_RENDER_STATE: MeshRenderStateSnapshot = Object.freeze({
-  opacity: 1,
   transparent: false,
   castShadow: true,
   receiveShadow: true,
@@ -66,7 +64,6 @@ export const DEFAULT_MESH_RENDER_STATE: MeshRenderStateSnapshot = Object.freeze(
 
 export function cloneMeshRenderState(state: MeshRenderStateSnapshot): MeshRenderStateSnapshot {
   return {
-    opacity: state.opacity,
     transparent: state.transparent,
     castShadow: state.castShadow,
     receiveShadow: state.receiveShadow,

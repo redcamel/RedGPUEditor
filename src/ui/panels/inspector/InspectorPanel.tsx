@@ -23,7 +23,6 @@ import type { TransformSnapshot } from '../../../editor/core/commands/SetTransfo
 import { CollapsibleSection } from '../../components/CollapsibleSection';
 import { PropertyRow } from '../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../components/SelectInput';
-import { SliderInput } from '../../components/SliderInput';
 import { ToggleInput } from '../../components/ToggleInput';
 import { VectorInput } from '../../components/VectorInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -264,37 +263,27 @@ export function InspectorPanel() {
 
   return (
     <div className={styles.panel} data-testid="inspector-panel">
-      <CollapsibleSection
-        title={isMultiSelect ? `Selection (${selectedIds.length} objects)` : 'Object'}
-        badge={objectBadge}
-        headerActions={
-          gltfSubnodeInfo ? (
-            <button
-              type="button"
-              className={styles.sectionActionButton}
-              data-testid="gltf-select-root-btn"
-              title={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}
-              onClick={() => app.selectGltfRoot(targetId)}
-            >
-              <span>Select Root</span>
-            </button>
-          ) : undefined
-        }
-        defaultOpen={true}
-      >
+      <div className={styles.objectHeader} data-testid="inspector-object-header">
         {gltfSubnodeInfo && gltfSubnodeInfo.breadcrumbs.length > 0 ? (
-          <div className={styles.breadcrumbBar} data-testid="gltf-subnode-breadcrumb">
+          <div
+            className={styles.breadcrumbBar}
+            data-testid="gltf-subnode-breadcrumb"
+            title={gltfSubnodeInfo.breadcrumbs.map((c) => c.name).join(' › ')}
+          >
             {gltfSubnodeInfo.breadcrumbs.map((crumb, idx) => {
               const isLast = idx === gltfSubnodeInfo.breadcrumbs.length - 1;
               return (
-                <span key={crumb.id} className={styles.swatchValueRow}>
+                <span key={crumb.id} className={styles.breadcrumbChunk}>
                   {idx > 0 ? <span className={styles.breadcrumbSep}>›</span> : null}
                   {isLast ? (
-                    <span className={styles.breadcrumbCurrent}>{crumb.name}</span>
+                    <span className={styles.breadcrumbCurrent} title={crumb.name}>
+                      {crumb.name}
+                    </span>
                   ) : (
                     <button
                       type="button"
                       className={styles.breadcrumbItem}
+                      title={crumb.name}
                       onClick={() => app.state.setSelection([crumb.id])}
                     >
                       {crumb.name}
@@ -306,53 +295,71 @@ export function InspectorPanel() {
           </div>
         ) : null}
 
-        <PropertyRow label="Name">
+        <div className={styles.objectHeaderRow}>
           {isMultiSelect ? (
-            <div className={styles.nameDisplay}>{selectedIds.length} objects selected</div>
+            <div className={styles.multiSelectTitle}>
+              Selection ({selectedIds.length} objects)
+            </div>
           ) : (
-            <input
-              type="text"
-              className={styles.nameInput}
-              disabled={isLocked || isGltfSubnode}
-              value={nameDraft}
-              onFocus={() => setIsEditingName(true)}
-              onChange={(event) => setNameDraft(event.target.value)}
-              onBlur={() => {
-                setIsEditingName(false);
-                if (skipBlurNameRef.current) {
-                  skipBlurNameRef.current = false;
-                  return;
-                }
-                commitName();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.currentTarget.blur();
-                } else if (event.key === 'Escape') {
-                  skipBlurNameRef.current = true;
-                  setNameDraft(currentName);
-                  event.currentTarget.blur();
-                }
-              }}
-            />
+            <>
+              <input
+                type="text"
+                className={styles.nameInput}
+                disabled={isLocked || isGltfSubnode}
+                aria-label="Object Name"
+                value={nameDraft}
+                onFocus={() => setIsEditingName(true)}
+                onChange={(event) => setNameDraft(event.target.value)}
+                onBlur={() => {
+                  setIsEditingName(false);
+                  if (skipBlurNameRef.current) {
+                    skipBlurNameRef.current = false;
+                    return;
+                  }
+                  commitName();
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.currentTarget.blur();
+                  } else if (event.key === 'Escape') {
+                    skipBlurNameRef.current = true;
+                    setNameDraft(currentName);
+                    event.currentTarget.blur();
+                  }
+                }}
+              />
+              {objectBadge}
+            </>
           )}
-        </PropertyRow>
+        </div>
+
         {!isMultiSelect ? (
-          <PropertyRow label="UUID">
-            <div className={styles.nameDisplay}>{targetId.slice(0, 13)}</div>
-          </PropertyRow>
+          <div className={styles.objectMetaRow}>
+            <span className={styles.objectUuid} title={targetId}>
+              ID {targetId.slice(0, 13)}
+            </span>
+            <div className={styles.objectMetaActions}>
+              {gltfSubnodeInfo ? (
+                <button
+                  type="button"
+                  className={styles.sectionActionButton}
+                  data-testid="gltf-select-root-btn"
+                  title={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}
+                  onClick={() => app.selectGltfRoot(targetId)}
+                >
+                  <span>Select Root</span>
+                </button>
+              ) : null}
+              <ToggleInput
+                checked={isVisible}
+                disabled={isLocked}
+                label={isVisible ? 'Visible' : 'Hidden'}
+                onChange={(checked) => app.setNodeVisibility(targetId, checked)}
+              />
+            </div>
+          </div>
         ) : null}
-        {!isMultiSelect ? (
-          <PropertyRow label="Visible">
-            <ToggleInput
-              checked={isVisible}
-              disabled={isLocked}
-              label={isVisible ? 'Visible' : 'Hidden'}
-              onChange={(checked) => app.setNodeVisibility(targetId, checked)}
-            />
-          </PropertyRow>
-        ) : null}
-      </CollapsibleSection>
+      </div>
 
       <CollapsibleSection
         title="Transform"
@@ -412,19 +419,7 @@ export function InspectorPanel() {
       </CollapsibleSection>
 
       {isMeshRenderTarget && meshRenderState ? (
-        <CollapsibleSection title="Mesh" defaultOpen={true}>
-          <PropertyRow label="Opacity">
-            <SliderInput
-              value={meshRenderState.opacity}
-              min={0}
-              max={1}
-              step={0.01}
-              disabled={isLocked}
-              mergeKeyPrefix={`mesh-opacity-${targetId}`}
-              ariaLabel="Mesh Opacity"
-              onChange={(val, mk) => app.setMeshRenderState(targetId, { opacity: val }, mk)}
-            />
-          </PropertyRow>
+        <CollapsibleSection title="Mesh Renderer" defaultOpen={true}>
           {hasMeshMaterial ? (
             <>
               <PropertyRow label="Transparent">
@@ -442,26 +437,28 @@ export function InspectorPanel() {
                   value={meshRenderState.cullMode}
                   options={MESH_CULL_MODE_OPTIONS}
                   disabled={isLocked}
-                  ariaLabel="Mesh Cull Mode"
+                  ariaLabel="Mesh Renderer Cull Mode"
                   onChange={(cullMode) => app.setMeshRenderState(targetId, { cullMode })}
                 />
               </PropertyRow>
             </>
           ) : null}
-          <div className={styles.inlineToggleGrid}>
+          <PropertyRow label="Cast Shadow">
             <ToggleInput
               checked={meshRenderState.castShadow}
               disabled={isLocked}
-              label="Cast Shadow"
+              label={meshRenderState.castShadow ? 'Enabled' : 'Disabled'}
               onChange={(checked) => app.setMeshRenderState(targetId, { castShadow: checked })}
             />
+          </PropertyRow>
+          <PropertyRow label="Receive Shadow">
             <ToggleInput
               checked={meshRenderState.receiveShadow}
               disabled={isLocked}
-              label="Receive Shadow"
+              label={meshRenderState.receiveShadow ? 'Enabled' : 'Disabled'}
               onChange={(checked) => app.setMeshRenderState(targetId, { receiveShadow: checked })}
             />
-          </div>
+          </PropertyRow>
           <PropertyRow label="Frustum Cull">
             <ToggleInput
               checked={meshRenderState.ignoreFrustumCulling}

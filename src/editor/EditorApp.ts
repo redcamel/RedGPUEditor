@@ -771,10 +771,6 @@ export class EditorApp {
     if (!prev) return false;
 
     const next: MeshRenderStateSnapshot = {
-      opacity:
-        typeof patch.opacity === 'number' && Number.isFinite(patch.opacity)
-          ? Math.max(0, Math.min(1, patch.opacity))
-          : prev.opacity,
       transparent: patch.transparent ?? prev.transparent,
       castShadow: patch.castShadow ?? prev.castShadow,
       receiveShadow: patch.receiveShadow ?? prev.receiveShadow,
@@ -783,7 +779,6 @@ export class EditorApp {
     };
 
     if (
-      Math.abs(prev.opacity - next.opacity) < 1e-4 &&
       prev.transparent === next.transparent &&
       prev.castShadow === next.castShadow &&
       prev.receiveShadow === next.receiveShadow &&

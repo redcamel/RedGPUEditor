@@ -911,7 +911,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
           materialAssetId: 'mat-2',
           colorHex: '#66ccff',
           meshRenderState: {
-            opacity: 0.45,
             transparent: true,
             castShadow: false,
             receiveShadow: true,
@@ -927,7 +926,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
           modelAssetId: 'gltf-truck',
           meshRenderState: {
             ...DEFAULT_MESH_RENDER_STATE,
-            opacity: 0.75,
             transparent: true,
           },
         },
@@ -936,14 +934,14 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
 
     const overridesStore = new WeakMap<
       object,
-      Record<string, { meshRenderState: { opacity: number; cullMode: 'none' } }>
+      Record<string, { meshRenderState: { castShadow: boolean; cullMode: 'none' } }>
     >([
       [
         gltfTruck,
         {
           'Cesium_Milk_Truck/Node/Wheels': {
             meshRenderState: {
-              opacity: 0.5,
+              castShadow: false,
               cullMode: MESH_CULL_MODE.NONE,
             },
           },
@@ -967,20 +965,18 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     // Default values must be omitted for v1.3.0 backwards compatibility
     expect(firstJson.nodes[0]?.meshRenderState).toBeUndefined();
     expect(firstJson.nodes[1]?.meshRenderState).toEqual({
-      opacity: 0.45,
       transparent: true,
       castShadow: false,
       cullMode: MESH_CULL_MODE.NONE,
       ignoreFrustumCulling: true,
     });
     expect(firstJson.nodes[2]?.meshRenderState).toEqual({
-      opacity: 0.75,
       transparent: true,
     });
     expect(firstJson.nodes[2]?.gltfSubnodeOverrides).toEqual({
       'Cesium_Milk_Truck/Node/Wheels': {
         meshRenderState: {
-          opacity: 0.5,
+          castShadow: false,
           cullMode: MESH_CULL_MODE.NONE,
         },
       },

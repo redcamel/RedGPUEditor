@@ -92,15 +92,10 @@ export function assignGltfNodePaths<T extends GltfTreeNodeLike>(
 
 export function computeMeshRenderStateDelta(
   baseline: MeshRenderStateSnapshot,
-  current: MeshRenderStateSnapshot,
-  epsilon: number = 1e-4
+  current: MeshRenderStateSnapshot
 ): Partial<MeshRenderStateSnapshot> | undefined {
   const diff: Partial<MeshRenderStateSnapshot> = {};
   let hasDiff = false;
-  if (Math.abs(current.opacity - baseline.opacity) > epsilon) {
-    diff.opacity = current.opacity;
-    hasDiff = true;
-  }
   if (current.transparent !== baseline.transparent) {
     diff.transparent = current.transparent;
     hasDiff = true;

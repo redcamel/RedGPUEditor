@@ -7,7 +7,6 @@ import { MaterialPreviewSphere } from '../../../components/MaterialPreviewSphere
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
-import styles from '../InspectorPanel.module.css';
 
 interface InspectorMaterialSectionProps {
   targetId: string;
@@ -131,20 +130,22 @@ export function InspectorMaterialSection({
         />
       </PropertyRow>
 
-      <div className={styles.inlineToggleGrid}>
+      <PropertyRow label="Double Sided">
         <ToggleInput
           checked={pbrState.doubleSided}
           disabled={isLocked}
-          label="Double Sided"
+          label={pbrState.doubleSided ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ doubleSided: checked })}
         />
+      </PropertyRow>
+      <PropertyRow label="Unlit">
         <ToggleInput
           checked={pbrState.unlit}
           disabled={isLocked}
-          label="Unlit"
+          label={pbrState.unlit ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ unlit: checked })}
         />
-      </div>
+      </PropertyRow>
 
       <CollapsibleSection title="Texture Maps" defaultOpen={true} compact={true}>
         <PropertyRow label="Base Color">

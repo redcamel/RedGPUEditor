@@ -20,7 +20,6 @@ describe('SetMeshRenderStateCommand', () => {
     });
 
     const next: MeshRenderStateSnapshot = {
-      opacity: 0.45,
       transparent: true,
       castShadow: false,
       receiveShadow: false,
@@ -56,7 +55,7 @@ describe('SetMeshRenderStateCommand', () => {
     expect(current).toEqual(next);
   });
 
-  it('merges consecutive opacity scrubs sharing the same mergeKey into one undo step', () => {
+  it('merges consecutive updates sharing the same mergeKey into one undo step', () => {
     const eventBus = new EditorEventBus();
     const history = new HistoryManager(eventBus);
     let current: MeshRenderStateSnapshot = { ...DEFAULT_MESH_RENDER_STATE };
@@ -70,8 +69,8 @@ describe('SetMeshRenderStateCommand', () => {
       new SetMeshRenderStateCommand({
         nodeId: 'gltf-wheel',
         prev: { ...current },
-        next: { ...current, opacity: 0.8 },
-        mergeKey: 'mesh-opacity-gltf-wheel',
+        next: { ...current, cullMode: MESH_CULL_MODE.FRONT },
+        mergeKey: 'mesh-cull-gltf-wheel',
         applyFn,
         eventBus,
       })
@@ -80,18 +79,18 @@ describe('SetMeshRenderStateCommand', () => {
       new SetMeshRenderStateCommand({
         nodeId: 'gltf-wheel',
         prev: { ...current },
-        next: { ...current, opacity: 0.35 },
-        mergeKey: 'mesh-opacity-gltf-wheel',
+        next: { ...current, cullMode: MESH_CULL_MODE.NONE },
+        mergeKey: 'mesh-cull-gltf-wheel',
         applyFn,
         eventBus,
       })
     );
 
     expect(history.undoCount).toBe(1);
-    expect(current.opacity).toBeCloseTo(0.35, 5);
+    expect(current.cullMode).toBe(MESH_CULL_MODE.NONE);
 
     expect(history.undo()).toBe(true);
-    expect(current.opacity).toBe(1);
+    expect(current.cullMode).toBe(MESH_CULL_MODE.BACK);
     expect(history.undoCount).toBe(0);
   });
 });

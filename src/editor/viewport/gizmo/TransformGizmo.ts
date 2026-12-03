@@ -48,6 +48,9 @@ const ROTATE_ARC_OPACITY = 0.95;
 const ROTATE_DIM_OPACITY = 0.16;
 const ROTATE_SILHOUETTE_OPACITY = 0.34;
 const ROTATE_SILHOUETTE_DRAG_OPACITY = 0.18;
+const GUIDE_LINE_RADIUS = 0.0055;
+const GUIDE_LINE_LENGTH = 28;
+const GUIDE_LINE_OPACITY = 0.72;
 
 export interface GizmoTargetEntry {
   id: string;
@@ -115,6 +118,9 @@ export class TransformGizmo {
   #rotateSilhouetteYaw: RedGPU.Display.Group3D | null = null;
   #rotateSilhouetteRing: RedGPU.Display.Mesh | null = null;
   #rotateSilhouetteMat: EditorDebuggerColorMaterial | null = null;
+  #guideLineX: RedGPU.Display.Mesh | null = null;
+  #guideLineY: RedGPU.Display.Mesh | null = null;
+  #guideLineZ: RedGPU.Display.Mesh | null = null;
 
   #axisMaterials: Map<GizmoAxis, AxisMaterialBinding> = new Map();
   #abortController: AbortController = new AbortController();
@@ -210,6 +216,7 @@ export class TransformGizmo {
     this.#buildTranslateHandles();
     this.#buildRotateHandles();
     this.#buildScaleHandles();
+    this.#buildDragGuideLines();
 
     this.#scene.addChild(this.#rootGroup as unknown as RedGPU.Display.Mesh);
     this.#syncModeVisibility();
@@ -584,6 +591,69 @@ export class TransformGizmo {
     this.#scaleGroup.addChild(centerCube);
   }
 
+  #buildDragGuideLines(): void {
+    const lineGeo = new RedGPU.Primitive.Cylinder(
+      this.#ctx,
+      GUIDE_LINE_RADIUS,
+      GUIDE_LINE_RADIUS,
+      GUIDE_LINE_LENGTH,
+      6,
+      1
+    );
+
+    const matX = new EditorDebuggerColorMaterial(this.#ctx, GIZMO_COLORS.X);
+    matX.opacity = GUIDE_LINE_OPACITY;
+    const lineX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, lineGeo, matX));
+    lineX.rotationZ = -90;
+    this.#rootGroup.addChild(lineX);
+    this.#guideLineX = lineX;
+
+    const matY = new EditorDebuggerColorMaterial(this.#ctx, GIZMO_COLORS.Y);
+    matY.opacity = GUIDE_LINE_OPACITY;
+    const lineY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, lineGeo, matY));
+    this.#rootGroup.addChild(lineY);
+    this.#guideLineY = lineY;
+
+    const matZ = new EditorDebuggerColorMaterial(this.#ctx, GIZMO_COLORS.Z);
+    matZ.opacity = GUIDE_LINE_OPACITY;
+    const lineZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, lineGeo, matZ));
+    lineZ.rotationX = 90;
+    this.#rootGroup.addChild(lineZ);
+    this.#guideLineZ = lineZ;
+
+    this.#syncDragGuideLines();
+  }
+
+  #syncDragGuideLines(): void {
+    if (!this.#isDragging) {
+      this.#setMeshVisible(this.#guideLineX, false);
+      this.#setMeshVisible(this.#guideLineY, false);
+      this.#setMeshVisible(this.#guideLineZ, false);
+      return;
+    }
+
+    const active = this.#activeAxis;
+    const showX =
+      active === GIZMO_AXIS.X ||
+      active === GIZMO_AXIS.XY ||
+      active === GIZMO_AXIS.XZ ||
+      active === GIZMO_AXIS.XYZ;
+    const showY =
+      active === GIZMO_AXIS.Y ||
+      active === GIZMO_AXIS.XY ||
+      active === GIZMO_AXIS.YZ ||
+      active === GIZMO_AXIS.XYZ;
+    const showZ =
+      active === GIZMO_AXIS.Z ||
+      active === GIZMO_AXIS.YZ ||
+      active === GIZMO_AXIS.XZ ||
+      active === GIZMO_AXIS.XYZ;
+
+    this.#setMeshVisible(this.#guideLineX, showX);
+    this.#setMeshVisible(this.#guideLineY, showY);
+    this.#setMeshVisible(this.#guideLineZ, showZ);
+  }
+
   #bindEvents(): void {
     const signal = this.#abortController.signal;
 
@@ -679,6 +749,7 @@ export class TransformGizmo {
     this.#setGroupVisible(this.#rotateGroup, mode === GIZMO_MODE.ROTATE);
     this.#setGroupVisible(this.#scaleGroup, mode === GIZMO_MODE.SCALE);
     this.#syncRotateVisualState();
+    this.#syncDragGuideLines();
   }
 
   #setGroupVisible(group: RedGPU.Display.Group3D, visible: boolean): void {
@@ -1055,6 +1126,7 @@ export class TransformGizmo {
     this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
     this.#setHoveredAxis(axis);
     this.#syncRotateVisualState();
+    this.#syncDragGuideLines();
 
     this.#savedSpeedRotation = this.#controller.speedRotation;
     this.#controller.speedRotation = 0.01;
@@ -1224,6 +1296,7 @@ export class TransformGizmo {
     this.#canvas.style.cursor = '';
     this.#setHoveredAxis(GIZMO_AXIS.NONE);
     this.#syncRotateVisualState();
+    this.#syncDragGuideLines();
     this.#onDragFeedback?.(false, 0, 0, '');
   }
 }

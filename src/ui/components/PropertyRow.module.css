@@ -1,6 +1,6 @@
 .row {
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
+  grid-template-columns: clamp(112px, 38%, 144px) minmax(0, 1fr);
   align-items: center;
   gap: var(--ed-space-2);
   min-height: var(--ed-row-height);

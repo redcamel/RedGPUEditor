@@ -332,7 +332,7 @@ export class ViewportBridge {
     return targets;
   }
 
-  getTransformableSelectedTargets(): GizmoTargetEntry[] {
+  #getTransformableSelectedTargets(): GizmoTargetEntry[] {
     if (this.#gizmoInteractionLocked) return [];
     const selectedIds = this.#state.selectedIds;
     const targets: GizmoTargetEntry[] = [];
@@ -406,7 +406,7 @@ export class ViewportBridge {
             canvas,
             state: this.#state,
             eventBus: this.#eventBus,
-            getSelectedTargets: () => this.getTransformableSelectedTargets(),
+            getSelectedTargets: () => this.#getTransformableSelectedTargets(),
             onApplyTransforms: (items, mergeKey) => {
               this.#onApplyBatchTransform?.(items, mergeKey);
             },
@@ -571,7 +571,7 @@ export class ViewportBridge {
       kind === NODE_KIND.SPHERE ||
       kind === NODE_KIND.PLANE
     ) {
-      const primitive = this.createPrimitiveMesh(kind, options);
+      const primitive = this.#createPrimitiveMesh(kind, options);
       if (!primitive) return null;
       this.#applyInitialFlags(primitive.mesh, options);
       return { node: primitive.mesh, id: primitive.id, metadata: primitive.metadata };
@@ -708,7 +708,7 @@ export class ViewportBridge {
     return { node: mesh, id, metadata };
   }
 
-  createPrimitiveMesh(
+  #createPrimitiveMesh(
     kind: PrimitiveKind,
     options?: CreateSceneNodeOptions
   ): { mesh: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null {
@@ -1887,38 +1887,6 @@ export class ViewportBridge {
       this.#physicsWorld.destroy?.();
       this.#physicsWorld = null;
     }
-  }
-
-  applyTextureToMesh(
-    mesh: RedGPU.Display.Mesh,
-    textureAsset: { assetId: string; rawUrl: string; mimeType: string } | null
-  ): boolean {
-    const ctx = this.#redGPUContext;
-    if (!ctx) return false;
-    const current = this.getPBRMaterialState(mesh);
-    if (!current) return false;
-
-    if (textureAsset !== null && !this.#textureCache.has(textureAsset.assetId)) {
-      const created = new RedGPU.Resource.BitmapTexture(
-        ctx,
-        {
-          src: textureAsset.rawUrl,
-          cacheKey: textureAsset.assetId,
-          mimeType: textureAsset.mimeType,
-        },
-        {
-          onLoad: (loadedTex) => {
-            if (loadedTex) {
-              this.#repackOrmForTexture(loadedTex);
-            }
-          },
-        }
-      );
-      this.#textureCache.set(textureAsset.assetId, created);
-    }
-
-    current.baseColorTextureId = textureAsset ? textureAsset.assetId : null;
-    return this.applyPBRMaterialState(mesh, current);
   }
 
   applyEnvironmentAsset(

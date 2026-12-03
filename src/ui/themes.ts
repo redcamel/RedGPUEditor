@@ -7,7 +7,7 @@ export const EDITOR_THEME_ID = Object.freeze({
 
 export type EditorThemeId = (typeof EDITOR_THEME_ID)[keyof typeof EDITOR_THEME_ID];
 
-export const EDITOR_THEME_STORAGE_KEY = 'redgpu-editor-theme';
+const EDITOR_THEME_STORAGE_KEY = 'redgpu-editor-theme';
 
 const FONT_SANS_STACK = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const FONT_MONO_STACK =

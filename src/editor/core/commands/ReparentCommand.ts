@@ -30,7 +30,7 @@ export interface ReparentCommandParams {
   };
 }
 
-export function isDescendantOf(
+function isDescendantOf(
   ancestor: SceneContainerLike<HierarchyNodeLike>,
   candidate: SceneContainerLike<HierarchyNodeLike>
 ): boolean {

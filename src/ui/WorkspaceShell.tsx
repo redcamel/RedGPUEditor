@@ -57,6 +57,8 @@ import {
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
+const EDITOR_VERSION = '0.0.8';
+
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   hierarchy: ListTree,
   viewport: Box,
@@ -101,7 +103,7 @@ function StatusBarRight() {
       <span>Tri: {metrics.triangles.toLocaleString()}</span>
       <span>VRAM: {formatBytesToMB(metrics.vramTotalBytes)}</span>
       <span className={styles.statusAccent}>WebGPU</span>
-      <span>RedGPU Editor v0.0.8</span>
+      <span>{`RedGPU Editor v${EDITOR_VERSION}`}</span>
     </div>
   );
 }
@@ -221,7 +223,7 @@ export function WorkspaceShell() {
 
     const topBar: RedDokiaTopBarSchema = {
       logoText: 'REDGPU',
-      title: 'Editor v0.0.8',
+      title: `Editor v${EDITOR_VERSION}`,
       right: TopBarSimulationControls,
       menus: [
           {
@@ -528,7 +530,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v0.0.8"
+        storageKey={`redgpu-editor-layout-v${EDITOR_VERSION}`}
       />
     </div>
   );

@@ -100,7 +100,7 @@ describe('AssetRegistry', () => {
     registry.register(ASSET_KIND.TEXTURE, { destroy: destroyUnused }, { initialRefCount: 0 });
     registry.register(ASSET_KIND.TEXTURE, { destroy: destroyUsed }, { initialRefCount: 1 });
 
-    expect(registry.purgeUnused()).toBe(1);
+    expect(registry.purgeUnusedEntries()).toHaveLength(1);
     expect(destroyUnused).toHaveBeenCalledTimes(1);
     expect(destroyUsed).not.toHaveBeenCalled();
     expect(registry.size).toBe(1);

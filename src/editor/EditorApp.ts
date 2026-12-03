@@ -18,6 +18,7 @@ import {
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
   createDefaultEnvironmentSnapshot,
+  createDefaultPBRMaterialSnapshot,
   type EnvironmentSnapshot,
   type LightSnapshot,
   type PBRMaterialSnapshot,
@@ -301,7 +302,7 @@ export class EditorApp {
     return created.id;
   }
 
-  removeObjectById(id: string): boolean {
+  #removeObjectById(id: string): boolean {
     const scene = this.#viewport.scene;
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
     if (!scene || !node) return false;
@@ -338,11 +339,11 @@ export class EditorApp {
   removeSelectedObjects(): void {
     const selected = [...this.#state.selectedIds];
     for (let i = 0; i < selected.length; i += 1) {
-      this.removeObjectById(selected[i]);
+      this.#removeObjectById(selected[i]);
     }
   }
 
-  reparentObject(
+  #reparentObject(
     nodeId: string,
     targetParentId: string | null,
     keepWorldTransform: boolean = true,
@@ -425,7 +426,7 @@ export class EditorApp {
   ): boolean {
     const resolved = this.#resolveDropTarget(sourceId, targetId, placement);
     if (!resolved) return false;
-    return this.reparentObject(
+    return this.#reparentObject(
       sourceId,
       resolved.nextParentId,
       keepWorldTransform,
@@ -601,10 +602,6 @@ export class EditorApp {
 
   focusSelectedObjects(): void {
     this.#viewport.focusOnSelection();
-  }
-
-  async hydrateAssetLibrary(): Promise<number> {
-    return this.#assetImporter.hydrateFromBlobStore();
   }
 
   async importAssetFiles(
@@ -1352,13 +1349,22 @@ export class EditorApp {
             return groupContainer.node;
           }
 
+          const resolvedPbr =
+            pbr ??
+            (textureAssetId
+              ? {
+                  ...createDefaultPBRMaterialSnapshot(colorHex),
+                  baseColorTextureId: textureAssetId,
+                }
+              : undefined);
+
           const created = this.#viewport.createSceneNode(resolvedKind, {
             id,
             name,
             colorHex,
             visible,
             locked,
-            pbrState: pbr,
+            pbrState: resolvedPbr,
             lightState: light,
             cameraState: camera,
             physicsState: physics,
@@ -1370,9 +1376,6 @@ export class EditorApp {
           });
           if (!created) return null;
           this.#applyTransformSnapshot(created.node, transform);
-          if (!pbr && textureAssetId) {
-            this.#applyTextureToMeshInternal(created.node, textureAssetId);
-          }
           if (customShader?.enabled) {
             pendingShaderRestores.push(async () => {
               if (this.#viewport.scene === scene) {
@@ -1489,7 +1492,7 @@ export class EditorApp {
   async restoreAutoSnapshot(): Promise<boolean> {
     if (!this.#viewport.scene) return false;
     try {
-      await this.hydrateAssetLibrary();
+      await this.#assetImporter.hydrateFromBlobStore();
       const record = await this.#autoSaveStore.load();
       if (!record) return false;
       this.importSceneJson(record.sceneJson);
@@ -1693,19 +1696,6 @@ export class EditorApp {
       created.node.addChild(existingChildren[i]);
     }
     this.#syncAssetUsage();
-  }
-
-  #applyTextureToMeshInternal(mesh: RedGPU.Display.Mesh, assetId: string | null): boolean {
-    if (assetId === null) {
-      return this.#viewport.applyTextureToMesh(mesh, null);
-    }
-    const acquired = this.#assetImporter.acquireObjectUrl(assetId);
-    if (!acquired) return false;
-    return this.#viewport.applyTextureToMesh(mesh, {
-      assetId,
-      rawUrl: acquired.rawUrl,
-      mimeType: acquired.mimeType,
-    });
   }
 
   #applyEnvironmentInternal(assetId: string | null): boolean {

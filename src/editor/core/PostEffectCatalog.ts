@@ -38,9 +38,6 @@ export const CONVOLUTION_PRESET = Object.freeze({
   EMBOSS: 'emboss',
 } as const);
 
-export type ConvolutionPreset =
-  (typeof CONVOLUTION_PRESET)[keyof typeof CONVOLUTION_PRESET];
-
 export type GeneralPostEffectParamValue = number | boolean | string;
 
 export interface GeneralPostEffectSelectOption {
@@ -547,7 +544,7 @@ export function getGeneralPostEffectDefinition(
   return DEFINITION_MAP.get(kind);
 }
 
-export function createDefaultGeneralPostEffectParams(
+function createDefaultGeneralPostEffectParams(
   kind: GeneralPostEffectKind
 ): Record<string, GeneralPostEffectParamValue> {
   const def = DEFINITION_MAP.get(kind);

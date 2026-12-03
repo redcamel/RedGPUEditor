@@ -27,10 +27,6 @@ export class EditorObjectIdMap {
     return (this.#idToObject.get(id) as T | undefined) ?? null;
   }
 
-  hasId(id: string): boolean {
-    return this.#idToObject.has(id);
-  }
-
   unregisterById(id: string): boolean {
     const target = this.#idToObject.get(id);
     if (!target) return false;

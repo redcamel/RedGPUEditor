@@ -49,8 +49,8 @@ describe('AssetImporter', () => {
 
     // Retain model asset, purge unused texture
     freshRegistry.retain(imported[2].id);
-    const purgedCount = await freshImporter.purgeUnused();
-    expect(purgedCount).toBe(1);
+    const purgedIds = await freshImporter.purgeUnusedIds();
+    expect(purgedIds).toHaveLength(1);
     expect(freshRegistry.get(imported[0].id)).toBeNull();
     expect(freshRegistry.get(imported[2].id)).not.toBeNull();
     expect(await blobStore.get(imported[0].id)).toBeNull();

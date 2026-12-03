@@ -25,7 +25,6 @@ export class EditorState {
   #gizmoMode: GizmoMode = GIZMO_MODE.TRANSLATE;
   #transformSpace: TransformSpace = TRANSFORM_SPACE.WORLD;
   #snapEnabled: boolean = false;
-  #isPlaying: boolean = false;
 
   constructor(eventBus: EditorEventBus) {
     this.#eventBus = eventBus;
@@ -61,10 +60,6 @@ export class EditorState {
 
   get snapEnabled(): boolean {
     return this.#snapEnabled;
-  }
-
-  get isPlaying(): boolean {
-    return this.#isPlaying;
   }
 
   setScene(scene: unknown, sceneId: string): void {
@@ -177,11 +172,5 @@ export class EditorState {
     if (this.#snapEnabled === enabled) return;
     this.#snapEnabled = enabled;
     this.#eventBus.emit(EDITOR_EVENT.SNAP_CHANGED, { enabled });
-  }
-
-  setPlaying(isPlaying: boolean): void {
-    if (this.#isPlaying === isPlaying) return;
-    this.#isPlaying = isPlaying;
-    this.#eventBus.emit(EDITOR_EVENT.PLAY_STATE_CHANGED, { isPlaying });
   }
 }

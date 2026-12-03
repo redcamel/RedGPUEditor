@@ -54,10 +54,10 @@ describe('EditorEventBus & EditorState', () => {
 
     state.setGizmoMode(GIZMO_MODE.SCALE);
     state.setTransformSpace(TRANSFORM_SPACE.LOCAL);
-    state.setPlaying(true);
+    state.setSnapEnabled(true);
 
     expect(state.gizmoMode).toBe(GIZMO_MODE.SCALE);
     expect(state.transformSpace).toBe(TRANSFORM_SPACE.LOCAL);
-    expect(state.isPlaying).toBe(true);
+    expect(state.snapEnabled).toBe(true);
   });
 });

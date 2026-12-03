@@ -13,7 +13,6 @@ export const EDITOR_EVENT = Object.freeze({
   GIZMO_MODE_CHANGED: 'gizmoModeChanged',
   TRANSFORM_SPACE_CHANGED: 'transformSpaceChanged',
   SNAP_CHANGED: 'snapChanged',
-  PLAY_STATE_CHANGED: 'playStateChanged',
   PLAYBACK_CHANGED: 'playbackChanged',
   SHADER_COMPILED: 'shaderCompiled',
   SCENE_CHANGED: 'sceneChanged',
@@ -38,7 +37,6 @@ export interface EditorEventMap {
   gizmoModeChanged: { mode: GizmoMode };
   transformSpaceChanged: { space: TransformSpace };
   snapChanged: { enabled: boolean };
-  playStateChanged: { isPlaying: boolean };
   playbackChanged: { state: PlaybackState; elapsedSec: number };
   shaderCompiled: { targetId: string; ok: boolean; error: string | null };
   sceneChanged: { sceneId: string };

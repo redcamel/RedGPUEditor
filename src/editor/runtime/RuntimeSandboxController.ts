@@ -102,8 +102,6 @@ export class RuntimeSandboxController {
   }
 
   #emitPlaybackChanged(): void {
-    const isPlaying = this.#state === PLAYBACK_STATE.PLAYING;
-    this.#hooks.eventBus.emit(EDITOR_EVENT.PLAY_STATE_CHANGED, { isPlaying });
     this.#hooks.eventBus.emit(EDITOR_EVENT.PLAYBACK_CHANGED, {
       state: this.#state,
       elapsedSec: this.#elapsedSec,

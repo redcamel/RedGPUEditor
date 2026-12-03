@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   isEditorInternal,
   markEditorInternal,
-  unmarkEditorInternal,
 } from '../../../src/editor/core/EditorInternalTag';
 import { EditorObjectIdMap } from '../../../src/editor/core/EditorObjectIdMap';
 
@@ -17,9 +16,6 @@ describe('EditorInternalTag & EditorObjectIdMap', () => {
     expect(isEditorInternal(mesh)).toBe(false);
     expect(isEditorInternal(null)).toBe(false);
     expect(Object.keys(grid)).toEqual(['name']);
-
-    unmarkEditorInternal(grid);
-    expect(isEditorInternal(grid)).toBe(false);
   });
 
   it('maintains bidirectional UUID mapping in EditorObjectIdMap', () => {

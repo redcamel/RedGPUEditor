@@ -68,7 +68,7 @@ describe('AssetPurgeLifecycle', () => {
     expect(await blobStore.listAll()).toHaveLength(1);
     expect(await blobStore.get(glb.id)).not.toBeNull();
 
-    // Calling purgeUnused again when all remaining assets are retained returns 0
-    expect(await importer.purgeUnused()).toBe(0);
+    // Calling purgeUnusedIds again when all remaining assets are retained returns empty array
+    expect(await importer.purgeUnusedIds()).toHaveLength(0);
   });
 });

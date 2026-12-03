@@ -52,7 +52,7 @@ export function classifyAssetFile(filename: string): ClassifiedAssetFile | null 
   };
 }
 
-export function computeContentKey(kind: AssetKind, buffer: ArrayBuffer): string {
+function computeContentKey(kind: AssetKind, buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   let hash = 0x811c9dc5;
   for (let i = 0; i < bytes.length; i += 1) {
@@ -127,7 +127,7 @@ export class AssetImporter {
     return faceUrls;
   }
 
-  revokeObjectUrl(assetId: string): boolean {
+  #revokeObjectUrl(assetId: string): boolean {
     const existing = this.#objectUrls.get(assetId);
     if (!existing) return false;
     if (typeof URL.revokeObjectURL === 'function') {
@@ -172,7 +172,7 @@ export class AssetImporter {
       mimeType,
       destroy: () => {
         if (registeredId) {
-          this.revokeObjectUrl(registeredId);
+          this.#revokeObjectUrl(registeredId);
         }
       },
     };
@@ -267,7 +267,7 @@ export class AssetImporter {
         extension: record.extension,
         mimeType: record.mimeType,
         destroy: () => {
-          this.revokeObjectUrl(record.assetId);
+          this.#revokeObjectUrl(record.assetId);
         },
       };
 
@@ -306,7 +306,7 @@ export class AssetImporter {
     for (let i = 0; i < purged.length; i += 1) {
       const entry = purged[i];
       purgedIds.push(entry.id);
-      this.revokeObjectUrl(entry.id);
+      this.#revokeObjectUrl(entry.id);
       this.#hdrCubeUrlCache.delete(entry.id);
       this.#bufferCache.delete(entry.id);
       await this.#blobStore.delete(entry.id);
@@ -318,15 +318,10 @@ export class AssetImporter {
     return purgedIds;
   }
 
-  async purgeUnused(): Promise<number> {
-    const purgedIds = await this.purgeUnusedIds();
-    return purgedIds.length;
-  }
-
   disposeAll(): void {
     const ids = Array.from(this.#objectUrls.keys());
     for (let i = 0; i < ids.length; i += 1) {
-      this.revokeObjectUrl(ids[i]);
+      this.#revokeObjectUrl(ids[i]);
     }
     this.#hdrCubeUrlCache.clear();
     this.#bufferCache.clear();

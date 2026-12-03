@@ -1,6 +1,6 @@
 {
   "name": "redgpu-editor",
-  "version": "0.0.1",
+  "version": "0.0.8",
   "private": true,
   "type": "module",
   "description": "WebGPU 3D Scene Editor built on RedDokia and RedGPU",

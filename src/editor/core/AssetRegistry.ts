@@ -125,10 +125,6 @@ export class AssetRegistry {
     return unused;
   }
 
-  purgeUnused(): number {
-    return this.purgeUnusedEntries().length;
-  }
-
   listByKind(kind?: AssetKind): AssetEntry[] {
     const result: AssetEntry[] = [];
     for (const entry of this.#entriesById.values()) {

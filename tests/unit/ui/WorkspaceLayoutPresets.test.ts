@@ -11,7 +11,6 @@ const EXPECTED_VIEW_IDS = [
   'environment',
   'hierarchy',
   'inspector',
-  'profiler',
   'rendering',
   'shader',
   'viewport',
@@ -55,7 +54,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
   const dummyTopBar = { logoText: 'REDGPU', title: 'Editor v0.0.8' };
   const dummyStatusBar = { left: () => null, right: () => null };
 
-  it('registers all 9 core views without duplicates across every layout preset', () => {
+  it('registers all 8 core views without duplicates across every layout preset', () => {
     const presetIds = Object.values(WORKSPACE_LAYOUT_PRESET);
     for (let i = 0; i < presetIds.length; i += 1) {
       const layout = buildWorkspaceLayoutPreset(presetIds[i], dummyTopBar, dummyStatusBar);
@@ -84,7 +83,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
     });
     expect(layout.bottomLeftEdgeBar).toMatchObject({ children: ['assets'] });
     expect(layout.bottomRightEdgeBar).toMatchObject({
-      children: ['console', 'profiler'],
+      children: ['console'],
       activeViewId: 'console',
     });
   });
@@ -111,7 +110,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
       dummyStatusBar
     );
     expect(lookDevLayout.rightTopEdgeBar).toMatchObject({ activeViewId: 'environment' });
-    expect(lookDevLayout.bottomRightEdgeBar).toMatchObject({ activeViewId: 'profiler' });
+    expect(lookDevLayout.bottomRightEdgeBar).toMatchObject({ activeViewId: 'console' });
 
     const minimalLayout = buildWorkspaceLayoutPreset(
       WORKSPACE_LAYOUT_PRESET.MINIMAL,

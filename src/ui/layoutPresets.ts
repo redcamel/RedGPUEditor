@@ -44,8 +44,8 @@ export function buildWorkspaceLayoutPreset(
         minSize: 150,
       },
       bottomRightEdgeBar: {
-        children: ['console', 'profiler'],
-        activeViewId: 'profiler',
+        children: ['console'],
+        activeViewId: 'console',
         size: 210,
         minSize: 150,
       },
@@ -91,7 +91,7 @@ export function buildWorkspaceLayoutPreset(
         collapsed: true,
       },
       bottomRightEdgeBar: {
-        children: ['console', 'profiler'],
+        children: ['console'],
         activeViewId: 'console',
         size: 200,
         minSize: 150,
@@ -125,7 +125,7 @@ export function buildWorkspaceLayoutPreset(
         collapsed: true,
       },
       bottomRightEdgeBar: {
-        children: ['console', 'profiler'],
+        children: ['console'],
         activeViewId: 'console',
         size: 200,
         minSize: 150,
@@ -162,7 +162,7 @@ export function buildWorkspaceLayoutPreset(
         collapsed: true,
       },
       bottomRightEdgeBar: {
-        children: ['console', 'profiler'],
+        children: ['console'],
         activeViewId: 'console',
         size: 200,
         minSize: 150,
@@ -195,7 +195,7 @@ export function buildWorkspaceLayoutPreset(
       minSize: 150,
     },
     bottomRightEdgeBar: {
-      children: ['console', 'profiler'],
+      children: ['console'],
       activeViewId: 'console',
       size: 220,
       minSize: 150,

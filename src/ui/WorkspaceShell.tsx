@@ -1,5 +1,4 @@
 import {
-  Activity,
   Box,
   Code2,
   Folder,
@@ -42,7 +41,6 @@ import { ConsolePanel } from './panels/console/ConsolePanel';
 import { EnvironmentPanel } from './panels/environment/EnvironmentPanel';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
-import { ProfilerPanel } from './panels/profiler/ProfilerPanel';
 import { RenderingPanel } from './panels/rendering/RenderingPanel';
 import { ShaderEditorPanel } from './panels/shader/ShaderEditorPanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
@@ -67,7 +65,6 @@ const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   rendering: Sparkles,
   assets: Folder,
   console: Terminal,
-  profiler: Activity,
   shader: Code2,
 });
 
@@ -186,13 +183,6 @@ export function WorkspaceShell() {
         title: 'Console',
         icon: PANEL_ICON_SVG.console,
         component: ConsolePanel,
-        closable: false,
-      },
-      {
-        id: 'profiler',
-        title: 'Profiler',
-        icon: PANEL_ICON_SVG.profiler,
-        component: ProfilerPanel,
         closable: false,
       },
       {

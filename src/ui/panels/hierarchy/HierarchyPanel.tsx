@@ -33,6 +33,7 @@ import {
 } from 'react';
 import type * as RedGPU from 'redgpu';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
+import { resolveGltfSubnodeDisplayLabels } from '../../../editor/core/GltfHierarchyUtils';
 import {
   GLTF_SUBNODE_ROLE,
   NODE_KIND,
@@ -50,6 +51,7 @@ interface TreeEntry {
   id: string;
   parentId: string | null;
   name: string;
+  subLabel: string | null;
   nodeKind: NodeKind;
   isGltfSubnode: boolean;
   gltfSubnodeRole?: GltfSubnodeRole;
@@ -112,6 +114,14 @@ export function HierarchyPanel() {
       parentId: string | null
     ): TreeEntry[] => {
       const result: TreeEntry[] = [];
+      const gltfIndices: number[] = [];
+      const gltfCandidates: Array<{
+        rawName: string;
+        role?: GltfSubnodeRole;
+        materialName?: string | null;
+        primitiveIndex?: number | null;
+      }> = [];
+
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
         const id = app.idMap.register(node);
@@ -119,11 +129,23 @@ export function HierarchyPanel() {
         const flags = app.nodeMeta.getFlags(node);
         const isGltfSubnode = isGltfSubnodeMetadata(meta);
         const children = app.viewport.getHierarchyChildren(node);
+        if (isGltfSubnode) {
+          const mat = (node as unknown as { material?: { name?: string } }).material;
+          gltfIndices.push(result.length);
+          gltfCandidates.push({
+            rawName: node.name || '',
+            role: meta?.gltfSubnodeRole,
+            materialName:
+              meta?.gltfMaterialName ?? (typeof mat?.name === 'string' ? mat.name : null),
+            primitiveIndex: meta?.gltfPrimitiveIndex ?? null,
+          });
+        }
         result.push({
           node,
           id,
           parentId,
           name: node.name || id.slice(0, 8),
+          subLabel: null,
           nodeKind: meta?.nodeKind ?? NODE_KIND.BOX,
           isGltfSubnode,
           gltfSubnodeRole: meta?.gltfSubnodeRole,
@@ -131,6 +153,15 @@ export function HierarchyPanel() {
           locked: flags.locked,
           children: buildEntries(children, id),
         });
+      }
+
+      if (gltfCandidates.length > 0) {
+        const resolved = resolveGltfSubnodeDisplayLabels(gltfCandidates);
+        for (let i = 0; i < gltfIndices.length; i += 1) {
+          const entry = result[gltfIndices[i]];
+          entry.name = resolved[i].name;
+          entry.subLabel = resolved[i].subLabel;
+        }
       }
       return result;
     };
@@ -214,7 +245,9 @@ export function HierarchyPanel() {
       for (let i = 0; i < entries.length; i += 1) {
         const entry = entries[i];
         const filteredChildren = filterEntries(entry.children);
-        const selfMatches = entry.name.toLowerCase().includes(normalizedQuery);
+        const selfMatches =
+          entry.name.toLowerCase().includes(normalizedQuery) ||
+          Boolean(entry.subLabel && entry.subLabel.toLowerCase().includes(normalizedQuery));
         if (selfMatches || filteredChildren.length > 0) {
           matched.push({
             ...entry,
@@ -556,7 +589,14 @@ export function HierarchyPanel() {
                 }}
               />
             ) : (
-              <span className={styles.nodeName}>{entry.name}</span>
+              <span className={styles.nodeName}>
+                <span className={styles.nodeNameText}>{entry.name}</span>
+                {entry.subLabel ? (
+                  <span className={styles.subLabelBadge} title={entry.subLabel}>
+                    {entry.subLabel}
+                  </span>
+                ) : null}
+              </span>
             )}
 
             <div className={styles.rowFlags}>

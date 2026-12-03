@@ -359,11 +359,35 @@
 .nodeName {
   flex: 1;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ed-space-1);
+  font-size: var(--ed-text-sm);
+  line-height: var(--ed-leading-snug);
+}
+
+.nodeNameText {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--ed-text-sm);
-  line-height: var(--ed-leading-snug);
+}
+
+.subLabelBadge {
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 5px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  line-height: 16px;
 }
 
 .itemSelected .nodeName {

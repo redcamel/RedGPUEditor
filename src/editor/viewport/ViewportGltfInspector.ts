@@ -36,7 +36,7 @@ export function inspectGltfRoot(
       submeshes.push({
         name: m.name || `Submesh_${submeshes.length + 1}`,
         triangleCount: tri,
-        materialName: m.material?.name || 'DefaultPBR',
+        materialName: subMeta?.gltfMaterialName || m.material?.name || 'DefaultPBR',
         nodeId: idMap.getId(node) ?? undefined,
         nodePath: subMeta?.gltfNodePath,
       });
@@ -171,7 +171,7 @@ export function inspectGltfSubnode(
     breadcrumbs,
     vertexCount,
     triangleCount,
-    materialName: mat ? mat.name || 'DefaultPBR' : null,
+    materialName: mat ? meta.gltfMaterialName || mat.name || 'DefaultPBR' : null,
     baseColorHex,
     metallic: typeof mat?.metallicFactor === 'number' ? mat.metallicFactor : null,
     roughness: typeof mat?.roughnessFactor === 'number' ? mat.roughnessFactor : null,

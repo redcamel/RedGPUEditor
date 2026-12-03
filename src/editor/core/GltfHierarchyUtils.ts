@@ -1,6 +1,10 @@
 import type { TransformSnapshot } from './commands/SetTransformCommand';
 import type { PBRMaterialSnapshot } from './LookDevTypes';
-import type { MeshRenderStateSnapshot } from './PrimitiveTypes';
+import {
+  GLTF_SUBNODE_ROLE,
+  type GltfSubnodeRole,
+  type MeshRenderStateSnapshot,
+} from './PrimitiveTypes';
 import type { GltfSubnodeOverride } from './RuntimeSimulationTypes';
 
 const GLTF_SUBNODE_ID_SEPARATOR = '::gltf::';
@@ -218,4 +222,158 @@ export function cloneGltfSubnodeOverrides(
     cloned[key] = cloneGltfSubnodeOverride(src[key]);
   }
   return cloned;
+}
+
+export interface GltfSubnodeLabelCandidate {
+  rawName: string;
+  role?: GltfSubnodeRole;
+  materialName?: string | null;
+  primitiveIndex?: number | null;
+}
+
+export interface GltfSubnodeDisplayLabel {
+  name: string;
+  subLabel: string | null;
+}
+
+export interface GltfSubnodePrimitiveInfo {
+  materialName?: string;
+  primitiveIndex?: number;
+}
+
+export interface GltfJsonDataLike {
+  scene?: number;
+  scenes?: Array<{ nodes?: number[] }>;
+  nodes?: Array<{ name?: string; mesh?: number; children?: number[] }>;
+  meshes?: Array<{ name?: string; primitives?: Array<{ material?: number }> }>;
+  materials?: Array<{ name?: string }>;
+}
+
+export interface GltfRuntimeNodeLike {
+  name?: string;
+  geometry?: unknown;
+  children?: GltfRuntimeNodeLike[];
+}
+
+const AUTO_MATERIAL_NAME_RE = /^(?:PBRMaterial|ColorMaterial|PhongMaterial|BitmapMaterial)_Instance_\d+$/i;
+
+export function sanitizeMaterialDisplayName(name?: string | null): string | null {
+  if (!name) return null;
+  const trimmed = name.trim();
+  if (!trimmed || AUTO_MATERIAL_NAME_RE.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function extractGltfSubnodePrimitiveInfo(
+  gltfData: GltfJsonDataLike | null | undefined,
+  rootNode: GltfRuntimeNodeLike
+): Map<object, GltfSubnodePrimitiveInfo> {
+  const result = new Map<object, GltfSubnodePrimitiveInfo>();
+  if (!gltfData || !Array.isArray(gltfData.nodes)) return result;
+
+  const sceneIndex = typeof gltfData.scene === 'number' ? gltfData.scene : 0;
+  const rootGltfNodeIndices = gltfData.scenes?.[sceneIndex]?.nodes;
+  if (!Array.isArray(rootGltfNodeIndices) || rootGltfNodeIndices.length === 0) return result;
+
+  const runtimeRootChildren = Array.isArray(rootNode.children) ? rootNode.children : [];
+
+  const getMaterialName = (materialIdx?: number): string | undefined => {
+    if (typeof materialIdx !== 'number') return undefined;
+    const raw = gltfData.materials?.[materialIdx]?.name;
+    return sanitizeMaterialDisplayName(raw) ?? undefined;
+  };
+
+  const walkPair = (gltfNodeIdx: number, runtimeNode: GltfRuntimeNodeLike | undefined) => {
+    if (!runtimeNode) return;
+    const gltfNode = gltfData.nodes?.[gltfNodeIdx];
+    if (!gltfNode) return;
+
+    const runtimeChildren = Array.isArray(runtimeNode.children) ? runtimeNode.children : [];
+    const gltfChildIndices = Array.isArray(gltfNode.children) ? gltfNode.children : [];
+
+    let childOffset = 0;
+
+    if (typeof gltfNode.mesh === 'number') {
+      const gltfMesh = gltfData.meshes?.[gltfNode.mesh];
+      const primitives = Array.isArray(gltfMesh?.primitives) ? gltfMesh.primitives : [];
+
+      if (primitives.length === 1 && runtimeNode.geometry) {
+        result.set(runtimeNode, {
+          primitiveIndex: 0,
+          materialName: getMaterialName(primitives[0]?.material),
+        });
+      } else if (primitives.length > 0 && runtimeChildren.length >= primitives.length) {
+        // RedGPU explodes multi-primitive glTF meshes into leading child Mesh nodes before child glTF nodes.
+        let matchedPrimitives = 0;
+        for (let p = 0; p < primitives.length; p += 1) {
+          const primNode = runtimeChildren[p];
+          if (!primNode || !primNode.geometry) break;
+          result.set(primNode, {
+            primitiveIndex: p,
+            materialName: getMaterialName(primitives[p]?.material),
+          });
+          matchedPrimitives += 1;
+        }
+        childOffset = matchedPrimitives;
+      }
+    }
+
+    for (let c = 0; c < gltfChildIndices.length; c += 1) {
+      walkPair(gltfChildIndices[c], runtimeChildren[childOffset + c]);
+    }
+  };
+
+  for (let i = 0; i < rootGltfNodeIndices.length; i += 1) {
+    walkPair(rootGltfNodeIndices[i], runtimeRootChildren[i]);
+  }
+
+  return result;
+}
+
+function getRoleFallbackPrefix(role?: GltfSubnodeRole): string {
+  if (role === GLTF_SUBNODE_ROLE.MESH) return 'Mesh';
+  if (role === GLTF_SUBNODE_ROLE.JOINT) return 'Joint';
+  return 'Group';
+}
+
+export function resolveGltfSubnodeDisplayLabels(
+  candidates: GltfSubnodeLabelCandidate[]
+): GltfSubnodeDisplayLabel[] {
+  const results: GltfSubnodeDisplayLabel[] = new Array(candidates.length);
+  const explicitNameGroups = new Map<string, number[]>();
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidate = candidates[i];
+    const trimmed = candidate.rawName.trim();
+    const matLabel = sanitizeMaterialDisplayName(candidate.materialName);
+
+    if (trimmed.length === 0) {
+      const idx = typeof candidate.primitiveIndex === 'number' ? candidate.primitiveIndex : i;
+      results[i] = {
+        name: `${getRoleFallbackPrefix(candidate.role)} #${idx}`,
+        subLabel: matLabel,
+      };
+    } else {
+      results[i] = { name: trimmed, subLabel: matLabel };
+      const group = explicitNameGroups.get(trimmed);
+      if (group) {
+        group.push(i);
+      } else {
+        explicitNameGroups.set(trimmed, [i]);
+      }
+    }
+  }
+
+  for (const indices of explicitNameGroups.values()) {
+    if (indices.length < 2) continue;
+
+    for (let i = 0; i < indices.length; i += 1) {
+      const idx = indices[i];
+      const primIdx = candidates[idx].primitiveIndex;
+      const suffixIndex = typeof primIdx === 'number' ? primIdx : i;
+      results[idx].name = `${results[idx].name} #${suffixIndex}`;
+    }
+  }
+
+  return results;
 }

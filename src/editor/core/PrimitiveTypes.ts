@@ -84,6 +84,8 @@ export interface EditorNodeMetadata {
   gltfRootId?: string;
   gltfNodePath?: string;
   gltfSubnodeRole?: GltfSubnodeRole;
+  gltfMaterialName?: string;
+  gltfPrimitiveIndex?: number;
   colorHex?: string;
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;

@@ -23,6 +23,9 @@ import {
   buildGltfSubnodeId,
   cloneGltfSubnodeOverrides,
   computeGltfSubnodeOverride,
+  extractGltfSubnodePrimitiveInfo,
+  type GltfJsonDataLike,
+  type GltfRuntimeNodeLike,
 } from '../core/GltfHierarchyUtils';
 import { SceneNodeMeta } from '../core/SceneNodeMeta';
 import {
@@ -940,7 +943,7 @@ export class ViewportBridge {
       this.#nodeMetaMap.set(rootNode, metadata);
       this.#gltfLoaderMap.set(rootNode, loader);
 
-      this.#indexAndBindGltfSubtree(rootNode, id);
+      this.#indexAndBindGltfSubtree(rootNode, id, loader);
       if (params.meshRenderState) {
         const baseState = this.getMeshRenderState(rootNode) ?? cloneMeshRenderState(DEFAULT_MESH_RENDER_STATE);
         this.applyMeshRenderState(rootNode, {
@@ -2222,11 +2225,20 @@ export class ViewportBridge {
     });
   }
 
-  #indexAndBindGltfSubtree(rootNode: RedGPU.Display.Mesh, rootId: string): void {
+  #indexAndBindGltfSubtree(
+    rootNode: RedGPU.Display.Mesh,
+    rootId: string,
+    loader?: RedGPU.GLTFLoader
+  ): void {
     this.#bindPickingHandler(rootNode, rootNode, () => rootId);
 
     const indexed = assignGltfNodePaths(
       rootNode as unknown as { name?: string; children?: RedGPU.Display.Mesh[] }
+    );
+    const gltfData = (loader as unknown as { gltfData?: GltfJsonDataLike } | undefined)?.gltfData;
+    const primitiveInfoMap = extractGltfSubnodePrimitiveInfo(
+      gltfData,
+      rootNode as unknown as GltfRuntimeNodeLike
     );
     const subnodeMap = new Map<string, RedGPU.Display.Mesh>();
 
@@ -2245,6 +2257,7 @@ export class ViewportBridge {
           ? GLTF_SUBNODE_ROLE.MESH
           : GLTF_SUBNODE_ROLE.GROUP;
 
+      const primInfo = primitiveInfoMap.get(subnode);
       const subnodeId = buildGltfSubnodeId(rootId, entry.nodePath);
       this.#idMap.register(subnode, subnodeId);
       this.#nodeMetaMap.set(subnode, {
@@ -2252,6 +2265,10 @@ export class ViewportBridge {
         gltfRootId: rootId,
         gltfNodePath: entry.nodePath,
         gltfSubnodeRole: role,
+        ...(primInfo?.materialName ? { gltfMaterialName: primInfo.materialName } : {}),
+        ...(typeof primInfo?.primitiveIndex === 'number'
+          ? { gltfPrimitiveIndex: primInfo.primitiveIndex }
+          : {}),
       });
       this.#initialGltfTransforms.set(
         subnode,

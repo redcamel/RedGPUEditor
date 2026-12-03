@@ -5,8 +5,11 @@ import {
   buildGltfSubnodeId,
   cloneGltfSubnodeOverrides,
   computeGltfSubnodeOverride,
+  extractGltfSubnodePrimitiveInfo,
   parseGltfSubnodeId,
+  resolveGltfSubnodeDisplayLabels,
 } from '../../../src/editor/core/GltfHierarchyUtils';
+import { GLTF_SUBNODE_ROLE } from '../../../src/editor/core/PrimitiveTypes';
 import type { TransformSnapshot } from '../../../src/editor/core/commands/SetTransformCommand';
 
 function makeTransform(partial?: Partial<TransformSnapshot>): TransformSnapshot {
@@ -124,5 +127,100 @@ describe('GltfHierarchyUtils', () => {
         roughnessFactor: 0.15,
       },
     });
+  });
+
+  it('extracts glTF material names & primitive indices and formats display labels with badges', () => {
+    const prim0 = { name: 'Cesium_Milk_Truck', geometry: {} };
+    const prim1 = { name: 'Cesium_Milk_Truck', geometry: {} };
+    const prim2 = { name: 'Cesium_Milk_Truck', geometry: {} };
+    const wheel1 = { name: 'Wheels', geometry: {} };
+    const wheel2 = { name: 'Wheels', geometry: {} };
+    const runtimeRoot = {
+      name: 'CesiumMilkTruck.glb',
+      children: [
+        {
+          name: 'Yup2Zup',
+          children: [
+            {
+              name: 'Cesium_Milk_Truck',
+              children: [
+                prim0,
+                prim1,
+                prim2,
+                { name: 'Node', children: [wheel1] },
+                { name: 'Node.001', children: [wheel2] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const gltfData = {
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [
+        { name: 'Yup2Zup', children: [1] },
+        { name: 'Cesium_Milk_Truck', mesh: 0, children: [2, 4] },
+        { name: 'Node', children: [3] },
+        { name: 'Wheels', mesh: 1 },
+        { name: 'Node.001', children: [5] },
+        { name: 'Wheels.001', mesh: 1 },
+      ],
+      meshes: [
+        {
+          name: 'Cesium_Milk_Truck',
+          primitives: [{ material: 0 }, { material: 1 }, { material: 2 }],
+        },
+        {
+          name: 'Wheels',
+          primitives: [{ material: 3 }],
+        },
+      ],
+      materials: [
+        { name: 'truck' },
+        { name: 'glass' },
+        { name: 'window_trim' },
+        { name: 'wheels' },
+      ],
+    };
+
+    const primMap = extractGltfSubnodePrimitiveInfo(gltfData, runtimeRoot);
+    expect(primMap.get(prim0)).toEqual({ primitiveIndex: 0, materialName: 'truck' });
+    expect(primMap.get(prim1)).toEqual({ primitiveIndex: 1, materialName: 'glass' });
+    expect(primMap.get(prim2)).toEqual({ primitiveIndex: 2, materialName: 'window_trim' });
+    expect(primMap.get(wheel1)).toEqual({ primitiveIndex: 0, materialName: 'wheels' });
+    expect(primMap.get(wheel2)).toEqual({ primitiveIndex: 0, materialName: 'wheels' });
+
+    // Multi-primitive siblings get #index suffix AND material badge; unique named mesh also gets material badge
+    expect(
+      resolveGltfSubnodeDisplayLabels([
+        { rawName: 'Cesium_Milk_Truck', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'truck', primitiveIndex: 0 },
+        { rawName: 'Cesium_Milk_Truck', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'glass', primitiveIndex: 1 },
+        { rawName: 'Cesium_Milk_Truck', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'window_trim', primitiveIndex: 2 },
+        { rawName: 'Wheels', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'wheels', primitiveIndex: 0 },
+        { rawName: 'Node', role: GLTF_SUBNODE_ROLE.GROUP, materialName: null },
+      ])
+    ).toEqual([
+      { name: 'Cesium_Milk_Truck #0', subLabel: 'truck' },
+      { name: 'Cesium_Milk_Truck #1', subLabel: 'glass' },
+      { name: 'Cesium_Milk_Truck #2', subLabel: 'window_trim' },
+      { name: 'Wheels', subLabel: 'wheels' },
+      { name: 'Node', subLabel: null },
+    ]);
+
+    // Auto-generated RedGPU material names are suppressed; unnamed nodes fall back to role + index
+    expect(
+      resolveGltfSubnodeDisplayLabels([
+        { rawName: '', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'PBRMaterial_Instance_4', primitiveIndex: 0 },
+        { rawName: '   ', role: GLTF_SUBNODE_ROLE.JOINT, materialName: null },
+        { rawName: 'Body', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'PBRMaterial_Instance_5' },
+        { rawName: 'Body', role: GLTF_SUBNODE_ROLE.MESH, materialName: 'PBRMaterial_Instance_6' },
+      ])
+    ).toEqual([
+      { name: 'Mesh #0', subLabel: null },
+      { name: 'Joint #1', subLabel: null },
+      { name: 'Body #0', subLabel: null },
+      { name: 'Body #1', subLabel: null },
+    ]);
   });
 });

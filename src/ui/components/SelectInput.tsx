@@ -42,6 +42,8 @@ const DEFAULT_MENU_MIN_WIDTH = 136;
 const MENU_MAX_HEIGHT = 260;
 const VIEWPORT_PADDING = 8;
 
+let activeSelectClose: (() => void) | null = null;
+
 function findNextEnabledIndex<T extends string>(
   options: SelectOption<T>[],
   startIndex: number,
@@ -107,21 +109,34 @@ export function SelectInput<T extends string = string>({
     }, delayMs);
   }, []);
 
+  const closeFromOutside = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  const closeMenu = useCallback(
+    (refocusTrigger: boolean = false) => {
+      if (activeSelectClose === closeFromOutside) {
+        activeSelectClose = null;
+      }
+      setIsOpen(false);
+      if (refocusTrigger) {
+        triggerRef.current?.focus();
+      }
+    },
+    [closeFromOutside]
+  );
+
   useEffect(() => {
     return () => {
+      if (activeSelectClose === closeFromOutside) {
+        activeSelectClose = null;
+      }
       if (clearSuppressTimerRef.current !== null) {
         window.clearTimeout(clearSuppressTimerRef.current);
         clearSuppressTimerRef.current = null;
       }
     };
-  }, []);
-
-  const closeMenu = useCallback((refocusTrigger: boolean = false) => {
-    setIsOpen(false);
-    if (refocusTrigger) {
-      triggerRef.current?.focus();
-    }
-  }, []);
+  }, [closeFromOutside]);
 
   const commitIndex = useCallback(
     (index: number) => {
@@ -183,10 +198,15 @@ export function SelectInput<T extends string = string>({
         }
       }
 
+      if (activeSelectClose && activeSelectClose !== closeFromOutside) {
+        activeSelectClose();
+      }
+      activeSelectClose = closeFromOutside;
+
       setActiveIndex(nextActive);
       setIsOpen(true);
     },
-    [align, disabled, menuMinWidth, options, selectedIndex]
+    [align, closeFromOutside, disabled, menuMinWidth, options, selectedIndex]
   );
 
   useEffect(() => {
@@ -273,13 +293,13 @@ export function SelectInput<T extends string = string>({
       }
     };
 
-    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('scroll', handleScroll, true);
     window.addEventListener('resize', handleResize);
     window.addEventListener('keydown', handleKeyDown, true);
 
     return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointerdown', handlePointerDown, true);
       window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown, true);

@@ -1034,6 +1034,14 @@ export class EditorApp {
     this.#viewport.setShowAxis(enabled);
   }
 
+  getShowViewCube(): boolean {
+    return this.#viewport.showViewCube;
+  }
+
+  setShowViewCube(enabled: boolean): void {
+    this.#viewport.setShowViewCube(enabled);
+  }
+
   getViewportLayout(): ViewportLayout {
     return this.#viewport.viewportLayout;
   }
@@ -1920,6 +1928,7 @@ export class EditorApp {
       const prefs = this.#viewportPrefs;
       this.#viewport.setShowGrid(prefs.showGrid);
       this.#viewport.setShowAxis(prefs.showAxis);
+      this.#viewport.setShowViewCube(prefs.showViewCube);
       this.#viewport.setShadingMode(prefs.shadingMode);
       this.#viewport.setViewportLayout(prefs.viewportLayout);
       if (this.#viewport.isReady && prefs.cameraPreset !== 'perspective') {
@@ -1953,6 +1962,7 @@ export class EditorApp {
         this.#viewportPrefs.shadingMode = cfg.shadingMode;
         this.#viewportPrefs.showGrid = cfg.showGrid;
         this.#viewportPrefs.showAxis = cfg.showAxis;
+        this.#viewportPrefs.showViewCube = cfg.showViewCube;
         this.#viewportPrefs.viewportLayout = cfg.layout;
         this.#persistViewportPrefs();
       })

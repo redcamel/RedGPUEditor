@@ -3,7 +3,6 @@ import {
   Box as BoxIcon,
   Circle,
   Compass,
-  Crosshair,
   Eye,
   Globe,
   Grid3x3,
@@ -79,6 +78,30 @@ export function ViewportToolbar() {
           }}
         />
 
+        <button
+          type="button"
+          className={
+            viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
+              ? `${styles.button} ${styles.buttonSecondaryActive}`
+              : styles.button
+          }
+          onClick={() =>
+            app.setViewportLayout(
+              viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
+                ? VIEWPORT_LAYOUT.SINGLE
+                : VIEWPORT_LAYOUT.QUAD
+            )
+          }
+          title="Toggle Single / 4-View Split"
+        >
+          {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
+            <LayoutGrid size={14} />
+          ) : (
+            <Square size={14} />
+          )}
+          <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
+        </button>
+
         <SelectInput
           variant="compact"
           menuMinWidth={144}
@@ -90,16 +113,6 @@ export function ViewportToolbar() {
             app.setShadingMode(nextMode);
           }}
         />
-
-        <button
-          type="button"
-          className={`${styles.button} ${styles.iconButton}`}
-          onClick={() => app.focusSelectedObjects()}
-          aria-label="Focus Selected"
-          title="Focus Selected (F)"
-        >
-          <Crosshair size={14} />
-        </button>
 
         <span className={styles.divider} />
 
@@ -131,6 +144,21 @@ export function ViewportToolbar() {
           title="Toggle World Axis"
         >
           <Axis3d size={14} />
+        </button>
+
+        <button
+          type="button"
+          className={
+            viewportConfig.showViewCube
+              ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+              : `${styles.button} ${styles.iconButton}`
+          }
+          onClick={() => app.setShowViewCube(!viewportConfig.showViewCube)}
+          aria-label="Toggle ViewCube"
+          aria-pressed={viewportConfig.showViewCube}
+          title="Toggle ViewCube"
+        >
+          <BoxIcon size={14} />
         </button>
       </div>
 
@@ -210,30 +238,6 @@ export function ViewportToolbar() {
           >
             <Magnet size={14} />
             <span>Snap</span>
-          </button>
-
-          <button
-            type="button"
-            className={
-              viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
-                ? `${styles.button} ${styles.buttonSecondaryActive}`
-                : styles.button
-            }
-            onClick={() =>
-              app.setViewportLayout(
-                viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
-                  ? VIEWPORT_LAYOUT.SINGLE
-                  : VIEWPORT_LAYOUT.QUAD
-              )
-            }
-            title="Toggle Single / 4-View Split"
-          >
-            {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
-              <LayoutGrid size={14} />
-            ) : (
-              <Square size={14} />
-            )}
-            <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
           </button>
         </div>
       </div>

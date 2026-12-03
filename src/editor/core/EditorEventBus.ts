@@ -51,6 +51,7 @@ export interface EditorEventMap {
     pipCameraNodeId: string | null;
     showGrid: boolean;
     showAxis: boolean;
+    showViewCube: boolean;
   };
 }
 

@@ -1,13 +1,13 @@
 .wrapper {
   position: absolute;
-  top: 10px;
+  top: 12px;
   right: 12px;
-  width: 96px;
-  height: 96px;
+  width: 84px;
+  height: 84px;
   display: flex;
   align-items: center;
   justify-content: center;
-  perspective: 220px;
+  perspective: 260px;
   z-index: 6;
   user-select: none;
   touch-action: none;
@@ -20,8 +20,8 @@
 
 .cube {
   position: relative;
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   transform-style: preserve-3d;
   will-change: transform;
 }
@@ -33,161 +33,71 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ed-border-strong) 85%, transparent);
-  border-radius: var(--ed-radius-md);
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--ed-bg-3) 92%, transparent) 0%,
-    color-mix(in srgb, var(--ed-bg-1) 94%, transparent) 52%,
-    color-mix(in srgb, var(--ed-bg-0) 96%, transparent) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--ed-icon-active) 16%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--ed-bg-0) 80%, transparent);
-  color: var(--ed-text-primary);
+  border: 1px solid color-mix(in srgb, var(--ed-border-strong) 75%, transparent);
+  border-radius: 1px;
+  color: var(--ed-text-secondary);
   font-family: var(--ed-font-sans);
   font-size: var(--ed-text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   cursor: pointer;
   backface-visibility: hidden;
   transition:
-    background 120ms ease,
-    border-color 120ms ease,
-    box-shadow 120ms ease,
-    color 120ms ease;
+    background-color 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease;
 }
 
-.face::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 9px;
-  right: 9px;
-  height: 2px;
-  border-radius: 2px;
-  opacity: 0.85;
-  transition: opacity 120ms ease, box-shadow 120ms ease;
+.faceLabel {
+  transform: scale(0.8);
+  pointer-events: none;
 }
 
+/* Subtle 3-point studio lighting across faces (Matte anodized metal feel) */
+.top {
+  transform: rotateX(90deg) translateZ(24px);
+  background-color: color-mix(in srgb, var(--ed-bg-3) 96%, var(--ed-icon-active) 4%);
+}
+
+.bottom {
+  transform: rotateX(-90deg) translateZ(24px);
+  background-color: color-mix(in srgb, var(--ed-bg-0) 96%, transparent);
+}
+
+.front {
+  transform: translateZ(24px);
+  background-color: color-mix(in srgb, var(--ed-bg-2) 95%, transparent);
+}
+
+.back {
+  transform: rotateY(180deg) translateZ(24px);
+  background-color: color-mix(in srgb, var(--ed-bg-2) 92%, transparent);
+}
+
+.right {
+  transform: rotateY(90deg) translateZ(24px);
+  background-color: color-mix(in srgb, var(--ed-bg-1) 96%, transparent);
+}
+
+.left {
+  transform: rotateY(-90deg) translateZ(24px);
+  background-color: color-mix(in srgb, var(--ed-bg-1) 94%, transparent);
+}
+
+/* Restraint: axis accent appears cleanly only on hover */
 .face:hover {
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--ed-bg-3) 100%, var(--ed-icon-active) 10%) 0%,
-    color-mix(in srgb, var(--ed-bg-2) 96%, transparent) 100%
-  );
-  color: var(--ed-icon-active);
-}
-
-.face:hover::before {
-  opacity: 1;
-}
-
-.faceX::before {
-  background-color: var(--ed-axis-x);
-  box-shadow: 0 0 6px var(--ed-axis-x);
+  color: var(--ed-text-primary);
+  background-color: var(--ed-bg-3);
 }
 
 .faceX:hover {
   border-color: var(--ed-axis-x);
-  box-shadow:
-    inset 0 0 10px color-mix(in srgb, var(--ed-axis-x) 24%, transparent),
-    0 0 8px color-mix(in srgb, var(--ed-axis-x) 35%, transparent);
-}
-
-.faceY::before {
-  background-color: var(--ed-axis-y);
-  box-shadow: 0 0 6px var(--ed-axis-y);
 }
 
 .faceY:hover {
   border-color: var(--ed-axis-y);
-  box-shadow:
-    inset 0 0 10px color-mix(in srgb, var(--ed-axis-y) 24%, transparent),
-    0 0 8px color-mix(in srgb, var(--ed-axis-y) 35%, transparent);
-}
-
-.faceZ::before {
-  background-color: var(--ed-axis-z);
-  box-shadow: 0 0 6px var(--ed-axis-z);
 }
 
 .faceZ:hover {
   border-color: var(--ed-axis-z);
-  box-shadow:
-    inset 0 0 10px color-mix(in srgb, var(--ed-axis-z) 24%, transparent),
-    0 0 8px color-mix(in srgb, var(--ed-axis-z) 35%, transparent);
-}
-
-.front {
-  transform: translateZ(25px);
-}
-
-.back {
-  transform: rotateY(180deg) translateZ(25px);
-}
-
-.right {
-  transform: rotateY(90deg) translateZ(25px);
-}
-
-.left {
-  transform: rotateY(-90deg) translateZ(25px);
-}
-
-.top {
-  transform: rotateX(90deg) translateZ(25px);
-}
-
-.bottom {
-  transform: rotateX(-90deg) translateZ(25px);
-}
-
-.compassRing {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 78px;
-  height: 78px;
-  margin-top: -39px;
-  margin-left: -39px;
-  border: 1px solid color-mix(in srgb, var(--ed-accent) 42%, transparent);
-  border-radius: 50%;
-  transform: rotateX(90deg) translateZ(-34px);
-  pointer-events: none;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--ed-accent) 18%, transparent);
-}
-
-.cardinalN,
-.cardinalS,
-.cardinalE,
-.cardinalW {
-  position: absolute;
-  font-family: var(--ed-font-sans);
-  font-size: var(--ed-text-2xs);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--ed-text-muted);
-  transform: translate(-50%, -50%);
-}
-
-.cardinalN {
-  top: -8px;
-  left: 50%;
-  color: var(--ed-accent);
-}
-
-.cardinalS {
-  bottom: -18px;
-  left: 50%;
-}
-
-.cardinalE {
-  top: 50%;
-  right: -16px;
-}
-
-.cardinalW {
-  top: 50%;
-  left: -8px;
 }

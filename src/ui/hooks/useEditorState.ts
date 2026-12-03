@@ -176,6 +176,7 @@ export interface ViewportConfigState {
   pipCameraNodeId: string | null;
   showGrid: boolean;
   showAxis: boolean;
+  showViewCube: boolean;
 }
 
 export function useViewportConfig(): ViewportConfigState {
@@ -186,6 +187,7 @@ export function useViewportConfig(): ViewportConfigState {
     pipCameraNodeId: app.getPipCameraNodeId(),
     showGrid: app.getShowGrid(),
     showAxis: app.getShowAxis(),
+    showViewCube: app.getShowViewCube(),
   }));
 
   useEffect(() => {

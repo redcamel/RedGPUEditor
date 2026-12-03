@@ -16,6 +16,7 @@ export interface ViewportPrefsSnapshot {
   shadingMode: ShadingMode;
   showGrid: boolean;
   showAxis: boolean;
+  showViewCube: boolean;
   gizmoMode: GizmoMode;
   transformSpace: TransformSpace;
   snapEnabled: boolean;
@@ -27,6 +28,7 @@ export const DEFAULT_VIEWPORT_PREFS: ViewportPrefsSnapshot = Object.freeze({
   shadingMode: SHADING_MODE.LIT,
   showGrid: true,
   showAxis: true,
+  showViewCube: true,
   gizmoMode: GIZMO_MODE.TRANSLATE,
   transformSpace: TRANSFORM_SPACE.WORLD,
   snapEnabled: false,
@@ -55,6 +57,10 @@ export function normalizeViewportPrefs(raw: unknown): ViewportPrefsSnapshot {
         : DEFAULT_VIEWPORT_PREFS.shadingMode,
     showGrid: typeof obj.showGrid === 'boolean' ? obj.showGrid : DEFAULT_VIEWPORT_PREFS.showGrid,
     showAxis: typeof obj.showAxis === 'boolean' ? obj.showAxis : DEFAULT_VIEWPORT_PREFS.showAxis,
+    showViewCube:
+      typeof obj.showViewCube === 'boolean'
+        ? obj.showViewCube
+        : DEFAULT_VIEWPORT_PREFS.showViewCube,
     gizmoMode:
       typeof obj.gizmoMode === 'string' && VALID_GIZMO_MODES.has(obj.gizmoMode)
         ? (obj.gizmoMode as GizmoMode)

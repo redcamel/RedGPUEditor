@@ -151,6 +151,7 @@ export class ViewportBridge {
   #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
   #showGrid: boolean = true;
   #showAxis: boolean = true;
+  #showViewCube: boolean = true;
   #quadAuxViews: RedGPU.Display.View3D[] = [];
   #pipCameraNodeId: string | null = null;
   #pipView: RedGPU.Display.View3D | null = null;
@@ -329,6 +330,10 @@ export class ViewportBridge {
 
   get showAxis(): boolean {
     return this.#showAxis;
+  }
+
+  get showViewCube(): boolean {
+    return this.#showViewCube;
   }
 
   getPerformanceMetrics(): PerformanceMetricsSnapshot {
@@ -1291,6 +1296,13 @@ export class ViewportBridge {
     for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
       this.#quadAuxViews[i].axis = next;
     }
+    this.#emitViewportConfig();
+  }
+
+  setShowViewCube(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.#showViewCube === next) return;
+    this.#showViewCube = next;
     this.#emitViewportConfig();
   }
 
@@ -2698,6 +2710,7 @@ export class ViewportBridge {
       pipCameraNodeId: this.#pipCameraNodeId,
       showGrid: this.#showGrid,
       showAxis: this.#showAxis,
+      showViewCube: this.#showViewCube,
     });
   }
 

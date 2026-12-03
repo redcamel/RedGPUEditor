@@ -148,12 +148,6 @@ export function ViewportViewCube() {
       aria-label="Viewport Orientation Cube"
     >
       <div ref={cubeRef} className={styles.cube}>
-        <div className={styles.compassRing} aria-hidden="true">
-          <span className={styles.cardinalN}>N</span>
-          <span className={styles.cardinalE}>E</span>
-          <span className={styles.cardinalS}>S</span>
-          <span className={styles.cardinalW}>W</span>
-        </div>
         {FACES.map((face) => (
           <button
             key={face.id}
@@ -170,7 +164,7 @@ export function ViewportViewCube() {
               app.viewport.setCameraOrientation(face.targetPan, face.targetTilt);
             }}
           >
-            {face.label}
+            <span className={styles.faceLabel}>{face.label}</span>
           </button>
         ))}
       </div>

@@ -32,6 +32,7 @@ describe('ViewportPrefsStore', () => {
         shadingMode: SHADING_MODE.WIREFRAME,
         showGrid: false,
         showAxis: false,
+        showViewCube: false,
         gizmoMode: GIZMO_MODE.ROTATE,
         transformSpace: TRANSFORM_SPACE.LOCAL,
         snapEnabled: true,
@@ -42,6 +43,7 @@ describe('ViewportPrefsStore', () => {
       shadingMode: SHADING_MODE.WIREFRAME,
       showGrid: false,
       showAxis: false,
+      showViewCube: false,
       gizmoMode: GIZMO_MODE.ROTATE,
       transformSpace: TRANSFORM_SPACE.LOCAL,
       snapEnabled: true,
@@ -49,7 +51,7 @@ describe('ViewportPrefsStore', () => {
     });
   });
 
-  it('persists and restores all 8 viewport toolbar preferences via localStorage', () => {
+  it('persists and restores all 9 viewport toolbar preferences via localStorage', () => {
     const store = new Map<string, string>();
     (globalThis as { window?: unknown }).window = {
       localStorage: {
@@ -65,6 +67,7 @@ describe('ViewportPrefsStore', () => {
       shadingMode: SHADING_MODE.UNLIT,
       showGrid: false,
       showAxis: false,
+      showViewCube: false,
       gizmoMode: GIZMO_MODE.SCALE,
       transformSpace: TRANSFORM_SPACE.LOCAL,
       snapEnabled: true,

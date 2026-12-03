@@ -124,7 +124,8 @@ export function ViewportPanel() {
         }}
       >
         <canvas ref={canvasRef} className={styles.canvas} />
-        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
+        {viewportConfig.showViewCube &&
+        viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
         playback.state === PLAYBACK_STATE.EDIT ? (
           <ViewportViewCube />
         ) : null}

@@ -296,28 +296,16 @@
   background-color: var(--ed-bg-3);
 }
 
-.scaleRowWrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.scaleVectorSlot {
-  flex: 1;
-  min-width: 0;
-}
-
 .scaleLockButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--ed-control-height);
-  height: var(--ed-control-height);
+  width: 22px;
+  height: 22px;
   padding: 0;
-  border: 1px solid var(--ed-border);
+  border: 1px solid transparent;
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
+  background: transparent;
   color: var(--ed-text-muted);
   cursor: pointer;
   flex-shrink: 0;

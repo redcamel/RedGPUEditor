@@ -574,18 +574,9 @@ export function InspectorPanel() {
             }}
           />
         </PropertyRow>
-        <PropertyRow label="Scale">
-          <div className={styles.scaleRowWrap}>
-            <div className={styles.scaleVectorSlot}>
-              <VectorInput
-                x={transform.scaleX}
-                y={transform.scaleY}
-                z={transform.scaleZ}
-                step={0.05}
-                disabled={isLocked}
-                onChange={updateScaleField}
-              />
-            </div>
+        <PropertyRow
+          label="Scale"
+          labelAction={
             <button
               type="button"
               className={
@@ -600,9 +591,18 @@ export function InspectorPanel() {
               disabled={isLocked}
               onClick={toggleScaleLock}
             >
-              {scaleLocked ? <Link2 size={14} /> : <Unlink2 size={14} />}
+              {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
             </button>
-          </div>
+          }
+        >
+          <VectorInput
+            x={transform.scaleX}
+            y={transform.scaleY}
+            z={transform.scaleZ}
+            step={0.05}
+            disabled={isLocked}
+            onChange={updateScaleField}
+          />
         </PropertyRow>
       </CollapsibleSection>
 

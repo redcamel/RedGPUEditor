@@ -7,7 +7,16 @@
   padding: 2px var(--ed-space-2);
 }
 
+.labelGroup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
 .label {
+  min-width: 0;
   color: var(--ed-text-secondary);
   font-size: var(--ed-text-sm);
   font-weight: 400;

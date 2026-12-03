@@ -180,3 +180,24 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+
+.gizmoTooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--ed-z-tooltip);
+  padding: 3px 7px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-surface-floating);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: var(--ed-shadow-dropdown);
+  will-change: transform, opacity;
+}

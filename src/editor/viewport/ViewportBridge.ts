@@ -89,6 +89,11 @@ import {
   formatWgslCompilationMessages,
 } from '../shader/ShaderUniformUtils';
 import { EditorCameraController } from './EditorCameraController';
+import {
+  intersectRayPlane,
+  invertMat4ColMajor,
+  screenToWorldRay,
+} from './gizmo/GizmoMath';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
 import {
@@ -205,7 +210,17 @@ export class ViewportBridge {
   #lastNotifiedPan: number = NaN;
   #lastNotifiedTilt: number = NaN;
   #cameraOrientationListeners: Set<(pan: number, tilt: number) => void> = new Set();
+  #gizmoDragFeedbackListeners: Set<
+    (active: boolean, clientX: number, clientY: number, label: string) => void
+  > = new Set();
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
+  #onGizmoDuplicateForDrag: (() => boolean) | null = null;
+  #dropInvViewProj: Float32Array = new Float32Array(16);
+  #dropRayOrigin: Float32Array = new Float32Array(3);
+  #dropRayDir: Float32Array = new Float32Array(3);
+  #dropHitPoint: Float32Array = new Float32Array(3);
+  #dropGroundOrigin: Float32Array = new Float32Array([0, 0, 0]);
+  #dropGroundNormal: Float32Array = new Float32Array([0, 1, 0]);
   #textureSourceResolver:
     | ((assetId: string) => { rawUrl: string; mimeType: string } | null)
     | null = null;
@@ -288,6 +303,61 @@ export class ViewportBridge {
     handler: (items: BatchTransformItem[], mergeKey: string) => void
   ): void {
     this.#onApplyBatchTransform = handler;
+  }
+
+  setGizmoDuplicateHandler(handler: () => boolean): void {
+    this.#onGizmoDuplicateForDrag = handler;
+  }
+
+  onGizmoDragFeedback(
+    listener: (active: boolean, clientX: number, clientY: number, label: string) => void
+  ): () => void {
+    this.#gizmoDragFeedbackListeners.add(listener);
+    return () => {
+      this.#gizmoDragFeedbackListeners.delete(listener);
+    };
+  }
+
+  screenToGroundPoint(
+    clientX: number,
+    clientY: number
+  ): { x: number; y: number; z: number } | null {
+    const canvas = this.#canvas;
+    const view = this.#view;
+    if (!canvas || !view) return null;
+
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const projView = view.noneJitterProjectionViewMatrix as Float32Array;
+    if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return null;
+    if (!screenToWorldRay(ndcX, ndcY, this.#dropInvViewProj, this.#dropRayOrigin, this.#dropRayDir)) {
+      return null;
+    }
+    if (
+      !intersectRayPlane(
+        this.#dropRayOrigin,
+        this.#dropRayDir,
+        this.#dropGroundOrigin,
+        this.#dropGroundNormal,
+        this.#dropHitPoint
+      )
+    ) {
+      return null;
+    }
+
+    const hx = this.#dropHitPoint[0];
+    const hz = this.#dropHitPoint[2];
+    if (!Number.isFinite(hx) || !Number.isFinite(hz) || Math.hypot(hx, hz) > 100) {
+      return null;
+    }
+    return {
+      x: Math.round(hx * 100) / 100,
+      y: 0,
+      z: Math.round(hz * 100) / 100,
+    };
   }
 
   setTextureSourceResolver(
@@ -438,6 +508,12 @@ export class ViewportBridge {
             getSelectedTargets: () => this.#getTransformableSelectedTargets(),
             onApplyTransforms: (items, mergeKey) => {
               this.#onApplyBatchTransform?.(items, mergeKey);
+            },
+            onDuplicateForDrag: () => Boolean(this.#onGizmoDuplicateForDrag?.()),
+            onDragFeedback: (active, clientX, clientY, label) => {
+              for (const listener of this.#gizmoDragFeedbackListeners) {
+                listener(active, clientX, clientY, label);
+              }
             },
           });
 

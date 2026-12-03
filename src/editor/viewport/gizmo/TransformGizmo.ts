@@ -64,6 +64,8 @@ export interface TransformGizmoOptions {
   eventBus: EditorEventBus;
   getSelectedTargets: () => GizmoTargetEntry[];
   onApplyTransforms: (items: BatchTransformItem[], mergeKey: string) => void;
+  onDuplicateForDrag?: () => boolean;
+  onDragFeedback?: (active: boolean, clientX: number, clientY: number, label: string) => void;
 }
 
 interface AxisMaterialBinding {
@@ -93,6 +95,11 @@ export class TransformGizmo {
   #eventBus: EditorEventBus;
   #getSelectedTargets: () => GizmoTargetEntry[];
   #onApplyTransforms: (items: BatchTransformItem[], mergeKey: string) => void;
+  #onDuplicateForDrag: (() => boolean) | undefined;
+  #onDragFeedback:
+    | ((active: boolean, clientX: number, clientY: number, label: string) => void)
+    | undefined;
+  #dragCloned: boolean = false;
 
   #rootGroup: RedGPU.Display.Group3D;
   #translateGroup: RedGPU.Display.Group3D;
@@ -172,6 +179,8 @@ export class TransformGizmo {
     this.#eventBus = options.eventBus;
     this.#getSelectedTargets = options.getSelectedTargets;
     this.#onApplyTransforms = options.onApplyTransforms;
+    this.#onDuplicateForDrag = options.onDuplicateForDrag;
+    this.#onDragFeedback = options.onDragFeedback;
 
     this.#hitPlanes = [
       { axis: GIZMO_AXIS.XY, normal: this.#hitAxisZ, u: this.#hitAxisX, v: this.#hitAxisY },
@@ -593,6 +602,8 @@ export class TransformGizmo {
         if (hitAxis !== GIZMO_AXIS.NONE) {
           event.stopImmediatePropagation();
           event.preventDefault();
+          const cloned = event.altKey ? Boolean(this.#onDuplicateForDrag?.()) : false;
+          this.#dragCloned = cloned;
           this.#beginDrag(hitAxis, event.clientX, event.clientY);
         }
       },
@@ -1057,6 +1068,9 @@ export class TransformGizmo {
     const mode = this.#state.gizmoMode;
     const axis = this.#activeAxis;
     const batchItems: BatchTransformItem[] = [];
+    let feedbackLabel = '';
+    const fmtSigned = (v: number, digits: number = 2): string =>
+      `${v >= 0 ? '+' : ''}${v.toFixed(digits)}`;
 
     if (mode === GIZMO_MODE.TRANSLATE) {
       let dx = 0;
@@ -1070,6 +1084,13 @@ export class TransformGizmo {
         dx = applySnap(this.#currentHit[0] - this.#startHit[0], this.#snapConfig.translateStep, useSnap);
         dy = applySnap(this.#currentHit[1] - this.#startHit[1], this.#snapConfig.translateStep, useSnap);
         dz = applySnap(this.#currentHit[2] - this.#startHit[2], this.#snapConfig.translateStep, useSnap);
+        if (axis === GIZMO_AXIS.XY) {
+          feedbackLabel = `X ${fmtSigned(dx)}  Y ${fmtSigned(dy)}`;
+        } else if (axis === GIZMO_AXIS.YZ) {
+          feedbackLabel = `Y ${fmtSigned(dy)}  Z ${fmtSigned(dz)}`;
+        } else {
+          feedbackLabel = `X ${fmtSigned(dx)}  Z ${fmtSigned(dz)}`;
+        }
       } else {
         const t = closestPointParamOnAxis(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#axisDir);
         if (t === null) return;
@@ -1077,6 +1098,7 @@ export class TransformGizmo {
         dx = this.#axisDir[0] * delta;
         dy = this.#axisDir[1] * delta;
         dz = this.#axisDir[2] * delta;
+        feedbackLabel = `${axis.toUpperCase()} ${fmtSigned(delta)}`;
       }
 
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
@@ -1120,6 +1142,7 @@ export class TransformGizmo {
 
       const rawAngle = computeSignedRotationAngleDeg(this.#planeNormal, this.#startVec, this.#currentVec);
       const angle = applySnap(rawAngle, this.#snapConfig.rotateStepDeg, useSnap);
+      feedbackLabel = `${axis.toUpperCase()} ${fmtSigned(angle, 1)}°`;
       composeAxisAngleMat3Deg(this.#planeNormal, angle, this.#rotDeltaMat3);
 
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
@@ -1151,6 +1174,7 @@ export class TransformGizmo {
       const t = closestPointParamOnAxis(this.#rayOrigin, this.#rayDir, this.#dragPivotPos, this.#axisDir);
       if (t === null) return;
       const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.scaleStep, useSnap);
+      feedbackLabel = `${axis.toUpperCase()} ${fmtSigned(delta)}`;
 
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
@@ -1182,11 +1206,17 @@ export class TransformGizmo {
     if (batchItems.length > 0) {
       this.#onApplyTransforms(batchItems, this.#dragMergeKey);
     }
+
+    if (feedbackLabel && this.#onDragFeedback) {
+      const prefix = this.#dragCloned ? 'Clone · ' : '';
+      this.#onDragFeedback(true, clientX, clientY, `${prefix}${feedbackLabel}`);
+    }
   }
 
   #endDrag(): void {
     if (!this.#isDragging) return;
     this.#isDragging = false;
+    this.#dragCloned = false;
     this.#lastDragEndMs = performance.now();
     this.#activeAxis = GIZMO_AXIS.NONE;
     this.#dragTargets = [];
@@ -1194,5 +1224,6 @@ export class TransformGizmo {
     this.#canvas.style.cursor = '';
     this.#setHoveredAxis(GIZMO_AXIS.NONE);
     this.#syncRotateVisualState();
+    this.#onDragFeedback?.(false, 0, 0, '');
   }
 }

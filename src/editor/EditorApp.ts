@@ -138,6 +138,8 @@ export class EditorApp {
   #viewportPrefs: ViewportPrefsSnapshot;
   #applyingViewportPrefs: boolean = false;
   #lastSimInspectorTick: number = -1;
+  #pendingAltDragBaseline: Map<string, TransformSnapshot> | null = null;
+  #stepRepeatDelta: { trackedIds: Set<string>; delta: TransformSnapshot } | null = null;
   #eventUnsubscribers: Array<() => void> = [];
 
   constructor() {
@@ -204,6 +206,35 @@ export class EditorApp {
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
       this.applyBatchTransform(items, mergeKey, 'gizmo');
     });
+    this.#viewport.setGizmoDuplicateHandler(() => {
+      const clonedIds = this.duplicateSelectedObjects(0, true);
+      if (clonedIds.length === 0) return false;
+      const baseline = new Map<string, TransformSnapshot>();
+      const activeIds = this.#state.selectedIds;
+      for (let i = 0; i < activeIds.length; i += 1) {
+        const tf = this.getObjectTransform(activeIds[i]);
+        if (tf) baseline.set(activeIds[i], tf);
+      }
+      this.#pendingAltDragBaseline = baseline.size > 0 ? baseline : null;
+      return true;
+    });
+    this.#eventUnsubscribers.push(
+      this.#viewport.onGizmoDragFeedback((active) => {
+        if (!active) {
+          this.#pendingAltDragBaseline = null;
+        }
+      }),
+      this.#eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, ({ selectedIds }) => {
+        if (!this.#stepRepeatDelta) return;
+        const tracked = this.#stepRepeatDelta.trackedIds;
+        if (
+          selectedIds.length !== tracked.size ||
+          selectedIds.some((id) => !tracked.has(id))
+        ) {
+          this.#stepRepeatDelta = null;
+        }
+      })
+    );
     this.#viewport.setTextureSourceResolver((assetId) => {
       const acquired = this.#assetImporter.acquireObjectUrl(assetId);
       if (!acquired) return null;
@@ -608,11 +639,22 @@ export class EditorApp {
     return true;
   }
 
-  duplicateSelectedObjects(): string[] {
+  duplicateSelectedObjects(
+    offsetX?: number,
+    preserveSelectionOnAsync: boolean = false
+  ): string[] {
     const scene = this.#viewport.scene;
     if (!scene) return [];
 
     const selected = this.#state.selectedIds;
+    const useStepRepeat =
+      offsetX === undefined &&
+      this.#stepRepeatDelta !== null &&
+      selected.length === this.#stepRepeatDelta.trackedIds.size &&
+      selected.every((id) => this.#stepRepeatDelta?.trackedIds.has(id));
+    const repeatDelta = useStepRepeat ? this.#stepRepeatDelta?.delta ?? null : null;
+    const effectiveOffsetX = repeatDelta ? 0 : (offsetX ?? 0.5);
+
     const items: DuplicateObjectItem<RedGPU.Display.Mesh>[] = [];
     const gltfTargets: Array<{
       source: RedGPU.Display.Mesh;
@@ -620,6 +662,7 @@ export class EditorApp {
       modelAssetId: string;
       name: string;
       visible: boolean;
+      initialTransform: TransformSnapshot;
       gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
     }> = [];
     const newIds: string[] = [];
@@ -641,13 +684,29 @@ export class EditorApp {
           modelAssetId: meta.modelAssetId,
           name: source.name || 'Model',
           visible: this.#nodeMeta.isVisible(source),
+          initialTransform: captureTransform(source as unknown as TransformSnapshot),
           gltfSubnodeOverrides: this.#viewport.getGltfSubnodeOverrides(source),
         });
         continue;
       }
 
-      const cloned = this.#viewport.cloneSceneNode(source, 0.5);
+      const cloned = this.#viewport.cloneSceneNode(source, effectiveOffsetX);
       if (!cloned) continue;
+
+      if (repeatDelta) {
+        const srcTf = captureTransform(source as unknown as TransformSnapshot);
+        this.#applyTransformSnapshot(cloned.node, {
+          x: srcTf.x + repeatDelta.x,
+          y: srcTf.y + repeatDelta.y,
+          z: srcTf.z + repeatDelta.z,
+          rotationX: srcTf.rotationX + repeatDelta.rotationX,
+          rotationY: srcTf.rotationY + repeatDelta.rotationY,
+          rotationZ: srcTf.rotationZ + repeatDelta.rotationZ,
+          scaleX: srcTf.scaleX + repeatDelta.scaleX,
+          scaleY: srcTf.scaleY + repeatDelta.scaleY,
+          scaleZ: srcTf.scaleZ + repeatDelta.scaleZ,
+        });
+      }
 
       items.push({
         parent,
@@ -659,14 +718,24 @@ export class EditorApp {
 
     if (items.length > 0) {
       this.#executeDuplicateCommand(items);
+      if (repeatDelta && gltfTargets.length === 0) {
+        this.#stepRepeatDelta = { trackedIds: new Set(newIds), delta: repeatDelta };
+      }
       this.#state.setSelection(newIds);
     }
 
     if (gltfTargets.length > 0) {
-      void this.#duplicateGltfNodesAsync(gltfTargets, scene, newIds);
+      void this.#duplicateGltfNodesAsync(
+        gltfTargets,
+        scene,
+        newIds,
+        effectiveOffsetX,
+        preserveSelectionOnAsync,
+        repeatDelta
+      );
     }
 
-    return newIds;
+    return newIds.length > 0 ? newIds : gltfTargets.length > 0 ? ['__async_gltf__'] : [];
   }
 
   setNodeVisibility(nodeId: string, visible: boolean): boolean {
@@ -750,6 +819,29 @@ export class EditorApp {
         source,
       })
     );
+
+    if (source === 'gizmo' && this.#pendingAltDragBaseline) {
+      for (let i = 0; i < unlockedItems.length; i += 1) {
+        const item = unlockedItems[i];
+        const base = this.#pendingAltDragBaseline.get(item.targetId);
+        if (!base) continue;
+        this.#stepRepeatDelta = {
+          trackedIds: new Set(this.#state.selectedIds),
+          delta: {
+            x: item.next.x - base.x,
+            y: item.next.y - base.y,
+            z: item.next.z - base.z,
+            rotationX: item.next.rotationX - base.rotationX,
+            rotationY: item.next.rotationY - base.rotationY,
+            rotationZ: item.next.rotationZ - base.rotationZ,
+            scaleX: item.next.scaleX - base.scaleX,
+            scaleY: item.next.scaleY - base.scaleY,
+            scaleZ: item.next.scaleZ - base.scaleZ,
+          },
+        };
+        break;
+      }
+    }
   }
 
   getObjectTransform(id: string): TransformSnapshot | null {
@@ -768,7 +860,10 @@ export class EditorApp {
     return this.#assetImporter.importFiles(files);
   }
 
-  async instantiateGltfAsset(assetId: string): Promise<string | null> {
+  async instantiateGltfAsset(
+    assetId: string,
+    worldPosition?: { x: number; y: number; z: number } | null
+  ): Promise<string | null> {
     const scene = this.#viewport.scene;
     if (!scene) return null;
     const assetEntry = this.#assetRegistry.get(assetId);
@@ -783,6 +878,12 @@ export class EditorApp {
       name: assetEntry.name,
     });
     if (!created || this.#viewport.scene !== scene) return null;
+
+    if (worldPosition) {
+      created.node.x = worldPosition.x;
+      created.node.y = worldPosition.y;
+      created.node.z = worldPosition.z;
+    }
 
     this.#history.execute(
       new AddObjectCommand({
@@ -1746,10 +1847,14 @@ export class EditorApp {
       modelAssetId: string;
       name: string;
       visible: boolean;
+      initialTransform: TransformSnapshot;
       gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
     }>,
     expectedScene: RedGPU.Display.Scene,
-    syncNewIds: string[]
+    syncNewIds: string[],
+    offsetX: number,
+    preserveSelectionOnAsync: boolean,
+    repeatDelta: TransformSnapshot | null
   ): Promise<void> {
     const items: DuplicateObjectItem<RedGPU.Display.Mesh>[] = [];
     const gltfNewIds: string[] = [];
@@ -1783,11 +1888,25 @@ export class EditorApp {
         break;
       }
 
-      const srcTransform = captureTransform(target.source as unknown as TransformSnapshot);
-      this.#applyTransformSnapshot(created.node, {
-        ...srcTransform,
-        x: srcTransform.x + 0.5,
-      });
+      this.#applyTransformSnapshot(
+        created.node,
+        repeatDelta
+          ? {
+              x: target.initialTransform.x + repeatDelta.x,
+              y: target.initialTransform.y + repeatDelta.y,
+              z: target.initialTransform.z + repeatDelta.z,
+              rotationX: target.initialTransform.rotationX + repeatDelta.rotationX,
+              rotationY: target.initialTransform.rotationY + repeatDelta.rotationY,
+              rotationZ: target.initialTransform.rotationZ + repeatDelta.rotationZ,
+              scaleX: target.initialTransform.scaleX + repeatDelta.scaleX,
+              scaleY: target.initialTransform.scaleY + repeatDelta.scaleY,
+              scaleZ: target.initialTransform.scaleZ + repeatDelta.scaleZ,
+            }
+          : {
+              ...target.initialTransform,
+              x: target.initialTransform.x + offsetX,
+            }
+      );
 
       const userChildren = this.#viewport.getUserSceneChildren(target.source);
       for (let c = 0; c < userChildren.length; c += 1) {
@@ -1822,7 +1941,13 @@ export class EditorApp {
     if (items.length === 0) return;
 
     this.#executeDuplicateCommand(items);
-    this.#state.setSelection([...syncNewIds, ...gltfNewIds]);
+    if (!preserveSelectionOnAsync) {
+      const combinedIds = [...syncNewIds, ...gltfNewIds];
+      if (repeatDelta) {
+        this.#stepRepeatDelta = { trackedIds: new Set(combinedIds), delta: repeatDelta };
+      }
+      this.#state.setSelection(combinedIds);
+    }
   }
 
   async #replacePlaceholderWithGltfAsync(

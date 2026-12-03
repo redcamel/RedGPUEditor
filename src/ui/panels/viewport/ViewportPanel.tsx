@@ -18,6 +18,7 @@ export function ViewportPanel() {
   const app = useEditorApp();
   const canvasStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const gizmoTooltipRef = useRef<HTMLDivElement | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [isAssetDragOver, setIsAssetDragOver] = useState(false);
   const viewportConfig = useViewportConfig();
@@ -59,9 +60,27 @@ export function ViewportPanel() {
     });
     observer.observe(canvasStage);
 
+    const unsubGizmoFeedback = app.viewport.onGizmoDragFeedback(
+      (active, clientX, clientY, label) => {
+        const tooltip = gizmoTooltipRef.current;
+        if (!tooltip) return;
+        if (!active) {
+          tooltip.style.opacity = '0';
+          return;
+        }
+        const stageRect = canvasStage.getBoundingClientRect();
+        const x = Math.max(8, Math.min(stageRect.width - 140, clientX - stageRect.left + 14));
+        const y = Math.max(8, Math.min(stageRect.height - 30, clientY - stageRect.top + 14));
+        tooltip.textContent = label;
+        tooltip.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        tooltip.style.opacity = '1';
+      }
+    );
+
     return () => {
       disposed = true;
       observer.disconnect();
+      unsubGizmoFeedback();
       unsubReady();
       unsubScene();
       app.viewport.unmount();
@@ -99,11 +118,13 @@ export function ViewportPanel() {
           event.stopPropagation();
           setIsAssetDragOver(false);
 
+          const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
+
           if (rawAsset) {
             try {
               const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
               if (parsed.id && parsed.kind === ASSET_KIND.GLTF) {
-                void app.instantiateGltfAsset(parsed.id);
+                void app.instantiateGltfAsset(parsed.id, dropWorldPos);
               }
             } catch {
               // Ignore malformed drag payload.
@@ -114,9 +135,18 @@ export function ViewportPanel() {
           if (droppedFiles && droppedFiles.length > 0) {
             const snapshot = Array.from(droppedFiles);
             void app.importAssetFiles(snapshot).then((entries) => {
+              let gltfIdx = 0;
               for (let i = 0; i < entries.length; i += 1) {
                 if (entries[i].kind === ASSET_KIND.GLTF) {
-                  void app.instantiateGltfAsset(entries[i].id);
+                  const pos = dropWorldPos
+                    ? {
+                        x: dropWorldPos.x + gltfIdx * 1.5,
+                        y: dropWorldPos.y,
+                        z: dropWorldPos.z,
+                      }
+                    : null;
+                  gltfIdx += 1;
+                  void app.instantiateGltfAsset(entries[i].id, pos);
                 }
               }
             });
@@ -124,6 +154,12 @@ export function ViewportPanel() {
         }}
       >
         <canvas ref={canvasRef} className={styles.canvas} />
+        <div
+          ref={gizmoTooltipRef}
+          className={styles.gizmoTooltip}
+          data-testid="gizmo-drag-tooltip"
+          aria-hidden="true"
+        />
         {viewportConfig.showViewCube &&
         viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
         playback.state === PLAYBACK_STATE.EDIT ? (

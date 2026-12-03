@@ -4,6 +4,7 @@ import {
   cloneEnvironmentSnapshot,
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
+  countActivePbrExtensions,
   createDefaultEnvironmentSnapshot,
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
@@ -54,5 +55,31 @@ describe('LookDevTypes utilities & snapshot factories', () => {
     expect(isLightNodeKind(NODE_KIND.BOX)).toBe(false);
     expect(isLightNodeKind(NODE_KIND.GROUP)).toBe(false);
     expect(isLightNodeKind(null)).toBe(false);
+  });
+
+  it('counts active KHR PBR extensions and backfills missing fields on legacy snapshot clone', () => {
+    const base = createDefaultPBRMaterialSnapshot();
+    expect(countActivePbrExtensions(base)).toBe(0);
+
+    const active = clonePBRMaterialSnapshot({
+      ...base,
+      useClearcoat: true,
+      useVolume: true,
+      dispersion: 1.5,
+      useDiffuseTransmission: true,
+    });
+    expect(countActivePbrExtensions(active)).toBe(4);
+
+    // Partial legacy snapshot missing Phase 8 KHR fields gets safe defaults
+    const upgraded = clonePBRMaterialSnapshot({ baseColorHex: '#abcdef', useSheen: true });
+    expect(upgraded.baseColorHex).toBe('#abcdef');
+    expect(upgraded.useSheen).toBe(true);
+    expect(upgraded.useVolume).toBe(false);
+    expect(upgraded.dispersion).toBe(0);
+    expect(upgraded.clearcoatNormalScale).toBe(1);
+    expect(upgraded.iridescenceThicknessMin).toBe(100);
+    expect(upgraded.iridescenceThicknessMax).toBe(400);
+    expect(upgraded.clearcoatTextureId).toBeNull();
+    expect(countActivePbrExtensions(upgraded)).toBe(1);
   });
 });

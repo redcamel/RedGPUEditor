@@ -111,70 +111,11 @@ export function inspectGltfSubnode(
   }
   breadcrumbs.reverse();
 
-  const m = mesh as unknown as {
-    geometry?: {
-      indexBuffer?: { indexCount?: number };
-      vertexBuffer?: { vertexCount?: number };
-    };
-    material?: {
-      name?: string;
-      baseColorFactor?: number[];
-      color?: { hex?: string };
-      metallicFactor?: number;
-      roughnessFactor?: number;
-      baseColorTexture?: { src?: unknown; cacheKey?: string };
-      normalTexture?: { src?: unknown; cacheKey?: string };
-      metallicRoughnessTexture?: { src?: unknown; cacheKey?: string };
-      occlusionTexture?: { src?: unknown; cacheKey?: string };
-      emissiveTexture?: { src?: unknown; cacheKey?: string };
-    };
-  };
-
-  let vertexCount: number | null = null;
-  let triangleCount: number | null = null;
-  if (m.geometry) {
-    const verts = m.geometry.vertexBuffer?.vertexCount ?? 0;
-    const indices = m.geometry.indexBuffer?.indexCount ?? 0;
-    vertexCount = verts;
-    triangleCount = indices > 0 ? Math.round(indices / 3) : Math.round(verts / 3);
-  }
-
-  const mat = m.material;
-  const textureNames: string[] = [];
-  const textureSlots: Array<[string, { src?: unknown; cacheKey?: string } | undefined]> = [
-    ['BaseColor', mat?.baseColorTexture],
-    ['Normal', mat?.normalTexture],
-    ['MetallicRoughness', mat?.metallicRoughnessTexture],
-    ['Occlusion', mat?.occlusionTexture],
-    ['Emissive', mat?.emissiveTexture],
-  ];
-  for (let i = 0; i < textureSlots.length; i += 1) {
-    const [slotLabel, tex] = textureSlots[i];
-    if (tex) {
-      const key = typeof tex.cacheKey === 'string' && tex.cacheKey ? ` (${tex.cacheKey})` : '';
-      textureNames.push(`${slotLabel}${key}`);
-    }
-  }
-
-  let baseColorHex: string | null = null;
-  if (Array.isArray(mat?.baseColorFactor)) {
-    baseColorHex = colorFloatArrayToHex(mat.baseColorFactor);
-  } else if (typeof mat?.color?.hex === 'string') {
-    baseColorHex = mat.color.hex;
-  }
-
   return {
     rootId: meta.gltfRootId,
     rootName,
     nodePath: meta.gltfNodePath,
     role: meta.gltfSubnodeRole,
     breadcrumbs,
-    vertexCount,
-    triangleCount,
-    materialName: mat ? meta.gltfMaterialName || mat.name || 'DefaultPBR' : null,
-    baseColorHex,
-    metallic: typeof mat?.metallicFactor === 'number' ? mat.metallicFactor : null,
-    roughness: typeof mat?.roughnessFactor === 'number' ? mat.roughnessFactor : null,
-    textureNames,
   };
 }

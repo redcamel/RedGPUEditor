@@ -275,30 +275,6 @@
   user-select: none;
 }
 
-.valueMono {
-  color: var(--ed-text-primary);
-  font-family: var(--ed-font-mono);
-  font-size: var(--ed-text-sm);
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.swatchValueRow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.swatchInline {
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--ed-border-strong);
-  border-radius: var(--ed-radius-sm);
-  flex-shrink: 0;
-}
-
 .infoItemButton {
   display: flex;
   align-items: center;

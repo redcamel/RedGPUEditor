@@ -33,7 +33,7 @@ import {
   useViewportConfig,
 } from '../../hooks/useEditorState';
 import styles from './InspectorPanel.module.css';
-import { InspectorGltfRootSection, InspectorGltfSubnodeSection } from './sections/InspectorGltfSection';
+import { InspectorGltfRootSection } from './sections/InspectorGltfSection';
 import {
   InspectorCameraSection,
   InspectorLightSection,
@@ -510,10 +510,6 @@ export function InspectorPanel() {
           onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
           onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
         />
-      ) : null}
-
-      {gltfSubnodeInfo ? (
-        <InspectorGltfSubnodeSection gltfSubnodeInfo={gltfSubnodeInfo} />
       ) : null}
 
       {particleState ? (

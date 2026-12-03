@@ -22,6 +22,46 @@ export interface EmbeddedPbrTextures {
   metallicRoughnessTexture: RedGPU.Resource.BitmapTexture | null;
   occlusionTexture: RedGPU.Resource.BitmapTexture | null;
   emissiveTexture: RedGPU.Resource.BitmapTexture | null;
+  clearcoatTexture: RedGPU.Resource.BitmapTexture | null;
+  clearcoatRoughnessTexture: RedGPU.Resource.BitmapTexture | null;
+  clearcoatNormalTexture: RedGPU.Resource.BitmapTexture | null;
+  transmissionTexture: RedGPU.Resource.BitmapTexture | null;
+  thicknessTexture: RedGPU.Resource.BitmapTexture | null;
+  diffuseTransmissionTexture: RedGPU.Resource.BitmapTexture | null;
+  diffuseTransmissionColorTexture: RedGPU.Resource.BitmapTexture | null;
+  sheenColorTexture: RedGPU.Resource.BitmapTexture | null;
+  sheenRoughnessTexture: RedGPU.Resource.BitmapTexture | null;
+  iridescenceTexture: RedGPU.Resource.BitmapTexture | null;
+  iridescenceThicknessTexture: RedGPU.Resource.BitmapTexture | null;
+  specularTexture: RedGPU.Resource.BitmapTexture | null;
+  specularColorTexture: RedGPU.Resource.BitmapTexture | null;
+  anisotropyTexture: RedGPU.Resource.BitmapTexture | null;
+}
+
+export function captureEmbeddedPbrTextures(
+  mat: RedGPU.Material.PBRMaterial
+): EmbeddedPbrTextures {
+  return {
+    baseColorTexture: mat.baseColorTexture ?? null,
+    normalTexture: mat.normalTexture ?? null,
+    metallicRoughnessTexture: mat.metallicRoughnessTexture ?? null,
+    occlusionTexture: mat.occlusionTexture ?? null,
+    emissiveTexture: mat.emissiveTexture ?? null,
+    clearcoatTexture: mat.KHR_clearcoatTexture ?? null,
+    clearcoatRoughnessTexture: mat.KHR_clearcoatRoughnessTexture ?? null,
+    clearcoatNormalTexture: mat.KHR_clearcoatNormalTexture ?? null,
+    transmissionTexture: mat.KHR_transmissionTexture ?? null,
+    thicknessTexture: mat.KHR_thicknessTexture ?? null,
+    diffuseTransmissionTexture: mat.KHR_diffuseTransmissionTexture ?? null,
+    diffuseTransmissionColorTexture: mat.KHR_diffuseTransmissionColorTexture ?? null,
+    sheenColorTexture: mat.KHR_sheenColorTexture ?? null,
+    sheenRoughnessTexture: mat.KHR_sheenRoughnessTexture ?? null,
+    iridescenceTexture: mat.KHR_iridescenceTexture ?? null,
+    iridescenceThicknessTexture: mat.KHR_iridescenceThicknessTexture ?? null,
+    specularTexture: mat.KHR_specularTexture ?? null,
+    specularColorTexture: mat.KHR_specularColorTexture ?? null,
+    anisotropyTexture: mat.KHR_anisotropyTexture ?? null,
+  };
 }
 
 export function normalizeCullMode(raw: unknown): MeshCullMode {
@@ -49,14 +89,25 @@ export function captureLivePBRMaterialState(
     useKHR_materials_clearcoat?: boolean;
     KHR_clearcoatFactor?: number;
     KHR_clearcoatRoughnessFactor?: number;
+    KHR_clearcoatNormalScale?: number;
     useKHR_materials_transmission?: boolean;
     KHR_transmissionFactor?: number;
+    useKHR_materials_volume?: boolean;
+    KHR_thicknessFactor?: number;
+    KHR_attenuationDistance?: number;
+    KHR_attenuationColor?: number[];
+    KHR_dispersion?: number;
+    useKHR_materials_diffuse_transmission?: boolean;
+    KHR_diffuseTransmissionFactor?: number;
+    KHR_diffuseTransmissionColorFactor?: number[];
     useKHR_materials_sheen?: boolean;
     KHR_sheenColorFactor?: number[];
     KHR_sheenRoughnessFactor?: number;
     useKHR_materials_iridescence?: boolean;
     KHR_iridescenceFactor?: number;
     KHR_iridescenceIor?: number;
+    KHR_iridescenceThicknessMinimum?: number;
+    KHR_iridescenceThicknessMaximum?: number;
     useKHR_materials_specular?: boolean;
     KHR_specularFactor?: number;
     KHR_specularColorFactor?: number[];
@@ -110,11 +161,42 @@ export function captureLivePBRMaterialState(
       typeof raw.KHR_clearcoatRoughnessFactor === 'number'
         ? raw.KHR_clearcoatRoughnessFactor
         : defaults.clearcoatRoughnessFactor,
+    clearcoatNormalScale:
+      typeof raw.KHR_clearcoatNormalScale === 'number'
+        ? raw.KHR_clearcoatNormalScale
+        : defaults.clearcoatNormalScale,
     useTransmission: Boolean(raw.useKHR_materials_transmission),
     transmissionFactor:
       typeof raw.KHR_transmissionFactor === 'number'
         ? raw.KHR_transmissionFactor
         : defaults.transmissionFactor,
+    useVolume: Boolean(raw.useKHR_materials_volume),
+    thicknessFactor:
+      typeof raw.KHR_thicknessFactor === 'number'
+        ? raw.KHR_thicknessFactor
+        : defaults.thicknessFactor,
+    attenuationDistance:
+      typeof raw.KHR_attenuationDistance === 'number' && Number.isFinite(raw.KHR_attenuationDistance)
+        ? Math.min(1000, Math.max(0.01, raw.KHR_attenuationDistance))
+        : defaults.attenuationDistance,
+    attenuationColorHex:
+      Array.isArray(raw.KHR_attenuationColor) && raw.KHR_attenuationColor.length >= 3
+        ? colorFloatArrayToHex(raw.KHR_attenuationColor)
+        : defaults.attenuationColorHex,
+    dispersion:
+      typeof raw.KHR_dispersion === 'number' && Number.isFinite(raw.KHR_dispersion)
+        ? Math.max(0, raw.KHR_dispersion)
+        : defaults.dispersion,
+    useDiffuseTransmission: Boolean(raw.useKHR_materials_diffuse_transmission),
+    diffuseTransmissionFactor:
+      typeof raw.KHR_diffuseTransmissionFactor === 'number'
+        ? raw.KHR_diffuseTransmissionFactor
+        : defaults.diffuseTransmissionFactor,
+    diffuseTransmissionColorHex:
+      Array.isArray(raw.KHR_diffuseTransmissionColorFactor) &&
+      raw.KHR_diffuseTransmissionColorFactor.length >= 3
+        ? colorFloatArrayToHex(raw.KHR_diffuseTransmissionColorFactor)
+        : defaults.diffuseTransmissionColorHex,
     useSheen: Boolean(raw.useKHR_materials_sheen),
     sheenColorHex:
       Array.isArray(raw.KHR_sheenColorFactor) && raw.KHR_sheenColorFactor.length >= 3
@@ -133,6 +215,14 @@ export function captureLivePBRMaterialState(
       typeof raw.KHR_iridescenceIor === 'number'
         ? raw.KHR_iridescenceIor
         : defaults.iridescenceIor,
+    iridescenceThicknessMin:
+      typeof raw.KHR_iridescenceThicknessMinimum === 'number'
+        ? raw.KHR_iridescenceThicknessMinimum
+        : defaults.iridescenceThicknessMin,
+    iridescenceThicknessMax:
+      typeof raw.KHR_iridescenceThicknessMaximum === 'number'
+        ? raw.KHR_iridescenceThicknessMaximum
+        : defaults.iridescenceThicknessMax,
     useSpecular: Boolean(raw.useKHR_materials_specular),
     specularFactor:
       typeof raw.KHR_specularFactor === 'number'
@@ -163,6 +253,8 @@ export function applyPBRStateToMaterial(
 ): void {
   const baseRgb = hexToRgb01(state.baseColorHex);
   const emissiveRgb = hexToRgb01(state.emissiveHex);
+  const attenuationRgb = hexToRgb01(state.attenuationColorHex);
+  const diffTransRgb = hexToRgb01(state.diffuseTransmissionColorHex);
   const sheenRgb = hexToRgb01(state.sheenColorHex);
   const specularRgb = hexToRgb01(state.specularColorHex);
 
@@ -182,9 +274,21 @@ export function applyPBRStateToMaterial(
   material.useKHR_materials_clearcoat = state.useClearcoat;
   material.KHR_clearcoatFactor = state.clearcoatFactor;
   material.KHR_clearcoatRoughnessFactor = state.clearcoatRoughnessFactor;
+  material.KHR_clearcoatNormalScale = state.clearcoatNormalScale;
 
   material.useKHR_materials_transmission = state.useTransmission;
   material.KHR_transmissionFactor = state.transmissionFactor;
+
+  material.useKHR_materials_volume = state.useVolume;
+  material.KHR_thicknessFactor = state.thicknessFactor;
+  material.KHR_attenuationDistance = state.attenuationDistance;
+  material.KHR_attenuationColor = attenuationRgb;
+
+  material.KHR_dispersion = state.dispersion;
+
+  material.useKHR_materials_diffuse_transmission = state.useDiffuseTransmission;
+  material.KHR_diffuseTransmissionFactor = state.diffuseTransmissionFactor;
+  material.KHR_diffuseTransmissionColorFactor = diffTransRgb;
 
   material.useKHR_materials_sheen = state.useSheen;
   material.KHR_sheenColorFactor = sheenRgb;
@@ -193,6 +297,11 @@ export function applyPBRStateToMaterial(
   material.useKHR_materials_iridescence = state.useIridescence;
   material.KHR_iridescenceFactor = state.iridescenceFactor;
   material.KHR_iridescenceIor = state.iridescenceIor;
+  material.KHR_iridescenceThicknessMinimum = state.iridescenceThicknessMin;
+  material.KHR_iridescenceThicknessMaximum = Math.max(
+    state.iridescenceThicknessMin,
+    state.iridescenceThicknessMax
+  );
 
   material.useKHR_materials_specular = state.useSpecular;
   material.KHR_specularFactor = state.specularFactor;
@@ -208,21 +317,81 @@ export function applyPBRStateToMaterial(
   const aoTex = acquireBitmapTexture(state.occlusionTextureId);
   const emissiveTex = acquireBitmapTexture(state.emissiveTextureId);
 
-  const resolvedBaseColor = baseColorTex ?? embeddedFallback?.baseColorTexture ?? null;
-  const resolvedNormal = normalTex ?? embeddedFallback?.normalTexture ?? null;
-  const resolvedMr = mrTex ?? embeddedFallback?.metallicRoughnessTexture ?? null;
-  const resolvedAo = aoTex ?? embeddedFallback?.occlusionTexture ?? null;
-  const resolvedEmissive = emissiveTex ?? embeddedFallback?.emissiveTexture ?? null;
+  const clearcoatTex = acquireBitmapTexture(state.clearcoatTextureId);
+  const clearcoatRoughTex = acquireBitmapTexture(state.clearcoatRoughnessTextureId);
+  const clearcoatNormalTex = acquireBitmapTexture(state.clearcoatNormalTextureId);
+  const transmissionTex = acquireBitmapTexture(state.transmissionTextureId);
+  const thicknessTex = acquireBitmapTexture(state.thicknessTextureId);
+  const diffTransTex = acquireBitmapTexture(state.diffuseTransmissionTextureId);
+  const diffTransColorTex = acquireBitmapTexture(state.diffuseTransmissionColorTextureId);
+  const sheenColorTex = acquireBitmapTexture(state.sheenColorTextureId);
+  const sheenRoughTex = acquireBitmapTexture(state.sheenRoughnessTextureId);
+  const iridTex = acquireBitmapTexture(state.iridescenceTextureId);
+  const iridThickTex = acquireBitmapTexture(state.iridescenceThicknessTextureId);
+  const specTex = acquireBitmapTexture(state.specularTextureId);
+  const specColorTex = acquireBitmapTexture(state.specularColorTextureId);
+  const anisoTex = acquireBitmapTexture(state.anisotropyTextureId);
 
-  material.baseColorTexture = resolvedBaseColor as unknown as RedGPU.Resource.BitmapTexture;
-  material.normalTexture = resolvedNormal as unknown as RedGPU.Resource.BitmapTexture;
+  const asTex = (
+    explicit: RedGPU.Resource.BitmapTexture | null,
+    fallback: RedGPU.Resource.BitmapTexture | null | undefined
+  ) => (explicit ?? fallback ?? null) as unknown as RedGPU.Resource.BitmapTexture;
+
+  const resolvedNormal = asTex(normalTex, embeddedFallback?.normalTexture);
+  material.baseColorTexture = asTex(baseColorTex, embeddedFallback?.baseColorTexture);
+  material.normalTexture = resolvedNormal;
   material.useNormalTexture = Boolean(resolvedNormal);
-  material.metallicRoughnessTexture = resolvedMr as unknown as RedGPU.Resource.BitmapTexture;
-  material.occlusionTexture = resolvedAo as unknown as RedGPU.Resource.BitmapTexture;
-  material.emissiveTexture = resolvedEmissive as unknown as RedGPU.Resource.BitmapTexture;
+  material.metallicRoughnessTexture = asTex(mrTex, embeddedFallback?.metallicRoughnessTexture);
+  material.occlusionTexture = asTex(aoTex, embeddedFallback?.occlusionTexture);
+  material.emissiveTexture = asTex(emissiveTex, embeddedFallback?.emissiveTexture);
+
+  material.KHR_clearcoatTexture = asTex(clearcoatTex, embeddedFallback?.clearcoatTexture);
+  material.KHR_clearcoatRoughnessTexture = asTex(
+    clearcoatRoughTex,
+    embeddedFallback?.clearcoatRoughnessTexture
+  );
+  material.KHR_clearcoatNormalTexture = asTex(
+    clearcoatNormalTex,
+    embeddedFallback?.clearcoatNormalTexture
+  );
+  material.KHR_transmissionTexture = asTex(transmissionTex, embeddedFallback?.transmissionTexture);
+  material.KHR_thicknessTexture = asTex(thicknessTex, embeddedFallback?.thicknessTexture);
+  material.KHR_diffuseTransmissionTexture = asTex(
+    diffTransTex,
+    embeddedFallback?.diffuseTransmissionTexture
+  );
+  material.KHR_diffuseTransmissionColorTexture = asTex(
+    diffTransColorTex,
+    embeddedFallback?.diffuseTransmissionColorTexture
+  );
+  material.KHR_sheenColorTexture = asTex(sheenColorTex, embeddedFallback?.sheenColorTexture);
+  material.KHR_sheenRoughnessTexture = asTex(
+    sheenRoughTex,
+    embeddedFallback?.sheenRoughnessTexture
+  );
+  material.KHR_iridescenceTexture = asTex(iridTex, embeddedFallback?.iridescenceTexture);
+  material.KHR_iridescenceThicknessTexture = asTex(
+    iridThickTex,
+    embeddedFallback?.iridescenceThicknessTexture
+  );
+  material.KHR_specularTexture = asTex(specTex, embeddedFallback?.specularTexture);
+  material.KHR_specularColorTexture = asTex(specColorTex, embeddedFallback?.specularColorTexture);
+  material.KHR_anisotropyTexture = asTex(anisoTex, embeddedFallback?.anisotropyTexture);
 
   if (mrTex || aoTex) {
     void material.setupPackORMTexture().catch(() => {});
+  }
+  if (clearcoatTex || clearcoatRoughTex || transmissionTex || thicknessTex) {
+    void material.setupPackedKHR_clearcoatTexture_transmission().catch(() => {});
+  }
+  if (diffTransTex || diffTransColorTex) {
+    void material.setupPackedKHR_diffuse_transmission().catch(() => {});
+  }
+  if (sheenColorTex || sheenRoughTex) {
+    void material.setupPackedKHR_sheen().catch(() => {});
+  }
+  if (iridTex || iridThickTex) {
+    void material.setupPackedKHR_iridescence().catch(() => {});
   }
 }
 

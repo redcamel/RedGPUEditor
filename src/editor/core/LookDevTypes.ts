@@ -15,7 +15,21 @@ export type PBRTextureChannel =
   | 'normalTextureId'
   | 'metallicRoughnessTextureId'
   | 'occlusionTextureId'
-  | 'emissiveTextureId';
+  | 'emissiveTextureId'
+  | 'clearcoatTextureId'
+  | 'clearcoatRoughnessTextureId'
+  | 'clearcoatNormalTextureId'
+  | 'transmissionTextureId'
+  | 'thicknessTextureId'
+  | 'diffuseTransmissionTextureId'
+  | 'diffuseTransmissionColorTextureId'
+  | 'sheenColorTextureId'
+  | 'sheenRoughnessTextureId'
+  | 'iridescenceTextureId'
+  | 'iridescenceThicknessTextureId'
+  | 'specularTextureId'
+  | 'specularColorTextureId'
+  | 'anisotropyTextureId';
 
 export const PBR_TEXTURE_CHANNELS: PBRTextureChannel[] = [
   'baseColorTextureId',
@@ -23,6 +37,20 @@ export const PBR_TEXTURE_CHANNELS: PBRTextureChannel[] = [
   'metallicRoughnessTextureId',
   'occlusionTextureId',
   'emissiveTextureId',
+  'clearcoatTextureId',
+  'clearcoatRoughnessTextureId',
+  'clearcoatNormalTextureId',
+  'transmissionTextureId',
+  'thicknessTextureId',
+  'diffuseTransmissionTextureId',
+  'diffuseTransmissionColorTextureId',
+  'sheenColorTextureId',
+  'sheenRoughnessTextureId',
+  'iridescenceTextureId',
+  'iridescenceThicknessTextureId',
+  'specularTextureId',
+  'specularColorTextureId',
+  'anisotropyTextureId',
 ];
 
 export interface PBRMaterialSnapshot {
@@ -40,14 +68,25 @@ export interface PBRMaterialSnapshot {
   useClearcoat: boolean;
   clearcoatFactor: number;
   clearcoatRoughnessFactor: number;
+  clearcoatNormalScale: number;
   useTransmission: boolean;
   transmissionFactor: number;
+  useVolume: boolean;
+  thicknessFactor: number;
+  attenuationDistance: number;
+  attenuationColorHex: string;
+  dispersion: number;
+  useDiffuseTransmission: boolean;
+  diffuseTransmissionFactor: number;
+  diffuseTransmissionColorHex: string;
   useSheen: boolean;
   sheenColorHex: string;
   sheenRoughnessFactor: number;
   useIridescence: boolean;
   iridescenceFactor: number;
   iridescenceIor: number;
+  iridescenceThicknessMin: number;
+  iridescenceThicknessMax: number;
   useSpecular: boolean;
   specularFactor: number;
   specularColorHex: string;
@@ -59,6 +98,20 @@ export interface PBRMaterialSnapshot {
   metallicRoughnessTextureId: string | null;
   occlusionTextureId: string | null;
   emissiveTextureId: string | null;
+  clearcoatTextureId: string | null;
+  clearcoatRoughnessTextureId: string | null;
+  clearcoatNormalTextureId: string | null;
+  transmissionTextureId: string | null;
+  thicknessTextureId: string | null;
+  diffuseTransmissionTextureId: string | null;
+  diffuseTransmissionColorTextureId: string | null;
+  sheenColorTextureId: string | null;
+  sheenRoughnessTextureId: string | null;
+  iridescenceTextureId: string | null;
+  iridescenceThicknessTextureId: string | null;
+  specularTextureId: string | null;
+  specularColorTextureId: string | null;
+  anisotropyTextureId: string | null;
 }
 
 export type LightKind = 'directionalLight' | 'pointLight' | 'spotLight';
@@ -147,14 +200,25 @@ export function createDefaultPBRMaterialSnapshot(
     useClearcoat: false,
     clearcoatFactor: 0.5,
     clearcoatRoughnessFactor: 0.1,
+    clearcoatNormalScale: 1,
     useTransmission: false,
     transmissionFactor: 0.5,
+    useVolume: false,
+    thicknessFactor: 0,
+    attenuationDistance: 1000,
+    attenuationColorHex: '#ffffff',
+    dispersion: 0,
+    useDiffuseTransmission: false,
+    diffuseTransmissionFactor: 0,
+    diffuseTransmissionColorHex: '#ffffff',
     useSheen: false,
     sheenColorHex: '#ffffff',
     sheenRoughnessFactor: 0.4,
     useIridescence: false,
     iridescenceFactor: 0.5,
     iridescenceIor: 1.3,
+    iridescenceThicknessMin: 100,
+    iridescenceThicknessMax: 400,
     useSpecular: false,
     specularFactor: 1,
     specularColorHex: '#ffffff',
@@ -166,11 +230,44 @@ export function createDefaultPBRMaterialSnapshot(
     metallicRoughnessTextureId: null,
     occlusionTextureId: null,
     emissiveTextureId: null,
+    clearcoatTextureId: null,
+    clearcoatRoughnessTextureId: null,
+    clearcoatNormalTextureId: null,
+    transmissionTextureId: null,
+    thicknessTextureId: null,
+    diffuseTransmissionTextureId: null,
+    diffuseTransmissionColorTextureId: null,
+    sheenColorTextureId: null,
+    sheenRoughnessTextureId: null,
+    iridescenceTextureId: null,
+    iridescenceThicknessTextureId: null,
+    specularTextureId: null,
+    specularColorTextureId: null,
+    anisotropyTextureId: null,
   };
 }
 
-export function clonePBRMaterialSnapshot(src: PBRMaterialSnapshot): PBRMaterialSnapshot {
-  return { ...src };
+export function clonePBRMaterialSnapshot(
+  src: Partial<PBRMaterialSnapshot>
+): PBRMaterialSnapshot {
+  return {
+    ...createDefaultPBRMaterialSnapshot(src.baseColorHex),
+    ...src,
+  };
+}
+
+export function countActivePbrExtensions(pbr: PBRMaterialSnapshot): number {
+  let count = 0;
+  if (pbr.useClearcoat) count += 1;
+  if (pbr.useTransmission) count += 1;
+  if (pbr.useVolume) count += 1;
+  if (pbr.dispersion > 0.0001) count += 1;
+  if (pbr.useDiffuseTransmission) count += 1;
+  if (pbr.useSheen) count += 1;
+  if (pbr.useIridescence) count += 1;
+  if (pbr.useSpecular) count += 1;
+  if (pbr.useAnisotropy) count += 1;
+  return count;
 }
 
 export function createDefaultLightSnapshot(

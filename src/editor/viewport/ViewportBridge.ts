@@ -94,6 +94,7 @@ import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
 import {
   applyPBRStateToMaterial,
   applyRenderStateToSingleMesh,
+  captureEmbeddedPbrTextures,
   captureLiveMeshRenderState,
   captureLivePBRMaterialState,
   normalizeCullMode,
@@ -2276,13 +2277,7 @@ export class ViewportBridge {
       if (subnode.material instanceof RedGPU.Material.PBRMaterial) {
         const mat = subnode.material;
         this.#initialGltfPbrStates.set(subnode, captureLivePBRMaterialState(mat));
-        this.#embeddedGltfTextures.set(subnode, {
-          baseColorTexture: mat.baseColorTexture ?? null,
-          normalTexture: mat.normalTexture ?? null,
-          metallicRoughnessTexture: mat.metallicRoughnessTexture ?? null,
-          occlusionTexture: mat.occlusionTexture ?? null,
-          emissiveTexture: mat.emissiveTexture ?? null,
-        });
+        this.#embeddedGltfTextures.set(subnode, captureEmbeddedPbrTextures(mat));
       }
       subnodeMap.set(entry.nodePath, subnode);
 

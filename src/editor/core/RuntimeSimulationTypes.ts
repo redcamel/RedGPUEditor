@@ -94,13 +94,6 @@ export interface GltfSubnodeInspectionInfo {
   nodePath: string;
   role: 'group' | 'mesh' | 'joint';
   breadcrumbs: GltfSubnodeBreadcrumbItem[];
-  vertexCount: number | null;
-  triangleCount: number | null;
-  materialName: string | null;
-  baseColorHex: string | null;
-  metallic: number | null;
-  roughness: number | null;
-  textureNames: string[];
 }
 
 export interface GltfMaterialInfo {

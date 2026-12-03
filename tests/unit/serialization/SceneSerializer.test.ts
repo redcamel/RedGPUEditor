@@ -337,6 +337,19 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     pbrState.roughnessFactor = 0.2;
     pbrState.useClearcoat = true;
     pbrState.clearcoatFactor = 0.75;
+    pbrState.clearcoatNormalScale = 1.4;
+    pbrState.clearcoatTextureId = 'tex-clearcoat';
+    pbrState.useVolume = true;
+    pbrState.thicknessFactor = 2.5;
+    pbrState.attenuationDistance = 12;
+    pbrState.attenuationColorHex = '#88ddff';
+    pbrState.dispersion = 1.25;
+    pbrState.useDiffuseTransmission = true;
+    pbrState.diffuseTransmissionFactor = 0.6;
+    pbrState.diffuseTransmissionColorHex = '#ffdd99';
+    pbrState.useIridescence = true;
+    pbrState.iridescenceThicknessMin = 150;
+    pbrState.iridescenceThicknessMax = 550;
     pbrState.baseColorTextureId = 'tex-albedo';
     pbrState.normalTextureId = 'tex-normal';
     pbrState.metallicRoughnessTextureId = 'tex-orm';
@@ -382,11 +395,15 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(Object.keys(firstJson.assets.textures ?? {}).sort()).toEqual([
       'tex-albedo',
       'tex-ao',
+      'tex-clearcoat',
       'tex-emissive',
       'tex-normal',
       'tex-orm',
     ]);
     expect(firstJson.assets.materials['mat-box']?.pbr?.clearcoatFactor).toBe(0.75);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.useVolume).toBe(true);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.dispersion).toBe(1.25);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.iridescenceThicknessMax).toBe(550);
     expect(firstJson.nodes[0].meshRenderState?.castShadow).toBe(false);
     expect(firstJson.nodes[1].light?.intensity).toBe(85000);
     expect(firstJson.environment?.useSkyAtmosphere).toBe(true);

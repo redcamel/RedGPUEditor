@@ -1,4 +1,5 @@
 import type { TransformSnapshot } from './commands/SetTransformCommand';
+import type { PBRMaterialSnapshot } from './LookDevTypes';
 import type { MeshRenderStateSnapshot } from './PrimitiveTypes';
 import type { GltfSubnodeOverride } from './RuntimeSimulationTypes';
 
@@ -119,13 +120,40 @@ export function computeMeshRenderStateDelta(
   return hasDiff ? diff : undefined;
 }
 
+function computePbrMaterialDelta(
+  baseline: PBRMaterialSnapshot,
+  current: PBRMaterialSnapshot,
+  epsilon: number = 1e-4
+): Partial<PBRMaterialSnapshot> | undefined {
+  const diff: Record<string, unknown> = {};
+  let hasDiff = false;
+  const keys = Object.keys(current) as Array<keyof PBRMaterialSnapshot>;
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    const a = baseline[key];
+    const b = current[key];
+    if (typeof a === 'number' && typeof b === 'number') {
+      if (Math.abs(a - b) > epsilon) {
+        diff[key] = b;
+        hasDiff = true;
+      }
+    } else if (a !== b) {
+      diff[key] = b;
+      hasDiff = true;
+    }
+  }
+  return hasDiff ? (diff as Partial<PBRMaterialSnapshot>) : undefined;
+}
+
 export function computeGltfSubnodeOverride(
   initial: TransformSnapshot,
   current: TransformSnapshot,
   visible: boolean,
   epsilon: number = 1e-5,
   initialRenderState?: MeshRenderStateSnapshot,
-  currentRenderState?: MeshRenderStateSnapshot
+  currentRenderState?: MeshRenderStateSnapshot,
+  initialPbr?: PBRMaterialSnapshot,
+  currentPbr?: PBRMaterialSnapshot
 ): GltfSubnodeOverride | null {
   const transformDiff: Partial<TransformSnapshot> = {};
   let hasTransformDiff = false;
@@ -144,7 +172,12 @@ export function computeGltfSubnodeOverride(
       ? computeMeshRenderStateDelta(initialRenderState, currentRenderState)
       : undefined;
 
-  if (visible && !hasTransformDiff && !renderStateDiff) {
+  const pbrDiff =
+    initialPbr && currentPbr
+      ? computePbrMaterialDelta(initialPbr, currentPbr)
+      : undefined;
+
+  if (visible && !hasTransformDiff && !renderStateDiff && !pbrDiff) {
     return null;
   }
 
@@ -158,14 +191,18 @@ export function computeGltfSubnodeOverride(
   if (renderStateDiff) {
     override.meshRenderState = renderStateDiff;
   }
+  if (pbrDiff) {
+    override.pbr = pbrDiff;
+  }
   return override;
 }
 
-export function cloneGltfSubnodeOverride(src: GltfSubnodeOverride): GltfSubnodeOverride {
+function cloneGltfSubnodeOverride(src: GltfSubnodeOverride): GltfSubnodeOverride {
   return {
     ...(src.visible !== undefined ? { visible: src.visible } : {}),
     ...(src.transform ? { transform: { ...src.transform } } : {}),
     ...(src.meshRenderState ? { meshRenderState: { ...src.meshRenderState } } : {}),
+    ...(src.pbr ? { pbr: { ...src.pbr } } : {}),
   };
 }
 

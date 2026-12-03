@@ -1,0 +1,267 @@
+import type { LightSnapshot } from '../../../../editor/core/LookDevTypes';
+import type { CameraSnapshot } from '../../../../editor/core/RenderDiagnosticsTypes';
+import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { ColorInput } from '../../../components/ColorInput';
+import { PropertyRow } from '../../../components/PropertyRow';
+import { SelectInput, type SelectOption } from '../../../components/SelectInput';
+import { SliderInput } from '../../../components/SliderInput';
+import { ToggleInput } from '../../../components/ToggleInput';
+import styles from '../InspectorPanel.module.css';
+
+const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] = [
+  { value: 'perspective', label: 'Perspective' },
+  { value: 'orthographic', label: 'Orthographic' },
+];
+
+interface InspectorLightSectionProps {
+  targetId: string;
+  lightState: LightSnapshot;
+  isLocked: boolean;
+  onUpdateLight: (patch: Partial<LightSnapshot>, mergeKey?: string) => void;
+}
+
+export function InspectorLightSection({
+  targetId,
+  lightState,
+  isLocked,
+  onUpdateLight,
+}: InspectorLightSectionProps) {
+  return (
+    <CollapsibleSection title="Light" defaultOpen={true}>
+      <PropertyRow label="Color">
+        <ColorInput
+          value={lightState.colorHex}
+          disabled={isLocked}
+          mergeKeyPrefix={`light-color-${targetId}`}
+          ariaLabel="Light Color"
+          onChange={(hex, mk) => onUpdateLight({ colorHex: hex }, mk)}
+        />
+      </PropertyRow>
+      <PropertyRow label={lightState.kind === 'directionalLight' ? 'Lux' : 'Lumen'}>
+        <SliderInput
+          value={lightState.intensity}
+          min={0}
+          max={lightState.kind === 'directionalLight' ? 200000 : 10000}
+          step={lightState.kind === 'directionalLight' ? 500 : 25}
+          precision={0}
+          unit={lightState.kind === 'directionalLight' ? 'lx' : 'lm'}
+          disabled={isLocked}
+          mergeKeyPrefix={`light-int-${targetId}`}
+          ariaLabel="Light Intensity"
+          onChange={(val, mk) => onUpdateLight({ intensity: val }, mk)}
+        />
+      </PropertyRow>
+      {lightState.kind === 'directionalLight' ? (
+        <>
+          <PropertyRow label="Elevation">
+            <SliderInput
+              value={lightState.elevation}
+              min={-90}
+              max={90}
+              step={1}
+              precision={0}
+              unit="°"
+              disabled={isLocked}
+              mergeKeyPrefix={`light-elev-${targetId}`}
+              ariaLabel="Light Elevation"
+              onChange={(val, mk) => onUpdateLight({ elevation: val }, mk)}
+            />
+          </PropertyRow>
+          <PropertyRow label="Azimuth">
+            <SliderInput
+              value={lightState.azimuth}
+              min={0}
+              max={360}
+              step={1}
+              precision={0}
+              unit="°"
+              disabled={isLocked}
+              mergeKeyPrefix={`light-azim-${targetId}`}
+              ariaLabel="Light Azimuth"
+              onChange={(val, mk) => onUpdateLight({ azimuth: val }, mk)}
+            />
+          </PropertyRow>
+        </>
+      ) : (
+        <PropertyRow label="Radius">
+          <SliderInput
+            value={lightState.radius}
+            min={0.5}
+            max={100}
+            step={0.5}
+            precision={1}
+            unit="m"
+            disabled={isLocked}
+            mergeKeyPrefix={`light-rad-${targetId}`}
+            ariaLabel="Light Radius"
+            onChange={(val, mk) => onUpdateLight({ radius: val }, mk)}
+          />
+        </PropertyRow>
+      )}
+      {lightState.kind === 'spotLight' ? (
+        <>
+          <PropertyRow label="Inner Cut">
+            <SliderInput
+              value={lightState.innerCutoff}
+              min={1}
+              max={85}
+              step={1}
+              precision={0}
+              unit="°"
+              disabled={isLocked}
+              mergeKeyPrefix={`light-in-${targetId}`}
+              ariaLabel="Spot Inner Cutoff"
+              onChange={(val, mk) =>
+                onUpdateLight(
+                  {
+                    innerCutoff: val,
+                    outerCutoff: Math.max(val, lightState.outerCutoff),
+                  },
+                  mk
+                )
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label="Outer Cut">
+            <SliderInput
+              value={lightState.outerCutoff}
+              min={1}
+              max={89}
+              step={1}
+              precision={0}
+              unit="°"
+              disabled={isLocked}
+              mergeKeyPrefix={`light-out-${targetId}`}
+              ariaLabel="Spot Outer Cutoff"
+              onChange={(val, mk) =>
+                onUpdateLight(
+                  {
+                    outerCutoff: Math.max(lightState.innerCutoff, val),
+                  },
+                  mk
+                )
+              }
+            />
+          </PropertyRow>
+        </>
+      ) : null}
+      <PropertyRow label="Debug Gizmo">
+        <ToggleInput
+          checked={lightState.enableDebugger}
+          disabled={isLocked}
+          label={lightState.enableDebugger ? 'Visible' : 'Hidden'}
+          ariaLabel="Toggle Light Debug Gizmo"
+          onChange={(checked) => onUpdateLight({ enableDebugger: checked })}
+        />
+      </PropertyRow>
+    </CollapsibleSection>
+  );
+}
+
+interface InspectorCameraSectionProps {
+  targetId: string;
+  cameraState: CameraSnapshot;
+  isLocked: boolean;
+  isPipActive: boolean;
+  onUpdateCamera: (patch: Partial<CameraSnapshot>, mergeKey?: string) => void;
+  onTogglePip: () => void;
+}
+
+export function InspectorCameraSection({
+  targetId,
+  cameraState,
+  isLocked,
+  isPipActive,
+  onUpdateCamera,
+  onTogglePip,
+}: InspectorCameraSectionProps) {
+  return (
+    <CollapsibleSection title="Camera" defaultOpen={true}>
+      <PropertyRow label="Projection">
+        <SelectInput
+          variant="field"
+          disabled={isLocked}
+          value={cameraState.projection}
+          options={CAMERA_PROJECTION_OPTIONS}
+          ariaLabel="Camera Projection"
+          onChange={(nextProjection) => {
+            onUpdateCamera({ projection: nextProjection });
+          }}
+        />
+      </PropertyRow>
+      {cameraState.projection === 'perspective' ? (
+        <PropertyRow label="FOV">
+          <SliderInput
+            value={cameraState.fov}
+            min={15}
+            max={120}
+            step={1}
+            precision={0}
+            unit="°"
+            disabled={isLocked}
+            mergeKeyPrefix={`cam-fov-${targetId}`}
+            ariaLabel="Camera FOV"
+            onChange={(val, mk) => onUpdateCamera({ fov: val }, mk)}
+          />
+        </PropertyRow>
+      ) : (
+        <PropertyRow label="Ortho Zoom">
+          <SliderInput
+            value={cameraState.orthoZoom}
+            min={0.1}
+            max={10}
+            step={0.1}
+            precision={2}
+            disabled={isLocked}
+            mergeKeyPrefix={`cam-zoom-${targetId}`}
+            ariaLabel="Orthographic Zoom"
+            onChange={(val, mk) => onUpdateCamera({ orthoZoom: val }, mk)}
+          />
+        </PropertyRow>
+      )}
+      <PropertyRow label="Near">
+        <SliderInput
+          value={cameraState.near}
+          min={0.01}
+          max={10}
+          step={0.05}
+          precision={2}
+          disabled={isLocked}
+          mergeKeyPrefix={`cam-near-${targetId}`}
+          ariaLabel="Camera Near"
+          onChange={(val, mk) =>
+            onUpdateCamera({ near: val, far: Math.max(val + 0.1, cameraState.far) }, mk)
+          }
+        />
+      </PropertyRow>
+      <PropertyRow label="Far">
+        <SliderInput
+          value={cameraState.far}
+          min={1}
+          max={5000}
+          step={10}
+          precision={0}
+          disabled={isLocked}
+          mergeKeyPrefix={`cam-far-${targetId}`}
+          ariaLabel="Camera Far"
+          onChange={(val, mk) =>
+            onUpdateCamera({ far: Math.max(cameraState.near + 0.1, val) }, mk)
+          }
+        />
+      </PropertyRow>
+      <PropertyRow label="Preview">
+        <button
+          type="button"
+          className={
+            isPipActive
+              ? `${styles.actionButton} ${styles.actionButtonActive}`
+              : styles.actionButton
+          }
+          onClick={onTogglePip}
+        >
+          {isPipActive ? 'Stop PIP Preview' : 'Preview in PIP'}
+        </button>
+      </PropertyRow>
+    </CollapsibleSection>
+  );
+}

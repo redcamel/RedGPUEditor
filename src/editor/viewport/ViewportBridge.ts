@@ -7,7 +7,6 @@ import { EditorState } from '../core/EditorState';
 import {
   DEFAULT_MESH_RENDER_STATE,
   GLTF_SUBNODE_ROLE,
-  MESH_CULL_MODE,
   NODE_KIND,
   PRIMITIVE_KIND,
   cloneMeshRenderState,
@@ -15,7 +14,6 @@ import {
   isTextureTargetMetadata,
   type EditorNodeMetadata,
   type GltfSubnodeRole,
-  type MeshCullMode,
   type MeshRenderStateSnapshot,
   type NodeKind,
   type PrimitiveKind,
@@ -35,19 +33,11 @@ import {
   createDefaultEnvironmentSnapshot,
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
-  hexToRgb01,
   type EnvironmentSnapshot,
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import {
-  CONVOLUTION_PRESET,
-  GENERAL_POST_EFFECT_KIND,
-  type GeneralPostEffectEntry,
-  type GeneralPostEffectKind,
-} from '../core/PostEffectCatalog';
-import {
-  AA_MODE,
   CAMERA_PRESET,
   CONSOLE_LEVEL,
   SHADING_MODE,
@@ -85,7 +75,6 @@ import {
   createDefaultWindSnapshot,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
-  type GltfSubnodeBreadcrumbItem,
   type GltfSubnodeInspectionInfo,
   type GltfSubnodeOverride,
   type LakeSnapshot,
@@ -97,22 +86,26 @@ import {
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import {
   buildRedGpuUniformMap,
-  colorFloatArrayToHex,
   formatWgslCompilationMessages,
 } from '../shader/ShaderUniformUtils';
 import { EditorCameraController } from './EditorCameraController';
 import { SelectionHighlighter } from './SelectionHighlighter';
+import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
+import {
+  applyPBRStateToMaterial,
+  applyRenderStateToSingleMesh,
+  captureLiveMeshRenderState,
+  captureLivePBRMaterialState,
+  normalizeCullMode,
+  type EmbeddedPbrTextures,
+} from './ViewportMaterialBridge';
+import { ViewportPostEffectBridge } from './ViewportPostEffectBridge';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 
 type DynamicLightInstance =
   | RedGPU.Light.PointLight
   | RedGPU.Light.SpotLight
   | RedGPU.Light.DirectionalLight;
-
-type RedGPUGeneralPostEffect =
-  | RedGPU.PostEffect.Core.ASingleComputePassPostEffect
-  | RedGPU.PostEffect.Core.ASingleRenderPassPostEffect
-  | RedGPU.PostEffect.Core.AMultiPassPostEffect;
 
 interface LightBinding {
   kind: 'pointLight' | 'spotLight' | 'directionalLight';
@@ -133,8 +126,6 @@ export interface CreateSceneNodeOptions {
   lakeState?: LakeSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
-  castShadow?: boolean;
-  receiveShadow?: boolean;
 }
 
 export class ViewportBridge {
@@ -155,8 +146,7 @@ export class ViewportBridge {
   #skyAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
   #environmentState: EnvironmentSnapshot = createDefaultEnvironmentSnapshot();
   #postEffectState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
-  #generalEffectInstances: Map<string, RedGPUGeneralPostEffect> = new Map();
-  #activeGeneralEffectSignature: string = '';
+  #postEffectBridge: ViewportPostEffectBridge = new ViewportPostEffectBridge();
   #shadingMode: ShadingMode = SHADING_MODE.LIT;
   #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
   #showGrid: boolean = true;
@@ -177,6 +167,8 @@ export class ViewportBridge {
   #gltfSubnodeMap: WeakMap<object, Map<string, RedGPU.Display.Mesh>> = new WeakMap();
   #initialGltfTransforms: WeakMap<object, TransformSnapshot> = new WeakMap();
   #initialGltfRenderStates: WeakMap<object, MeshRenderStateSnapshot> = new WeakMap();
+  #initialGltfPbrStates: WeakMap<object, PBRMaterialSnapshot> = new WeakMap();
+  #embeddedGltfTextures: WeakMap<object, EmbeddedPbrTextures> = new WeakMap();
   #savedPbrBeforeShader: WeakMap<object, RedGPU.Material.PBRMaterial> = new WeakMap();
   #activeShaderMeshes: Set<RedGPU.Display.Mesh> = new Set();
   #shaderElapsedSec: number = 0;
@@ -782,13 +774,9 @@ export class ViewportBridge {
       metadata: { colorHex },
     });
 
-    const castShadow = options?.meshRenderState?.castShadow ?? options?.castShadow ?? true;
-    const receiveShadow = options?.meshRenderState?.receiveShadow ?? options?.receiveShadow ?? true;
     const resolvedMeshRenderState: MeshRenderStateSnapshot = {
       ...DEFAULT_MESH_RENDER_STATE,
       ...(options?.meshRenderState ?? {}),
-      castShadow,
-      receiveShadow,
     };
     const mesh = new RedGPU.Display.Mesh(ctx, geometry, material);
     mesh.name = options?.name ?? `${defaultName}_${this.#idMap.size + 1}`;
@@ -800,7 +788,6 @@ export class ViewportBridge {
       geometryAssetId,
       materialAssetId,
       colorHex,
-      textureAssetId: pbrState.baseColorTextureId ?? undefined,
       pbrState,
       physicsState: options?.physicsState
         ? clonePhysicsBodySnapshot(options.physicsState)
@@ -809,8 +796,6 @@ export class ViewportBridge {
         ? cloneCustomShaderSnapshot(options.customShaderState)
         : undefined,
       meshRenderState: cloneMeshRenderState(resolvedMeshRenderState),
-      castShadow,
-      receiveShadow,
     };
     this.#nodeMetaMap.set(mesh, metadata);
     this.applyMeshRenderState(mesh, resolvedMeshRenderState);
@@ -849,18 +834,8 @@ export class ViewportBridge {
       meshRenderState: meta?.meshRenderState
         ? cloneMeshRenderState(meta.meshRenderState)
         : undefined,
-      castShadow: meta?.castShadow,
-      receiveShadow: meta?.receiveShadow,
     });
     if (!cloned) return null;
-
-    if (!meta?.pbrState && meta?.textureAssetId) {
-      const currentPbr = this.getPBRMaterialState(cloned.node);
-      if (currentPbr) {
-        currentPbr.baseColorTextureId = meta.textureAssetId;
-        this.applyPBRMaterialState(cloned.node, currentPbr);
-      }
-    }
 
     cloned.node.x = sourceNode.x + offsetX;
     cloned.node.y = sourceNode.y;
@@ -1010,15 +985,22 @@ export class ViewportBridge {
     }
   }
 
+  #isPbrEditableMesh(mesh: RedGPU.Display.Mesh, meta?: EditorNodeMetadata): boolean {
+    if (!meta) return false;
+    if (isTextureTargetMetadata(meta)) return true;
+    return isGltfSubnodeMetadata(meta) && mesh.material instanceof RedGPU.Material.PBRMaterial;
+  }
+
   getPBRMaterialState(mesh: RedGPU.Display.Mesh): PBRMaterialSnapshot | null {
     const meta = this.#nodeMetaMap.get(mesh);
-    if (!isTextureTargetMetadata(meta)) return null;
-    if (meta.pbrState) {
+    if (!this.#isPbrEditableMesh(mesh, meta)) return null;
+    if (meta?.pbrState) {
       return clonePBRMaterialSnapshot(meta.pbrState);
     }
-    const fallback = createDefaultPBRMaterialSnapshot(meta.colorHex ?? '#5b8def');
-    fallback.baseColorTextureId = meta.textureAssetId ?? null;
-    return fallback;
+    if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
+      return captureLivePBRMaterialState(mesh.material);
+    }
+    return createDefaultPBRMaterialSnapshot(meta?.colorHex ?? '#5b8def');
   }
 
   applyPBRMaterialState(
@@ -1028,7 +1010,7 @@ export class ViewportBridge {
     const ctx = this.#redGPUContext;
     if (!ctx) return false;
     const meta = this.#nodeMetaMap.get(mesh);
-    if (!isTextureTargetMetadata(meta)) return false;
+    if (!meta || !this.#isPbrEditableMesh(mesh, meta)) return false;
 
     const normalized = clonePBRMaterialSnapshot(nextState);
     let material: RedGPU.Material.PBRMaterial;
@@ -1047,11 +1029,17 @@ export class ViewportBridge {
       }
     }
 
-    this.#applyPBRStateToMaterial(material, normalized);
+    const embeddedFallback = this.#embeddedGltfTextures.get(mesh);
+    applyPBRStateToMaterial(
+      material,
+      normalized,
+      (assetId) => this.#acquireCachedBitmapTexture(assetId) as RedGPU.Resource.BitmapTexture | null,
+      embeddedFallback,
+      Boolean(meta.meshRenderState?.transparent)
+    );
 
     meta.pbrState = normalized;
     meta.colorHex = normalized.baseColorHex;
-    meta.textureAssetId = normalized.baseColorTextureId ?? undefined;
     this.syncLibraryAssetRefCounts();
     return true;
   }
@@ -1077,107 +1065,18 @@ export class ViewportBridge {
     return false;
   }
 
-  #normalizeCullMode(raw: unknown): MeshCullMode {
-    if (raw === MESH_CULL_MODE.FRONT) return MESH_CULL_MODE.FRONT;
-    if (raw === MESH_CULL_MODE.NONE) return MESH_CULL_MODE.NONE;
-    return MESH_CULL_MODE.BACK;
-  }
-
-  #captureLiveMeshRenderState(mesh: RedGPU.Display.Mesh): MeshRenderStateSnapshot {
-    const rawMesh = mesh as unknown as {
-      opacity?: number;
-      castShadow?: boolean;
-      receiveShadow?: boolean;
-      ignoreFrustumCulling?: boolean;
-      material?: { transparent?: boolean };
-      primitiveState?: { cullMode?: string };
-    };
-    const meta = this.#nodeMetaMap.get(mesh);
-    let sampleMat = rawMesh.material;
-    let samplePrimitive = rawMesh.primitiveState;
-    if (
-      (!sampleMat || !samplePrimitive) &&
-      meta?.nodeKind === NODE_KIND.GLTF_MODEL &&
-      !isGltfSubnodeMetadata(meta)
-    ) {
-      const subnodes = this.#gltfSubnodeMap.get(mesh);
-      if (subnodes) {
-        for (const sub of subnodes.values()) {
-          const s = sub as unknown as {
-            material?: { transparent?: boolean };
-            primitiveState?: { cullMode?: string };
-          };
-          if (!sampleMat && s.material) sampleMat = s.material;
-          if (!samplePrimitive && s.primitiveState) samplePrimitive = s.primitiveState;
-          if (sampleMat && samplePrimitive) break;
-        }
-      }
-    }
-
-    const rawOpacity = typeof rawMesh.opacity === 'number' && Number.isFinite(rawMesh.opacity)
-      ? Math.max(0, Math.min(1, rawMesh.opacity))
-      : DEFAULT_MESH_RENDER_STATE.opacity;
-    const savedWireCast = this.#savedWireCastShadow.get(mesh);
-
-    return {
-      opacity: rawOpacity,
-      transparent: Boolean(sampleMat?.transparent ?? DEFAULT_MESH_RENDER_STATE.transparent),
-      castShadow:
-        savedWireCast !== undefined
-          ? savedWireCast
-          : typeof rawMesh.castShadow === 'boolean'
-            ? rawMesh.castShadow
-            : DEFAULT_MESH_RENDER_STATE.castShadow,
-      receiveShadow:
-        typeof rawMesh.receiveShadow === 'boolean'
-          ? rawMesh.receiveShadow
-          : DEFAULT_MESH_RENDER_STATE.receiveShadow,
-      cullMode: this.#normalizeCullMode(samplePrimitive?.cullMode),
-      ignoreFrustumCulling: Boolean(
-        rawMesh.ignoreFrustumCulling ?? DEFAULT_MESH_RENDER_STATE.ignoreFrustumCulling
-      ),
-    };
-  }
-
   getMeshRenderState(mesh: RedGPU.Display.Mesh): MeshRenderStateSnapshot | null {
     const meta = this.#nodeMetaMap.get(mesh);
     if (!meta || !this.isMeshRenderTarget(mesh)) return null;
     if (meta.meshRenderState) {
       return cloneMeshRenderState(meta.meshRenderState);
     }
-    return this.#captureLiveMeshRenderState(mesh);
-  }
-
-  #applyRenderStateToSingleMesh(
-    target: RedGPU.Display.Mesh,
-    state: MeshRenderStateSnapshot,
-    applyOpacity: boolean
-  ): void {
-    const raw = target as unknown as {
-      opacity?: number;
-      castShadow?: boolean;
-      receiveShadow?: boolean;
-      ignoreFrustumCulling?: boolean;
-      material?: { transparent?: boolean };
-      primitiveState?: { cullMode?: string };
-    };
-    if (applyOpacity && typeof raw.opacity === 'number') {
-      raw.opacity = state.opacity;
-    }
-    raw.receiveShadow = state.receiveShadow;
-    raw.ignoreFrustumCulling = state.ignoreFrustumCulling;
-    if (this.#shadingMode === SHADING_MODE.WIREFRAME) {
-      this.#savedWireCastShadow.set(target, state.castShadow);
-      raw.castShadow = false;
-    } else {
-      raw.castShadow = state.castShadow;
-    }
-    if (raw.material) {
-      raw.material.transparent = state.transparent;
-    }
-    if (raw.primitiveState) {
-      raw.primitiveState.cullMode = state.cullMode;
-    }
+    return captureLiveMeshRenderState(
+      mesh,
+      meta,
+      this.#gltfSubnodeMap.get(mesh),
+      this.#savedWireCastShadow
+    );
   }
 
   applyMeshRenderState(
@@ -1192,26 +1091,37 @@ export class ViewportBridge {
       transparent: Boolean(state.transparent),
       castShadow: Boolean(state.castShadow),
       receiveShadow: Boolean(state.receiveShadow),
-      cullMode: this.#normalizeCullMode(state.cullMode),
+      cullMode: normalizeCullMode(state.cullMode),
       ignoreFrustumCulling: Boolean(state.ignoreFrustumCulling),
     };
 
     meta.meshRenderState = cloneMeshRenderState(normalized);
-    meta.castShadow = normalized.castShadow;
-    meta.receiveShadow = normalized.receiveShadow;
 
     const isGltfRoot = meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta);
     if (isGltfRoot) {
-      // Root opacity propagates down via RedGPU getCombinedOpacity()
       (mesh as unknown as { opacity: number }).opacity = normalized.opacity;
-      this.#applyRenderStateToSingleMesh(mesh, normalized, false);
+      applyRenderStateToSingleMesh(
+        mesh,
+        normalized,
+        false,
+        this.#shadingMode,
+        this.#savedWireCastShadow
+      );
       const subnodes = this.#gltfSubnodeMap.get(mesh);
       if (subnodes) {
         for (const sub of subnodes.values()) {
-          this.#applyRenderStateToSingleMesh(sub, normalized, false);
+          applyRenderStateToSingleMesh(
+            sub,
+            normalized,
+            false,
+            this.#shadingMode,
+            this.#savedWireCastShadow
+          );
           const subMeta = this.#nodeMetaMap.get(sub);
           if (subMeta) {
-            const prevSub = subMeta.meshRenderState ?? this.#captureLiveMeshRenderState(sub);
+            const prevSub =
+              subMeta.meshRenderState ??
+              captureLiveMeshRenderState(sub, subMeta, undefined, this.#savedWireCastShadow);
             subMeta.meshRenderState = {
               ...prevSub,
               transparent: normalized.transparent,
@@ -1226,7 +1136,13 @@ export class ViewportBridge {
       return true;
     }
 
-    this.#applyRenderStateToSingleMesh(mesh, normalized, true);
+    applyRenderStateToSingleMesh(
+      mesh,
+      normalized,
+      true,
+      this.#shadingMode,
+      this.#savedWireCastShadow
+    );
     return true;
   }
 
@@ -1323,105 +1239,7 @@ export class ViewportBridge {
     this.#postEffectState = normalized;
 
     if (!ctx || !view) return false;
-
-    const aa = ctx.antialiasingManager;
-    if (normalized.aaMode === AA_MODE.MSAA) {
-      aa.useMSAA = true;
-    } else {
-      // Explicitly disable MSAA first so RedGPU regenerates msaaID and rebuilds
-      // GBuffer textures, HZB bind groups, and pipelines for sampleCount=1.
-      if (aa.useMSAA) {
-        aa.useMSAA = false;
-      }
-      if (normalized.aaMode === AA_MODE.TAA) {
-        aa.useTAA = true;
-      } else if (normalized.aaMode === AA_MODE.FXAA) {
-        aa.useFXAA = true;
-      } else {
-        aa.useTAA = false;
-        aa.useFXAA = false;
-      }
-    }
-
-    const bem = view.builtInEffectManager;
-    bem.useBloom = normalized.useBloom;
-    if (normalized.useBloom) {
-      const bloom = bem.bloom;
-      bloom.threshold = normalized.bloomThreshold;
-      bloom.intensity = normalized.bloomIntensity;
-      bloom.radius = normalized.bloomRadius;
-    }
-
-    bem.useSSAO = normalized.useSSAO;
-    if (normalized.useSSAO) {
-      const ssao = bem.ssao;
-      ssao.radius = normalized.ssaoRadius;
-      ssao.intensity = normalized.ssaoIntensity;
-    }
-
-    bem.useSSR = normalized.useSSR;
-    if (normalized.useSSR) {
-      const ssr = bem.ssr;
-      ssr.reflectionIntensity = normalized.ssrIntensity;
-      ssr.maxDistance = normalized.ssrMaxDistance;
-    }
-
-    bem.useDOF = normalized.useDOF;
-    if (normalized.useDOF) {
-      const dof = bem.dof;
-      dof.focusDistance = normalized.dofFocusDistance;
-      dof.aperture = normalized.dofAperture;
-      dof.focalLength = normalized.dofFocalLength;
-    }
-
-    bem.useFog = normalized.useFog;
-    if (normalized.useFog) {
-      const fog = bem.fog;
-      fog.density = normalized.fogDensity;
-      fog.nearDistance = normalized.fogNear;
-      fog.farDistance = Math.max(normalized.fogNear + 0.1, normalized.fogFar);
-      fog.fogColor.setColorByHEX(normalized.fogColorHex);
-    }
-
-    bem.useHeightFog = normalized.useHeightFog;
-    if (normalized.useHeightFog) {
-      const heightFog = bem.heightFog;
-      heightFog.density = normalized.heightFogDensity;
-      heightFog.baseHeight = normalized.heightFogBaseHeight;
-      heightFog.height = Math.max(0.1, normalized.heightFogHeight);
-      heightFog.farDistance = Math.max(0.1, normalized.heightFogFar);
-      heightFog.fogColor.setColorByHEX(normalized.heightFogColorHex);
-    }
-
-    bem.useLensFlare = normalized.useLensFlare;
-    if (normalized.useLensFlare) {
-      const lensFlare = bem.lensFlare;
-      lensFlare.intensity = normalized.lensFlareIntensity;
-      lensFlare.threshold = normalized.lensFlareThreshold;
-    }
-
-    bem.useLensDistortion = normalized.useLensDistortion;
-    if (normalized.useLensDistortion) {
-      bem.lensDistortion.distortion = normalized.lensDistortionStrength;
-    }
-
-    bem.useVignetting = normalized.useVignetting;
-    if (normalized.useVignetting) {
-      bem.vignetting.intensity = normalized.vignettingIntensity;
-    }
-
-    bem.useChromaticAberration = normalized.useChromaticAberration;
-    if (normalized.useChromaticAberration) {
-      bem.chromaticAberration.intensity = normalized.chromaticIntensity;
-    }
-
-    bem.useFilmGrain = normalized.useFilmGrain;
-    if (normalized.useFilmGrain) {
-      bem.filmGrain.filmGrainIntensity = normalized.filmGrainIntensity;
-    }
-
-    this.#syncGeneralPostEffects(ctx, view, normalized.generalEffects);
-
+    this.#postEffectBridge.apply(ctx, view, normalized);
     return true;
   }
 
@@ -1944,156 +1762,13 @@ export class ViewportBridge {
   getGltfInspection(mesh: RedGPU.Display.Mesh): GltfInspectionInfo | null {
     const loader = this.#gltfLoaderMap.get(mesh);
     if (!loader) return null;
-
-    const submeshes: GltfInspectionInfo['submeshes'] = [];
-    const walk = (node: object) => {
-      const m = node as {
-        name?: string;
-        geometry?: { indexBuffer?: { indexCount?: number }; vertexBuffer?: { vertexCount?: number } };
-        material?: { name?: string };
-        children?: object[];
-      };
-      if (node !== mesh && m.geometry) {
-        const indices = m.geometry.indexBuffer?.indexCount ?? 0;
-        const verts = m.geometry.vertexBuffer?.vertexCount ?? 0;
-        const tri = indices > 0 ? Math.round(indices / 3) : Math.round(verts / 3);
-        const subMeta = this.#nodeMetaMap.get(node);
-        submeshes.push({
-          name: m.name || `Submesh_${submeshes.length + 1}`,
-          triangleCount: tri,
-          materialName: m.material?.name || 'DefaultPBR',
-          nodeId: this.#idMap.getId(node) ?? undefined,
-          nodePath: subMeta?.gltfNodePath,
-        });
-      }
-      if (Array.isArray(m.children)) {
-        for (let i = 0; i < m.children.length; i += 1) {
-          walk(m.children[i]);
-        }
-      }
-    };
-    walk(mesh);
-
-    const parsedMats = loader.parsingResult?.materials ?? [];
-    const materials = parsedMats.map((mat, index) => ({
-      index,
-      name: mat.name || `Material_${index + 1}`,
-      baseColorHex: colorFloatArrayToHex(mat.baseColorFactor ?? [1, 1, 1, 1]),
-      metallic: mat.metallicFactor ?? 1,
-      roughness: mat.roughnessFactor ?? 1,
-    }));
-
-    const variants = [...(loader.materialVariants ?? [])];
-    const activeVariant = loader.activeMaterialVariant ?? null;
-
-    const parsedAnims = loader.parsingResult?.animations ?? [];
-    const animations = parsedAnims.map((clip, index) => ({
-      index,
-      name:
-        (clip as unknown as { name?: string }).name ||
-        (clip as unknown as { clipName?: string }).clipName ||
-        `Clip_${index + 1}`,
-    }));
-
-    const activeClip = loader.activeAnimations?.[0]?.targetGLTFParsedSingleClip;
-    const activeAnimationIndex = activeClip
-      ? parsedAnims.findIndex((c) => c === activeClip)
-      : -1;
-
-    return {
-      submeshes,
-      materials,
-      variants,
-      activeVariant,
-      animations,
-      activeAnimationIndex: activeAnimationIndex >= 0 ? activeAnimationIndex : null,
-    };
+    return inspectGltfRoot(mesh, loader, this.#nodeMetaMap, this.#idMap);
   }
 
   getGltfSubnodeInspection(mesh: RedGPU.Display.Mesh): GltfSubnodeInspectionInfo | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!isGltfSubnodeMetadata(meta)) return null;
-
-    const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
-    const rootName = rootNode?.name || 'GLTFModel';
-    const breadcrumbs: GltfSubnodeBreadcrumbItem[] = [];
-    let current: object | null = mesh;
-    let guard = 0;
-    while (current && guard < 128) {
-      const cid = this.#idMap.getId(current);
-      const cname = (current as { name?: string }).name || (cid ? cid.slice(0, 8) : 'Node');
-      if (cid) {
-        breadcrumbs.push({ id: cid, name: cname });
-      }
-      if (current === rootNode) break;
-      current = this.findParentContainer(current);
-      guard += 1;
-    }
-    breadcrumbs.reverse();
-
-    const m = mesh as unknown as {
-      geometry?: { indexBuffer?: { indexCount?: number }; vertexBuffer?: { vertexCount?: number } };
-      material?: {
-        name?: string;
-        baseColorFactor?: number[];
-        color?: { hex?: string };
-        metallicFactor?: number;
-        roughnessFactor?: number;
-        baseColorTexture?: { src?: unknown; cacheKey?: string };
-        normalTexture?: { src?: unknown; cacheKey?: string };
-        metallicRoughnessTexture?: { src?: unknown; cacheKey?: string };
-        occlusionTexture?: { src?: unknown; cacheKey?: string };
-        emissiveTexture?: { src?: unknown; cacheKey?: string };
-      };
-    };
-
-    let vertexCount: number | null = null;
-    let triangleCount: number | null = null;
-    if (m.geometry) {
-      const verts = m.geometry.vertexBuffer?.vertexCount ?? 0;
-      const indices = m.geometry.indexBuffer?.indexCount ?? 0;
-      vertexCount = verts;
-      triangleCount = indices > 0 ? Math.round(indices / 3) : Math.round(verts / 3);
-    }
-
-    const mat = m.material;
-    const textureNames: string[] = [];
-    const textureSlots: Array<[string, { src?: unknown; cacheKey?: string } | undefined]> = [
-      ['BaseColor', mat?.baseColorTexture],
-      ['Normal', mat?.normalTexture],
-      ['MetallicRoughness', mat?.metallicRoughnessTexture],
-      ['Occlusion', mat?.occlusionTexture],
-      ['Emissive', mat?.emissiveTexture],
-    ];
-    for (let i = 0; i < textureSlots.length; i += 1) {
-      const [slotLabel, tex] = textureSlots[i];
-      if (tex) {
-        const key = typeof tex.cacheKey === 'string' && tex.cacheKey ? ` (${tex.cacheKey})` : '';
-        textureNames.push(`${slotLabel}${key}`);
-      }
-    }
-
-    let baseColorHex: string | null = null;
-    if (Array.isArray(mat?.baseColorFactor)) {
-      baseColorHex = colorFloatArrayToHex(mat.baseColorFactor);
-    } else if (typeof mat?.color?.hex === 'string') {
-      baseColorHex = mat.color.hex;
-    }
-
-    return {
-      rootId: meta.gltfRootId,
-      rootName,
-      nodePath: meta.gltfNodePath,
-      role: meta.gltfSubnodeRole,
-      breadcrumbs,
-      vertexCount,
-      triangleCount,
-      materialName: mat ? mat.name || 'DefaultPBR' : null,
-      baseColorHex,
-      metallic: typeof mat?.metallicFactor === 'number' ? mat.metallicFactor : null,
-      roughness: typeof mat?.roughnessFactor === 'number' ? mat.roughnessFactor : null,
-      textureNames,
-    };
+    return inspectGltfSubnode(mesh, this.#nodeMetaMap, this.#idMap, (target) =>
+      this.findParentContainer(target)
+    );
   }
 
   getInitialGltfSubnodeTransform(node: object): TransformSnapshot | null {
@@ -2116,13 +1791,17 @@ export class ViewportBridge {
       const visible = this.#nodeMeta.isVisible(subnode);
       const initialRenderState = this.#initialGltfRenderStates.get(subnode);
       const currentRenderState = this.getMeshRenderState(subnode) ?? undefined;
+      const initialPbr = this.#initialGltfPbrStates.get(subnode);
+      const currentPbr = this.getPBRMaterialState(subnode) ?? undefined;
       const diff = computeGltfSubnodeOverride(
         initial,
         current,
         visible,
         1e-5,
         initialRenderState,
-        currentRenderState
+        currentRenderState,
+        initialPbr,
+        currentPbr
       );
       if (diff) {
         overrides[nodePath] = diff;
@@ -2168,6 +1847,15 @@ export class ViewportBridge {
           ...baseRender,
           ...ov.meshRenderState,
         });
+      }
+      if (ov.pbr) {
+        const basePbr = this.getPBRMaterialState(subnode);
+        if (basePbr) {
+          this.applyPBRMaterialState(subnode, {
+            ...basePbr,
+            ...ov.pbr,
+          });
+        }
       }
     }
   }
@@ -2328,8 +2016,6 @@ export class ViewportBridge {
               counts.set(texId, (counts.get(texId) ?? 0) + 1);
             }
           }
-        } else if (meta?.textureAssetId) {
-          counts.set(meta.textureAssetId, (counts.get(meta.textureAssetId) ?? 0) + 1);
         }
         walk(node);
       }
@@ -2365,6 +2051,8 @@ export class ViewportBridge {
     this.#gltfSubnodeMap.delete(mesh);
     this.#initialGltfTransforms.delete(mesh);
     this.#initialGltfRenderStates.delete(mesh);
+    this.#initialGltfPbrStates.delete(mesh);
+    this.#embeddedGltfTextures.delete(mesh);
     this.#gltfInternalSubmeshes.delete(mesh);
     if (asMesh.material instanceof RedGPU.Material.ShaderMaterial) {
       asMesh.material.destroy();
@@ -2574,14 +2262,15 @@ export class ViewportBridge {
     this.#gltfSubnodeMap = new WeakMap();
     this.#initialGltfTransforms = new WeakMap();
     this.#initialGltfRenderStates = new WeakMap();
+    this.#initialGltfPbrStates = new WeakMap();
+    this.#embeddedGltfTextures = new WeakMap();
     this.#shaderElapsedSec = 0;
     this.#shaderPaused = false;
     this.#gizmoInteractionLocked = false;
     this.#windState = createDefaultWindSnapshot();
     this.#landscapeState = createDefaultLandscapeSnapshot();
     this.#pipCameraNodeId = null;
-    this.#generalEffectInstances.clear();
-    this.#activeGeneralEffectSignature = '';
+    this.#postEffectBridge.reset();
     this.#postEffectState = createDefaultPostEffectSnapshot();
     this.#frameRingCursor = 0;
     this.#frameRingCount = 0;
@@ -2678,8 +2367,19 @@ export class ViewportBridge {
       );
       this.#initialGltfRenderStates.set(
         subnode,
-        this.#captureLiveMeshRenderState(subnode)
+        captureLiveMeshRenderState(subnode, this.#nodeMetaMap.get(subnode), undefined, this.#savedWireCastShadow)
       );
+      if (subnode.material instanceof RedGPU.Material.PBRMaterial) {
+        const mat = subnode.material;
+        this.#initialGltfPbrStates.set(subnode, captureLivePBRMaterialState(mat));
+        this.#embeddedGltfTextures.set(subnode, {
+          baseColorTexture: mat.baseColorTexture ?? null,
+          normalTexture: mat.normalTexture ?? null,
+          metallicRoughnessTexture: mat.metallicRoughnessTexture ?? null,
+          occlusionTexture: mat.occlusionTexture ?? null,
+          emissiveTexture: mat.emissiveTexture ?? null,
+        });
+      }
       subnodeMap.set(entry.nodePath, subnode);
 
       this.#bindPickingHandler(subnode, rootNode, () =>
@@ -2772,74 +2472,11 @@ export class ViewportBridge {
     material: RedGPU.Material.PBRMaterial,
     state: PBRMaterialSnapshot
   ): void {
-    const baseRgb = hexToRgb01(state.baseColorHex);
-    const emissiveRgb = hexToRgb01(state.emissiveHex);
-    const sheenRgb = hexToRgb01(state.sheenColorHex);
-    const specularRgb = hexToRgb01(state.specularColorHex);
-
-    material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], state.opacity];
-    material.opacity = state.opacity;
-    material.transparent = state.opacity < 0.999;
-    material.metallicFactor = state.metallicFactor;
-    material.roughnessFactor = state.roughnessFactor;
-    material.emissiveFactor = emissiveRgb;
-    (material as unknown as { emissiveStrength: number }).emissiveStrength =
-      state.emissiveStrength;
-    material.normalScale = state.normalScale;
-    material.occlusionStrength = state.occlusionStrength;
-    material.doubleSided = state.doubleSided;
-    material.useKHR_materials_unlit = state.unlit;
-    material.KHR_materials_ior = state.ior;
-
-    material.useKHR_materials_clearcoat = state.useClearcoat;
-    material.KHR_clearcoatFactor = state.clearcoatFactor;
-    material.KHR_clearcoatRoughnessFactor = state.clearcoatRoughnessFactor;
-
-    material.useKHR_materials_transmission = state.useTransmission;
-    material.KHR_transmissionFactor = state.transmissionFactor;
-
-    material.useKHR_materials_sheen = state.useSheen;
-    material.KHR_sheenColorFactor = sheenRgb;
-    material.KHR_sheenRoughnessFactor = state.sheenRoughnessFactor;
-
-    material.useKHR_materials_iridescence = state.useIridescence;
-    material.KHR_iridescenceFactor = state.iridescenceFactor;
-    material.KHR_iridescenceIor = state.iridescenceIor;
-
-    material.useKHR_materials_specular = state.useSpecular;
-    material.KHR_specularFactor = state.specularFactor;
-    material.KHR_specularColorFactor = specularRgb;
-
-    material.useKHR_materials_anisotropy = state.useAnisotropy;
-    material.KHR_anisotropyStrength = state.anisotropyStrength;
-    material.KHR_anisotropyRotation = state.anisotropyRotation;
-
-    const baseColorTex = this.#acquireCachedBitmapTexture(state.baseColorTextureId);
-    const normalTex = this.#acquireCachedBitmapTexture(state.normalTextureId);
-    const mrTex = this.#acquireCachedBitmapTexture(state.metallicRoughnessTextureId);
-    const aoTex = this.#acquireCachedBitmapTexture(state.occlusionTextureId);
-    const emissiveTex = this.#acquireCachedBitmapTexture(state.emissiveTextureId);
-
-    material.baseColorTexture =
-      (baseColorTex as RedGPU.Resource.BitmapTexture) ??
-      (null as unknown as RedGPU.Resource.BitmapTexture);
-    material.normalTexture =
-      (normalTex as RedGPU.Resource.BitmapTexture) ??
-      (null as unknown as RedGPU.Resource.BitmapTexture);
-    material.useNormalTexture = Boolean(normalTex);
-    material.metallicRoughnessTexture =
-      (mrTex as RedGPU.Resource.BitmapTexture) ??
-      (null as unknown as RedGPU.Resource.BitmapTexture);
-    material.occlusionTexture =
-      (aoTex as RedGPU.Resource.BitmapTexture) ??
-      (null as unknown as RedGPU.Resource.BitmapTexture);
-    material.emissiveTexture =
-      (emissiveTex as RedGPU.Resource.BitmapTexture) ??
-      (null as unknown as RedGPU.Resource.BitmapTexture);
-
-    if (mrTex || aoTex) {
-      void material.setupPackORMTexture().catch(() => {});
-    }
+    applyPBRStateToMaterial(
+      material,
+      state,
+      (assetId) => this.#acquireCachedBitmapTexture(assetId) as RedGPU.Resource.BitmapTexture | null
+    );
   }
 
   #applyLightBindingState(
@@ -3125,121 +2762,4 @@ export class ViewportBridge {
     return meta.primitiveKind === PRIMITIVE_KIND.SPHERE ? 'sphere' : 'box';
   }
 
-  #syncGeneralPostEffects(
-    ctx: RedGPU.Context.RedGPUContext,
-    view: RedGPU.Display.View3D,
-    entries: GeneralPostEffectEntry[]
-  ): void {
-    const manager = view.postEffectManager;
-    if (!manager) return;
-
-    const enabledEntries: GeneralPostEffectEntry[] = [];
-    const signatureParts: string[] = [];
-    for (let i = 0; i < entries.length; i += 1) {
-      const entry = entries[i];
-      if (!entry.enabled) continue;
-      enabledEntries.push(entry);
-      signatureParts.push(`${entry.id}:${entry.kind}`);
-    }
-    const nextSignature = signatureParts.join('|');
-
-    if (nextSignature === this.#activeGeneralEffectSignature) {
-      for (let i = 0; i < enabledEntries.length; i += 1) {
-        const entry = enabledEntries[i];
-        const cached = this.#generalEffectInstances.get(entry.id);
-        if (cached) {
-          this.#applyGeneralEffectParams(cached, entry);
-        }
-      }
-      return;
-    }
-
-    manager.removeAllEffect();
-    this.#generalEffectInstances.clear();
-    this.#activeGeneralEffectSignature = nextSignature;
-
-    for (let i = 0; i < enabledEntries.length; i += 1) {
-      const entry = enabledEntries[i];
-      const instance = this.#createGeneralEffectInstance(ctx, entry.kind);
-      if (!instance) continue;
-      this.#applyGeneralEffectParams(instance, entry);
-      this.#generalEffectInstances.set(entry.id, instance);
-      manager.addEffect(instance);
-    }
-  }
-
-  #createGeneralEffectInstance(
-    ctx: RedGPU.Context.RedGPUContext,
-    kind: GeneralPostEffectKind
-  ): RedGPUGeneralPostEffect | null {
-    switch (kind) {
-      case GENERAL_POST_EFFECT_KIND.BRIGHTNESS_CONTRAST:
-        return new RedGPU.PostEffect.BrightnessContrast(ctx);
-      case GENERAL_POST_EFFECT_KIND.COLOR_BALANCE:
-        return new RedGPU.PostEffect.ColorBalance(ctx);
-      case GENERAL_POST_EFFECT_KIND.COLOR_TEMPERATURE_TINT:
-        return new RedGPU.PostEffect.ColorTemperatureTint(ctx);
-      case GENERAL_POST_EFFECT_KIND.GRAYSCALE:
-        return new RedGPU.PostEffect.Grayscale(ctx);
-      case GENERAL_POST_EFFECT_KIND.HUE_SATURATION:
-        return new RedGPU.PostEffect.HueSaturation(ctx);
-      case GENERAL_POST_EFFECT_KIND.INVERT:
-        return new RedGPU.PostEffect.Invert(ctx);
-      case GENERAL_POST_EFFECT_KIND.THRESHOLD:
-        return new RedGPU.PostEffect.Threshold(ctx);
-      case GENERAL_POST_EFFECT_KIND.VIBRANCE:
-        return new RedGPU.PostEffect.Vibrance(ctx);
-      case GENERAL_POST_EFFECT_KIND.BLUR:
-        return new RedGPU.PostEffect.Blur(ctx);
-      case GENERAL_POST_EFFECT_KIND.GAUSSIAN_BLUR:
-        return new RedGPU.PostEffect.GaussianBlur(ctx);
-      case GENERAL_POST_EFFECT_KIND.BLUR_X:
-        return new RedGPU.PostEffect.BlurX(ctx);
-      case GENERAL_POST_EFFECT_KIND.BLUR_Y:
-        return new RedGPU.PostEffect.BlurY(ctx);
-      case GENERAL_POST_EFFECT_KIND.DIRECTIONAL_BLUR:
-        return new RedGPU.PostEffect.DirectionalBlur(ctx);
-      case GENERAL_POST_EFFECT_KIND.RADIAL_BLUR:
-        return new RedGPU.PostEffect.RadialBlur(ctx);
-      case GENERAL_POST_EFFECT_KIND.ZOOM_BLUR:
-        return new RedGPU.PostEffect.ZoomBlur(ctx);
-      case GENERAL_POST_EFFECT_KIND.SHARPEN:
-        return new RedGPU.PostEffect.Sharpen(ctx);
-      case GENERAL_POST_EFFECT_KIND.CONVOLUTION:
-        return new RedGPU.PostEffect.Convolution(ctx);
-      default:
-        return null;
-    }
-  }
-
-  #applyGeneralEffectParams(
-    instance: RedGPUGeneralPostEffect,
-    entry: GeneralPostEffectEntry
-  ): void {
-    if (
-      entry.kind === GENERAL_POST_EFFECT_KIND.CONVOLUTION &&
-      instance instanceof RedGPU.PostEffect.Convolution
-    ) {
-      const preset = entry.params.preset;
-      if (preset === CONVOLUTION_PRESET.NORMAL) {
-        instance.kernel = RedGPU.PostEffect.Convolution.NORMAL;
-      } else if (preset === CONVOLUTION_PRESET.SHARPEN) {
-        instance.kernel = RedGPU.PostEffect.Convolution.SHARPEN;
-      } else if (preset === CONVOLUTION_PRESET.BLUR) {
-        instance.kernel = RedGPU.PostEffect.Convolution.BLUR;
-      } else if (preset === CONVOLUTION_PRESET.EMBOSS) {
-        instance.kernel = RedGPU.PostEffect.Convolution.EMBOSS;
-      } else {
-        instance.kernel = RedGPU.PostEffect.Convolution.EDGE;
-      }
-      return;
-    }
-
-    const target = instance as unknown as Record<string, unknown>;
-    const params = entry.params;
-    for (const key in params) {
-      if (key === 'preset') continue;
-      target[key] = params[key];
-    }
-  }
 }

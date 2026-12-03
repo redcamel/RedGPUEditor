@@ -42,6 +42,7 @@ import {
 import { SceneNodeMeta } from '../../../src/editor/core/SceneNodeMeta';
 import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
 import { deserializeScene } from '../../../src/editor/serialization/SceneDeserializer';
+import { migrateSchema } from '../../../src/editor/serialization/migrateSchema';
 import {
   serializeScene,
   type SerializableNodeLike,
@@ -198,7 +199,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(secondJson).toEqual(firstJson);
   });
 
-  it('preserves UUID references for gltfModel, textureAssetId, and environmentAssetId across Round-Trip', () => {
+  it('preserves UUID references for gltfModel, PBR baseColorTextureId, and environmentAssetId across Round-Trip', () => {
     const idMap = new EditorObjectIdMap();
     const metaMap = new WeakMap<object, EditorNodeMetadata>();
 
@@ -207,6 +208,8 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     gltfNode.children.push(internalSubMesh);
 
     const boxNode = createMockNode('TexturedCrate', { y: 1 });
+    const cratePbr = createDefaultPBRMaterialSnapshot('#5b8def');
+    cratePbr.baseColorTextureId = 'uuid-wood-png';
 
     idMap.register(gltfNode, 'node-car');
     idMap.register(boxNode, 'node-crate');
@@ -220,7 +223,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       primitiveKind: PRIMITIVE_KIND.BOX,
       geometryAssetId: 'geo-box-1',
       materialAssetId: 'mat-box-1',
-      textureAssetId: 'uuid-wood-png',
+      pbrState: cratePbr,
       colorHex: '#5b8def',
     });
 
@@ -251,7 +254,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     let restoredEnvId: string | null = null;
 
     deserializeScene<MockNode>(JSON.stringify(firstJson), {
-      createNode: ({ id, name, nodeKind, transform, primitiveKind, colorHex, modelAssetId, textureAssetId }) => {
+      createNode: ({ id, name, nodeKind, transform, primitiveKind, colorHex, modelAssetId, pbr }) => {
         const node = createMockNode(name, transform);
         restoredIdMap.register(node, id);
         if (primitiveKind) {
@@ -260,14 +263,13 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
             primitiveKind,
             geometryAssetId: 'geo-box-1',
             materialAssetId: 'mat-box-1',
-            textureAssetId,
+            pbrState: pbr,
             colorHex,
           });
         } else {
           restoredMetaMap.set(node, {
             nodeKind,
             modelAssetId,
-            textureAssetId,
           });
         }
         return node;
@@ -363,10 +365,8 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       geometryAssetId: 'geo-box',
       materialAssetId: 'mat-box',
       colorHex: pbrState.baseColorHex,
-      textureAssetId: pbrState.baseColorTextureId,
       pbrState,
-      castShadow: false,
-      receiveShadow: true,
+      meshRenderState: { ...DEFAULT_MESH_RENDER_STATE, castShadow: false, receiveShadow: true },
     });
     metaMap.set(dirLight, {
       nodeKind: NODE_KIND.DIRECTIONAL_LIGHT,
@@ -390,7 +390,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       'tex-orm',
     ]);
     expect(firstJson.assets.materials['mat-box']?.pbr?.clearcoatFactor).toBe(0.75);
-    expect(firstJson.nodes[0].castShadow).toBe(false);
+    expect(firstJson.nodes[0].meshRenderState?.castShadow).toBe(false);
     expect(firstJson.nodes[1].light?.intensity).toBe(85000);
     expect(firstJson.environment?.useSkyAtmosphere).toBe(true);
     expect(firstJson.environment?.useAmbientLight).toBe(false);
@@ -410,9 +410,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
         colorHex,
         pbr,
         light,
-        castShadow,
-        receiveShadow,
-        textureAssetId,
+        meshRenderState,
       }) => {
         const node = createMockNode(name, transform);
         restoredIdMap.register(node, id);
@@ -423,10 +421,10 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
             geometryAssetId: 'geo-box',
             materialAssetId: 'mat-box',
             colorHex: pbr?.baseColorHex ?? colorHex,
-            textureAssetId,
             pbrState: pbr,
-            castShadow,
-            receiveShadow,
+            meshRenderState: meshRenderState
+              ? { ...DEFAULT_MESH_RENDER_STATE, ...meshRenderState }
+              : undefined,
           });
         } else {
           restoredMetaMap.set(node, {
@@ -1053,5 +1051,53 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     });
 
     expect(secondJson).toEqual(firstJson);
+  });
+
+  it('migrates legacy v1.1.0 node castShadow, receiveShadow, and textureAssetId into canonical fields', () => {
+    const legacyScene = {
+      schemaVersion: '1.1.0',
+      sceneId: 'legacy-scene',
+      assets: {
+        geometries: { 'geo-1': { id: 'geo-1', type: 'BoxGeometry', primitiveKind: 'box' } },
+        materials: { 'mat-1': { id: 'mat-1', type: 'PBRMaterial', colorHex: '#ffaa00' } },
+      },
+      nodes: [
+        {
+          id: 'legacy-box',
+          name: 'LegacyBox',
+          type: 'mesh',
+          nodeKind: 'box',
+          geometryId: 'geo-1',
+          materialId: 'mat-1',
+          colorHex: '#ffaa00',
+          textureAssetId: 'uuid-legacy-tex',
+          castShadow: false,
+          receiveShadow: false,
+          transform: {
+            x: 0,
+            y: 0,
+            z: 0,
+            rotationX: 0,
+            rotationY: 0,
+            rotationZ: 0,
+            scaleX: 1,
+            scaleY: 1,
+            scaleZ: 1,
+          },
+          children: [],
+        },
+      ],
+    };
+
+    const migrated = migrateSchema(legacyScene);
+    expect(migrated.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
+    expect(migrated.nodes[0].meshRenderState).toEqual({
+      castShadow: false,
+      receiveShadow: false,
+    });
+    expect(migrated.assets.materials['mat-1']?.pbr?.baseColorTextureId).toBe('uuid-legacy-tex');
+    expect('castShadow' in migrated.nodes[0]).toBe(false);
+    expect('receiveShadow' in migrated.nodes[0]).toBe(false);
+    expect('textureAssetId' in migrated.nodes[0]).toBe(false);
   });
 });

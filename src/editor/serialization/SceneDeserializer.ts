@@ -57,10 +57,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     lake?: LakeSnapshot;
     customShader?: CustomShaderSnapshot;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
-    castShadow?: boolean;
-    receiveShadow?: boolean;
     modelAssetId?: string;
-    textureAssetId?: string;
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): TNode | null;
   attachChild(parent: TNode | null, child: TNode): void;
@@ -102,10 +99,7 @@ function hydrateNode<TNode>(
     lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
     customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,
     meshRenderState: node.meshRenderState ? { ...node.meshRenderState } : undefined,
-    castShadow: node.castShadow,
-    receiveShadow: node.receiveShadow,
     modelAssetId: node.modelAssetId,
-    textureAssetId: node.textureAssetId,
     gltfSubnodeOverrides: cloneGltfSubnodeOverrides(node.gltfSubnodeOverrides),
   });
 

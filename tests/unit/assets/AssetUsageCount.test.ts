@@ -15,7 +15,6 @@ import { SetMaterialPropertyCommand } from '../../../src/editor/core/commands/Se
 interface MockSceneNode {
   id: string;
   modelAssetId?: string;
-  textureAssetId?: string;
   pbrState?: PBRMaterialSnapshot;
   children: MockSceneNode[];
 }
@@ -51,8 +50,6 @@ function reconcileLibraryCounts(
           const texId = n.pbrState[PBR_TEXTURE_CHANNELS[c]];
           if (texId) counts.set(texId, (counts.get(texId) ?? 0) + 1);
         }
-      } else if (n.textureAssetId) {
-        counts.set(n.textureAssetId, (counts.get(n.textureAssetId) ?? 0) + 1);
       }
       walk(n.children);
     }
@@ -90,8 +87,12 @@ describe('AssetUsageCount reconciliation', () => {
     const hdrA = registry.register(ASSET_KIND.HDR, {}, { keepAliveWhenUnused: true });
     const hdrB = registry.register(ASSET_KIND.HDR, {}, { keepAliveWhenUnused: true });
 
-    const boxA: MockSceneNode = { id: 'box-a', textureAssetId: texId, children: [] };
-    const boxB: MockSceneNode = { id: 'box-b', textureAssetId: texId, children: [] };
+    const pbrA = createDefaultPBRMaterialSnapshot();
+    pbrA.baseColorTextureId = texId;
+    const pbrB = createDefaultPBRMaterialSnapshot();
+    pbrB.baseColorTextureId = texId;
+    const boxA: MockSceneNode = { id: 'box-a', pbrState: pbrA, children: [] };
+    const boxB: MockSceneNode = { id: 'box-b', pbrState: pbrB, children: [] };
     const glbNode: MockSceneNode = { id: 'glb-1', modelAssetId: glbId, children: [] };
 
     scene.addChild(boxA);

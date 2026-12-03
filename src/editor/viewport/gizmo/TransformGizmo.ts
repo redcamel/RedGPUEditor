@@ -108,6 +108,14 @@ export class TransformGizmo {
   #hitAxisX: Float32Array = new Float32Array(3);
   #hitAxisY: Float32Array = new Float32Array(3);
   #hitAxisZ: Float32Array = new Float32Array(3);
+  #hitPlanes: Array<{
+    axis: GizmoAxis;
+    normal: Float32Array;
+    u: Float32Array;
+    v: Float32Array;
+  }>;
+  #hitRings: Array<{ axis: GizmoAxis; normal: Float32Array }>;
+  #hitLinearAxes: Array<{ axis: GizmoAxis; dir: Float32Array }>;
   #dragAxisX: Float32Array = new Float32Array(3);
   #dragAxisY: Float32Array = new Float32Array(3);
   #dragAxisZ: Float32Array = new Float32Array(3);
@@ -128,6 +136,22 @@ export class TransformGizmo {
     this.#eventBus = options.eventBus;
     this.#getSelectedTargets = options.getSelectedTargets;
     this.#onApplyTransforms = options.onApplyTransforms;
+
+    this.#hitPlanes = [
+      { axis: GIZMO_AXIS.XY, normal: this.#hitAxisZ, u: this.#hitAxisX, v: this.#hitAxisY },
+      { axis: GIZMO_AXIS.YZ, normal: this.#hitAxisX, u: this.#hitAxisY, v: this.#hitAxisZ },
+      { axis: GIZMO_AXIS.XZ, normal: this.#hitAxisY, u: this.#hitAxisX, v: this.#hitAxisZ },
+    ];
+    this.#hitRings = [
+      { axis: GIZMO_AXIS.X, normal: this.#hitAxisX },
+      { axis: GIZMO_AXIS.Y, normal: this.#hitAxisY },
+      { axis: GIZMO_AXIS.Z, normal: this.#hitAxisZ },
+    ];
+    this.#hitLinearAxes = [
+      { axis: GIZMO_AXIS.X, dir: this.#hitAxisX },
+      { axis: GIZMO_AXIS.Y, dir: this.#hitAxisY },
+      { axis: GIZMO_AXIS.Z, dir: this.#hitAxisZ },
+    ];
 
     this.#rootGroup = markEditorInternal(new RedGPU.Display.Group3D('EditorTransformGizmo'));
     this.#translateGroup = markEditorInternal(new RedGPU.Display.Group3D('GizmoTranslate'));
@@ -560,18 +584,8 @@ export class TransformGizmo {
       // 1. Planar handles (XY, YZ, XZ)
       const planeMin = 0.16 * s;
       const planeMax = 0.54 * s;
-      const planes: Array<{
-        axis: GizmoAxis;
-        normal: Float32Array;
-        u: Float32Array;
-        v: Float32Array;
-      }> = [
-        { axis: GIZMO_AXIS.XY, normal: this.#hitAxisZ, u: this.#hitAxisX, v: this.#hitAxisY },
-        { axis: GIZMO_AXIS.YZ, normal: this.#hitAxisX, u: this.#hitAxisY, v: this.#hitAxisZ },
-        { axis: GIZMO_AXIS.XZ, normal: this.#hitAxisY, u: this.#hitAxisX, v: this.#hitAxisZ },
-      ];
-      for (let i = 0; i < planes.length; i += 1) {
-        const p = planes[i];
+      for (let i = 0; i < this.#hitPlanes.length; i += 1) {
+        const p = this.#hitPlanes[i];
         if (intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#pivotPos, p.normal, this.#hitPlanePoint)) {
           const dx = this.#hitPlanePoint[0] - px;
           const dy = this.#hitPlanePoint[1] - py;
@@ -594,13 +608,8 @@ export class TransformGizmo {
       let bestAxis: GizmoAxis = GIZMO_AXIS.NONE;
       let bestError = ringThreshold;
 
-      const rings: Array<{ axis: GizmoAxis; normal: Float32Array }> = [
-        { axis: GIZMO_AXIS.X, normal: this.#hitAxisX },
-        { axis: GIZMO_AXIS.Y, normal: this.#hitAxisY },
-        { axis: GIZMO_AXIS.Z, normal: this.#hitAxisZ },
-      ];
-      for (let i = 0; i < rings.length; i += 1) {
-        const r = rings[i];
+      for (let i = 0; i < this.#hitRings.length; i += 1) {
+        const r = this.#hitRings[i];
         if (intersectRayPlane(this.#rayOrigin, this.#rayDir, this.#pivotPos, r.normal, this.#hitPlanePoint)) {
           const dist = Math.hypot(
             this.#hitPlanePoint[0] - px,
@@ -635,13 +644,8 @@ export class TransformGizmo {
     let bestAxis: GizmoAxis = GIZMO_AXIS.NONE;
     let bestDist = threshold;
 
-    const axes: Array<{ axis: GizmoAxis; dir: Float32Array }> = [
-      { axis: GIZMO_AXIS.X, dir: this.#hitAxisX },
-      { axis: GIZMO_AXIS.Y, dir: this.#hitAxisY },
-      { axis: GIZMO_AXIS.Z, dir: this.#hitAxisZ },
-    ];
-    for (let i = 0; i < axes.length; i += 1) {
-      const a = axes[i];
+    for (let i = 0; i < this.#hitLinearAxes.length; i += 1) {
+      const a = this.#hitLinearAxes[i];
       this.#hitSegA[0] = px + a.dir[0] * startOffset;
       this.#hitSegA[1] = py + a.dir[1] * startOffset;
       this.#hitSegA[2] = pz + a.dir[2] * startOffset;

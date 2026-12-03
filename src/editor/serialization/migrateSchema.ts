@@ -1,4 +1,9 @@
-import { cloneEnvironmentSnapshot } from '../core/LookDevTypes';
+import {
+  cloneEnvironmentSnapshot,
+  clonePBRMaterialSnapshot,
+  createDefaultPBRMaterialSnapshot,
+} from '../core/LookDevTypes';
+import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
 import {
   clonePostEffectSnapshot,
   createDefaultPostEffectSnapshot,
@@ -9,9 +14,70 @@ import {
   createDefaultLandscapeSnapshot,
   createDefaultWindSnapshot,
 } from '../core/RuntimeSimulationTypes';
-import { SCENE_SCHEMA_VERSION, type SerializedScene } from './SceneSchema';
+import {
+  SCENE_SCHEMA_VERSION,
+  type SerializedAssetTable,
+  type SerializedNode,
+  type SerializedScene,
+} from './SceneSchema';
 
 const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0', '1.2.0', '1.3.0']);
+
+interface LegacySerializedNodeInput extends SerializedNode {
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+  textureAssetId?: string;
+}
+
+function normalizeNodeRecursive(
+  rawNode: LegacySerializedNodeInput,
+  assets: SerializedAssetTable
+): SerializedNode {
+  const { castShadow, receiveShadow, textureAssetId, children, ...rest } = rawNode;
+  const next: SerializedNode = {
+    ...rest,
+    children: Array.isArray(children)
+      ? children.map((child) => normalizeNodeRecursive(child as LegacySerializedNodeInput, assets))
+      : [],
+  };
+
+  if (typeof castShadow === 'boolean' || typeof receiveShadow === 'boolean') {
+    const merged: Partial<MeshRenderStateSnapshot> = { ...(next.meshRenderState ?? {}) };
+    if (typeof castShadow === 'boolean' && merged.castShadow === undefined) {
+      merged.castShadow = castShadow;
+    }
+    if (typeof receiveShadow === 'boolean' && merged.receiveShadow === undefined) {
+      merged.receiveShadow = receiveShadow;
+    }
+    next.meshRenderState = merged;
+  }
+
+  if (typeof textureAssetId === 'string' && textureAssetId.length > 0) {
+    const matId = next.materialId ?? `migrated-mat-${next.id}`;
+    next.materialId = matId;
+    const existingMat = assets.materials[matId];
+    if (existingMat) {
+      const nextPbr = existingMat.pbr
+        ? clonePBRMaterialSnapshot(existingMat.pbr)
+        : createDefaultPBRMaterialSnapshot(existingMat.colorHex ?? next.colorHex);
+      if (!nextPbr.baseColorTextureId) {
+        nextPbr.baseColorTextureId = textureAssetId;
+      }
+      assets.materials[matId] = { ...existingMat, pbr: nextPbr };
+    } else {
+      const nextPbr = createDefaultPBRMaterialSnapshot(next.colorHex);
+      nextPbr.baseColorTextureId = textureAssetId;
+      assets.materials[matId] = {
+        id: matId,
+        kind: 'material',
+        colorHex: next.colorHex ?? nextPbr.baseColorHex,
+        pbr: nextPbr,
+      };
+    }
+  }
+
+  return next;
+}
 
 export function migrateSchema(raw: unknown): SerializedScene {
   if (!raw || typeof raw !== 'object') {
@@ -33,19 +99,23 @@ export function migrateSchema(raw: unknown): SerializedScene {
     throw new Error('Invalid scene JSON: missing assets or nodes.');
   }
 
+  const normalizedAssets: SerializedAssetTable = {
+    geometries: { ...(candidate.assets.geometries ?? {}) },
+    materials: { ...(candidate.assets.materials ?? {}) },
+    ...(candidate.assets.textures ? { textures: { ...candidate.assets.textures } } : {}),
+    ...(candidate.assets.gltfModels ? { gltfModels: { ...candidate.assets.gltfModels } } : {}),
+    ...(candidate.assets.hdrEnvironments
+      ? { hdrEnvironments: { ...candidate.assets.hdrEnvironments } }
+      : {}),
+  };
+
   const result: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: typeof candidate.sceneId === 'string' ? candidate.sceneId : 'imported-scene',
-    assets: {
-      geometries: { ...(candidate.assets.geometries ?? {}) },
-      materials: { ...(candidate.assets.materials ?? {}) },
-      ...(candidate.assets.textures ? { textures: { ...candidate.assets.textures } } : {}),
-      ...(candidate.assets.gltfModels ? { gltfModels: { ...candidate.assets.gltfModels } } : {}),
-      ...(candidate.assets.hdrEnvironments
-        ? { hdrEnvironments: { ...candidate.assets.hdrEnvironments } }
-        : {}),
-    },
-    nodes: candidate.nodes,
+    assets: normalizedAssets,
+    nodes: candidate.nodes.map((node) =>
+      normalizeNodeRecursive(node as LegacySerializedNodeInput, normalizedAssets)
+    ),
   };
 
   if (typeof candidate.environmentAssetId === 'string') {

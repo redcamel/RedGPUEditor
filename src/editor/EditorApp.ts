@@ -20,7 +20,6 @@ import {
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
   createDefaultEnvironmentSnapshot,
-  createDefaultPBRMaterialSnapshot,
   type EnvironmentSnapshot,
   type LightSnapshot,
   type PBRMaterialSnapshot,
@@ -711,7 +710,7 @@ export class EditorApp {
     mergeKey?: string
   ): boolean {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!node || this.#nodeMeta.isLocked(node)) return false;
+    if (!node || this.isNodeEffectivelyLocked(nodeId)) return false;
 
     const prev = this.#viewport.getPBRMaterialState(node);
     if (!prev) return false;
@@ -1405,10 +1404,7 @@ export class EditorApp {
           lake,
           customShader,
           meshRenderState,
-          castShadow,
-          receiveShadow,
           modelAssetId,
-          textureAssetId,
           gltfSubnodeOverrides,
         }) => {
           const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
@@ -1443,22 +1439,13 @@ export class EditorApp {
             return groupContainer.node;
           }
 
-          const resolvedPbr =
-            pbr ??
-            (textureAssetId
-              ? {
-                  ...createDefaultPBRMaterialSnapshot(colorHex),
-                  baseColorTextureId: textureAssetId,
-                }
-              : undefined);
-
           const created = this.#viewport.createSceneNode(resolvedKind, {
             id,
             name,
             colorHex,
             visible,
             locked,
-            pbrState: resolvedPbr,
+            pbrState: pbr,
             lightState: light,
             cameraState: camera,
             physicsState: physics,
@@ -1466,8 +1453,6 @@ export class EditorApp {
             lakeState: lake,
             customShaderState: customShader,
             meshRenderState,
-            castShadow,
-            receiveShadow,
           });
           if (!created) return null;
           this.#applyTransformSnapshot(created.node, transform);

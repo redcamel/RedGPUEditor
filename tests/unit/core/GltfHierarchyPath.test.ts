@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createDefaultPBRMaterialSnapshot } from '../../../src/editor/core/LookDevTypes';
 import {
   assignGltfNodePaths,
   buildGltfSubnodeId,
@@ -93,5 +94,35 @@ describe('GltfHierarchyUtils', () => {
       cloned['Cesium_Milk_Truck/Node/Wheels'].transform.x = 999;
       expect(rotatedAndHidden.transform.x).toBe(1.25);
     }
+
+    const basePbr = createDefaultPBRMaterialSnapshot('#ffffff');
+    expect(
+      computeGltfSubnodeOverride(initial, initial, true, 1e-5, undefined, undefined, basePbr, {
+        ...basePbr,
+      })
+    ).toBeNull();
+
+    const pbrEdited = computeGltfSubnodeOverride(
+      initial,
+      initial,
+      true,
+      1e-5,
+      undefined,
+      undefined,
+      basePbr,
+      {
+        ...basePbr,
+        baseColorHex: '#ff3344',
+        metallicFactor: 0.9,
+        roughnessFactor: 0.15,
+      }
+    );
+    expect(pbrEdited).toEqual({
+      pbr: {
+        baseColorHex: '#ff3344',
+        metallicFactor: 0.9,
+        roughnessFactor: 0.15,
+      },
+    });
   });
 });

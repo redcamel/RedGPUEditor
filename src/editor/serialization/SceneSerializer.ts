@@ -163,10 +163,6 @@ function serializeNode(
       };
     }
   }
-  if (meta?.textureAssetId) {
-    result.textureAssetId = meta.textureAssetId;
-    registerTextureAsset(meta.textureAssetId, ctx, assets);
-  }
   if (meta?.pbrState) {
     for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
       const channelTexId = meta.pbrState[PBR_TEXTURE_CHANNELS[i]];
@@ -198,12 +194,6 @@ function serializeNode(
     if (delta) {
       result.meshRenderState = delta;
     }
-  }
-  if (typeof meta?.castShadow === 'boolean') {
-    result.castShadow = meta.castShadow;
-  }
-  if (typeof meta?.receiveShadow === 'boolean') {
-    result.receiveShadow = meta.receiveShadow;
   }
   if (flags) {
     result.visible = flags.visible;

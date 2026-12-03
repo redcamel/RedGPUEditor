@@ -82,7 +82,6 @@ export interface EditorNodeMetadata {
   geometryAssetId?: string;
   materialAssetId?: string;
   modelAssetId?: string;
-  textureAssetId?: string;
   gltfRootId?: string;
   gltfNodePath?: string;
   gltfSubnodeRole?: GltfSubnodeRole;
@@ -95,8 +94,6 @@ export interface EditorNodeMetadata {
   lakeState?: LakeSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: MeshRenderStateSnapshot;
-  castShadow?: boolean;
-  receiveShadow?: boolean;
 }
 
 export function isTextureTargetMetadata(

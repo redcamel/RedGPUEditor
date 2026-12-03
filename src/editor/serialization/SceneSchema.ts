@@ -65,7 +65,6 @@ export interface SerializedNode {
   geometryId?: string;
   materialId?: string;
   modelAssetId?: string;
-  textureAssetId?: string;
   gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   light?: LightSnapshot;
   camera?: CameraSnapshot;
@@ -74,8 +73,6 @@ export interface SerializedNode {
   lake?: LakeSnapshot;
   customShader?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
-  castShadow?: boolean;
-  receiveShadow?: boolean;
   children: SerializedNode[];
 }
 

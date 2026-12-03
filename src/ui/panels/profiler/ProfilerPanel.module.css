@@ -7,7 +7,7 @@
   background: var(--ed-bg-1);
   color: var(--ed-text-primary);
   font-family: var(--ed-font-sans);
-  font-size: var(--ed-text-xs);
+  font-size: var(--ed-text-sm);
   overflow-y: auto;
 }
 
@@ -29,16 +29,19 @@
 
 .kpiLabel {
   color: var(--ed-text-muted);
-  font-size: 10px;
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
 }
 
 .kpiValue {
   color: var(--ed-text-primary);
   font-family: var(--ed-font-mono);
-  font-size: var(--ed-text-md);
+  font-size: var(--ed-text-lg);
   font-weight: 600;
+  line-height: var(--ed-leading-tight);
+  font-variant-numeric: tabular-nums;
 }
 
 .section {
@@ -94,5 +97,7 @@
 .vramValue {
   text-align: right;
   font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--ed-text-primary);
 }

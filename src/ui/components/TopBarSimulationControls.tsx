@@ -26,7 +26,7 @@ export function TopBarSimulationControls() {
         title="Play Simulation"
         aria-label="Play Simulation"
       >
-        <Play size={12} />
+        <Play size={14} />
         <span>Play</span>
       </button>
       <button
@@ -41,7 +41,7 @@ export function TopBarSimulationControls() {
         title="Pause Simulation"
         aria-label="Pause Simulation"
       >
-        <Pause size={12} />
+        <Pause size={14} />
       </button>
       <button
         type="button"
@@ -51,7 +51,7 @@ export function TopBarSimulationControls() {
         title="Stop & Restore Initial Scene"
         aria-label="Stop Simulation"
       >
-        <Square size={11} />
+        <Square size={13} />
       </button>
       {playback.state !== PLAYBACK_STATE.EDIT ? (
         <span className={styles.timer} data-testid="playback-timer">

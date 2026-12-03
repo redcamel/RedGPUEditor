@@ -13,6 +13,7 @@ import {
   clonePostEffectSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
@@ -20,6 +21,7 @@ import {
   cloneParticleEmitterSnapshot,
   clonePhysicsBodySnapshot,
   cloneWindSnapshot,
+  type GltfSubnodeOverride,
   type LandscapeSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
@@ -48,6 +50,7 @@ export interface SerializeSceneContext {
   getNodeFlags?: (node: object) => NodeEditorFlags;
   getAssetInfo?: (id: string) => { name: string; mimeType?: string } | null;
   shouldSkipChild?: (node: object) => boolean;
+  getGltfSubnodeOverrides?: (node: object) => Record<string, GltfSubnodeOverride> | undefined;
 }
 
 function registerTextureAsset(
@@ -137,6 +140,11 @@ function serializeNode(
   }
   if (meta?.modelAssetId) {
     result.modelAssetId = meta.modelAssetId;
+    const overrides = ctx.getGltfSubnodeOverrides?.(node);
+    const clonedOverrides = cloneGltfSubnodeOverrides(overrides);
+    if (clonedOverrides) {
+      result.gltfSubnodeOverrides = clonedOverrides;
+    }
     if (!assets.gltfModels) assets.gltfModels = {};
     if (!assets.gltfModels[meta.modelAssetId]) {
       const info = ctx.getAssetInfo?.(meta.modelAssetId);

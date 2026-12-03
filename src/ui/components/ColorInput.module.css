@@ -42,7 +42,9 @@
   background-color: var(--ed-bg-2);
   color: var(--ed-text-primary);
   font-family: var(--ed-font-mono);
-  font-size: var(--ed-text-xs);
+  font-size: var(--ed-text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   outline: none;
 }
 

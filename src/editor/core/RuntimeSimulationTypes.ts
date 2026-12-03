@@ -1,3 +1,5 @@
+import type { TransformSnapshot } from './commands/SetTransformCommand';
+
 export const PLAYBACK_STATE = Object.freeze({
   EDIT: 'edit',
   PLAYING: 'playing',
@@ -98,6 +100,33 @@ export interface GltfSubmeshInfo {
   name: string;
   triangleCount: number;
   materialName: string;
+  nodeId?: string;
+  nodePath?: string;
+}
+
+export interface GltfSubnodeOverride {
+  visible?: boolean;
+  transform?: Partial<TransformSnapshot>;
+}
+
+export interface GltfSubnodeBreadcrumbItem {
+  id: string;
+  name: string;
+}
+
+export interface GltfSubnodeInspectionInfo {
+  rootId: string;
+  rootName: string;
+  nodePath: string;
+  role: 'group' | 'mesh' | 'joint';
+  breadcrumbs: GltfSubnodeBreadcrumbItem[];
+  vertexCount: number | null;
+  triangleCount: number | null;
+  materialName: string | null;
+  baseColorHex: string | null;
+  metallic: number | null;
+  roughness: number | null;
+  textureNames: string[];
 }
 
 export interface GltfMaterialInfo {

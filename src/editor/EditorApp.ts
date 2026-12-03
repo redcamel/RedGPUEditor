@@ -9,6 +9,7 @@ import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
 import {
   NODE_KIND,
+  isGltfSubnodeMetadata,
   type NodeKind,
 } from './core/PrimitiveTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
@@ -65,6 +66,8 @@ import {
   PLAYBACK_STATE,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
+  type GltfSubnodeInspectionInfo,
+  type GltfSubnodeOverride,
   type LakeSnapshot,
   type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
@@ -306,6 +309,7 @@ export class EditorApp {
     const scene = this.#viewport.scene;
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
     if (!scene || !node) return false;
+    if (this.#viewport.isGltfInternalSubmesh(node)) return false;
     if (this.#nodeMeta.isLocked(node)) return false;
 
     const parent =
@@ -437,7 +441,8 @@ export class EditorApp {
   renameObject(nodeId: string, nextName: string): boolean {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return false;
-    if (this.#nodeMeta.isLocked(node)) return false;
+    if (this.#viewport.isGltfInternalSubmesh(node)) return false;
+    if (this.#isEffectivelyLocked(node)) return false;
 
     const trimmed = nextName.trim();
     const prevName = node.name ?? '';
@@ -467,12 +472,15 @@ export class EditorApp {
       modelAssetId: string;
       name: string;
       visible: boolean;
+      gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
     }> = [];
     const newIds: string[] = [];
 
     for (let i = 0; i < selected.length; i += 1) {
       const source = this.#idMap.getObject<RedGPU.Display.Mesh>(selected[i]);
-      if (!source || this.#nodeMeta.isLocked(source)) continue;
+      if (!source || this.#viewport.isGltfInternalSubmesh(source) || this.#nodeMeta.isLocked(source)) {
+        continue;
+      }
 
       const parent =
         this.#viewport.findParentContainer(source) ??
@@ -485,6 +493,7 @@ export class EditorApp {
           modelAssetId: meta.modelAssetId,
           name: source.name || 'Model',
           visible: this.#nodeMeta.isVisible(source),
+          gltfSubnodeOverrides: this.#viewport.getGltfSubnodeOverrides(source),
         });
         continue;
       }
@@ -535,6 +544,7 @@ export class EditorApp {
   setNodeLocked(nodeId: string, locked: boolean): boolean {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return false;
+    if (this.#viewport.isGltfInternalSubmesh(node)) return false;
     if (this.#nodeMeta.isLocked(node) === locked) return false;
 
     this.#history.execute(
@@ -561,7 +571,7 @@ export class EditorApp {
   ): boolean {
     const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
     if (!mesh) return false;
-    if (this.#nodeMeta.isLocked(mesh)) return false;
+    if (this.#isEffectivelyLocked(mesh)) return false;
 
     this.#history.execute(
       new SetTransformCommand({
@@ -582,7 +592,7 @@ export class EditorApp {
     mergeKey?: string,
     source?: string
   ): void {
-    const unlockedItems = items.filter((item) => !this.#nodeMeta.isLocked(item.target));
+    const unlockedItems = items.filter((item) => !this.#isEffectivelyLocked(item.target));
     if (unlockedItems.length === 0) return;
     this.#history.execute(
       new BatchTransformCommand({
@@ -1226,6 +1236,35 @@ export class EditorApp {
     return node ? this.#viewport.getGltfInspection(node) : null;
   }
 
+  isGltfSubnode(nodeId: string): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.isGltfInternalSubmesh(node) : false;
+  }
+
+  isNodeEffectivelyLocked(nodeId: string): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#isEffectivelyLocked(node) : false;
+  }
+
+  getGltfSubnodeInspection(nodeId: string): GltfSubnodeInspectionInfo | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getGltfSubnodeInspection(node) : null;
+  }
+
+  getInitialGltfSubnodeTransform(nodeId: string): TransformSnapshot | null {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getInitialGltfSubnodeTransform(node) : null;
+  }
+
+  selectGltfRoot(nodeId: string): boolean {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return false;
+    const meta = this.#viewport.getNodeMetadata(node);
+    if (!isGltfSubnodeMetadata(meta)) return false;
+    this.#state.setSelection([meta.gltfRootId]);
+    return true;
+  }
+
   applyGltfVariant(nodeId: string, variant: string | null): boolean {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return false;
@@ -1283,6 +1322,7 @@ export class EditorApp {
         };
       },
       shouldSkipChild: (node) => this.#viewport.isGltfInternalSubmesh(node),
+      getGltfSubnodeOverrides: (node) => this.#viewport.getGltfSubnodeOverrides(node),
     });
     return JSON.stringify(serialized, null, 2);
   }
@@ -1318,6 +1358,7 @@ export class EditorApp {
           receiveShadow,
           modelAssetId,
           textureAssetId,
+          gltfSubnodeOverrides,
         }) => {
           const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
           if (resolvedKind === NODE_KIND.GLTF_MODEL && modelAssetId) {
@@ -1337,7 +1378,8 @@ export class EditorApp {
                 modelAssetId,
                 transform,
                 visible,
-                locked
+                locked,
+                gltfSubnodeOverrides
               );
               if (physics) {
                 const restoredNode = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
@@ -1559,6 +1601,7 @@ export class EditorApp {
       modelAssetId: string;
       name: string;
       visible: boolean;
+      gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
     }>,
     expectedScene: RedGPU.Display.Scene,
     syncNewIds: string[]
@@ -1582,6 +1625,7 @@ export class EditorApp {
           name: `${target.name}_copy`,
           visible: target.visible,
           locked: false,
+          gltfSubnodeOverrides: target.gltfSubnodeOverrides,
         });
       } catch {
         continue;
@@ -1643,7 +1687,8 @@ export class EditorApp {
     modelAssetId: string,
     transform: TransformSnapshot,
     visible: boolean,
-    locked: boolean
+    locked: boolean,
+    gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>
   ): Promise<void> {
     const scene = this.#viewport.scene;
     if (!scene) return;
@@ -1661,6 +1706,7 @@ export class EditorApp {
         id,
         visible,
         locked,
+        gltfSubnodeOverrides,
       });
     } catch {
       return;
@@ -1888,6 +1934,16 @@ export class EditorApp {
     );
   }
 
+  #isEffectivelyLocked(node: object): boolean {
+    if (this.#nodeMeta.isLocked(node)) return true;
+    const meta = this.#viewport.getNodeMetadata(node);
+    if (isGltfSubnodeMetadata(meta)) {
+      const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
+      if (rootNode && this.#nodeMeta.isLocked(rootNode)) return true;
+    }
+    return false;
+  }
+
   #resolveDropTarget(
     sourceId: string,
     targetId: string | null,
@@ -1895,7 +1951,14 @@ export class EditorApp {
   ): { nextParentId: string | null; insertIndex?: number } | null {
     const scene = this.#viewport.scene;
     const sourceNode = this.#idMap.getObject<RedGPU.Display.Mesh>(sourceId);
-    if (!scene || !sourceNode || this.#nodeMeta.isLocked(sourceNode)) return null;
+    if (
+      !scene ||
+      !sourceNode ||
+      this.#viewport.isGltfInternalSubmesh(sourceNode) ||
+      this.#nodeMeta.isLocked(sourceNode)
+    ) {
+      return null;
+    }
 
     const prevParent = this.#viewport.findParentContainer(sourceNode);
     if (!prevParent) return null;
@@ -1915,7 +1978,7 @@ export class EditorApp {
 
     if (sourceId === targetId) return null;
     const targetNode = this.#idMap.getObject<RedGPU.Display.Mesh>(targetId);
-    if (!targetNode) return null;
+    if (!targetNode || this.#viewport.isGltfInternalSubmesh(targetNode)) return null;
 
     if (placement === DROP_PLACEMENT.INSIDE) {
       if ((prevParent as unknown) === (targetNode as unknown)) return null;
@@ -1998,7 +2061,13 @@ export class EditorApp {
         const primaryId = this.#state.primarySelectedId;
         if (!primaryId) return;
         const target = this.#idMap.getObject(primaryId);
-        if (!target || this.#nodeMeta.isLocked(target)) return;
+        if (
+          !target ||
+          this.#viewport.isGltfInternalSubmesh(target) ||
+          this.#isEffectivelyLocked(target)
+        ) {
+          return;
+        }
         this.#eventBus.emit(EDITOR_EVENT.RENAME_REQUESTED, { targetId: primaryId });
       },
     });

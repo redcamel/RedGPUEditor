@@ -5,13 +5,22 @@ import { isEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
 import {
+  GLTF_SUBNODE_ROLE,
   NODE_KIND,
   PRIMITIVE_KIND,
+  isGltfSubnodeMetadata,
   isTextureTargetMetadata,
   type EditorNodeMetadata,
+  type GltfSubnodeRole,
   type NodeKind,
   type PrimitiveKind,
 } from '../core/PrimitiveTypes';
+import {
+  assignGltfNodePaths,
+  buildGltfSubnodeId,
+  cloneGltfSubnodeOverrides,
+  computeGltfSubnodeOverride,
+} from '../core/GltfHierarchyUtils';
 import { SceneNodeMeta } from '../core/SceneNodeMeta';
 import {
   PBR_TEXTURE_CHANNELS,
@@ -53,6 +62,10 @@ import {
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import {
+  captureTransform,
+  type TransformSnapshot,
+} from '../core/commands/SetTransformCommand';
+import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
   cloneLandscapeSnapshot,
@@ -67,6 +80,9 @@ import {
   createDefaultWindSnapshot,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
+  type GltfSubnodeBreadcrumbItem,
+  type GltfSubnodeInspectionInfo,
+  type GltfSubnodeOverride,
   type LakeSnapshot,
   type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
@@ -152,6 +168,8 @@ export class ViewportBridge {
   #landscapeState: LandscapeSnapshot = createDefaultLandscapeSnapshot();
   #landscape: RedGPU.Landscape.Landscape | null = null;
   #gltfLoaderMap: WeakMap<object, RedGPU.GLTFLoader> = new WeakMap();
+  #gltfSubnodeMap: WeakMap<object, Map<string, RedGPU.Display.Mesh>> = new WeakMap();
+  #initialGltfTransforms: WeakMap<object, TransformSnapshot> = new WeakMap();
   #savedPbrBeforeShader: WeakMap<object, RedGPU.Material.PBRMaterial> = new WeakMap();
   #activeShaderMeshes: Set<RedGPU.Display.Mesh> = new Set();
   #shaderElapsedSec: number = 0;
@@ -178,9 +196,10 @@ export class ViewportBridge {
   #transformGizmo: TransformGizmo | null = null;
   #selectionHighlighter: SelectionHighlighter | null = null;
   #canvasAbortController: AbortController | null = null;
-  #lastPointerDownModifiers: { ctrlOrMeta: boolean; shift: boolean } = {
+  #lastPointerDownModifiers: { ctrlOrMeta: boolean; shift: boolean; alt: boolean } = {
     ctrlOrMeta: false,
     shift: false,
+    alt: false,
   };
   #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
   #meshClickedSincePointerDown: boolean = false;
@@ -339,9 +358,13 @@ export class ViewportBridge {
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
       const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
-      if (mesh && !this.#nodeMeta.isLocked(mesh)) {
-        targets.push({ id, mesh });
+      if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
+      const meta = this.#nodeMetaMap.get(mesh);
+      if (isGltfSubnodeMetadata(meta)) {
+        const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
+        if (rootNode && this.#nodeMeta.isLocked(rootNode)) continue;
       }
+      targets.push({ id, mesh });
     }
     return targets;
   }
@@ -433,6 +456,7 @@ export class ViewportBridge {
               if (event.button !== 0) return;
               this.#lastPointerDownModifiers.ctrlOrMeta = event.ctrlKey || event.metaKey;
               this.#lastPointerDownModifiers.shift = event.shiftKey;
+              this.#lastPointerDownModifiers.alt = event.altKey;
               this.#pointerDownPos.x = event.clientX;
               this.#pointerDownPos.y = event.clientY;
               this.#meshClickedSincePointerDown = false;
@@ -910,6 +934,7 @@ export class ViewportBridge {
     visible?: boolean;
     locked?: boolean;
     physicsState?: PhysicsBodySnapshot;
+    gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {
     const ctx = this.#redGPUContext;
     if (!ctx || !this.#scene) return null;
@@ -937,7 +962,10 @@ export class ViewportBridge {
       this.#nodeMetaMap.set(rootNode, metadata);
       this.#gltfLoaderMap.set(rootNode, loader);
 
-      this.#attachSubtreeClickPicking(rootNode, rootNode, id, false);
+      this.#indexAndBindGltfSubtree(rootNode, id);
+      if (params.gltfSubnodeOverrides) {
+        this.applyGltfSubnodeOverrides(rootNode, params.gltfSubnodeOverrides);
+      }
       this.#applyInitialFlags(rootNode, {
         visible: params.visible,
         locked: params.locked,
@@ -1749,10 +1777,13 @@ export class ViewportBridge {
         const indices = m.geometry.indexBuffer?.indexCount ?? 0;
         const verts = m.geometry.vertexBuffer?.vertexCount ?? 0;
         const tri = indices > 0 ? Math.round(indices / 3) : Math.round(verts / 3);
+        const subMeta = this.#nodeMetaMap.get(node);
         submeshes.push({
           name: m.name || `Submesh_${submeshes.length + 1}`,
           triangleCount: tri,
           materialName: m.material?.name || 'DefaultPBR',
+          nodeId: this.#idMap.getId(node) ?? undefined,
+          nodePath: subMeta?.gltfNodePath,
         });
       }
       if (Array.isArray(m.children)) {
@@ -1797,6 +1828,151 @@ export class ViewportBridge {
       animations,
       activeAnimationIndex: activeAnimationIndex >= 0 ? activeAnimationIndex : null,
     };
+  }
+
+  getGltfSubnodeInspection(mesh: RedGPU.Display.Mesh): GltfSubnodeInspectionInfo | null {
+    const meta = this.#nodeMetaMap.get(mesh);
+    if (!isGltfSubnodeMetadata(meta)) return null;
+
+    const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
+    const rootName = rootNode?.name || 'GLTFModel';
+    const breadcrumbs: GltfSubnodeBreadcrumbItem[] = [];
+    let current: object | null = mesh;
+    let guard = 0;
+    while (current && guard < 128) {
+      const cid = this.#idMap.getId(current);
+      const cname = (current as { name?: string }).name || (cid ? cid.slice(0, 8) : 'Node');
+      if (cid) {
+        breadcrumbs.push({ id: cid, name: cname });
+      }
+      if (current === rootNode) break;
+      current = this.findParentContainer(current);
+      guard += 1;
+    }
+    breadcrumbs.reverse();
+
+    const m = mesh as unknown as {
+      geometry?: { indexBuffer?: { indexCount?: number }; vertexBuffer?: { vertexCount?: number } };
+      material?: {
+        name?: string;
+        baseColorFactor?: number[];
+        color?: { hex?: string };
+        metallicFactor?: number;
+        roughnessFactor?: number;
+        baseColorTexture?: { src?: unknown; cacheKey?: string };
+        normalTexture?: { src?: unknown; cacheKey?: string };
+        metallicRoughnessTexture?: { src?: unknown; cacheKey?: string };
+        occlusionTexture?: { src?: unknown; cacheKey?: string };
+        emissiveTexture?: { src?: unknown; cacheKey?: string };
+      };
+    };
+
+    let vertexCount: number | null = null;
+    let triangleCount: number | null = null;
+    if (m.geometry) {
+      const verts = m.geometry.vertexBuffer?.vertexCount ?? 0;
+      const indices = m.geometry.indexBuffer?.indexCount ?? 0;
+      vertexCount = verts;
+      triangleCount = indices > 0 ? Math.round(indices / 3) : Math.round(verts / 3);
+    }
+
+    const mat = m.material;
+    const textureNames: string[] = [];
+    const textureSlots: Array<[string, { src?: unknown; cacheKey?: string } | undefined]> = [
+      ['BaseColor', mat?.baseColorTexture],
+      ['Normal', mat?.normalTexture],
+      ['MetallicRoughness', mat?.metallicRoughnessTexture],
+      ['Occlusion', mat?.occlusionTexture],
+      ['Emissive', mat?.emissiveTexture],
+    ];
+    for (let i = 0; i < textureSlots.length; i += 1) {
+      const [slotLabel, tex] = textureSlots[i];
+      if (tex) {
+        const key = typeof tex.cacheKey === 'string' && tex.cacheKey ? ` (${tex.cacheKey})` : '';
+        textureNames.push(`${slotLabel}${key}`);
+      }
+    }
+
+    let baseColorHex: string | null = null;
+    if (Array.isArray(mat?.baseColorFactor)) {
+      baseColorHex = colorFloatArrayToHex(mat.baseColorFactor);
+    } else if (typeof mat?.color?.hex === 'string') {
+      baseColorHex = mat.color.hex;
+    }
+
+    return {
+      rootId: meta.gltfRootId,
+      rootName,
+      nodePath: meta.gltfNodePath,
+      role: meta.gltfSubnodeRole,
+      breadcrumbs,
+      vertexCount,
+      triangleCount,
+      materialName: mat ? mat.name || 'DefaultPBR' : null,
+      baseColorHex,
+      metallic: typeof mat?.metallicFactor === 'number' ? mat.metallicFactor : null,
+      roughness: typeof mat?.roughnessFactor === 'number' ? mat.roughnessFactor : null,
+      textureNames,
+    };
+  }
+
+  getInitialGltfSubnodeTransform(node: object): TransformSnapshot | null {
+    const initial = this.#initialGltfTransforms.get(node);
+    return initial ? { ...initial } : null;
+  }
+
+  getGltfSubnodeOverrides(
+    rootNode: object
+  ): Record<string, GltfSubnodeOverride> | undefined {
+    const subnodeMap = this.#gltfSubnodeMap.get(rootNode);
+    if (!subnodeMap) return undefined;
+
+    const overrides: Record<string, GltfSubnodeOverride> = {};
+    let count = 0;
+    for (const [nodePath, subnode] of subnodeMap.entries()) {
+      const initial = this.#initialGltfTransforms.get(subnode);
+      if (!initial) continue;
+      const current = captureTransform(subnode as unknown as TransformSnapshot);
+      const visible = this.#nodeMeta.isVisible(subnode);
+      const diff = computeGltfSubnodeOverride(initial, current, visible);
+      if (diff) {
+        overrides[nodePath] = diff;
+        count += 1;
+      }
+    }
+    return count > 0 ? cloneGltfSubnodeOverrides(overrides) : undefined;
+  }
+
+  applyGltfSubnodeOverrides(
+    rootNode: object,
+    overrides?: Record<string, GltfSubnodeOverride>
+  ): void {
+    if (!overrides) return;
+    const subnodeMap = this.#gltfSubnodeMap.get(rootNode);
+    if (!subnodeMap) return;
+
+    const paths = Object.keys(overrides);
+    for (let i = 0; i < paths.length; i += 1) {
+      const nodePath = paths[i];
+      const subnode = subnodeMap.get(nodePath);
+      if (!subnode) continue;
+      const ov = overrides[nodePath];
+      if (typeof ov.visible === 'boolean') {
+        this.#nodeMeta.setVisible(subnode, ov.visible);
+      }
+      if (ov.transform) {
+        const tf = ov.transform;
+        if (typeof tf.x === 'number') subnode.x = tf.x;
+        if (typeof tf.y === 'number') subnode.y = tf.y;
+        if (typeof tf.z === 'number') subnode.z = tf.z;
+        if (typeof tf.rotationX === 'number') subnode.rotationX = tf.rotationX;
+        if (typeof tf.rotationY === 'number') subnode.rotationY = tf.rotationY;
+        if (typeof tf.rotationZ === 'number') subnode.rotationZ = tf.rotationZ;
+        if (typeof tf.scaleX === 'number') subnode.scaleX = tf.scaleX;
+        if (typeof tf.scaleY === 'number') subnode.scaleY = tf.scaleY;
+        if (typeof tf.scaleZ === 'number') subnode.scaleZ = tf.scaleZ;
+      }
+    }
   }
 
   applyGltfVariant(mesh: RedGPU.Display.Mesh, variant: string | null): boolean {
@@ -1989,6 +2165,9 @@ export class ViewportBridge {
     this.#activeShaderMeshes.delete(asMesh);
     this.#savedPbrBeforeShader.delete(mesh);
     this.#gltfLoaderMap.delete(mesh);
+    this.#gltfSubnodeMap.delete(mesh);
+    this.#initialGltfTransforms.delete(mesh);
+    this.#gltfInternalSubmeshes.delete(mesh);
     if (asMesh.material instanceof RedGPU.Material.ShaderMaterial) {
       asMesh.material.destroy();
     }
@@ -2051,6 +2230,20 @@ export class ViewportBridge {
     return result;
   }
 
+  getHierarchyChildren(container?: { children: RedGPU.Display.Mesh[] }): RedGPU.Display.Mesh[] {
+    const targetContainer = container ?? this.#scene;
+    if (!targetContainer) return [];
+    const result: RedGPU.Display.Mesh[] = [];
+    const children = targetContainer.children;
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i];
+      if (!isEditorInternal(child)) {
+        result.push(child);
+      }
+    }
+    return result;
+  }
+
   focusOnSelection(): void {
     const controller = this.#controller;
     if (!controller) return;
@@ -2073,15 +2266,26 @@ export class ViewportBridge {
 
     for (let i = 0; i < targets.length; i += 1) {
       const m = targets[i].mesh;
+      const mm = (m as unknown as { modelMatrix?: ArrayLike<number> }).modelMatrix;
+      const hasWorldMatrix =
+        mm &&
+        typeof mm.length === 'number' &&
+        mm.length >= 16 &&
+        Number.isFinite(mm[12]) &&
+        Number.isFinite(mm[13]) &&
+        Number.isFinite(mm[14]);
+      const worldX = hasWorldMatrix ? mm[12] : m.x;
+      const worldY = hasWorldMatrix ? mm[13] : m.y;
+      const worldZ = hasWorldMatrix ? mm[14] : m.z;
       const halfX = Math.max(0.5, Math.abs(m.scaleX) * 0.75);
       const halfY = Math.max(0.5, Math.abs(m.scaleY) * 0.75);
       const halfZ = Math.max(0.5, Math.abs(m.scaleZ) * 0.75);
-      if (m.x - halfX < minX) minX = m.x - halfX;
-      if (m.y - halfY < minY) minY = m.y - halfY;
-      if (m.z - halfZ < minZ) minZ = m.z - halfZ;
-      if (m.x + halfX > maxX) maxX = m.x + halfX;
-      if (m.y + halfY > maxY) maxY = m.y + halfY;
-      if (m.z + halfZ > maxZ) maxZ = m.z + halfZ;
+      if (worldX - halfX < minX) minX = worldX - halfX;
+      if (worldY - halfY < minY) minY = worldY - halfY;
+      if (worldZ - halfZ < minZ) minZ = worldZ - halfZ;
+      if (worldX + halfX > maxX) maxX = worldX + halfX;
+      if (worldY + halfY > maxY) maxY = worldY + halfY;
+      if (worldZ + halfZ > maxZ) maxZ = worldZ + halfZ;
     }
 
     const centerX = (minX + maxX) * 0.5;
@@ -2169,6 +2373,8 @@ export class ViewportBridge {
     this.#activeShaderMeshes.clear();
     this.#savedPbrBeforeShader = new WeakMap();
     this.#gltfLoaderMap = new WeakMap();
+    this.#gltfSubnodeMap = new WeakMap();
+    this.#initialGltfTransforms = new WeakMap();
     this.#shaderElapsedSec = 0;
     this.#shaderPaused = false;
     this.#gizmoInteractionLocked = false;
@@ -2208,36 +2414,87 @@ export class ViewportBridge {
     return this.#controller;
   }
 
-  #attachSubtreeClickPicking(
+  #isGltfRootOrSubnodeSelected(rootId: string): boolean {
+    const selectedIds = this.#state.selectedIds;
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const selectedId = selectedIds[i];
+      if (selectedId === rootId) return true;
+      const selectedObj = this.#idMap.getObject(selectedId);
+      if (selectedObj) {
+        const meta = this.#nodeMetaMap.get(selectedObj);
+        if (meta?.gltfRootId === rootId) return true;
+      }
+    }
+    return false;
+  }
+
+  #bindPickingHandler(
     node: RedGPU.Display.Mesh,
     lockTarget: object,
-    selectId: string,
-    markInternalSubmesh: boolean
+    resolveSelectId: () => string
   ): void {
-    if (markInternalSubmesh) {
-      this.#gltfInternalSubmeshes.add(node);
-    }
     node.addListener?.(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
       if (isEditorInternal(lockTarget) || this.#nodeMeta.isLocked(lockTarget)) return;
       if (this.#transformGizmo?.isDragging) return;
       this.#meshClickedSincePointerDown = true;
+      const selectId = resolveSelectId();
       if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
         this.#state.toggleSelection(selectId);
       } else {
         this.#state.setSelection([selectId]);
       }
     });
+  }
 
-    const children = (node as { children?: RedGPU.Display.Mesh[] }).children;
-    if (Array.isArray(children)) {
-      for (let i = 0; i < children.length; i += 1) {
-        this.#attachSubtreeClickPicking(children[i], lockTarget, selectId, true);
-      }
+  #indexAndBindGltfSubtree(rootNode: RedGPU.Display.Mesh, rootId: string): void {
+    this.#bindPickingHandler(rootNode, rootNode, () => rootId);
+
+    const indexed = assignGltfNodePaths(
+      rootNode as unknown as { name?: string; children?: RedGPU.Display.Mesh[] }
+    );
+    const subnodeMap = new Map<string, RedGPU.Display.Mesh>();
+
+    for (let i = 0; i < indexed.length; i += 1) {
+      const entry = indexed[i];
+      const subnode = entry.node as unknown as RedGPU.Display.Mesh;
+      this.#gltfInternalSubmeshes.add(subnode);
+
+      const candidate = subnode as unknown as {
+        isJoint?: boolean;
+        geometry?: unknown;
+      };
+      const role: GltfSubnodeRole = candidate.isJoint
+        ? GLTF_SUBNODE_ROLE.JOINT
+        : candidate.geometry
+          ? GLTF_SUBNODE_ROLE.MESH
+          : GLTF_SUBNODE_ROLE.GROUP;
+
+      const subnodeId = buildGltfSubnodeId(rootId, entry.nodePath);
+      this.#idMap.register(subnode, subnodeId);
+      this.#nodeMetaMap.set(subnode, {
+        nodeKind: NODE_KIND.GLTF_MODEL,
+        gltfRootId: rootId,
+        gltfNodePath: entry.nodePath,
+        gltfSubnodeRole: role,
+      });
+      this.#initialGltfTransforms.set(
+        subnode,
+        captureTransform(subnode as unknown as TransformSnapshot)
+      );
+      subnodeMap.set(entry.nodePath, subnode);
+
+      this.#bindPickingHandler(subnode, rootNode, () =>
+        this.#lastPointerDownModifiers.alt || this.#isGltfRootOrSubnodeSelected(rootId)
+          ? subnodeId
+          : rootId
+      );
     }
+
+    this.#gltfSubnodeMap.set(rootNode, subnodeMap);
   }
 
   #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {
-    this.#attachSubtreeClickPicking(mesh, mesh, id, false);
+    this.#bindPickingHandler(mesh, mesh, () => id);
   }
 
   #applyInitialFlags(node: object, options?: CreateSceneNodeOptions): void {

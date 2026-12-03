@@ -33,7 +33,8 @@
   font-family: var(--ed-font-sans);
   font-size: var(--ed-text-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  line-height: var(--ed-leading-snug);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
   text-align: left;
@@ -42,7 +43,7 @@
 .headerCompact {
   padding: 4px var(--ed-space-2);
   color: var(--ed-text-muted);
-  font-size: 10px;
+  font-size: var(--ed-text-2xs);
 }
 
 .headerRow:hover .header {

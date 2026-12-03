@@ -823,4 +823,79 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(restoredPostEffect).toEqual(postEffectState);
     expect(secondJson).toEqual(firstJson);
   });
+
+  it('preserves GLTF gltfSubnodeOverrides across Round-Trip while skipping unedited GLTFs', () => {
+    const truckRoot = createMockNode('CesiumMilkTruck.glb');
+    const cleanRoot = createMockNode('CleanModel.glb');
+    const internalChild = createMockNode('Wheels');
+    truckRoot.children.push(internalChild);
+
+    const internalSet = new WeakSet<object>([internalChild]);
+    const metaMap = new WeakMap<object, EditorNodeMetadata>([
+      [truckRoot, { nodeKind: NODE_KIND.GLTF_MODEL, modelAssetId: 'uuid-truck-glb' }],
+      [cleanRoot, { nodeKind: NODE_KIND.GLTF_MODEL, modelAssetId: 'uuid-clean-glb' }],
+    ]);
+
+    const overridesStore = new WeakMap<object, Record<string, { visible?: boolean; transform?: { rotationY?: number } }>>([
+      [
+        truckRoot,
+        {
+          'Cesium_Milk_Truck/Node/Wheels': {
+            visible: false,
+            transform: { rotationY: 30 },
+          },
+        },
+      ],
+    ]);
+
+    const firstJson = serializeScene([truckRoot, cleanRoot], {
+      sceneId: 'gltf-overrides-roundtrip',
+      getNodeId: (node) => (node === truckRoot ? 'truck-1' : 'clean-1'),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      shouldSkipChild: (node) => internalSet.has(node),
+      getGltfSubnodeOverrides: (node) => overridesStore.get(node),
+    });
+
+    expect(firstJson.nodes).toHaveLength(2);
+    expect(firstJson.nodes[0]?.children).toEqual([]);
+    expect(firstJson.nodes[0]?.gltfSubnodeOverrides).toEqual({
+      'Cesium_Milk_Truck/Node/Wheels': {
+        visible: false,
+        transform: { rotationY: 30 },
+      },
+    });
+    expect(firstJson.nodes[1]?.gltfSubnodeOverrides).toBeUndefined();
+
+    const restoredRoots: MockNode[] = [];
+    const restoredIdMap = new EditorObjectIdMap();
+    const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
+    const restoredOverridesStore = new WeakMap<
+      object,
+      NonNullable<(typeof firstJson.nodes)[number]['gltfSubnodeOverrides']>
+    >();
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({ id, name, nodeKind, transform, modelAssetId, gltfSubnodeOverrides }) => {
+        const node = createMockNode(name, transform);
+        restoredIdMap.register(node, id);
+        restoredMetaMap.set(node, { nodeKind, modelAssetId });
+        if (gltfSubnodeOverrides) {
+          restoredOverridesStore.set(node, gltfSubnodeOverrides);
+        }
+        return node;
+      },
+      attachChild: (parent, child) => {
+        if (!parent) restoredRoots.push(child);
+      },
+    });
+
+    const secondJson = serializeScene(restoredRoots, {
+      sceneId: firstJson.sceneId,
+      getNodeId: (node) => restoredIdMap.register(node),
+      getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
+      getGltfSubnodeOverrides: (node) => restoredOverridesStore.get(node),
+    });
+
+    expect(secondJson).toEqual(firstJson);
+  });
 });

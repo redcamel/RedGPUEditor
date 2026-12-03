@@ -141,7 +141,7 @@ export function AssetBrowserPanel() {
           onClick={() => fileInputRef.current?.click()}
           title="Import .glb, .gltf, .png, .jpg, .webp, .hdr"
         >
-          <Upload size={11} />
+          <Upload size={14} />
           <span>Import</span>
         </button>
 
@@ -193,7 +193,7 @@ export function AssetBrowserPanel() {
         </div>
 
         <div className={styles.searchWrap}>
-          <Search size={12} className={styles.searchIcon} />
+          <Search size={14} className={styles.searchIcon} />
           <input
             type="text"
             className={styles.searchInput}
@@ -208,7 +208,7 @@ export function AssetBrowserPanel() {
               onClick={() => setSearchQuery('')}
               aria-label="Clear asset search"
             >
-              <X size={11} />
+              <X size={13} />
             </button>
           ) : null}
         </div>
@@ -223,7 +223,7 @@ export function AssetBrowserPanel() {
             }}
             title="Release unused GPU/Blob assets (refCount === 0)"
           >
-            <Trash2 size={11} />
+            <Trash2 size={14} />
             <span>Purge Unused ({unusedCount})</span>
           </button>
         </div>

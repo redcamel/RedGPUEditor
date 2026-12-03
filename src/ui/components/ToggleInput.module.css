@@ -45,5 +45,5 @@
 
 .label {
   color: var(--ed-text-secondary);
-  font-size: var(--ed-text-xs);
+  font-size: var(--ed-text-sm);
 }

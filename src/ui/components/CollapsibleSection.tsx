@@ -31,7 +31,7 @@ export function CollapsibleSection({
           onClick={() => setOpen((prev) => !prev)}
         >
           <span className={styles.titleGroup}>
-            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+            {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             <span>{title}</span>
           </span>
           {badge ?? null}

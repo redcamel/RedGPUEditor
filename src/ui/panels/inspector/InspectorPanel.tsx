@@ -9,6 +9,7 @@ import {
 } from '../../../editor/core/LookDevTypes';
 import {
   NODE_KIND,
+  isGltfSubnodeMetadata,
   isTextureTargetMetadata,
 } from '../../../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
@@ -105,8 +106,8 @@ export function InspectorPanel() {
 
   const isMultiSelect = selectedIds.length > 1;
   const nodeMeta = app.viewport.getNodeMetadata(mesh);
-  const flags = app.nodeMeta.getFlags(mesh);
-  const isLocked = !isMultiSelect && flags.locked;
+  const isGltfSubnode = !isMultiSelect && isGltfSubnodeMetadata(nodeMeta);
+  const isLocked = !isMultiSelect && app.isNodeEffectivelyLocked(targetId);
   const isPbrTarget = !isMultiSelect && isTextureTargetMetadata(nodeMeta);
   const pbrState = isPbrTarget ? app.getPBRMaterialState(targetId) : null;
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
@@ -114,7 +115,7 @@ export function InspectorPanel() {
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
   const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
   const isPipActive = isCameraTarget && viewportConfig.pipCameraNodeId === targetId;
-  const physicsState = !isMultiSelect ? app.getPhysicsState(targetId) : null;
+  const physicsState = !isMultiSelect && !isGltfSubnode ? app.getPhysicsState(targetId) : null;
   const particleState =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.PARTICLE_EMITTER
       ? app.getParticleState(targetId)
@@ -124,9 +125,10 @@ export function InspectorPanel() {
       ? app.getLakeState(targetId)
       : null;
   const gltfInfo =
-    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.GLTF_MODEL
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnode
       ? app.getGltfInspection(targetId)
       : null;
+  const gltfSubnodeInfo = isGltfSubnode ? app.getGltfSubnodeInspection(targetId) : null;
 
   const commitName = () => {
     app.renameObject(targetId, nameDraft);
@@ -183,21 +185,24 @@ export function InspectorPanel() {
       scaleZ: 1,
     };
 
-    const isIdentity = (value: TransformSnapshot) =>
-      value.x === 0 &&
-      value.y === 0 &&
-      value.z === 0 &&
-      value.rotationX === 0 &&
-      value.rotationY === 0 &&
-      value.rotationZ === 0 &&
-      value.scaleX === 1 &&
-      value.scaleY === 1 &&
-      value.scaleZ === 1;
+    const matchesTransform = (a: TransformSnapshot, b: TransformSnapshot) =>
+      a.x === b.x &&
+      a.y === b.y &&
+      a.z === b.z &&
+      a.rotationX === b.rotationX &&
+      a.rotationY === b.rotationY &&
+      a.rotationZ === b.rotationZ &&
+      a.scaleX === b.scaleX &&
+      a.scaleY === b.scaleY &&
+      a.scaleZ === b.scaleZ;
 
     if (!isMultiSelect) {
       const current = app.getObjectTransform(targetId);
-      if (!current || isIdentity(current)) return;
-      app.setObjectTransform(targetId, current, identityTransform, undefined, 'inspector');
+      const resetTarget = isGltfSubnode
+        ? (app.getInitialGltfSubnodeTransform(targetId) ?? identityTransform)
+        : identityTransform;
+      if (!current || matchesTransform(current, resetTarget)) return;
+      app.setObjectTransform(targetId, current, resetTarget, undefined, 'inspector');
       return;
     }
 
@@ -206,14 +211,22 @@ export function InspectorPanel() {
       const id = selectedIds[i];
       const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
-      if (!itemMesh || !itemCurrent || app.nodeMeta.isLocked(itemMesh) || isIdentity(itemCurrent)) {
+      const itemTarget = app.isGltfSubnode(id)
+        ? (app.getInitialGltfSubnodeTransform(id) ?? identityTransform)
+        : identityTransform;
+      if (
+        !itemMesh ||
+        !itemCurrent ||
+        app.isNodeEffectivelyLocked(id) ||
+        matchesTransform(itemCurrent, itemTarget)
+      ) {
         continue;
       }
       batchItems.push({
         target: itemMesh as unknown as TransformSnapshot,
         targetId: id,
         prev: itemCurrent,
-        next: identityTransform,
+        next: itemTarget,
       });
     }
 
@@ -255,7 +268,9 @@ export function InspectorPanel() {
   const objectBadge = isLocked ? (
     <span className={styles.lockedBadge}>Locked</span>
   ) : !isMultiSelect ? (
-    <span className={styles.kindBadge}>{nodeMeta?.nodeKind ?? NODE_KIND.BOX}</span>
+    <span className={styles.kindBadge}>
+      {gltfSubnodeInfo ? `gltf ${gltfSubnodeInfo.role}` : (nodeMeta?.nodeKind ?? NODE_KIND.BOX)}
+    </span>
   ) : null;
 
   return (
@@ -263,8 +278,45 @@ export function InspectorPanel() {
       <CollapsibleSection
         title={isMultiSelect ? `Selection (${selectedIds.length} objects)` : 'Object'}
         badge={objectBadge}
+        headerActions={
+          gltfSubnodeInfo ? (
+            <button
+              type="button"
+              className={styles.sectionActionButton}
+              data-testid="gltf-select-root-btn"
+              title={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}
+              onClick={() => app.selectGltfRoot(targetId)}
+            >
+              <span>Select Root</span>
+            </button>
+          ) : undefined
+        }
         defaultOpen={true}
       >
+        {gltfSubnodeInfo && gltfSubnodeInfo.breadcrumbs.length > 0 ? (
+          <div className={styles.breadcrumbBar} data-testid="gltf-subnode-breadcrumb">
+            {gltfSubnodeInfo.breadcrumbs.map((crumb, idx) => {
+              const isLast = idx === gltfSubnodeInfo.breadcrumbs.length - 1;
+              return (
+                <span key={crumb.id} className={styles.swatchValueRow}>
+                  {idx > 0 ? <span className={styles.breadcrumbSep}>›</span> : null}
+                  {isLast ? (
+                    <span className={styles.breadcrumbCurrent}>{crumb.name}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.breadcrumbItem}
+                      onClick={() => app.state.setSelection([crumb.id])}
+                    >
+                      {crumb.name}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        ) : null}
+
         <PropertyRow label="Name">
           {isMultiSelect ? (
             <div className={styles.nameDisplay}>{selectedIds.length} objects selected</div>
@@ -272,7 +324,7 @@ export function InspectorPanel() {
             <input
               type="text"
               className={styles.nameInput}
-              disabled={isLocked}
+              disabled={isLocked || isGltfSubnode}
               value={nameDraft}
               onFocus={() => setIsEditingName(true)}
               onChange={(event) => setNameDraft(event.target.value)}
@@ -332,7 +384,7 @@ export function InspectorPanel() {
             disabled={isLocked}
             onClick={resetTransform}
           >
-            <RotateCcw size={10} />
+            <RotateCcw size={13} />
             <span>Reset</span>
           </button>
         }
@@ -1111,16 +1163,95 @@ export function InspectorPanel() {
               Submeshes ({gltfInfo.submeshes.length}) · Materials ({gltfInfo.materials.length})
             </div>
             <div className={styles.infoList}>
-              {gltfInfo.submeshes.slice(0, 12).map((sub, idx) => (
-                <div key={`${sub.name}-${idx}`} className={styles.infoItemRow}>
-                  <span>{sub.name}</span>
-                  <span className={styles.infoMeta}>
-                    {sub.triangleCount.toLocaleString()} tri
-                  </span>
-                </div>
-              ))}
+              {gltfInfo.submeshes.slice(0, 48).map((sub, idx) =>
+                sub.nodeId ? (
+                  <button
+                    key={`${sub.nodeId}-${idx}`}
+                    type="button"
+                    className={styles.infoItemButton}
+                    onClick={() => app.state.setSelection([sub.nodeId as string])}
+                  >
+                    <span>{sub.name}</span>
+                    <span className={styles.infoMeta}>
+                      {sub.triangleCount.toLocaleString()} tri
+                    </span>
+                  </button>
+                ) : (
+                  <div key={`${sub.name}-${idx}`} className={styles.infoItemRow}>
+                    <span>{sub.name}</span>
+                    <span className={styles.infoMeta}>
+                      {sub.triangleCount.toLocaleString()} tri
+                    </span>
+                  </div>
+                )
+              )}
             </div>
           </div>
+        </CollapsibleSection>
+      ) : null}
+
+      {gltfSubnodeInfo ? (
+        <CollapsibleSection title="GLTF Subnode" defaultOpen={true}>
+          <PropertyRow label="Role">
+            <span className={styles.valueMono}>{gltfSubnodeInfo.role}</span>
+          </PropertyRow>
+          <PropertyRow label="Node Path">
+            <span className={styles.valueMono} title={gltfSubnodeInfo.nodePath}>
+              {gltfSubnodeInfo.nodePath}
+            </span>
+          </PropertyRow>
+          {gltfSubnodeInfo.vertexCount !== null ? (
+            <PropertyRow label="Vertices">
+              <span className={styles.valueMono}>
+                {gltfSubnodeInfo.vertexCount.toLocaleString()}
+              </span>
+            </PropertyRow>
+          ) : null}
+          {gltfSubnodeInfo.triangleCount !== null ? (
+            <PropertyRow label="Triangles">
+              <span className={styles.valueMono}>
+                {gltfSubnodeInfo.triangleCount.toLocaleString()}
+              </span>
+            </PropertyRow>
+          ) : null}
+          {gltfSubnodeInfo.materialName ? (
+            <>
+              <div className={styles.subGroup}>
+                <div className={styles.subGroupTitle}>Material Summary</div>
+              </div>
+              <PropertyRow label="Material">
+                <span className={styles.valueMono}>{gltfSubnodeInfo.materialName}</span>
+              </PropertyRow>
+              {gltfSubnodeInfo.baseColorHex ? (
+                <PropertyRow label="Base Color">
+                  <span className={styles.swatchValueRow}>
+                    <span
+                      className={styles.swatchInline}
+                      style={{ backgroundColor: gltfSubnodeInfo.baseColorHex }}
+                    />
+                    <span className={styles.valueMono}>{gltfSubnodeInfo.baseColorHex}</span>
+                  </span>
+                </PropertyRow>
+              ) : null}
+              {gltfSubnodeInfo.metallic !== null ? (
+                <PropertyRow label="Metallic">
+                  <span className={styles.valueMono}>{gltfSubnodeInfo.metallic.toFixed(2)}</span>
+                </PropertyRow>
+              ) : null}
+              {gltfSubnodeInfo.roughness !== null ? (
+                <PropertyRow label="Roughness">
+                  <span className={styles.valueMono}>{gltfSubnodeInfo.roughness.toFixed(2)}</span>
+                </PropertyRow>
+              ) : null}
+              {gltfSubnodeInfo.textureNames.length > 0 ? (
+                <PropertyRow label="Textures">
+                  <span className={styles.valueMono}>
+                    {gltfSubnodeInfo.textureNames.join(', ')}
+                  </span>
+                </PropertyRow>
+              ) : null}
+            </>
+          ) : null}
         </CollapsibleSection>
       ) : null}
 

@@ -36,18 +36,18 @@ import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './ViewportToolbar.module.css';
 
 const CAMERA_PRESET_OPTIONS: SelectOption<CameraPreset>[] = [
-  { value: CAMERA_PRESET.PERSPECTIVE, label: 'Perspective', triggerLabel: 'Persp', icon: <Eye size={12} /> },
-  { value: CAMERA_PRESET.TOP, label: 'Top', triggerLabel: 'Top', icon: <Compass size={12} /> },
-  { value: CAMERA_PRESET.FRONT, label: 'Front', triggerLabel: 'Front', icon: <Compass size={12} /> },
-  { value: CAMERA_PRESET.RIGHT, label: 'Right', triggerLabel: 'Right', icon: <Compass size={12} /> },
-  { value: CAMERA_PRESET.ISOMETRIC, label: 'Isometric', triggerLabel: 'Iso', icon: <BoxIcon size={12} /> },
+  { value: CAMERA_PRESET.PERSPECTIVE, label: 'Perspective', triggerLabel: 'Persp', icon: <Eye size={14} /> },
+  { value: CAMERA_PRESET.TOP, label: 'Top', triggerLabel: 'Top', icon: <Compass size={14} /> },
+  { value: CAMERA_PRESET.FRONT, label: 'Front', triggerLabel: 'Front', icon: <Compass size={14} /> },
+  { value: CAMERA_PRESET.RIGHT, label: 'Right', triggerLabel: 'Right', icon: <Compass size={14} /> },
+  { value: CAMERA_PRESET.ISOMETRIC, label: 'Isometric', triggerLabel: 'Iso', icon: <BoxIcon size={14} /> },
 ];
 
 const SHADING_MODE_OPTIONS: SelectOption<ShadingMode>[] = [
-  { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={12} /> },
-  { value: SHADING_MODE.UNLIT, label: 'Unlit', icon: <Circle size={12} /> },
-  { value: SHADING_MODE.WIREFRAME, label: 'Wireframe', icon: <Grid3x3 size={12} /> },
-  { value: SHADING_MODE.BOUNDS, label: 'Bounds', icon: <Scan size={12} /> },
+  { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={14} /> },
+  { value: SHADING_MODE.UNLIT, label: 'Unlit', icon: <Circle size={14} /> },
+  { value: SHADING_MODE.WIREFRAME, label: 'Wireframe', icon: <Grid3x3 size={14} /> },
+  { value: SHADING_MODE.BOUNDS, label: 'Bounds', icon: <Scan size={14} /> },
 ];
 
 export function ViewportToolbar() {
@@ -98,7 +98,7 @@ export function ViewportToolbar() {
           aria-label="Focus Selected"
           title="Focus Selected (F)"
         >
-          <Crosshair size={13} />
+          <Crosshair size={14} />
         </button>
 
         <span className={styles.divider} />
@@ -115,7 +115,7 @@ export function ViewportToolbar() {
           aria-pressed={viewportConfig.showGrid}
           title="Toggle Viewport Grid"
         >
-          <Grid3x3 size={13} />
+          <Grid3x3 size={14} />
         </button>
 
         <button
@@ -130,7 +130,7 @@ export function ViewportToolbar() {
           aria-pressed={viewportConfig.showAxis}
           title="Toggle World Axis"
         >
-          <Axis3d size={13} />
+          <Axis3d size={14} />
         </button>
       </div>
 
@@ -147,7 +147,7 @@ export function ViewportToolbar() {
             aria-label="Move"
             title="Translate (W)"
           >
-            <Move size={13} />
+            <Move size={14} />
           </button>
           <button
             type="button"
@@ -160,7 +160,7 @@ export function ViewportToolbar() {
             aria-label="Rotate"
             title="Rotate (E)"
           >
-            <RotateCw size={13} />
+            <RotateCw size={14} />
           </button>
           <button
             type="button"
@@ -173,7 +173,7 @@ export function ViewportToolbar() {
             aria-label="Scale"
             title="Scale (R)"
           >
-            <Maximize2 size={13} />
+            <Maximize2 size={14} />
           </button>
         </div>
 
@@ -194,7 +194,7 @@ export function ViewportToolbar() {
             }
             title="Toggle World / Local Space"
           >
-            {space === TRANSFORM_SPACE.WORLD ? <Globe size={13} /> : <BoxIcon size={13} />}
+            {space === TRANSFORM_SPACE.WORLD ? <Globe size={14} /> : <BoxIcon size={14} />}
             <span>{space === TRANSFORM_SPACE.WORLD ? 'World' : 'Local'}</span>
           </button>
 
@@ -208,7 +208,7 @@ export function ViewportToolbar() {
             onClick={() => app.state.setSnapEnabled(!snapEnabled)}
             title="Toggle Grid Snap (or hold Ctrl while dragging)"
           >
-            <Magnet size={13} />
+            <Magnet size={14} />
             <span>Snap</span>
           </button>
 
@@ -229,9 +229,9 @@ export function ViewportToolbar() {
             title="Toggle Single / 4-View Split"
           >
             {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
-              <LayoutGrid size={13} />
+              <LayoutGrid size={14} />
             ) : (
-              <Square size={13} />
+              <Square size={14} />
             )}
             <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
           </button>

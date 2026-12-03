@@ -1,10 +1,11 @@
 .toolbar {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
   width: 100%;
-  height: 28px;
+  height: 30px;
   gap: var(--ed-space-1);
   padding: 0 var(--ed-space-1);
   border-bottom: 1px solid var(--ed-border);
@@ -41,7 +42,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: var(--ed-control-height);
+  height: 24px;
   padding: 0 5px;
   border: 1px solid transparent;
   border-radius: var(--ed-radius-sm);
@@ -56,7 +57,7 @@
 }
 
 .iconButton {
-  width: 22px;
+  width: 24px;
   padding: 0;
 }
 
@@ -84,4 +85,26 @@
 .button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+@container (max-width: 500px) {
+  .section,
+  .group {
+    gap: 1px;
+  }
+
+  .divider {
+    margin: 0 1px;
+  }
+
+  .button {
+    gap: 2px;
+    padding: 0 3px;
+    font-size: var(--ed-text-2xs);
+  }
+
+  .iconButton {
+    width: 22px;
+    padding: 0;
+  }
 }

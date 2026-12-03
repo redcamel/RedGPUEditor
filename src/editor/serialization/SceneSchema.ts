@@ -11,6 +11,7 @@ import type {
 } from '../core/RenderDiagnosticsTypes';
 import type {
   CustomShaderSnapshot,
+  GltfSubnodeOverride,
   LakeSnapshot,
   LandscapeSnapshot,
   ParticleEmitterSnapshot,
@@ -61,6 +62,7 @@ export interface SerializedNode {
   materialId?: string;
   modelAssetId?: string;
   textureAssetId?: string;
+  gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   light?: LightSnapshot;
   camera?: CameraSnapshot;
   physics?: PhysicsBodySnapshot;

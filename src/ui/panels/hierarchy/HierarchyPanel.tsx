@@ -7,6 +7,9 @@ import {
   Eye,
   EyeOff,
   Folder,
+  GitCommitHorizontal,
+  Hexagon,
+  Layers,
   Lightbulb,
   Lock,
   Package,
@@ -21,10 +24,22 @@ import {
   Waves,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import type * as RedGPU from 'redgpu';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
-import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
+import {
+  GLTF_SUBNODE_ROLE,
+  NODE_KIND,
+  isGltfSubnodeMetadata,
+  type GltfSubnodeRole,
+  type NodeKind,
+} from '../../../editor/core/PrimitiveTypes';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
@@ -33,26 +48,39 @@ import styles from './HierarchyPanel.module.css';
 interface TreeEntry {
   node: RedGPU.Display.Mesh;
   id: string;
+  parentId: string | null;
   name: string;
   nodeKind: NodeKind;
+  isGltfSubnode: boolean;
+  gltfSubnodeRole?: GltfSubnodeRole;
   visible: boolean;
   locked: boolean;
   children: TreeEntry[];
 }
 
-function renderNodeIcon(kind: NodeKind) {
-  if (kind === NODE_KIND.SPHERE) return <Circle size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.PLANE) return <Square size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.GROUP) return <Folder size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.DIRECTIONAL_LIGHT) return <Sun size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.POINT_LIGHT || kind === NODE_KIND.SPOT_LIGHT) {
-    return <Lightbulb size={12} className={styles.nodeIcon} />;
+function renderNodeIcon(entry: TreeEntry) {
+  if (entry.isGltfSubnode) {
+    if (entry.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) {
+      return <GitCommitHorizontal size={14} className={styles.subnodeIcon} />;
+    }
+    if (entry.gltfSubnodeRole === GLTF_SUBNODE_ROLE.MESH) {
+      return <Hexagon size={14} className={styles.subnodeIcon} />;
+    }
+    return <Layers size={14} className={styles.subnodeIcon} />;
   }
-  if (kind === NODE_KIND.CAMERA) return <Video size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.PARTICLE_EMITTER) return <Sparkles size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.WATER_LAKE) return <Waves size={12} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.GLTF_MODEL) return <Package size={12} className={styles.nodeIcon} />;
-  return <Box size={12} className={styles.nodeIcon} />;
+  const kind = entry.nodeKind;
+  if (kind === NODE_KIND.SPHERE) return <Circle size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.PLANE) return <Square size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.GROUP) return <Folder size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.DIRECTIONAL_LIGHT) return <Sun size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.POINT_LIGHT || kind === NODE_KIND.SPOT_LIGHT) {
+    return <Lightbulb size={14} className={styles.nodeIcon} />;
+  }
+  if (kind === NODE_KIND.CAMERA) return <Video size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.PARTICLE_EMITTER) return <Sparkles size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.WATER_LAKE) return <Waves size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.GLTF_MODEL) return <Package size={14} className={styles.gltfRootIcon} />;
+  return <Box size={14} className={styles.nodeIcon} />;
 }
 
 export function HierarchyPanel() {
@@ -73,32 +101,109 @@ export function HierarchyPanel() {
   const draggedIdRef = useRef<string | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
+  const treeListRef = useRef<HTMLDivElement | null>(null);
+  const seenGltfRootsRef = useRef<Set<string>>(new Set());
   const skipNextBlurRef = useRef(false);
 
   const treeEntries = useMemo(() => {
     void revision;
-    const buildEntries = (nodes: RedGPU.Display.Mesh[]): TreeEntry[] => {
+    const buildEntries = (
+      nodes: RedGPU.Display.Mesh[],
+      parentId: string | null
+    ): TreeEntry[] => {
       const result: TreeEntry[] = [];
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
         const id = app.idMap.register(node);
         const meta = app.viewport.getNodeMetadata(node);
         const flags = app.nodeMeta.getFlags(node);
-        const children = app.viewport.getUserSceneChildren(node);
+        const isGltfSubnode = isGltfSubnodeMetadata(meta);
+        const children = app.viewport.getHierarchyChildren(node);
         result.push({
           node,
           id,
+          parentId,
           name: node.name || id.slice(0, 8),
           nodeKind: meta?.nodeKind ?? NODE_KIND.BOX,
+          isGltfSubnode,
+          gltfSubnodeRole: meta?.gltfSubnodeRole,
           visible: flags.visible,
           locked: flags.locked,
-          children: buildEntries(children),
+          children: buildEntries(children, id),
         });
       }
       return result;
     };
-    return buildEntries(app.viewport.getUserSceneChildren());
+    return buildEntries(app.viewport.getHierarchyChildren(), null);
   }, [app, revision]);
+
+  const entryById = useMemo(() => {
+    const map = new Map<string, TreeEntry>();
+    const walk = (entries: TreeEntry[]) => {
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        map.set(entry.id, entry);
+        if (entry.children.length > 0) {
+          walk(entry.children);
+        }
+      }
+    };
+    walk(treeEntries);
+    return map;
+  }, [treeEntries]);
+
+  useEffect(() => {
+    const newGltfRoots: string[] = [];
+    for (const entry of entryById.values()) {
+      if (
+        !entry.isGltfSubnode &&
+        entry.nodeKind === NODE_KIND.GLTF_MODEL &&
+        entry.children.length > 0 &&
+        !seenGltfRootsRef.current.has(entry.id)
+      ) {
+        seenGltfRootsRef.current.add(entry.id);
+        newGltfRoots.push(entry.id);
+      }
+    }
+    if (newGltfRoots.length > 0) {
+      setCollapsedIds((prev) => {
+        const next = new Set(prev);
+        for (let i = 0; i < newGltfRoots.length; i += 1) {
+          next.add(newGltfRoots[i]);
+        }
+        return next;
+      });
+    }
+  }, [entryById]);
+
+  useEffect(() => {
+    if (selectedIds.length === 0) return;
+
+    setCollapsedIds((prev) => {
+      let next: Set<string> | null = null;
+      for (let i = 0; i < selectedIds.length; i += 1) {
+        let current = entryById.get(selectedIds[i]);
+        let guard = 0;
+        while (current?.parentId && guard < 128) {
+          if (prev.has(current.parentId)) {
+            if (!next) next = new Set(prev);
+            next.delete(current.parentId);
+          }
+          current = entryById.get(current.parentId);
+          guard += 1;
+        }
+      }
+      return next ?? prev;
+    });
+
+    const primaryId = selectedIds[0];
+    if (treeListRef.current && primaryId) {
+      const safeTarget = Array.from(
+        treeListRef.current.querySelectorAll<HTMLElement>('[data-node-id]')
+      ).find((el) => el.dataset.nodeId === primaryId);
+      safeTarget?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selectedIds, entryById]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -141,7 +246,9 @@ export function HierarchyPanel() {
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.RENAME_REQUESTED, ({ targetId }) => {
       const target = app.idMap.getObject<RedGPU.Display.Mesh>(targetId);
-      if (!target || app.nodeMeta.isLocked(target)) return;
+      if (!target || app.viewport.isGltfInternalSubmesh(target) || app.nodeMeta.isLocked(target)) {
+        return;
+      }
       setEditingId(targetId);
       setEditingText(target.name || '');
     });
@@ -213,38 +320,107 @@ export function HierarchyPanel() {
     return DROP_PLACEMENT.INSIDE;
   };
 
-  const hasUnlockedSelection = selectedIds.some((id) => {
+  const hasMutableUserSelection = selectedIds.some((id) => {
     const obj = app.idMap.getObject(id);
-    return obj ? !app.nodeMeta.isLocked(obj) : false;
+    return obj ? !app.nodeMeta.isLocked(obj) && !app.viewport.isGltfInternalSubmesh(obj) : false;
   });
 
   const showRootDropHint = Boolean(
     draggedId && app.canDropRelative(draggedId, null, DROP_PLACEMENT.INSIDE)
   );
 
-  const renderRows = (entries: TreeEntry[], depth: number): React.ReactNode => {
-    return entries.map((entry) => {
+  const handleTreeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (editingId !== null || event.target instanceof HTMLInputElement) return;
+    if (visibleOrderedIds.length === 0) return;
+
+    const primaryId = selectedIds[0] ?? null;
+    const currentIndex = primaryId ? visibleOrderedIds.indexOf(primaryId) : -1;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      event.stopPropagation();
+      const nextIdx =
+        currentIndex < 0 ? 0 : Math.min(visibleOrderedIds.length - 1, currentIndex + 1);
+      app.state.setSelection([visibleOrderedIds[nextIdx]]);
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      const prevIdx =
+        currentIndex < 0 ? visibleOrderedIds.length - 1 : Math.max(0, currentIndex - 1);
+      app.state.setSelection([visibleOrderedIds[prevIdx]]);
+      return;
+    }
+
+    if (!primaryId) return;
+    const entry = entryById.get(primaryId);
+    if (!entry) return;
+
+    if (event.key === 'ArrowRight') {
+      if (entry.children.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!normalizedQuery && collapsedIds.has(entry.id)) {
+        toggleCollapse(entry.id);
+      } else {
+        app.state.setSelection([entry.children[0].id]);
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (entry.children.length > 0 && !normalizedQuery && !collapsedIds.has(entry.id)) {
+        toggleCollapse(entry.id);
+      } else if (entry.parentId) {
+        app.state.setSelection([entry.parentId]);
+      }
+    }
+  };
+
+  const renderRows = (
+    entries: TreeEntry[],
+    depth: number,
+    ancestorContinues: boolean[] = []
+  ): React.ReactNode => {
+    return entries.map((entry, idx) => {
+      const isLastChild = idx === entries.length - 1;
       const selected = selectedIds.includes(entry.id);
       const isExpanded = normalizedQuery.length > 0 || !collapsedIds.has(entry.id);
       const activePlacement =
         dropIndicator?.targetId === entry.id ? dropIndicator.placement : null;
       const isEditing = editingId === entry.id;
+      const effectiveLocked =
+        entry.locked || (entry.isGltfSubnode && app.isNodeEffectivelyLocked(entry.id));
 
       const rowClasses = [styles.item];
+      if (entry.isGltfSubnode) rowClasses.push(styles.itemGltfSubnode);
       if (selected) rowClasses.push(styles.itemSelected);
       if (activePlacement === DROP_PLACEMENT.BEFORE) rowClasses.push(styles.itemDropBefore);
       if (activePlacement === DROP_PLACEMENT.INSIDE) rowClasses.push(styles.itemDropInside);
       if (activePlacement === DROP_PLACEMENT.AFTER) rowClasses.push(styles.itemDropAfter);
       if (!entry.visible) rowClasses.push(styles.itemHidden);
-      if (entry.locked) rowClasses.push(styles.itemLocked);
+      if (effectiveLocked) rowClasses.push(styles.itemLocked);
 
       return (
         <div key={entry.id}>
           <div
+            role="treeitem"
+            aria-level={depth + 1}
+            aria-selected={selected}
+            aria-expanded={entry.children.length > 0 ? isExpanded : undefined}
+            data-node-id={entry.id}
+            data-gltf-subnode={entry.isGltfSubnode ? 'true' : undefined}
             className={rowClasses.join(' ')}
-            style={{ paddingLeft: `${6 + depth * 14}px` }}
-            draggable={!isEditing && !entry.locked}
+            draggable={!isEditing && !entry.locked && !entry.isGltfSubnode}
             onDragStart={(event) => {
+              if (entry.isGltfSubnode) {
+                event.preventDefault();
+                return;
+              }
               draggedIdRef.current = entry.id;
               setDraggedId(entry.id);
               event.dataTransfer.effectAllowed = 'move';
@@ -298,6 +474,7 @@ export function HierarchyPanel() {
             }}
             onClick={(event) => {
               event.stopPropagation();
+              treeListRef.current?.focus();
               if (event.shiftKey) {
                 app.state.selectRange(visibleOrderedIds, entry.id);
               } else if (event.ctrlKey || event.metaKey) {
@@ -308,11 +485,33 @@ export function HierarchyPanel() {
             }}
             onDoubleClick={(event) => {
               event.stopPropagation();
-              if (entry.locked) return;
+              if (entry.locked || entry.isGltfSubnode) return;
               setEditingId(entry.id);
               setEditingText(entry.name);
             }}
           >
+            {depth > 0 ? (
+              <span className={styles.treeGuides} aria-hidden="true">
+                {ancestorContinues.map((continues, lvlIdx) => (
+                  <span
+                    key={lvlIdx}
+                    className={
+                      continues
+                        ? `${styles.treeGuideCol} ${styles.treeGuideLine}`
+                        : styles.treeGuideCol
+                    }
+                  />
+                ))}
+                <span
+                  className={
+                    isLastChild
+                      ? `${styles.treeGuideCol} ${styles.treeGuideBranch} ${styles.treeGuideBranchLast}`
+                      : `${styles.treeGuideCol} ${styles.treeGuideBranch}`
+                  }
+                />
+              </span>
+            ) : null}
+
             <span className={styles.chevronSpacer}>
               {entry.children.length > 0 ? (
                 <button
@@ -324,12 +523,12 @@ export function HierarchyPanel() {
                   }}
                   aria-label={isExpanded ? 'Collapse' : 'Expand'}
                 >
-                  {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                 </button>
               ) : null}
             </span>
 
-            {renderNodeIcon(entry.nodeKind)}
+            {renderNodeIcon(entry)}
 
             {isEditing ? (
               <input
@@ -374,27 +573,31 @@ export function HierarchyPanel() {
                   app.setNodeVisibility(entry.id, !entry.visible);
                 }}
               >
-                {entry.visible ? <Eye size={11} /> : <EyeOff size={11} />}
+                {entry.visible ? <Eye size={14} /> : <EyeOff size={14} />}
               </button>
-              <button
-                type="button"
-                className={
-                  entry.locked
-                    ? `${styles.flagButton} ${styles.flagButtonLocked}`
-                    : styles.flagButton
-                }
-                title={entry.locked ? 'Unlock Node' : 'Lock Node'}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  app.setNodeLocked(entry.id, !entry.locked);
-                }}
-              >
-                {entry.locked ? <Lock size={11} /> : <Unlock size={11} />}
-              </button>
+              {!entry.isGltfSubnode ? (
+                <button
+                  type="button"
+                  className={
+                    entry.locked
+                      ? `${styles.flagButton} ${styles.flagButtonLocked}`
+                      : styles.flagButton
+                  }
+                  title={entry.locked ? 'Unlock Node' : 'Lock Node'}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    app.setNodeLocked(entry.id, !entry.locked);
+                  }}
+                >
+                  {entry.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                </button>
+              ) : null}
             </div>
           </div>
 
-          {isExpanded && entry.children.length > 0 ? renderRows(entry.children, depth + 1) : null}
+          {isExpanded && entry.children.length > 0
+            ? renderRows(entry.children, depth + 1, depth > 0 ? [...ancestorContinues, !isLastChild] : [])
+            : null}
         </div>
       );
     });
@@ -418,8 +621,8 @@ export function HierarchyPanel() {
             title="Add Scene Object"
             onClick={() => setIsCreateMenuOpen((prev) => !prev)}
           >
-            <Plus size={12} />
-            <ChevronDown size={11} />
+            <Plus size={14} />
+            <ChevronDown size={13} />
           </button>
 
           {isCreateMenuOpen ? (
@@ -431,7 +634,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.BOX)}
               >
-                <Box size={12} />
+                <Box size={14} />
                 <span>Box</span>
               </button>
               <button
@@ -440,7 +643,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.SPHERE)}
               >
-                <Circle size={12} />
+                <Circle size={14} />
                 <span>Sphere</span>
               </button>
               <button
@@ -449,7 +652,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.PLANE)}
               >
-                <Square size={12} />
+                <Square size={14} />
                 <span>Plane</span>
               </button>
               <button
@@ -458,7 +661,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.GROUP)}
               >
-                <Folder size={12} />
+                <Folder size={14} />
                 <span>Empty Group</span>
               </button>
 
@@ -470,7 +673,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.POINT_LIGHT)}
               >
-                <Lightbulb size={12} />
+                <Lightbulb size={14} />
                 <span>Point Light</span>
               </button>
               <button
@@ -479,7 +682,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.SPOT_LIGHT)}
               >
-                <Lightbulb size={12} />
+                <Lightbulb size={14} />
                 <span>Spot Light</span>
               </button>
               <button
@@ -488,7 +691,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.DIRECTIONAL_LIGHT)}
               >
-                <Sun size={12} />
+                <Sun size={14} />
                 <span>Directional Light</span>
               </button>
 
@@ -500,7 +703,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.CAMERA)}
               >
-                <Video size={12} />
+                <Video size={14} />
                 <span>Camera</span>
               </button>
               <button
@@ -509,7 +712,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.PARTICLE_EMITTER)}
               >
-                <Sparkles size={12} />
+                <Sparkles size={14} />
                 <span>Particle Emitter</span>
               </button>
               <button
@@ -518,7 +721,7 @@ export function HierarchyPanel() {
                 className={styles.createMenuItem}
                 onClick={() => handleAddNodeFromMenu(NODE_KIND.WATER_LAKE)}
               >
-                <Waves size={12} />
+                <Waves size={14} />
                 <span>Water (Lake)</span>
               </button>
             </div>
@@ -526,7 +729,7 @@ export function HierarchyPanel() {
         </div>
 
         <div className={styles.searchBox}>
-          <Search size={12} className={styles.searchIcon} />
+          <Search size={14} className={styles.searchIcon} />
           <input
             type="text"
             className={styles.searchInput}
@@ -542,7 +745,7 @@ export function HierarchyPanel() {
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
             >
-              <X size={11} />
+              <X size={13} />
             </button>
           ) : null}
         </div>
@@ -551,27 +754,35 @@ export function HierarchyPanel() {
           <button
             type="button"
             className={styles.iconButton}
-            disabled={!hasUnlockedSelection}
+            disabled={!hasMutableUserSelection}
             onClick={() => app.duplicateSelectedObjects()}
             aria-label="Duplicate Selected"
             title="Duplicate Selected (Ctrl+D)"
           >
-            <Copy size={12} />
+            <Copy size={14} />
           </button>
           <button
             type="button"
             className={`${styles.iconButton} ${styles.iconButtonDanger}`}
-            disabled={!hasUnlockedSelection}
+            disabled={!hasMutableUserSelection}
             onClick={() => app.removeSelectedObjects()}
             aria-label="Delete Selected"
             title="Delete Selected (Del)"
           >
-            <Trash2 size={12} />
+            <Trash2 size={14} />
           </button>
         </div>
       </div>
 
-      <div className={styles.list} onClick={() => app.state.clearSelection()}>
+      <div
+        ref={treeListRef}
+        className={styles.list}
+        role="tree"
+        aria-label="Scene Hierarchy"
+        tabIndex={0}
+        onKeyDown={handleTreeKeyDown}
+        onClick={() => app.state.clearSelection()}
+      >
         {filteredTree.length === 0 ? (
           <div className={styles.empty}>
             {normalizedQuery

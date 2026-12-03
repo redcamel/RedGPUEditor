@@ -20,9 +20,9 @@ export interface AssetSlotProps {
 }
 
 function renderKindIcon(kind: AssetKind) {
-  if (kind === ASSET_KIND.HDR) return <Sun size={11} />;
-  if (kind === ASSET_KIND.GLTF) return <Package size={11} />;
-  return <Image size={11} />;
+  if (kind === ASSET_KIND.HDR) return <Sun size={13} />;
+  if (kind === ASSET_KIND.GLTF) return <Package size={13} />;
+  return <Image size={13} />;
 }
 
 export function AssetSlot({
@@ -115,7 +115,7 @@ export function AssetSlot({
           aria-label={`Clear ${placeholder}`}
           onClick={() => onChange(null)}
         >
-          <X size={11} />
+          <X size={13} />
         </button>
       ) : null}
     </div>

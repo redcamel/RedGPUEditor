@@ -353,7 +353,7 @@ export function SelectInput<T extends string = string>({
       >
         <span className={styles.triggerLabel}>{triggerText}</span>
         <span className={isOpen ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}>
-          <ChevronDown size={12} />
+          <ChevronDown size={13} />
         </span>
       </button>
 
@@ -407,7 +407,7 @@ export function SelectInput<T extends string = string>({
                       {opt.icon ? <span className={styles.optionIcon}>{opt.icon}</span> : null}
                       <span className={styles.optionLabel}>{opt.label}</span>
                       <span className={styles.optionCheck}>
-                        {isSelected ? <Check size={12} /> : null}
+                        {isSelected ? <Check size={14} /> : null}
                       </span>
                     </button>
                   </div>

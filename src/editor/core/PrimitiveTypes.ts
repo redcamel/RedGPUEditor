@@ -31,6 +31,14 @@ export const NODE_KIND = Object.freeze({
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
 
+export const GLTF_SUBNODE_ROLE = Object.freeze({
+  GROUP: 'group',
+  MESH: 'mesh',
+  JOINT: 'joint',
+} as const);
+
+export type GltfSubnodeRole = (typeof GLTF_SUBNODE_ROLE)[keyof typeof GLTF_SUBNODE_ROLE];
+
 export interface EditorNodeMetadata {
   nodeKind: NodeKind;
   primitiveKind?: PrimitiveKind;
@@ -38,6 +46,9 @@ export interface EditorNodeMetadata {
   materialAssetId?: string;
   modelAssetId?: string;
   textureAssetId?: string;
+  gltfRootId?: string;
+  gltfNodePath?: string;
+  gltfSubnodeRole?: GltfSubnodeRole;
   colorHex?: string;
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
@@ -54,4 +65,14 @@ export function isTextureTargetMetadata(
   meta: EditorNodeMetadata | null | undefined
 ): meta is EditorNodeMetadata & { primitiveKind: PrimitiveKind } {
   return Boolean(meta?.primitiveKind);
+}
+
+export function isGltfSubnodeMetadata(
+  meta: EditorNodeMetadata | null | undefined
+): meta is EditorNodeMetadata & {
+  gltfRootId: string;
+  gltfNodePath: string;
+  gltfSubnodeRole: GltfSubnodeRole;
+} {
+  return Boolean(meta?.gltfRootId && meta?.gltfNodePath && meta?.gltfSubnodeRole);
 }

@@ -14,6 +14,7 @@ import {
   type CameraSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
@@ -22,6 +23,7 @@ import {
   clonePhysicsBodySnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
+  type GltfSubnodeOverride,
   type LakeSnapshot,
   type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
@@ -53,6 +55,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     receiveShadow?: boolean;
     modelAssetId?: string;
     textureAssetId?: string;
+    gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): TNode | null;
   attachChild(parent: TNode | null, child: TNode): void;
   applyEnvironment?: (environmentAssetId: string | null) => void;
@@ -96,6 +99,7 @@ function hydrateNode<TNode>(
     receiveShadow: node.receiveShadow,
     modelAssetId: node.modelAssetId,
     textureAssetId: node.textureAssetId,
+    gltfSubnodeOverrides: cloneGltfSubnodeOverrides(node.gltfSubnodeOverrides),
   });
 
   if (!created) return;

@@ -760,7 +760,7 @@ export function RenderingPanel() {
             aria-haspopup="menu"
             onClick={toggleAddMenu}
           >
-            <Plus size={11} />
+            <Plus size={13} />
             <span>Add</span>
           </button>
         }
@@ -890,7 +890,7 @@ export function RenderingPanel() {
                       data-testid="general-effect-drag-handle"
                       title="Drag to reorder"
                     >
-                      <GripVertical size={12} />
+                      <GripVertical size={14} />
                     </span>
                     <span className={styles.effectIndex}>#{index + 1}</span>
                     <button
@@ -904,7 +904,7 @@ export function RenderingPanel() {
                       title={entry.enabled ? `Disable ${label}` : `Enable ${label}`}
                       onClick={() => app.toggleGeneralPostEffect(entry.id, !entry.enabled)}
                     >
-                      {entry.enabled ? <Eye size={12} /> : <EyeOff size={12} />}
+                      {entry.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
                     </button>
                     <button
                       type="button"
@@ -912,7 +912,7 @@ export function RenderingPanel() {
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleCardCollapsed(entry.id)}
                     >
-                      {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                      {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
                       <span className={styles.effectNameLabel}>{label}</span>
                     </button>
                     <button
@@ -923,7 +923,7 @@ export function RenderingPanel() {
                       disabled={index === 0}
                       onClick={() => app.moveGeneralPostEffect(entry.id, -1)}
                     >
-                      <ChevronUp size={12} />
+                      <ChevronUp size={13} />
                     </button>
                     <button
                       type="button"
@@ -933,7 +933,7 @@ export function RenderingPanel() {
                       disabled={index === postEffectState.generalEffects.length - 1}
                       onClick={() => app.moveGeneralPostEffect(entry.id, 1)}
                     >
-                      <ChevronDown size={12} />
+                      <ChevronDown size={13} />
                     </button>
                     <button
                       type="button"
@@ -942,7 +942,7 @@ export function RenderingPanel() {
                       title={`Remove ${label}`}
                       onClick={() => app.removeGeneralPostEffect(entry.id)}
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={14} />
                     </button>
                   </div>
 

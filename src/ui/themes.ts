@@ -9,7 +9,8 @@ export type EditorThemeId = (typeof EDITOR_THEME_ID)[keyof typeof EDITOR_THEME_I
 
 const EDITOR_THEME_STORAGE_KEY = 'redgpu-editor-theme';
 
-const FONT_SANS_STACK = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FONT_SANS_STACK =
+  "'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const FONT_MONO_STACK =
   "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace";
 

@@ -43,6 +43,10 @@ import {
   type ViewportLayout,
 } from './core/RenderDiagnosticsTypes';
 import { AddObjectCommand, type SceneContainerLike } from './core/commands/AddObjectCommand';
+import {
+  GroupSelectionCommand,
+  filterTopLevelGroupMembers,
+} from './core/commands/GroupSelectionCommand';
 import { ApplyEnvironmentCommand } from './core/commands/ApplyEnvironmentCommand';
 import { SetCameraPropertyCommand } from './core/commands/SetCameraPropertyCommand';
 import { SetEnvironmentPropertyCommand } from './core/commands/SetEnvironmentPropertyCommand';
@@ -261,37 +265,60 @@ export class EditorApp {
     return this.#viewport;
   }
 
-  addNode(kind: NodeKind): string | null {
+  addNode(kind: NodeKind, parentId?: string | null): string | null {
     const scene = this.#viewport.scene;
     if (!scene) return null;
+
+    let parentContainer: SceneContainerLike<RedGPU.Display.Mesh> =
+      scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>;
+    let attachUnderParent = false;
+
+    if (parentId) {
+      const parentNode = this.#idMap.getObject<RedGPU.Display.Mesh>(parentId);
+      if (
+        !parentNode ||
+        this.#viewport.isGltfInternalSubmesh(parentNode) ||
+        this.#isEffectivelyLocked(parentNode)
+      ) {
+        return null;
+      }
+      parentContainer = parentNode as unknown as SceneContainerLike<RedGPU.Display.Mesh>;
+      attachUnderParent = true;
+    }
 
     const created = this.#viewport.createSceneNode(kind);
     if (!created) return null;
 
-    const offset = (this.#viewport.getUserSceneChildren().length % 5) * 1.6 - 3.2;
-    created.node.x = offset;
-    if (
-      kind === NODE_KIND.POINT_LIGHT ||
-      kind === NODE_KIND.SPOT_LIGHT ||
-      kind === NODE_KIND.DIRECTIONAL_LIGHT
-    ) {
-      created.node.y = 3.0;
-    } else if (kind === NODE_KIND.CAMERA) {
-      created.node.y = 1.6;
-      created.node.z = 3.0;
-    } else if (
-      kind === NODE_KIND.PLANE ||
-      kind === NODE_KIND.GROUP ||
-      kind === NODE_KIND.WATER_LAKE
-    ) {
+    if (attachUnderParent) {
+      created.node.x = 0;
       created.node.y = 0;
+      created.node.z = 0;
     } else {
-      created.node.y = 0.5;
+      const offset = (this.#viewport.getUserSceneChildren().length % 5) * 1.6 - 3.2;
+      created.node.x = offset;
+      if (
+        kind === NODE_KIND.POINT_LIGHT ||
+        kind === NODE_KIND.SPOT_LIGHT ||
+        kind === NODE_KIND.DIRECTIONAL_LIGHT
+      ) {
+        created.node.y = 3.0;
+      } else if (kind === NODE_KIND.CAMERA) {
+        created.node.y = 1.6;
+        created.node.z = 3.0;
+      } else if (
+        kind === NODE_KIND.PLANE ||
+        kind === NODE_KIND.GROUP ||
+        kind === NODE_KIND.WATER_LAKE
+      ) {
+        created.node.y = 0;
+      } else {
+        created.node.y = 0.5;
+      }
     }
 
     this.#history.execute(
       new AddObjectCommand({
-        parent: scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>,
+        parent: parentContainer,
         object: created.node,
         objectId: created.id,
         eventBus: this.#eventBus,
@@ -312,6 +339,118 @@ export class EditorApp {
 
     this.#state.setSelection([created.id]);
     return created.id;
+  }
+
+  groupSelectedObjects(): string | null {
+    const scene = this.#viewport.scene;
+    if (!scene) return null;
+
+    const selectedIds = this.#state.selectedIds;
+    if (selectedIds.length === 0) return null;
+
+    const candidates: Array<{ node: HierarchyNodeLike; nodeId: string }> = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const obj = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (!obj || this.#viewport.isGltfInternalSubmesh(obj) || this.#isEffectivelyLocked(obj)) {
+        continue;
+      }
+      const parent = (obj as unknown as { parent?: SceneContainerLike<HierarchyNodeLike> | null }).parent;
+      if (!parent) continue;
+      candidates.push({
+        node: obj as unknown as HierarchyNodeLike,
+        nodeId: id,
+      });
+    }
+
+    const topLevel = filterTopLevelGroupMembers(candidates);
+    if (topLevel.length === 0) return null;
+
+    const firstParent = (topLevel[0].node.parent ??
+      (scene as unknown as SceneContainerLike<HierarchyNodeLike>)) as SceneContainerLike<HierarchyNodeLike>;
+    const insertIndex = firstParent.children.indexOf(topLevel[0].node);
+
+    const createdGroup = this.#viewport.createSceneNode(NODE_KIND.GROUP);
+    if (!createdGroup) return null;
+
+    const members = topLevel.map((entry) => ({
+      node: entry.node,
+      nodeId: entry.nodeId,
+      prevParent: (entry.node.parent ??
+        (scene as unknown as SceneContainerLike<HierarchyNodeLike>)) as SceneContainerLike<HierarchyNodeLike>,
+    }));
+
+    this.#history.execute(
+      new GroupSelectionCommand({
+        groupNode: createdGroup.node as unknown as HierarchyNodeLike,
+        groupId: createdGroup.id,
+        groupParent: firstParent,
+        groupInsertIndex: insertIndex >= 0 ? insertIndex : undefined,
+        members,
+        eventBus: this.#eventBus,
+        getWorldPosition: (container) => this.#resolveWorldPosition(container),
+        prevSelectedIds: selectedIds,
+        onSelectionChange: (ids) => {
+          this.#state.setSelection(ids);
+        },
+        onPermanentDiscard: (groupNode, groupId) => {
+          const mesh = groupNode as unknown as RedGPU.Display.Mesh;
+          this.#viewport.releaseMeshAssets(mesh);
+          this.#unregisterSubtreeIds(mesh, groupId);
+        },
+      })
+    );
+
+    return createdGroup.id;
+  }
+
+  resetSelectedTransforms(): boolean {
+    const selectedIds = this.#state.selectedIds;
+    if (selectedIds.length === 0) return false;
+
+    const items: BatchTransformItem[] = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const obj = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (!obj || this.#isEffectivelyLocked(obj)) continue;
+      const target = obj as unknown as TransformSnapshot;
+      const prev = captureTransform(target);
+      const next: TransformSnapshot = {
+        x: 0,
+        y: 0,
+        z: 0,
+        rotationX: 0,
+        rotationY: 0,
+        rotationZ: 0,
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+      };
+      if (
+        prev.x === next.x &&
+        prev.y === next.y &&
+        prev.z === next.z &&
+        prev.rotationX === next.rotationX &&
+        prev.rotationY === next.rotationY &&
+        prev.rotationZ === next.rotationZ &&
+        prev.scaleX === next.scaleX &&
+        prev.scaleY === next.scaleY &&
+        prev.scaleZ === next.scaleZ
+      ) {
+        continue;
+      }
+      items.push({ target, targetId: id, prev, next });
+    }
+
+    if (items.length === 0) return false;
+
+    this.#history.execute(
+      new BatchTransformCommand({
+        items,
+        eventBus: this.#eventBus,
+      })
+    );
+    return true;
   }
 
   #removeObjectById(id: string): boolean {
@@ -2104,6 +2243,14 @@ export class EditorApp {
       ctrlOrMeta: true,
       handler: () => {
         this.duplicateSelectedObjects();
+      },
+    });
+    this.#keymap.register({
+      id: 'group-selected',
+      key: 'g',
+      ctrlOrMeta: true,
+      handler: () => {
+        this.groupSelectedObjects();
       },
     });
     this.#keymap.register({

@@ -37,7 +37,7 @@ function copyTransform(src: TransformSnapshot): TransformSnapshot {
   };
 }
 
-function applyTransform(target: TransformSnapshot, state: TransformSnapshot): void {
+export function applyTransform(target: TransformSnapshot, state: TransformSnapshot): void {
   target.x = state.x;
   target.y = state.y;
   target.z = state.z;

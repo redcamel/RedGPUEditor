@@ -457,6 +457,10 @@
   opacity: 1;
 }
 
+.flagButtonInherited {
+  opacity: 0.45;
+}
+
 .rootDropZone {
   flex: 1;
   min-height: 40px;

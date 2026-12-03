@@ -2,18 +2,24 @@ import {
   Box,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Circle,
   Copy,
+  Crosshair,
   Eye,
   EyeOff,
   Folder,
+  FolderPlus,
   GitCommitHorizontal,
   Hexagon,
   Layers,
   Lightbulb,
   Lock,
   Package,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Square,
@@ -42,6 +48,7 @@ import {
   type NodeKind,
 } from '../../../editor/core/PrimitiveTypes';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
 import styles from './HierarchyPanel.module.css';
@@ -57,6 +64,8 @@ interface TreeEntry {
   gltfSubnodeRole?: GltfSubnodeRole;
   visible: boolean;
   locked: boolean;
+  inheritedHidden: boolean;
+  inheritedLocked: boolean;
   children: TreeEntry[];
 }
 
@@ -111,7 +120,9 @@ export function HierarchyPanel() {
     void revision;
     const buildEntries = (
       nodes: RedGPU.Display.Mesh[],
-      parentId: string | null
+      parentId: string | null,
+      ancestorHidden: boolean,
+      ancestorLocked: boolean
     ): TreeEntry[] => {
       const result: TreeEntry[] = [];
       const gltfIndices: number[] = [];
@@ -140,6 +151,8 @@ export function HierarchyPanel() {
             primitiveIndex: meta?.gltfPrimitiveIndex ?? null,
           });
         }
+        const nextAncestorHidden = ancestorHidden || !flags.visible;
+        const nextAncestorLocked = ancestorLocked || flags.locked;
         result.push({
           node,
           id,
@@ -151,7 +164,9 @@ export function HierarchyPanel() {
           gltfSubnodeRole: meta?.gltfSubnodeRole,
           visible: flags.visible,
           locked: flags.locked,
-          children: buildEntries(children, id),
+          inheritedHidden: ancestorHidden,
+          inheritedLocked: ancestorLocked,
+          children: buildEntries(children, id, nextAncestorHidden, nextAncestorLocked),
         });
       }
 
@@ -165,7 +180,7 @@ export function HierarchyPanel() {
       }
       return result;
     };
-    return buildEntries(app.viewport.getHierarchyChildren(), null);
+    return buildEntries(app.viewport.getHierarchyChildren(), null, false, false);
   }, [app, revision]);
 
   const entryById = useMemo(() => {
@@ -319,10 +334,226 @@ export function HierarchyPanel() {
     };
   }, [isCreateMenuOpen]);
 
-  const handleAddNodeFromMenu = (kind: NodeKind) => {
-    app.addNode(kind);
+  const handleAddNodeFromMenu = (kind: NodeKind, parentId?: string | null) => {
+    const createdId = app.addNode(kind, parentId);
+    if (createdId && parentId) {
+      setCollapsedIds((prev) => {
+        if (!prev.has(parentId)) return prev;
+        const next = new Set(prev);
+        next.delete(parentId);
+        return next;
+      });
+    }
     setIsCreateMenuOpen(false);
   };
+
+  const expandAll = () => {
+    setCollapsedIds(new Set());
+  };
+
+  const collapseAll = () => {
+    const next = new Set<string>();
+    for (const entry of entryById.values()) {
+      if (entry.children.length > 0) {
+        next.add(entry.id);
+      }
+    }
+    setCollapsedIds(next);
+  };
+
+  const buildCreateSubmenuEntries = (parentId: string | null): ContextMenuEntry[] => [
+    { type: 'label', id: 'lbl-primitives', label: 'Primitives' },
+    {
+      id: 'create-box',
+      label: 'Box',
+      icon: <Box size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.BOX, parentId),
+    },
+    {
+      id: 'create-sphere',
+      label: 'Sphere',
+      icon: <Circle size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.SPHERE, parentId),
+    },
+    {
+      id: 'create-plane',
+      label: 'Plane',
+      icon: <Square size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.PLANE, parentId),
+    },
+    {
+      id: 'create-group',
+      label: 'Empty Group',
+      icon: <Folder size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.GROUP, parentId),
+    },
+    { type: 'divider', id: 'div-lights' },
+    { type: 'label', id: 'lbl-lights', label: 'Lights' },
+    {
+      id: 'create-point-light',
+      label: 'Point Light',
+      icon: <Lightbulb size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.POINT_LIGHT, parentId),
+    },
+    {
+      id: 'create-spot-light',
+      label: 'Spot Light',
+      icon: <Lightbulb size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.SPOT_LIGHT, parentId),
+    },
+    {
+      id: 'create-dir-light',
+      label: 'Directional Light',
+      icon: <Sun size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.DIRECTIONAL_LIGHT, parentId),
+    },
+    { type: 'divider', id: 'div-objects' },
+    { type: 'label', id: 'lbl-objects', label: 'Scene Objects' },
+    {
+      id: 'create-camera',
+      label: 'Camera',
+      icon: <Video size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.CAMERA, parentId),
+    },
+    {
+      id: 'create-particle',
+      label: 'Particle Emitter',
+      icon: <Sparkles size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.PARTICLE_EMITTER, parentId),
+    },
+    {
+      id: 'create-water',
+      label: 'Water (Lake)',
+      icon: <Waves size={14} />,
+      onSelect: () => handleAddNodeFromMenu(NODE_KIND.WATER_LAKE, parentId),
+    },
+  ];
+
+  const buildRowContextMenu = (
+    entry: TreeEntry,
+    effectiveLocked: boolean
+  ): ContextMenuEntry[] => {
+    const canMutateRow = !entry.isGltfSubnode && !effectiveLocked;
+    const entries: ContextMenuEntry[] = [
+      {
+        id: 'create-child',
+        label: 'Create Child',
+        icon: <Plus size={14} />,
+        disabled: !canMutateRow,
+        children: buildCreateSubmenuEntries(entry.id),
+      },
+      {
+        id: 'group-selected',
+        label: 'Group Selected',
+        icon: <FolderPlus size={14} />,
+        shortcut: 'Ctrl+G',
+        disabled: !canMutateRow,
+        onSelect: () => {
+          app.groupSelectedObjects();
+        },
+      },
+      { type: 'divider', id: 'div-edit' },
+      {
+        id: 'duplicate',
+        label: 'Duplicate',
+        icon: <Copy size={14} />,
+        shortcut: 'Ctrl+D',
+        disabled: !canMutateRow,
+        onSelect: () => {
+          app.duplicateSelectedObjects();
+        },
+      },
+      {
+        id: 'rename',
+        label: 'Rename',
+        icon: <Pencil size={14} />,
+        shortcut: 'F2',
+        disabled: !canMutateRow,
+        onSelect: () => {
+          setEditingId(entry.id);
+          setEditingText(entry.name);
+        },
+      },
+      { type: 'divider', id: 'div-view' },
+      {
+        id: 'focus',
+        label: 'Focus',
+        icon: <Crosshair size={14} />,
+        shortcut: 'F',
+        onSelect: () => {
+          app.focusSelectedObjects();
+        },
+      },
+      {
+        id: 'reset-transform',
+        label: 'Reset Transform',
+        icon: <RotateCcw size={14} />,
+        disabled: effectiveLocked,
+        onSelect: () => {
+          app.resetSelectedTransforms();
+        },
+      },
+      { type: 'divider', id: 'div-flags' },
+      {
+        id: 'toggle-visible',
+        label: entry.visible ? 'Hide' : 'Show',
+        icon: entry.visible ? <EyeOff size={14} /> : <Eye size={14} />,
+        onSelect: () => {
+          app.setNodeVisibility(entry.id, !entry.visible);
+        },
+      },
+    ];
+
+    if (!entry.isGltfSubnode) {
+      entries.push({
+        id: 'toggle-lock',
+        label: entry.locked ? 'Unlock' : 'Lock',
+        icon: entry.locked ? <Unlock size={14} /> : <Lock size={14} />,
+        onSelect: () => {
+          app.setNodeLocked(entry.id, !entry.locked);
+        },
+      });
+    }
+
+    entries.push(
+      { type: 'divider', id: 'div-danger' },
+      {
+        id: 'delete',
+        label: 'Delete',
+        icon: <Trash2 size={14} />,
+        shortcut: 'Del',
+        danger: true,
+        disabled: !canMutateRow,
+        onSelect: () => {
+          app.removeSelectedObjects();
+        },
+      }
+    );
+
+    return entries;
+  };
+
+  const emptyAreaMenuEntries: ContextMenuEntry[] = [
+    {
+      id: 'create-root',
+      label: 'Create',
+      icon: <Plus size={14} />,
+      children: buildCreateSubmenuEntries(null),
+    },
+    { type: 'divider', id: 'div-tree' },
+    {
+      id: 'expand-all',
+      label: 'Expand All',
+      icon: <ChevronsUpDown size={14} />,
+      onSelect: expandAll,
+    },
+    {
+      id: 'collapse-all',
+      label: 'Collapse All',
+      icon: <ChevronsDownUp size={14} />,
+      onSelect: collapseAll,
+    },
+  ];
 
   const commitRename = () => {
     if (!editingId) return;
@@ -426,8 +657,11 @@ export function HierarchyPanel() {
       const activePlacement =
         dropIndicator?.targetId === entry.id ? dropIndicator.placement : null;
       const isEditing = editingId === entry.id;
+      const effectiveHidden = !entry.visible || entry.inheritedHidden;
       const effectiveLocked =
-        entry.locked || (entry.isGltfSubnode && app.isNodeEffectivelyLocked(entry.id));
+        entry.locked ||
+        entry.inheritedLocked ||
+        (entry.isGltfSubnode && app.isNodeEffectivelyLocked(entry.id));
 
       const rowClasses = [styles.item];
       if (entry.isGltfSubnode) rowClasses.push(styles.itemGltfSubnode);
@@ -435,20 +669,31 @@ export function HierarchyPanel() {
       if (activePlacement === DROP_PLACEMENT.BEFORE) rowClasses.push(styles.itemDropBefore);
       if (activePlacement === DROP_PLACEMENT.INSIDE) rowClasses.push(styles.itemDropInside);
       if (activePlacement === DROP_PLACEMENT.AFTER) rowClasses.push(styles.itemDropAfter);
-      if (!entry.visible) rowClasses.push(styles.itemHidden);
+      if (effectiveHidden) rowClasses.push(styles.itemHidden);
       if (effectiveLocked) rowClasses.push(styles.itemLocked);
+
+      const rowContextEntries = buildRowContextMenu(entry, effectiveLocked);
 
       return (
         <div key={entry.id}>
-          <div
-            role="treeitem"
-            aria-level={depth + 1}
-            aria-selected={selected}
-            aria-expanded={entry.children.length > 0 ? isExpanded : undefined}
-            data-node-id={entry.id}
-            data-gltf-subnode={entry.isGltfSubnode ? 'true' : undefined}
-            className={rowClasses.join(' ')}
-            draggable={!isEditing && !entry.locked && !entry.isGltfSubnode}
+          <EditorContextMenu entries={rowContextEntries}>
+            <div
+              role="treeitem"
+              aria-level={depth + 1}
+              aria-selected={selected}
+              aria-expanded={entry.children.length > 0 ? isExpanded : undefined}
+              data-node-id={entry.id}
+              data-gltf-subnode={entry.isGltfSubnode ? 'true' : undefined}
+              data-inherited-hidden={entry.inheritedHidden ? 'true' : undefined}
+              data-inherited-locked={entry.inheritedLocked ? 'true' : undefined}
+              className={rowClasses.join(' ')}
+              draggable={!isEditing && !effectiveLocked && !entry.isGltfSubnode}
+              onContextMenu={(event) => {
+                event.stopPropagation();
+                if (!selectedIds.includes(entry.id)) {
+                  app.state.setSelection([entry.id]);
+                }
+              }}
             onDragStart={(event) => {
               if (entry.isGltfSubnode) {
                 event.preventDefault();
@@ -518,7 +763,7 @@ export function HierarchyPanel() {
             }}
             onDoubleClick={(event) => {
               event.stopPropagation();
-              if (entry.locked || entry.isGltfSubnode) return;
+              if (effectiveLocked || entry.isGltfSubnode) return;
               setEditingId(entry.id);
               setEditingText(entry.name);
             }}
@@ -602,12 +847,20 @@ export function HierarchyPanel() {
             <div className={styles.rowFlags}>
               <button
                 type="button"
-                className={
-                  entry.visible
-                    ? `${styles.flagButton} ${styles.flagButtonVisible}`
-                    : `${styles.flagButton} ${styles.flagButtonHidden}`
+                className={[
+                  styles.flagButton,
+                  entry.visible ? styles.flagButtonVisible : styles.flagButtonHidden,
+                  entry.inheritedHidden ? styles.flagButtonInherited : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                title={
+                  entry.inheritedHidden
+                    ? 'Hidden by parent'
+                    : entry.visible
+                      ? 'Hide Node'
+                      : 'Show Node'
                 }
-                title={entry.visible ? 'Hide Node' : 'Show Node'}
                 onClick={(event) => {
                   event.stopPropagation();
                   app.setNodeVisibility(entry.id, !entry.visible);
@@ -618,22 +871,31 @@ export function HierarchyPanel() {
               {!entry.isGltfSubnode ? (
                 <button
                   type="button"
-                  className={
-                    entry.locked
-                      ? `${styles.flagButton} ${styles.flagButtonLocked}`
-                      : styles.flagButton
+                  className={[
+                    styles.flagButton,
+                    entry.locked || entry.inheritedLocked ? styles.flagButtonLocked : '',
+                    entry.inheritedLocked && !entry.locked ? styles.flagButtonInherited : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  title={
+                    entry.inheritedLocked && !entry.locked
+                      ? 'Locked by parent'
+                      : entry.locked
+                        ? 'Unlock Node'
+                        : 'Lock Node'
                   }
-                  title={entry.locked ? 'Unlock Node' : 'Lock Node'}
                   onClick={(event) => {
                     event.stopPropagation();
                     app.setNodeLocked(entry.id, !entry.locked);
                   }}
                 >
-                  {entry.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                  {entry.locked || entry.inheritedLocked ? <Lock size={14} /> : <Unlock size={14} />}
                 </button>
               ) : null}
             </div>
           </div>
+          </EditorContextMenu>
 
           {isExpanded && entry.children.length > 0
             ? renderRows(entry.children, depth + 1, depth > 0 ? [...ancestorContinues, !isLastChild] : [])
@@ -814,15 +1076,16 @@ export function HierarchyPanel() {
         </div>
       </div>
 
-      <div
-        ref={treeListRef}
-        className={styles.list}
-        role="tree"
-        aria-label="Scene Hierarchy"
-        tabIndex={0}
-        onKeyDown={handleTreeKeyDown}
-        onClick={() => app.state.clearSelection()}
-      >
+      <EditorContextMenu entries={emptyAreaMenuEntries}>
+        <div
+          ref={treeListRef}
+          className={styles.list}
+          role="tree"
+          aria-label="Scene Hierarchy"
+          tabIndex={0}
+          onKeyDown={handleTreeKeyDown}
+          onClick={() => app.state.clearSelection()}
+        >
         {filteredTree.length === 0 ? (
           <div className={styles.empty}>
             {normalizedQuery
@@ -883,7 +1146,8 @@ export function HierarchyPanel() {
         >
           {showRootDropHint ? <span>Drop here to move to Scene Root</span> : null}
         </div>
-      </div>
+        </div>
+      </EditorContextMenu>
     </div>
   );
 }

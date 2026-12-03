@@ -291,6 +291,14 @@ export function WorkspaceShell() {
                 },
               },
               {
+                id: 'group-selected',
+                label: 'Group Selected',
+                shortcut: 'Ctrl+G',
+                action: () => {
+                  app.groupSelectedObjects();
+                },
+              },
+              {
                 id: 'rename',
                 label: 'Rename Selected',
                 shortcut: 'F2',

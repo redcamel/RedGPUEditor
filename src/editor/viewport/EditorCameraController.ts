@@ -67,6 +67,7 @@ function shortestAngleDeltaDeg(fromDeg: number, toDeg: number): number {
 
 export class EditorCameraController {
   #camera: EditorCameraLike;
+  #canvas: HTMLCanvasElement | null = null;
   #abortController: AbortController | null = null;
   #isInteractionBlocked: (() => boolean) | undefined;
   #canHandlePointer: ((clientX: number, clientY: number) => boolean) | undefined;
@@ -314,6 +315,7 @@ export class EditorCameraController {
 
   attach(canvas: HTMLCanvasElement, keyTarget: EventTarget = window): void {
     this.detach();
+    this.#canvas = canvas;
     const controller = new AbortController();
     this.#abortController = controller;
     const signal = controller.signal;
@@ -342,6 +344,7 @@ export class EditorCameraController {
         this.#lastPointerX = event.clientX;
         this.#lastPointerY = event.clientY;
         this.#cancelTween();
+        canvas.style.cursor = this.#resolveCursorForMode(nextMode);
         event.preventDefault();
         try {
           canvas.setPointerCapture(event.pointerId);
@@ -373,6 +376,7 @@ export class EditorCameraController {
           }
           this.#dragMode = CAMERA_DRAG_MODE.NONE;
           this.#activePointerId = -1;
+          canvas.style.cursor = '';
           return;
         }
 
@@ -422,6 +426,7 @@ export class EditorCameraController {
       }
       this.#dragMode = CAMERA_DRAG_MODE.NONE;
       this.#activePointerId = -1;
+      canvas.style.cursor = '';
     };
 
     canvas.addEventListener('pointerup', endDrag, { signal });
@@ -453,6 +458,9 @@ export class EditorCameraController {
     keyTarget.addEventListener(
       'blur',
       () => {
+        if (this.#dragMode !== CAMERA_DRAG_MODE.NONE) {
+          canvas.style.cursor = '';
+        }
         this.#dragMode = CAMERA_DRAG_MODE.NONE;
         this.#activePointerId = -1;
         this.#resetKeys();
@@ -487,6 +495,9 @@ export class EditorCameraController {
 
   setFlying(active: boolean): void {
     this.#dragMode = active ? CAMERA_DRAG_MODE.FLY : CAMERA_DRAG_MODE.NONE;
+    if (this.#canvas) {
+      this.#canvas.style.cursor = active ? this.#resolveCursorForMode(CAMERA_DRAG_MODE.FLY) : '';
+    }
     if (!active) {
       this.#resetKeys();
     }
@@ -575,9 +586,20 @@ export class EditorCameraController {
       this.#abortController.abort();
       this.#abortController = null;
     }
+    if (this.#canvas && this.#dragMode !== CAMERA_DRAG_MODE.NONE) {
+      this.#canvas.style.cursor = '';
+    }
+    this.#canvas = null;
     this.#dragMode = CAMERA_DRAG_MODE.NONE;
     this.#activePointerId = -1;
     this.#resetKeys();
+  }
+
+  #resolveCursorForMode(mode: CameraDragMode): string {
+    if (mode === CAMERA_DRAG_MODE.ZOOM) return 'ns-resize';
+    if (mode === CAMERA_DRAG_MODE.FLY) return 'crosshair';
+    if (mode === CAMERA_DRAG_MODE.ORBIT || mode === CAMERA_DRAG_MODE.PAN) return 'grabbing';
+    return '';
   }
 
   #cancelTween(): void {

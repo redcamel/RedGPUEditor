@@ -30,7 +30,6 @@ export interface EditorOrthoCameraControllerOptions {
 
 const ORTHO_DRAG_MODE = Object.freeze({
   NONE: 'none',
-  PENDING_PAN: 'pending-pan',
   PAN: 'pan',
   ZOOM: 'zoom',
 } as const);
@@ -41,7 +40,6 @@ const ALT_ZOOM_SENSITIVITY = 0.006;
 const WHEEL_ZOOM_SENSITIVITY = 0.0012;
 const DEFAULT_CAMERA_OFFSET = 100;
 const TOP_LOOK_EPSILON = 0.001;
-const PAN_DRAG_THRESHOLD_PX = 4;
 
 export class EditorOrthoCameraController {
   #camera: EditorOrthoCameraLike;
@@ -66,8 +64,6 @@ export class EditorOrthoCameraController {
   #abortController: AbortController | null = null;
   #dragMode: OrthoDragMode = ORTHO_DRAG_MODE.NONE;
   #activePointerId: number = -1;
-  #downPointerX: number = 0;
-  #downPointerY: number = 0;
   #lastPointerX: number = 0;
   #lastPointerY: number = 0;
   #zoomAnchorNorm: Float32Array = new Float32Array(2);
@@ -242,7 +238,8 @@ export class EditorOrthoCameraController {
 
         let nextMode: OrthoDragMode = ORTHO_DRAG_MODE.NONE;
         if (event.button === 0) {
-          nextMode = event.altKey ? ORTHO_DRAG_MODE.PAN : ORTHO_DRAG_MODE.PENDING_PAN;
+          // Yield plain left-drag to Marquee Box Selection; Alt+left-drag pans.
+          nextMode = event.altKey ? ORTHO_DRAG_MODE.PAN : ORTHO_DRAG_MODE.NONE;
         } else if (event.button === 1) {
           nextMode = ORTHO_DRAG_MODE.PAN;
         } else if (event.button === 2) {
@@ -252,15 +249,8 @@ export class EditorOrthoCameraController {
 
         this.#dragMode = nextMode;
         this.#activePointerId = event.pointerId;
-        this.#downPointerX = event.clientX;
-        this.#downPointerY = event.clientY;
         this.#lastPointerX = event.clientX;
         this.#lastPointerY = event.clientY;
-
-        // Defer preventDefault & pointer capture for plain left-click so short clicks pass through to RedGPU Picking
-        if (nextMode === ORTHO_DRAG_MODE.PENDING_PAN) {
-          return;
-        }
 
         this.#hasZoomAnchor =
           nextMode === ORTHO_DRAG_MODE.ZOOM &&
@@ -284,21 +274,6 @@ export class EditorOrthoCameraController {
         if (event.buttons === 0) {
           this.#clearDragState(canvas);
           return;
-        }
-
-        if (this.#dragMode === ORTHO_DRAG_MODE.PENDING_PAN) {
-          const totalDist = Math.hypot(
-            event.clientX - this.#downPointerX,
-            event.clientY - this.#downPointerY
-          );
-          if (totalDist < PAN_DRAG_THRESHOLD_PX) return;
-          this.#dragMode = ORTHO_DRAG_MODE.PAN;
-          canvas.style.cursor = 'grabbing';
-          try {
-            canvas.setPointerCapture(event.pointerId);
-          } catch {
-            // Ignore synthetic pointer events without capture target.
-          }
         }
 
         const dx = event.clientX - this.#lastPointerX;

@@ -148,4 +148,60 @@ describe('EditorCameraController', () => {
     ctrl.orbitBy(5, 0);
     expect(ctrl.isTweening).toBe(false);
   });
+
+  it('updates canvas cursor per camera drag mode and restores it on end/blur/detach', () => {
+    const cam = createMockCamera();
+    const ctrl = new EditorCameraController(cam);
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    const style = { cursor: '' };
+    (canvas as unknown as { style: { cursor: string } }).style = style;
+    const keyTarget = new EventTarget();
+    ctrl.attach(canvas, keyTarget);
+
+    const dispatchPointer = (
+      type: string,
+      props: {
+        button: number;
+        buttons: number;
+        clientX?: number;
+        clientY?: number;
+        altKey?: boolean;
+        shiftKey?: boolean;
+      }
+    ) => {
+      const ev = new Event(type, { cancelable: true }) as unknown as Record<string, unknown>;
+      ev.button = props.button;
+      ev.buttons = props.buttons;
+      ev.clientX = props.clientX ?? 100;
+      ev.clientY = props.clientY ?? 100;
+      ev.altKey = Boolean(props.altKey);
+      ev.shiftKey = Boolean(props.shiftKey);
+      ev.pointerId = 1;
+      canvas.dispatchEvent(ev as unknown as Event);
+    };
+
+    // Alt + Left = Orbit -> grabbing
+    dispatchPointer('pointerdown', { button: 0, buttons: 1, altKey: true });
+    expect(style.cursor).toBe('grabbing');
+    dispatchPointer('pointerup', { button: 0, buttons: 0 });
+    expect(style.cursor).toBe('');
+
+    // Middle = Pan -> grabbing
+    dispatchPointer('pointerdown', { button: 1, buttons: 4 });
+    expect(style.cursor).toBe('grabbing');
+    keyTarget.dispatchEvent(new Event('blur'));
+    expect(style.cursor).toBe('');
+
+    // Alt + Right = Zoom -> ns-resize
+    dispatchPointer('pointerdown', { button: 2, buttons: 2, altKey: true });
+    expect(style.cursor).toBe('ns-resize');
+    dispatchPointer('pointerup', { button: 2, buttons: 0 });
+    expect(style.cursor).toBe('');
+
+    // Right = Fly -> crosshair, restored on detach
+    dispatchPointer('pointerdown', { button: 2, buttons: 2 });
+    expect(style.cursor).toBe('crosshair');
+    ctrl.detach();
+    expect(style.cursor).toBe('');
+  });
 });

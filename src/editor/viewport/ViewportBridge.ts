@@ -520,8 +520,13 @@ export class ViewportBridge {
             'pointerdown',
             (event) => {
               if (event.button !== 0 || event.altKey) return;
-              if (gizmo.isDragging || controller.isInteracting) return;
-              if (!this.#cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
+              if (
+                gizmo.isDragging ||
+                controller.isInteracting ||
+                this.#cameraManager.isAnyOrthoInteracting()
+              ) {
+                return;
+              }
               if (!this.#cameraManager.resolveViewAtPoint(event.clientX, event.clientY, this.#marqueeViewRegion)) {
                 return;
               }
@@ -545,7 +550,11 @@ export class ViewportBridge {
                 this.#cancelMarquee();
                 return;
               }
-              if (gizmo.isDragging || controller.isInteracting) {
+              if (
+                gizmo.isDragging ||
+                controller.isInteracting ||
+                this.#cameraManager.isAnyOrthoInteracting()
+              ) {
                 this.#cancelMarquee();
                 return;
               }

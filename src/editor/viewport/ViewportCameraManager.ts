@@ -530,6 +530,13 @@ export class ViewportCameraManager {
     }
   }
 
+  isAnyOrthoInteracting(): boolean {
+    for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
+      if (this.#quadOrthoControllers[i].isInteracting) return true;
+    }
+    return false;
+  }
+
   isPointInMainView(clientX: number, clientY: number): boolean {
     if (this.#viewportLayout !== VIEWPORT_LAYOUT.QUAD) return true;
     return this.#resolveQuadAuxIndex(clientX, clientY) === -1;

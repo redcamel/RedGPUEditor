@@ -1,0 +1,547 @@
+import * as RedGPU from 'redgpu';
+import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
+import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import {
+  CAMERA_PRESET,
+  VIEWPORT_LAYOUT,
+  cloneCameraSnapshot,
+  createDefaultCameraSnapshot,
+  type CameraPreset,
+  type CameraSnapshot,
+  type ViewportLayout,
+} from '../core/RenderDiagnosticsTypes';
+import {
+  intersectRayPlane,
+  invertMat4ColMajor,
+  screenToWorldRay,
+} from './gizmo/GizmoMath';
+import type { GizmoTargetEntry } from './gizmo/TransformGizmo';
+
+export interface ViewportCameraManagerDeps {
+  idMap: EditorObjectIdMap;
+  nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
+  getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
+  getScene: () => RedGPU.Display.Scene | null;
+  getView: () => RedGPU.Display.View3D | null;
+  getCanvas: () => HTMLCanvasElement | null;
+  getController: () => RedGPU.Camera.OrbitController | null;
+  getSelectedTargets: () => GizmoTargetEntry[];
+  emitViewportConfig: () => void;
+}
+
+export class ViewportCameraManager {
+  #deps: ViewportCameraManagerDeps;
+  #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
+  #showGrid: boolean = true;
+  #showAxis: boolean = true;
+  #showViewCube: boolean = true;
+  #quadAuxViews: RedGPU.Display.View3D[] = [];
+  #pipCameraNodeId: string | null = null;
+  #pipView: RedGPU.Display.View3D | null = null;
+  #pipPerspCamera: RedGPU.Camera.PerspectiveCamera | null = null;
+  #pipOrthoCamera: RedGPU.Camera.OrthographicCamera | null = null;
+
+  #lastNotifiedPan: number = NaN;
+  #lastNotifiedTilt: number = NaN;
+  #cameraOrientationListeners: Set<(pan: number, tilt: number) => void> = new Set();
+
+  // Reusable Zero-GC ground raycast scratch buffers
+  #dropInvViewProj: Float32Array = new Float32Array(16);
+  #dropRayOrigin: Float32Array = new Float32Array(3);
+  #dropRayDir: Float32Array = new Float32Array(3);
+  #dropHitPoint: Float32Array = new Float32Array(3);
+  #dropGroundOrigin: Float32Array = new Float32Array([0, 0, 0]);
+  #dropGroundNormal: Float32Array = new Float32Array([0, 1, 0]);
+
+  constructor(deps: ViewportCameraManagerDeps) {
+    this.#deps = deps;
+  }
+
+  get viewportLayout(): ViewportLayout {
+    return this.#viewportLayout;
+  }
+
+  get pipCameraNodeId(): string | null {
+    return this.#pipCameraNodeId;
+  }
+
+  get showGrid(): boolean {
+    return this.#showGrid;
+  }
+
+  get showAxis(): boolean {
+    return this.#showAxis;
+  }
+
+  get showViewCube(): boolean {
+    return this.#showViewCube;
+  }
+
+  screenToGroundPoint(
+    clientX: number,
+    clientY: number
+  ): { x: number; y: number; z: number } | null {
+    const canvas = this.#deps.getCanvas();
+    const view = this.#deps.getView();
+    if (!canvas || !view) return null;
+
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const projView = view.noneJitterProjectionViewMatrix as Float32Array;
+    if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return null;
+    if (
+      !screenToWorldRay(
+        ndcX,
+        ndcY,
+        this.#dropInvViewProj,
+        this.#dropRayOrigin,
+        this.#dropRayDir
+      )
+    ) {
+      return null;
+    }
+    if (
+      !intersectRayPlane(
+        this.#dropRayOrigin,
+        this.#dropRayDir,
+        this.#dropGroundOrigin,
+        this.#dropGroundNormal,
+        this.#dropHitPoint
+      )
+    ) {
+      return null;
+    }
+
+    const hx = this.#dropHitPoint[0];
+    const hz = this.#dropHitPoint[2];
+    if (!Number.isFinite(hx) || !Number.isFinite(hz) || Math.hypot(hx, hz) > 100) {
+      return null;
+    }
+    return {
+      x: Math.round(hx * 100) / 100,
+      y: 0,
+      z: Math.round(hz * 100) / 100,
+    };
+  }
+
+  getCameraState(mesh: RedGPU.Display.Mesh): CameraSnapshot | null {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return null;
+    return meta.cameraState ? cloneCameraSnapshot(meta.cameraState) : createDefaultCameraSnapshot();
+  }
+
+  applyCameraState(mesh: RedGPU.Display.Mesh, nextState: CameraSnapshot): boolean {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return false;
+    const normalized = cloneCameraSnapshot(nextState);
+    meta.cameraState = normalized;
+
+    const nodeId = this.#deps.idMap.getId(mesh);
+    if (nodeId && nodeId === this.#pipCameraNodeId && this.#pipView) {
+      const wantsOrtho = normalized.projection === 'orthographic';
+      const cam = wantsOrtho ? this.#pipOrthoCamera : this.#pipPerspCamera;
+      if (cam && this.#pipView.camera !== cam) {
+        this.#pipView.camera = cam;
+      }
+      this.#syncPipCameraProperties(normalized);
+      this.syncPipCameraFromProxy();
+    }
+    return true;
+  }
+
+  setShowGrid(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.#showGrid === next) return;
+    this.#showGrid = next;
+    const view = this.#deps.getView();
+    if (view) {
+      view.grid = next;
+    }
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      this.#quadAuxViews[i].grid = next;
+    }
+    this.#deps.emitViewportConfig();
+  }
+
+  setShowAxis(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.#showAxis === next) return;
+    this.#showAxis = next;
+    const view = this.#deps.getView();
+    if (view) {
+      view.axis = next;
+    }
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      this.#quadAuxViews[i].axis = next;
+    }
+    this.#deps.emitViewportConfig();
+  }
+
+  setShowViewCube(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.#showViewCube === next) return;
+    this.#showViewCube = next;
+    this.#deps.emitViewportConfig();
+  }
+
+  setViewportLayout(layout: ViewportLayout): void {
+    this.#viewportLayout = layout;
+    const ctx = this.#deps.getRedGPUContext();
+    const view = this.#deps.getView();
+    const scene = this.#deps.getScene();
+    if (!ctx || !view || !scene) {
+      this.#deps.emitViewportConfig();
+      return;
+    }
+
+    if (layout === VIEWPORT_LAYOUT.QUAD) {
+      view.setPosition(0, 0);
+      view.setSize('50%', '50%');
+
+      if (this.#quadAuxViews.length === 0) {
+        const defs: Array<{
+          name: string;
+          x: string | number;
+          y: string | number;
+          pos: [number, number, number];
+        }> = [
+          { name: 'EditorTopView', x: '50%', y: 0, pos: [0, 18, 0.001] },
+          { name: 'EditorFrontView', x: 0, y: '50%', pos: [0, 0, 18] },
+          { name: 'EditorRightView', x: '50%', y: '50%', pos: [18, 0, 0] },
+        ];
+
+        for (let i = 0; i < defs.length; i += 1) {
+          const def = defs[i];
+          const ortho = new RedGPU.Camera.OrthographicCamera();
+          ortho.nearClipping = 0.1;
+          ortho.farClipping = 250;
+          ortho.setPosition(def.pos[0], def.pos[1], def.pos[2]);
+          ortho.lookAt(0, 0, 0);
+
+          const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
+          auxView.grid = this.#showGrid;
+          auxView.axis = this.#showAxis;
+          auxView.setPosition(def.x, def.y);
+          auxView.setSize('50%', '50%');
+          this.#quadAuxViews.push(auxView);
+        }
+      }
+
+      for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+        const auxView = this.#quadAuxViews[i];
+        auxView.grid = this.#showGrid;
+        auxView.axis = this.#showAxis;
+        if (!ctx.viewList.includes(auxView)) {
+          ctx.addView(auxView);
+        }
+      }
+      this.#syncQuadOrthoBounds();
+
+      // Keep PIP overlay above aux views when active
+      if (this.#pipCameraNodeId && this.#pipView && ctx.viewList.includes(this.#pipView)) {
+        ctx.removeView(this.#pipView);
+        ctx.addView(this.#pipView);
+      }
+    } else {
+      this.#detachQuadAuxViews();
+      view.setPosition(0, 0);
+      view.setSize('100%', '100%');
+    }
+
+    this.#deps.emitViewportConfig();
+  }
+
+  applyCameraPreset(preset: CameraPreset): void {
+    const controller = this.#deps.getController();
+    if (!controller) return;
+
+    if (preset === CAMERA_PRESET.TOP) {
+      controller.pan = 0;
+      controller.tilt = -89.9;
+      controller.distance = 16;
+    } else if (preset === CAMERA_PRESET.FRONT) {
+      controller.pan = 0;
+      controller.tilt = 0;
+      controller.distance = 14;
+    } else if (preset === CAMERA_PRESET.RIGHT) {
+      controller.pan = 90;
+      controller.tilt = 0;
+      controller.distance = 14;
+    } else if (preset === CAMERA_PRESET.ISOMETRIC) {
+      controller.pan = 45;
+      controller.tilt = -35.264;
+      controller.distance = 15;
+    } else {
+      controller.pan = 35;
+      controller.tilt = -28;
+      controller.distance = 12;
+    }
+  }
+
+  getCameraOrientation(out: Float32Array): boolean {
+    const controller = this.#deps.getController();
+    if (!controller || out.length < 2) return false;
+    out[0] = controller.pan;
+    out[1] = controller.tilt;
+    return true;
+  }
+
+  setCameraOrientation(panDeg: number, tiltDeg: number): void {
+    const controller = this.#deps.getController();
+    if (!controller) return;
+    controller.pan = panDeg;
+    controller.tilt = Math.max(-89.9, Math.min(89.9, tiltDeg));
+  }
+
+  orbitCameraByDelta(deltaPanDeg: number, deltaTiltDeg: number): void {
+    const controller = this.#deps.getController();
+    if (!controller) return;
+    controller.pan = controller.pan + deltaPanDeg;
+    controller.tilt = Math.max(-89.9, Math.min(89.9, controller.tilt + deltaTiltDeg));
+  }
+
+  onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
+    this.#cameraOrientationListeners.add(listener);
+    const controller = this.#deps.getController();
+    if (controller) {
+      listener(controller.pan, controller.tilt);
+    }
+    return () => {
+      this.#cameraOrientationListeners.delete(listener);
+    };
+  }
+
+  notifyCameraOrientationIfChanged(): void {
+    const controller = this.#deps.getController();
+    if (!controller || this.#cameraOrientationListeners.size === 0) return;
+    const pan = controller.pan;
+    const tilt = controller.tilt;
+    if (
+      Math.abs(pan - this.#lastNotifiedPan) < 1e-3 &&
+      Math.abs(tilt - this.#lastNotifiedTilt) < 1e-3
+    ) {
+      return;
+    }
+    this.#lastNotifiedPan = pan;
+    this.#lastNotifiedTilt = tilt;
+    for (const listener of this.#cameraOrientationListeners) {
+      listener(pan, tilt);
+    }
+  }
+
+  setPipCameraNode(nodeId: string | null): void {
+    const ctx = this.#deps.getRedGPUContext();
+    const scene = this.#deps.getScene();
+    if (!nodeId || !ctx || !scene) {
+      this.#pipCameraNodeId = null;
+      this.#detachPipView();
+      this.#deps.emitViewportConfig();
+      return;
+    }
+
+    const mesh = this.#deps.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    const meta = mesh ? this.#deps.nodeMetaMap.get(mesh) : null;
+    if (!mesh || !meta || meta.nodeKind !== NODE_KIND.CAMERA) {
+      this.#pipCameraNodeId = null;
+      this.#detachPipView();
+      this.#deps.emitViewportConfig();
+      return;
+    }
+
+    this.#pipCameraNodeId = nodeId;
+    const state = this.getCameraState(mesh) ?? createDefaultCameraSnapshot();
+
+    if (!this.#pipPerspCamera) {
+      this.#pipPerspCamera = new RedGPU.Camera.PerspectiveCamera();
+    }
+    if (!this.#pipOrthoCamera) {
+      this.#pipOrthoCamera = new RedGPU.Camera.OrthographicCamera();
+    }
+
+    const cam =
+      state.projection === 'orthographic' ? this.#pipOrthoCamera : this.#pipPerspCamera;
+
+    if (!this.#pipView) {
+      const pipView = new RedGPU.Display.View3D(ctx, scene, cam, 'EditorCameraPIP');
+      pipView.grid = false;
+      pipView.axis = false;
+      pipView.setPosition('72%', '72%');
+      pipView.setSize('26%', '26%');
+      this.#pipView = pipView;
+    } else {
+      this.#pipView.camera = cam;
+    }
+
+    if (ctx.viewList.includes(this.#pipView)) {
+      ctx.removeView(this.#pipView);
+    }
+    ctx.addView(this.#pipView);
+
+    this.#syncPipCameraProperties(state);
+    this.syncPipCameraFromProxy();
+    this.#deps.emitViewportConfig();
+  }
+
+  syncPipCameraFromProxy(): void {
+    const pipView = this.#pipView;
+    const nodeId = this.#pipCameraNodeId;
+    const ctx = this.#deps.getRedGPUContext();
+    if (!pipView || !nodeId || !ctx || !ctx.viewList.includes(pipView)) return;
+
+    const mesh = this.#deps.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!mesh) return;
+
+    const cam = pipView.camera as RedGPU.Camera.PerspectiveCamera;
+    cam.setPosition(mesh.x, mesh.y, mesh.z);
+    cam.rotationX = mesh.rotationX;
+    cam.rotationY = mesh.rotationY;
+    cam.rotationZ = mesh.rotationZ;
+  }
+
+  syncOrthoBoundsOnResize(): void {
+    this.#syncQuadOrthoBounds();
+    this.#syncPipOrthoBounds();
+  }
+
+  focusOnSelection(): void {
+    const controller = this.#deps.getController();
+    if (!controller) return;
+
+    const targets = this.#deps.getSelectedTargets();
+    if (targets.length === 0) {
+      controller.centerX = 0;
+      controller.centerY = 0;
+      controller.centerZ = 0;
+      controller.distance = 12;
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const m = targets[i].mesh;
+      const mm = (m as unknown as { modelMatrix?: ArrayLike<number> }).modelMatrix;
+      const hasWorldMatrix =
+        mm &&
+        typeof mm.length === 'number' &&
+        mm.length >= 16 &&
+        Number.isFinite(mm[12]) &&
+        Number.isFinite(mm[13]) &&
+        Number.isFinite(mm[14]);
+      const worldX = hasWorldMatrix ? mm[12] : m.x;
+      const worldY = hasWorldMatrix ? mm[13] : m.y;
+      const worldZ = hasWorldMatrix ? mm[14] : m.z;
+      const halfX = Math.max(0.5, Math.abs(m.scaleX) * 0.75);
+      const halfY = Math.max(0.5, Math.abs(m.scaleY) * 0.75);
+      const halfZ = Math.max(0.5, Math.abs(m.scaleZ) * 0.75);
+      if (worldX - halfX < minX) minX = worldX - halfX;
+      if (worldY - halfY < minY) minY = worldY - halfY;
+      if (worldZ - halfZ < minZ) minZ = worldZ - halfZ;
+      if (worldX + halfX > maxX) maxX = worldX + halfX;
+      if (worldY + halfY > maxY) maxY = worldY + halfY;
+      if (worldZ + halfZ > maxZ) maxZ = worldZ + halfZ;
+    }
+
+    const centerX = (minX + maxX) * 0.5;
+    const centerY = (minY + maxY) * 0.5;
+    const centerZ = (minZ + maxZ) * 0.5;
+    const radius = Math.hypot(maxX - centerX, maxY - centerY, maxZ - centerZ);
+
+    controller.centerX = centerX;
+    controller.centerY = centerY;
+    controller.centerZ = centerZ;
+    controller.distance = Math.max(3.5, radius * 3.0);
+  }
+
+  resetOnUnmount(): void {
+    this.#detachQuadAuxViews();
+    this.#detachPipView();
+    this.#quadAuxViews.length = 0;
+    this.#pipView = null;
+    this.#pipPerspCamera = null;
+    this.#pipOrthoCamera = null;
+    this.#pipCameraNodeId = null;
+    this.#lastNotifiedPan = NaN;
+    this.#lastNotifiedTilt = NaN;
+  }
+
+  #syncPipCameraProperties(state: CameraSnapshot): void {
+    const pipView = this.#pipView;
+    if (!pipView) return;
+    const cam = pipView.camera;
+    if (cam instanceof RedGPU.Camera.OrthographicCamera) {
+      cam.nearClipping = state.near;
+      cam.farClipping = Math.max(state.near + 0.1, state.far);
+      this.#syncPipOrthoBounds(state.orthoZoom);
+    } else if (cam instanceof RedGPU.Camera.PerspectiveCamera) {
+      cam.fieldOfView = state.fov;
+      cam.nearClipping = state.near;
+      cam.farClipping = Math.max(state.near + 0.1, state.far);
+    }
+  }
+
+  #syncPipOrthoBounds(zoomOverride?: number): void {
+    const pipView = this.#pipView;
+    if (!pipView) return;
+    const cam = pipView.camera;
+    if (!(cam instanceof RedGPU.Camera.OrthographicCamera)) return;
+
+    let orthoZoom = zoomOverride ?? 1;
+    if (zoomOverride === undefined && this.#pipCameraNodeId) {
+      const mesh = this.#deps.idMap.getObject<RedGPU.Display.Mesh>(this.#pipCameraNodeId);
+      const state = mesh ? this.getCameraState(mesh) : null;
+      if (state) {
+        orthoZoom = state.orthoZoom;
+      }
+    }
+
+    const aspect = Math.max(0.1, pipView.aspect || 1);
+    const halfH = 10 / Math.max(0.1, orthoZoom);
+    cam.top = halfH;
+    cam.bottom = -halfH;
+    cam.left = -halfH * aspect;
+    cam.right = halfH * aspect;
+  }
+
+  #syncQuadOrthoBounds(): void {
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      const auxView = this.#quadAuxViews[i];
+      const cam = auxView.camera;
+      if (cam instanceof RedGPU.Camera.OrthographicCamera) {
+        const aspect = Math.max(0.1, auxView.aspect || 1);
+        const halfH = 10;
+        cam.top = halfH;
+        cam.bottom = -halfH;
+        cam.left = -halfH * aspect;
+        cam.right = halfH * aspect;
+      }
+    }
+  }
+
+  #detachQuadAuxViews(): void {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!ctx) return;
+    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
+      const auxView = this.#quadAuxViews[i];
+      if (ctx.viewList.includes(auxView)) {
+        ctx.removeView(auxView);
+      }
+    }
+  }
+
+  #detachPipView(): void {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!this.#pipView || !ctx) return;
+    if (ctx.viewList.includes(this.#pipView)) {
+      ctx.removeView(this.#pipView);
+    }
+  }
+}

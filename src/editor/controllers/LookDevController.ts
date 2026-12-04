@@ -1,0 +1,575 @@
+import type * as RedGPU from 'redgpu';
+import { ASSET_KIND } from '../core/AssetRegistry';
+import { EDITOR_EVENT } from '../core/EditorEventBus';
+import {
+  PBR_TEXTURE_CHANNELS,
+  cloneEnvironmentSnapshot,
+  cloneLightSnapshot,
+  clonePBRMaterialSnapshot,
+  type EnvironmentSnapshot,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
+} from '../core/LookDevTypes';
+import {
+  createGeneralPostEffectEntry,
+  reorderGeneralPostEffects,
+  type GeneralPostEffectDropPosition,
+  type GeneralPostEffectKind,
+  type GeneralPostEffectParamValue,
+} from '../core/PostEffectCatalog';
+import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
+import {
+  cloneCameraSnapshot,
+  clonePostEffectSnapshot,
+  type CameraSnapshot,
+  type PostEffectSnapshot,
+} from '../core/RenderDiagnosticsTypes';
+import {
+  cloneCustomShaderSnapshot,
+  cloneLakeSnapshot,
+  cloneLandscapeSnapshot,
+  cloneParticleEmitterSnapshot,
+  cloneWindSnapshot,
+  type CustomShaderSnapshot,
+  type LakeSnapshot,
+  type LandscapeSnapshot,
+  type ParticleEmitterSnapshot,
+  type WindSnapshot,
+} from '../core/RuntimeSimulationTypes';
+import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
+import {
+  SetNodeComponentCommand,
+  SetSceneSimulationCommand,
+} from '../core/commands/RuntimePropertyCommands';
+import { SetCameraPropertyCommand } from '../core/commands/SetCameraPropertyCommand';
+import { SetEnvironmentPropertyCommand } from '../core/commands/SetEnvironmentPropertyCommand';
+import { SetLightPropertyCommand } from '../core/commands/SetLightPropertyCommand';
+import { SetMaterialPropertyCommand } from '../core/commands/SetMaterialPropertyCommand';
+import { SetMeshRenderStateCommand } from '../core/commands/SetMeshRenderStateCommand';
+import { SetPostEffectPropertyCommand } from '../core/commands/SetPostEffectPropertyCommand';
+import type { EditorControllerContext } from './EditorControllerContext';
+
+export class LookDevController {
+  #ctx: EditorControllerContext;
+
+  constructor(ctx: EditorControllerContext) {
+    this.#ctx = ctx;
+  }
+
+  applyEnvironmentInternal(assetId: string | null): boolean {
+    if (assetId === null) {
+      return this.#ctx.viewport.applyEnvironmentAsset(null);
+    }
+    const cubeUrls = this.#ctx.assetImporter.acquireHdrCubeFaceUrls(assetId);
+    if (!cubeUrls) return false;
+    return this.#ctx.viewport.applyEnvironmentAsset({
+      assetId,
+      source: cubeUrls,
+    });
+  }
+
+  applyEnvironmentAsset(hdrAssetId: string | null): boolean {
+    if (!this.#ctx.viewport.view) return false;
+
+    if (hdrAssetId !== null) {
+      const entry = this.#ctx.assetRegistry.get(hdrAssetId);
+      if (!entry || entry.kind !== ASSET_KIND.HDR) return false;
+      if (!this.#ctx.assetImporter.acquireHdrCubeFaceUrls(hdrAssetId)) return false;
+    }
+
+    const prevEnvironmentAssetId = this.#ctx.viewport.environmentAssetId;
+    if (prevEnvironmentAssetId === hdrAssetId) return false;
+
+    this.#ctx.history.execute(
+      new ApplyEnvironmentCommand({
+        sceneId: this.#ctx.state.sceneId,
+        prevEnvironmentAssetId,
+        nextEnvironmentAssetId: hdrAssetId,
+        applyFn: (assetId) => this.applyEnvironmentInternal(assetId),
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
+  }
+
+  getPBRMaterialState(nodeId: string): PBRMaterialSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return null;
+    return this.#ctx.viewport.getPBRMaterialState(node);
+  }
+
+  setPBRMaterialState(
+    nodeId: string,
+    patch: Partial<PBRMaterialSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.isEffectivelyLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getPBRMaterialState(node);
+    if (!prev) return false;
+
+    const next = clonePBRMaterialSnapshot({ ...prev, ...patch });
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const texId = next[PBR_TEXTURE_CHANNELS[i]];
+      if (texId !== null) {
+        const entry = this.#ctx.assetRegistry.get(texId);
+        if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
+      }
+    }
+
+    let hasAssetChange = false;
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const channel = PBR_TEXTURE_CHANNELS[i];
+      if (prev[channel] !== next[channel]) {
+        hasAssetChange = true;
+        break;
+      }
+    }
+
+    this.#ctx.history.execute(
+      new SetMaterialPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#ctx.viewport.applyPBRMaterialState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+        emitAssetsChanged: hasAssetChange,
+      })
+    );
+    return true;
+  }
+
+  isMeshRenderTarget(nodeId: string): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.isMeshRenderTarget(node) : false;
+  }
+
+  hasMeshMaterial(nodeId: string): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.hasMeshMaterial(node) : false;
+  }
+
+  getMeshRenderState(nodeId: string): MeshRenderStateSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getMeshRenderState(node) : null;
+  }
+
+  setMeshRenderState(
+    nodeId: string,
+    patch: Partial<MeshRenderStateSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.isEffectivelyLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getMeshRenderState(node);
+    if (!prev) return false;
+
+    const next: MeshRenderStateSnapshot = {
+      transparent: patch.transparent ?? prev.transparent,
+      castShadow: patch.castShadow ?? prev.castShadow,
+      receiveShadow: patch.receiveShadow ?? prev.receiveShadow,
+      cullMode: patch.cullMode ?? prev.cullMode,
+      ignoreFrustumCulling: patch.ignoreFrustumCulling ?? prev.ignoreFrustumCulling,
+    };
+
+    if (
+      prev.transparent === next.transparent &&
+      prev.castShadow === next.castShadow &&
+      prev.receiveShadow === next.receiveShadow &&
+      prev.cullMode === next.cullMode &&
+      prev.ignoreFrustumCulling === next.ignoreFrustumCulling
+    ) {
+      return false;
+    }
+
+    this.#ctx.history.execute(
+      new SetMeshRenderStateCommand({
+        nodeId,
+        prev,
+        next,
+        mergeKey,
+        applyFn: (id, state) => {
+          const target = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
+          return target ? this.#ctx.viewport.applyMeshRenderState(target, state) : false;
+        },
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
+  }
+
+  getLightState(nodeId: string): LightSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return null;
+    return this.#ctx.viewport.getLightState(node);
+  }
+
+  setLightState(nodeId: string, patch: Partial<LightSnapshot>, mergeKey?: string): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getLightState(node);
+    if (!prev) return false;
+
+    const next = cloneLightSnapshot({ ...prev, ...patch, kind: prev.kind });
+    if (next.outerCutoff < next.innerCutoff) {
+      next.outerCutoff = next.innerCutoff;
+    }
+
+    this.#ctx.history.execute(
+      new SetLightPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#ctx.viewport.applyLightState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getEnvironmentState(): EnvironmentSnapshot {
+    return this.#ctx.viewport.getEnvironmentState();
+  }
+
+  setEnvironmentState(patch: Partial<EnvironmentSnapshot>, mergeKey?: string): boolean {
+    if (!this.#ctx.viewport.view) return false;
+
+    const prev = this.#ctx.viewport.getEnvironmentState();
+    const next = cloneEnvironmentSnapshot({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetEnvironmentPropertyCommand({
+        sceneId: this.#ctx.state.sceneId,
+        prev,
+        next,
+        applyFn: (state) => this.#ctx.viewport.applyEnvironmentState(state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getPostEffectState(): PostEffectSnapshot {
+    return this.#ctx.viewport.getPostEffectState();
+  }
+
+  setPostEffectState(patch: Partial<PostEffectSnapshot>, mergeKey?: string): boolean {
+    if (!this.#ctx.viewport.view) return false;
+
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const next = clonePostEffectSnapshot({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetPostEffectPropertyCommand({
+        sceneId: this.#ctx.state.sceneId,
+        prev,
+        next,
+        applyFn: (state) => this.#ctx.viewport.applyPostEffectState(state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  addGeneralPostEffect(kind: GeneralPostEffectKind): string {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const entry = createGeneralPostEffectEntry(kind);
+    const ok = this.setPostEffectState({
+      generalEffects: [...prev.generalEffects, entry],
+    });
+    return ok ? entry.id : '';
+  }
+
+  removeGeneralPostEffect(effectId: string): boolean {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const nextList = prev.generalEffects.filter((item) => item.id !== effectId);
+    if (nextList.length === prev.generalEffects.length) return false;
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  moveGeneralPostEffect(effectId: string, direction: -1 | 1): boolean {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0) return false;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= prev.generalEffects.length) return false;
+
+    const nextList = prev.generalEffects.slice();
+    const moved = nextList[index];
+    nextList[index] = nextList[targetIndex];
+    nextList[targetIndex] = moved;
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  reorderGeneralPostEffect(
+    sourceId: string,
+    targetId: string,
+    position: GeneralPostEffectDropPosition
+  ): boolean {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const nextList = reorderGeneralPostEffects(prev.generalEffects, sourceId, targetId, position);
+    if (!nextList) return false;
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  toggleGeneralPostEffect(effectId: string, enabled: boolean): boolean {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0 || prev.generalEffects[index].enabled === enabled) return false;
+
+    const nextList = prev.generalEffects.slice();
+    nextList[index] = { ...nextList[index], enabled };
+    return this.setPostEffectState({ generalEffects: nextList });
+  }
+
+  updateGeneralPostEffectParam(
+    effectId: string,
+    key: string,
+    value: GeneralPostEffectParamValue,
+    mergeKey?: string
+  ): boolean {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0) return false;
+
+    const target = prev.generalEffects[index];
+    if (target.params[key] === value) return false;
+
+    const nextList = prev.generalEffects.slice();
+    nextList[index] = {
+      ...target,
+      params: {
+        ...target.params,
+        [key]: value,
+      },
+    };
+    return this.setPostEffectState({ generalEffects: nextList }, mergeKey);
+  }
+
+  getCameraState(nodeId: string): CameraSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return null;
+    return this.#ctx.viewport.getCameraState(node);
+  }
+
+  setCameraState(nodeId: string, patch: Partial<CameraSnapshot>, mergeKey?: string): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getCameraState(node);
+    if (!prev) return false;
+
+    const next = cloneCameraSnapshot({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetCameraPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#ctx.viewport.applyCameraState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getWindState(): WindSnapshot {
+    return this.#ctx.viewport.getWindState();
+  }
+
+  setWindState(patch: Partial<WindSnapshot>, mergeKey?: string): boolean {
+    if (!this.#ctx.viewport.scene) return false;
+    const prev = this.#ctx.viewport.getWindState();
+    const next = cloneWindSnapshot({ ...prev, ...patch });
+    this.#ctx.history.execute(
+      new SetSceneSimulationCommand<WindSnapshot>({
+        name: 'SetWind',
+        property: 'wind',
+        sceneId: this.#ctx.state.sceneId,
+        prev,
+        next,
+        cloneFn: cloneWindSnapshot,
+        applyFn: (state) => this.#ctx.viewport.applyWindState(state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getLandscapeState(): LandscapeSnapshot {
+    return this.#ctx.viewport.getLandscapeState();
+  }
+
+  setLandscapeState(patch: Partial<LandscapeSnapshot>, mergeKey?: string): boolean {
+    if (!this.#ctx.viewport.scene) return false;
+    const prev = this.#ctx.viewport.getLandscapeState();
+    const next = cloneLandscapeSnapshot({ ...prev, ...patch });
+    this.#ctx.history.execute(
+      new SetSceneSimulationCommand<LandscapeSnapshot>({
+        name: 'SetLandscape',
+        property: 'landscape',
+        sceneId: this.#ctx.state.sceneId,
+        prev,
+        next,
+        cloneFn: cloneLandscapeSnapshot,
+        applyFn: (state) => this.#ctx.viewport.applyLandscapeState(state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getParticleState(nodeId: string): ParticleEmitterSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getParticleState(node) : null;
+  }
+
+  setParticleState(
+    nodeId: string,
+    patch: Partial<ParticleEmitterSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#executeNodeComponentEdit(
+      nodeId,
+      'SetParticleEmitter',
+      'particle',
+      (n) => this.#ctx.viewport.getParticleState(n),
+      (n, s) => this.#ctx.viewport.applyParticleState(n, s),
+      cloneParticleEmitterSnapshot,
+      patch,
+      mergeKey
+    );
+  }
+
+  getLakeState(nodeId: string): LakeSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getLakeState(node) : null;
+  }
+
+  setLakeState(nodeId: string, patch: Partial<LakeSnapshot>, mergeKey?: string): boolean {
+    return this.#executeNodeComponentEdit(
+      nodeId,
+      'SetLake',
+      'lake',
+      (n) => this.#ctx.viewport.getLakeState(n),
+      (n, s) => this.#ctx.viewport.applyLakeState(n, s),
+      cloneLakeSnapshot,
+      patch,
+      mergeKey
+    );
+  }
+
+  getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getCustomShaderState(node) : null;
+  }
+
+  async compileCustomShader(
+    nodeId: string,
+    nextState: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) {
+      return { ok: false, error: 'Selected mesh is missing or locked.' };
+    }
+    const prev = this.#ctx.viewport.getCustomShaderState(node);
+    if (!prev) {
+      return { ok: false, error: 'Selected node does not support ShaderMaterial.' };
+    }
+
+    const result = await this.#ctx.viewport.applyCustomShaderStateAsync(node, nextState);
+    if (!result.ok) {
+      return result;
+    }
+
+    let skipInitialExecute = true;
+    this.#ctx.history.execute(
+      new SetNodeComponentCommand<CustomShaderSnapshot>({
+        name: 'SetCustomShader',
+        property: 'customShader',
+        node,
+        nodeId,
+        prev,
+        next: cloneCustomShaderSnapshot(nextState),
+        cloneFn: cloneCustomShaderSnapshot,
+        applyFn: (target, state) => {
+          if (skipInitialExecute) {
+            skipInitialExecute = false;
+            return true;
+          }
+          void this.#ctx.viewport.applyCustomShaderStateAsync(
+            target as RedGPU.Display.Mesh,
+            state
+          );
+          return true;
+        },
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return result;
+  }
+
+  setCustomShaderUniform(nodeId: string, name: string, value: number | number[]): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+    const ok = this.#ctx.viewport.updateCustomShaderUniform(node, name, value);
+    if (ok) {
+      this.#ctx.eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'customShader',
+        source: 'uniform',
+      });
+    }
+    return ok;
+  }
+
+  #executeNodeComponentEdit<T extends object>(
+    nodeId: string,
+    commandName: string,
+    property: string,
+    getFn: (node: RedGPU.Display.Mesh) => T | null,
+    applyFn: (node: RedGPU.Display.Mesh, state: T) => boolean,
+    cloneFn: (src: T) => T,
+    patch: Partial<T>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = getFn(node);
+    if (!prev) return false;
+    const next = cloneFn({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetNodeComponentCommand<T>({
+        name: commandName,
+        property,
+        node,
+        nodeId,
+        prev,
+        next,
+        cloneFn,
+        applyFn: (target, state) => applyFn(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+}

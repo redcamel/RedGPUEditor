@@ -1,55 +1,22 @@
 import * as RedGPU from 'redgpu';
-import { ASSET_KIND, AssetRegistry } from '../core/AssetRegistry';
+import { AssetRegistry } from '../core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { isEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
-import {
-  DEFAULT_MESH_RENDER_STATE,
-  GLTF_SUBNODE_ROLE,
-  NODE_KIND,
-  PRIMITIVE_KIND,
-  cloneMeshRenderState,
-  isGltfSubnodeMetadata,
-  isTextureTargetMetadata,
-  type EditorNodeMetadata,
-  type GltfSubnodeRole,
-  type MeshRenderStateSnapshot,
-  type NodeKind,
-  type PrimitiveKind,
-} from '../core/PrimitiveTypes';
-import {
-  assignGltfNodePaths,
-  buildGltfSubnodeId,
-  cloneGltfSubnodeOverrides,
-  computeGltfSubnodeOverride,
-  extractGltfSubnodePrimitiveInfo,
-  type GltfJsonDataLike,
-  type GltfRuntimeNodeLike,
-} from '../core/GltfHierarchyUtils';
-import { SceneNodeMeta } from '../core/SceneNodeMeta';
-import {
-  PBR_TEXTURE_CHANNELS,
-  cloneEnvironmentSnapshot,
-  cloneLightSnapshot,
-  clonePBRMaterialSnapshot,
-  createDefaultEnvironmentSnapshot,
-  createDefaultLightSnapshot,
-  createDefaultPBRMaterialSnapshot,
-  type EnvironmentSnapshot,
-  type LightSnapshot,
-  type PBRMaterialSnapshot,
+import type {
+  EnvironmentSnapshot,
+  LightSnapshot,
+  PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import {
-  CAMERA_PRESET,
+  isGltfSubnodeMetadata,
+  type EditorNodeMetadata,
+  type MeshRenderStateSnapshot,
+  type NodeKind,
+} from '../core/PrimitiveTypes';
+import {
   CONSOLE_LEVEL,
-  SHADING_MODE,
-  VIEWPORT_LAYOUT,
-  cloneCameraSnapshot,
-  clonePostEffectSnapshot,
-  createDefaultCameraSnapshot,
-  createDefaultPostEffectSnapshot,
-  createEmptyPerformanceMetrics,
   type CameraPreset,
   type CameraSnapshot,
   type PerformanceMetricsSnapshot,
@@ -57,138 +24,50 @@ import {
   type ShadingMode,
   type ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
+import type {
+  CustomShaderSnapshot,
+  GltfInspectionInfo,
+  GltfSubnodeInspectionInfo,
+  GltfSubnodeOverride,
+  LakeSnapshot,
+  LandscapeSnapshot,
+  ParticleEmitterSnapshot,
+  WindSnapshot,
+} from '../core/RuntimeSimulationTypes';
+import { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
-import {
-  captureTransform,
-  type TransformSnapshot,
-} from '../core/commands/SetTransformCommand';
-import {
-  cloneCustomShaderSnapshot,
-  cloneLakeSnapshot,
-  cloneLandscapeSnapshot,
-  cloneParticleEmitterSnapshot,
-  cloneWindSnapshot,
-  createDefaultCustomShaderSnapshot,
-  createDefaultLakeSnapshot,
-  createDefaultLandscapeSnapshot,
-  createDefaultParticleEmitterSnapshot,
-  createDefaultWindSnapshot,
-  type CustomShaderSnapshot,
-  type GltfInspectionInfo,
-  type GltfSubnodeInspectionInfo,
-  type GltfSubnodeOverride,
-  type LakeSnapshot,
-  type LandscapeSnapshot,
-  type ParticleEmitterSnapshot,
-  type WindSnapshot,
-} from '../core/RuntimeSimulationTypes';
+import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
-import {
-  buildRedGpuUniformMap,
-  formatWgslCompilationMessages,
-} from '../shader/ShaderUniformUtils';
 import { EditorCameraController } from './EditorCameraController';
-import {
-  intersectRayPlane,
-  invertMat4ColMajor,
-  screenToWorldRay,
-} from './gizmo/GizmoMath';
 import { SelectionHighlighter } from './SelectionHighlighter';
-import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
+import { ViewportCameraManager } from './ViewportCameraManager';
+import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
 import {
-  applyPBRStateToMaterial,
-  applyRenderStateToSingleMesh,
-  captureEmbeddedPbrTextures,
-  captureLiveMeshRenderState,
-  captureLivePBRMaterialState,
-  normalizeCullMode,
-  type EmbeddedPbrTextures,
-} from './ViewportMaterialBridge';
-import { ViewportPostEffectBridge } from './ViewportPostEffectBridge';
+  ViewportNodeFactory,
+  type CreateSceneNodeOptions,
+} from './ViewportNodeFactory';
+import { ViewportPerfMonitor } from './ViewportPerfMonitor';
+import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 
-type DynamicLightInstance =
-  | RedGPU.Light.PointLight
-  | RedGPU.Light.SpotLight
-  | RedGPU.Light.DirectionalLight;
-
-interface LightBinding {
-  kind: 'pointLight' | 'spotLight' | 'directionalLight';
-  light: DynamicLightInstance;
-}
-
-export interface CreateSceneNodeOptions {
-  id?: string;
-  name?: string;
-  colorHex?: string;
-  visible?: boolean;
-  locked?: boolean;
-  pbrState?: PBRMaterialSnapshot;
-  lightState?: LightSnapshot;
-  cameraState?: CameraSnapshot;
-  particleState?: ParticleEmitterSnapshot;
-  lakeState?: LakeSnapshot;
-  customShaderState?: CustomShaderSnapshot;
-  meshRenderState?: Partial<MeshRenderStateSnapshot>;
-}
+export type { CreateSceneNodeOptions };
 
 export class ViewportBridge {
   #eventBus: EditorEventBus;
   #state: EditorState;
   #idMap: EditorObjectIdMap;
-  #assetRegistry: AssetRegistry;
   #nodeMeta: SceneNodeMeta;
   #nodeMetaMap: WeakMap<object, EditorNodeMetadata> = new WeakMap();
-  #nodeLightMap: WeakMap<object, LightBinding> = new WeakMap();
-  #trackedLightNodes: Set<RedGPU.Display.Mesh> = new Set();
-  #gltfInternalSubmeshes: WeakSet<object> = new WeakSet();
-  #textureCache: Map<string, RedGPU.Resource.BitmapTexture> = new Map();
-  #iblCache: Map<string, { ibl: RedGPU.Resource.IBL; skybox: RedGPU.Display.SkyBox }> = new Map();
-  #activeLoadControllers: Set<AbortController> = new Set();
-  #environmentAssetId: string | null = null;
-  #activeIbl: RedGPU.Resource.IBL | null = null;
-  #skyAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
-  #environmentState: EnvironmentSnapshot = createDefaultEnvironmentSnapshot();
-  #postEffectState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
-  #postEffectBridge: ViewportPostEffectBridge = new ViewportPostEffectBridge();
-  #shadingMode: ShadingMode = SHADING_MODE.LIT;
-  #viewportLayout: ViewportLayout = VIEWPORT_LAYOUT.SINGLE;
-  #showGrid: boolean = true;
-  #showAxis: boolean = true;
-  #showViewCube: boolean = true;
-  #quadAuxViews: RedGPU.Display.View3D[] = [];
-  #pipCameraNodeId: string | null = null;
-  #pipView: RedGPU.Display.View3D | null = null;
-  #pipPerspCamera: RedGPU.Camera.PerspectiveCamera | null = null;
-  #pipOrthoCamera: RedGPU.Camera.OrthographicCamera | null = null;
   #consoleStore: ConsoleLogStore | null = null;
-  #unlitOverrideMaterial: RedGPU.Material.ColorMaterial | null = null;
-  #savedLitMaterials: WeakMap<object, unknown> = new WeakMap();
-  #savedWireCastShadow: WeakMap<object, boolean> = new WeakMap();
-  #windState: WindSnapshot = createDefaultWindSnapshot();
-  #landscapeState: LandscapeSnapshot = createDefaultLandscapeSnapshot();
-  #landscape: RedGPU.Landscape.Landscape | null = null;
-  #gltfLoaderMap: WeakMap<object, RedGPU.GLTFLoader> = new WeakMap();
-  #gltfSubnodeMap: WeakMap<object, Map<string, RedGPU.Display.Mesh>> = new WeakMap();
-  #initialGltfTransforms: WeakMap<object, TransformSnapshot> = new WeakMap();
-  #initialGltfRenderStates: WeakMap<object, MeshRenderStateSnapshot> = new WeakMap();
-  #initialGltfPbrStates: WeakMap<object, PBRMaterialSnapshot> = new WeakMap();
-  #embeddedGltfTextures: WeakMap<object, EmbeddedPbrTextures> = new WeakMap();
-  #savedPbrBeforeShader: WeakMap<object, RedGPU.Material.PBRMaterial> = new WeakMap();
-  #activeShaderMeshes: Set<RedGPU.Display.Mesh> = new Set();
-  #shaderElapsedSec: number = 0;
-  #shaderPaused: boolean = false;
   #onRuntimeFrame: ((dtSec: number) => void) | null = null;
   #gizmoInteractionLocked: boolean = false;
 
-  #frameTimeRing: Float32Array = new Float32Array(60);
-  #frameRingCursor: number = 0;
-  #frameRingCount: number = 0;
-  #lastPerfEmitMs: number = 0;
-  #fpsAccumFrames: number = 0;
-  #fpsAccumMs: number = 0;
-  #lastPerformanceMetrics: PerformanceMetricsSnapshot = createEmptyPerformanceMetrics();
+  #perfMonitor: ViewportPerfMonitor;
+  #cameraManager: ViewportCameraManager;
+  #shaderShading: ViewportShaderShadingBridge;
+  #envSim: ViewportEnvSimBridge;
+  #nodeFactory: ViewportNodeFactory;
 
   #canvas: HTMLCanvasElement | null = null;
   #redGPUContext: RedGPU.Context.RedGPUContext | null = null;
@@ -207,23 +86,11 @@ export class ViewportBridge {
   #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
   #lastPointerDragDist: number = 0;
   #meshClickedSincePointerDown: boolean = false;
-  #lastNotifiedPan: number = NaN;
-  #lastNotifiedTilt: number = NaN;
-  #cameraOrientationListeners: Set<(pan: number, tilt: number) => void> = new Set();
   #gizmoDragFeedbackListeners: Set<
     (active: boolean, clientX: number, clientY: number, label: string) => void
   > = new Set();
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
-  #dropInvViewProj: Float32Array = new Float32Array(16);
-  #dropRayOrigin: Float32Array = new Float32Array(3);
-  #dropRayDir: Float32Array = new Float32Array(3);
-  #dropHitPoint: Float32Array = new Float32Array(3);
-  #dropGroundOrigin: Float32Array = new Float32Array([0, 0, 0]);
-  #dropGroundNormal: Float32Array = new Float32Array([0, 1, 0]);
-  #textureSourceResolver:
-    | ((assetId: string) => { rawUrl: string; mimeType: string } | null)
-    | null = null;
   #lastFrameTimeMs: number = 0;
   #renderer: RedGPU.Renderer | null = null;
 
@@ -246,8 +113,73 @@ export class ViewportBridge {
     this.#eventBus = eventBus;
     this.#state = state;
     this.#idMap = idMap;
-    this.#assetRegistry = assetRegistry;
     this.#nodeMeta = nodeMeta;
+
+    this.#perfMonitor = new ViewportPerfMonitor(eventBus);
+
+    this.#cameraManager = new ViewportCameraManager({
+      idMap,
+      nodeMetaMap: this.#nodeMetaMap,
+      getRedGPUContext: () => this.#redGPUContext,
+      getScene: () => this.#scene,
+      getView: () => this.#view,
+      getCanvas: () => this.#canvas,
+      getController: () => this.#controller,
+      getSelectedTargets: () => this.getSelectedTargets(),
+      emitViewportConfig: () => this.#emitViewportConfig(),
+    });
+
+    this.#shaderShading = new ViewportShaderShadingBridge({
+      eventBus,
+      idMap,
+      nodeMetaMap: this.#nodeMetaMap,
+      getRedGPUContext: () => this.#redGPUContext,
+      getScene: () => this.#scene,
+      getConsoleStore: () => this.#consoleStore,
+      applyPBRMaterialState: (mesh, pbrState) => this.applyPBRMaterialState(mesh, pbrState),
+      syncSelectionHighlight: () => {
+        this.#selectionHighlighter?.sync();
+      },
+      emitViewportConfig: () => this.#emitViewportConfig(),
+    });
+
+    this.#envSim = new ViewportEnvSimBridge({
+      nodeMetaMap: this.#nodeMetaMap,
+      getRedGPUContext: () => this.#redGPUContext,
+      getScene: () => this.#scene,
+      getView: () => this.#view,
+      syncNodeFlags: (node) => this.syncNodeFlags(node),
+      syncLibraryAssetRefCounts: () => this.syncLibraryAssetRefCounts(),
+    });
+
+    this.#nodeFactory = new ViewportNodeFactory({
+      idMap,
+      assetRegistry,
+      nodeMeta,
+      nodeMetaMap: this.#nodeMetaMap,
+      getRedGPUContext: () => this.#redGPUContext,
+      getScene: () => this.#scene,
+      getConsoleStore: () => this.#consoleStore,
+      getShadingMode: () => this.#shaderShading.shadingMode,
+      getSavedWireCastShadowMap: () => this.#shaderShading.savedWireCastShadowMap,
+      getEnvironmentAssetId: () => this.#envSim.environmentAssetId,
+      getUserSceneChildren: (container) => this.getUserSceneChildren(container),
+      findParentContainer: (target) => this.findParentContainer(target),
+      applyShadingToSubtree: (root, mode) => this.#shaderShading.applyShadingToSubtree(root, mode),
+      applyParticleState: (mesh, pState) => this.#envSim.applyParticleState(mesh, pState),
+      applyLakeState: (mesh, lState) => this.#envSim.applyLakeState(mesh, lState),
+      registerLightBinding: (mesh, binding) => this.#envSim.registerLightBinding(mesh, binding),
+      applyLightBindingState: (mesh, binding, lState) =>
+        this.#envSim.applyLightBindingState(mesh, binding, lState),
+      detachLightsForSubtree: (node) => this.#envSim.detachLightsForSubtree(node),
+      syncWaterRegistration: (node, attached) => this.#envSim.syncWaterRegistration(node, attached),
+      releaseMeshShaderResources: (mesh) => this.#shaderShading.releaseMeshShaderResources(mesh),
+      syncNodeFlags: (node) => this.syncNodeFlags(node),
+      bindPickingHandler: (targetMesh, lockTarget, resolveSelectId) =>
+        this.#bindPickingHandler(targetMesh, lockTarget, resolveSelectId),
+      isAltPointerDown: () => this.#lastPointerDownModifiers.alt,
+      isGltfRootOrSubnodeSelected: (rootId) => this.#isGltfRootOrSubnodeSelected(rootId),
+    });
   }
 
   get redGPUContext(): RedGPU.Context.RedGPUContext | null {
@@ -262,16 +194,20 @@ export class ViewportBridge {
     return this.#view;
   }
 
+  get controller(): RedGPU.Camera.OrbitController | null {
+    return this.#controller;
+  }
+
   get isReady(): boolean {
-    return this.#redGPUContext !== null && this.#scene !== null;
+    return this.#redGPUContext !== null && this.#scene !== null && this.#view !== null;
   }
 
   get environmentAssetId(): string | null {
-    return this.#environmentAssetId;
+    return this.#envSim.environmentAssetId;
   }
 
   isGltfInternalSubmesh(node: object): boolean {
-    return this.#gltfInternalSubmeshes.has(node);
+    return this.#nodeFactory.isGltfInternalSubmesh(node);
   }
 
   setBackgroundColor(r: number, g: number, b: number): void {
@@ -322,48 +258,13 @@ export class ViewportBridge {
     clientX: number,
     clientY: number
   ): { x: number; y: number; z: number } | null {
-    const canvas = this.#canvas;
-    const view = this.#view;
-    if (!canvas || !view) return null;
-
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
-    const projView = view.noneJitterProjectionViewMatrix as Float32Array;
-    if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return null;
-    if (!screenToWorldRay(ndcX, ndcY, this.#dropInvViewProj, this.#dropRayOrigin, this.#dropRayDir)) {
-      return null;
-    }
-    if (
-      !intersectRayPlane(
-        this.#dropRayOrigin,
-        this.#dropRayDir,
-        this.#dropGroundOrigin,
-        this.#dropGroundNormal,
-        this.#dropHitPoint
-      )
-    ) {
-      return null;
-    }
-
-    const hx = this.#dropHitPoint[0];
-    const hz = this.#dropHitPoint[2];
-    if (!Number.isFinite(hx) || !Number.isFinite(hz) || Math.hypot(hx, hz) > 100) {
-      return null;
-    }
-    return {
-      x: Math.round(hx * 100) / 100,
-      y: 0,
-      z: Math.round(hz * 100) / 100,
-    };
+    return this.#cameraManager.screenToGroundPoint(clientX, clientY);
   }
 
   setTextureSourceResolver(
     resolver: (assetId: string) => { rawUrl: string; mimeType: string } | null
   ): void {
-    this.#textureSourceResolver = resolver;
+    this.#nodeFactory.setTextureSourceResolver(resolver);
   }
 
   setConsoleStore(store: ConsoleLogStore): void {
@@ -379,39 +280,35 @@ export class ViewportBridge {
   }
 
   setShaderPaused(paused: boolean): void {
-    this.#shaderPaused = paused;
+    this.#shaderShading.setShaderPaused(paused);
   }
 
   get shadingMode(): ShadingMode {
-    return this.#shadingMode;
+    return this.#shaderShading.shadingMode;
   }
 
   get viewportLayout(): ViewportLayout {
-    return this.#viewportLayout;
+    return this.#cameraManager.viewportLayout;
   }
 
   get pipCameraNodeId(): string | null {
-    return this.#pipCameraNodeId;
+    return this.#cameraManager.pipCameraNodeId;
   }
 
   get showGrid(): boolean {
-    return this.#showGrid;
+    return this.#cameraManager.showGrid;
   }
 
   get showAxis(): boolean {
-    return this.#showAxis;
+    return this.#cameraManager.showAxis;
   }
 
   get showViewCube(): boolean {
-    return this.#showViewCube;
+    return this.#cameraManager.showViewCube;
   }
 
   getPerformanceMetrics(): PerformanceMetricsSnapshot {
-    return {
-      ...this.#lastPerformanceMetrics,
-      vramBreakdown: { ...this.#lastPerformanceMetrics.vramBreakdown },
-      frameTimeHistory: [...this.#lastPerformanceMetrics.frameTimeHistory],
-    };
+    return this.#perfMonitor.getMetrics();
   }
 
   getSelectedTargets(): GizmoTargetEntry[] {
@@ -427,27 +324,11 @@ export class ViewportBridge {
     return targets;
   }
 
-  #getTransformableSelectedTargets(): GizmoTargetEntry[] {
-    if (this.#gizmoInteractionLocked) return [];
-    const selectedIds = this.#state.selectedIds;
-    const targets: GizmoTargetEntry[] = [];
-    for (let i = 0; i < selectedIds.length; i += 1) {
-      const id = selectedIds[i];
-      const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
-      if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
-      const meta = this.#nodeMetaMap.get(mesh);
-      if (isGltfSubnodeMetadata(meta)) {
-        const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
-        if (rootNode && this.#nodeMeta.isLocked(rootNode)) continue;
-      }
-      targets.push({ id, mesh });
-    }
-    return targets;
-  }
-
   getNodeMetadata(node: object): EditorNodeMetadata | null {
     return this.#nodeMetaMap.get(node) ?? null;
   }
+
+  // --- Mount / Resize / Unmount ---
 
   async mount(canvas: HTMLCanvasElement): Promise<void> {
     if (this.#canvas === canvas && this.isReady) return;
@@ -477,11 +358,12 @@ export class ViewportBridge {
           );
 
           const scene = new RedGPU.Display.Scene();
+          const initialEnv = this.#envSim.getEnvironmentState();
           const ambientLight = new RedGPU.Light.AmbientLight(
-            this.#environmentState.ambientColorHex,
-            this.#environmentState.useAmbientLight ? this.#environmentState.ambientLux : 0
+            initialEnv.ambientColorHex,
+            initialEnv.useAmbientLight ? initialEnv.ambientLux : 0
           );
-          ambientLight.intensityMultiplier = this.#environmentState.useAmbientLight ? 1 : 0;
+          ambientLight.intensityMultiplier = initialEnv.useAmbientLight ? 1 : 0;
           scene.lightManager.ambientLight = ambientLight;
 
           const controller = new RedGPU.Camera.OrbitController(redGPUContext);
@@ -493,8 +375,8 @@ export class ViewportBridge {
           flyController.attach(canvas);
 
           const view = new RedGPU.Display.View3D(redGPUContext, scene, controller, 'EditorMainView');
-          view.grid = this.#showGrid;
-          view.axis = this.#showAxis;
+          view.grid = this.#cameraManager.showGrid;
+          view.axis = this.#cameraManager.showAxis;
           redGPUContext.addView(view);
 
           const gizmo = new TransformGizmo({
@@ -577,20 +459,20 @@ export class ViewportBridge {
           );
 
           this.#lastFrameTimeMs = performance.now();
-          this.#lastPerfEmitMs = this.#lastFrameTimeMs;
+          this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
           const renderer = new RedGPU.Renderer();
           renderer.start(redGPUContext, (timeMs: number) => {
             const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
             const dt = dtMs * 0.001;
             this.#lastFrameTimeMs = timeMs;
             flyController.update(dt);
-            this.#syncLightsFromProxies();
-            this.#syncPipCameraFromProxy();
+            this.#envSim.syncLightsFromProxies();
+            this.#cameraManager.syncPipCameraFromProxy();
             this.#onRuntimeFrame?.(dt);
-            this.#advanceActiveShaderTime(dt);
+            this.#shaderShading.advanceActiveShaderTime(dt);
             gizmo.update();
-            this.#notifyCameraOrientationIfChanged();
-            this.#recordFrameSample(timeMs, dtMs);
+            this.#cameraManager.notifyCameraOrientationIfChanged();
+            this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
           });
 
           this.#scene = scene;
@@ -601,10 +483,10 @@ export class ViewportBridge {
           this.#view = view;
           this.#renderer = renderer;
 
-          this.applyEnvironmentState(this.#environmentState);
-          this.applyPostEffectState(this.#postEffectState);
-          this.applyWindState(this.#windState);
-          this.applyLandscapeState(this.#landscapeState);
+          this.#envSim.applyEnvironmentState(this.#envSim.getEnvironmentState());
+          this.#envSim.applyPostEffectState(this.#envSim.getPostEffectState());
+          this.#envSim.applyWindState(this.#envSim.getWindState());
+          this.#envSim.applyLandscapeState(this.#envSim.getLandscapeState());
           this.#consoleStore?.push(
             CONSOLE_LEVEL.INFO,
             'WebGPU',
@@ -650,353 +532,75 @@ export class ViewportBridge {
       if (generation !== this.#mountGeneration || !this.#redGPUContext) return;
       if (this.#pendingWidth <= 0 || this.#pendingHeight <= 0) return;
       this.#redGPUContext.setSize(this.#pendingWidth, this.#pendingHeight);
-      this.#syncQuadOrthoBounds();
-      this.#syncPipOrthoBounds();
+      this.#cameraManager.syncOrthoBoundsOnResize();
     });
   }
+
+  unmount(): void {
+    this.#mountGeneration += 1;
+    this.#nodeFactory.abortActiveLoads();
+    if (this.#resizeRafId !== 0) {
+      cancelAnimationFrame(this.#resizeRafId);
+      this.#resizeRafId = 0;
+    }
+    if (this.#canvasAbortController) {
+      this.#canvasAbortController.abort();
+      this.#canvasAbortController = null;
+    }
+    this.#envSim.resetOnUnmount();
+    if (this.#scene) {
+      const existingChildren = this.getUserSceneChildren();
+      for (let i = 0; i < existingChildren.length; i += 1) {
+        this.releaseMeshAssets(existingChildren[i]);
+      }
+    }
+    if (this.#selectionHighlighter) {
+      this.#selectionHighlighter.dispose();
+      this.#selectionHighlighter = null;
+    }
+    if (this.#transformGizmo) {
+      this.#transformGizmo.dispose();
+      this.#transformGizmo = null;
+    }
+    if (this.#cameraFlyController) {
+      this.#cameraFlyController.detach();
+      this.#cameraFlyController = null;
+    }
+    this.#cameraManager.resetOnUnmount();
+    this.#shaderShading.resetOnUnmount();
+    this.#nodeFactory.resetOnUnmount();
+    this.#gizmoInteractionLocked = false;
+    this.#perfMonitor.reset();
+    if (this.#renderer && this.#redGPUContext) {
+      this.#renderer.stop(this.#redGPUContext);
+      this.#renderer.destroy(this.#redGPUContext);
+    }
+    if (this.#redGPUContext && !this.#redGPUContext.destroyed) {
+      this.#redGPUContext.destroy();
+    }
+    this.#renderer = null;
+    this.#view = null;
+    this.#controller = null;
+    this.#scene = null;
+    this.#redGPUContext = null;
+    this.#canvas = null;
+    this.syncLibraryAssetRefCounts();
+  }
+
+  // --- Node Factory, PBR, GLTF & Asset Lifecycle ---
 
   createSceneNode(
     kind: NodeKind,
     options?: CreateSceneNodeOptions
   ): { node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null {
-    const ctx = this.#redGPUContext;
-    const scene = this.#scene;
-    if (!ctx || !scene) return null;
-    if (kind === NODE_KIND.GLTF_MODEL) return null;
-
-    if (kind === NODE_KIND.GROUP) {
-      const groupName = options?.name ?? `Group_${this.#idMap.size + 1}`;
-      const group = new RedGPU.Display.Group3D(groupName);
-      const groupAsMesh = group as unknown as RedGPU.Display.Mesh;
-      const id = this.#idMap.register(group, options?.id);
-      const metadata: EditorNodeMetadata = { nodeKind: NODE_KIND.GROUP };
-      this.#nodeMetaMap.set(group, metadata);
-      this.#applyInitialFlags(group, options);
-      return { node: groupAsMesh, id, metadata };
-    }
-
-    if (
-      kind === NODE_KIND.BOX ||
-      kind === NODE_KIND.SPHERE ||
-      kind === NODE_KIND.PLANE
-    ) {
-      const primitive = this.#createPrimitiveMesh(kind, options);
-      if (!primitive) return null;
-      this.#applyInitialFlags(primitive.mesh, options);
-      return { node: primitive.mesh, id: primitive.id, metadata: primitive.metadata };
-    }
-
-    if (kind === NODE_KIND.PARTICLE_EMITTER) {
-      const particleState = options?.particleState
-        ? cloneParticleEmitterSnapshot(options.particleState)
-        : createDefaultParticleEmitterSnapshot();
-      const emitter = new RedGPU.Display.ParticleEmitter(ctx);
-      emitter.name = options?.name ?? `ParticleEmitter_${this.#idMap.size + 1}`;
-      const id = this.#idMap.register(emitter, options?.id);
-      const metadata: EditorNodeMetadata = {
-        nodeKind: NODE_KIND.PARTICLE_EMITTER,
-        particleState,
-      };
-      this.#nodeMetaMap.set(emitter, metadata);
-      this.applyParticleState(emitter, particleState);
-      this.#attachClickPicking(emitter, id);
-      this.#applyInitialFlags(emitter, options);
-      return { node: emitter, id, metadata };
-    }
-
-    if (kind === NODE_KIND.WATER_LAKE) {
-      const lakeState = options?.lakeState
-        ? cloneLakeSnapshot(options.lakeState)
-        : createDefaultLakeSnapshot();
-      const lake = new RedGPU.Water.Lake(ctx, lakeState.width, lakeState.height, 32, 32);
-      lake.name = options?.name ?? `WaterLake_${this.#idMap.size + 1}`;
-      const id = this.#idMap.register(lake, options?.id);
-      const metadata: EditorNodeMetadata = {
-        nodeKind: NODE_KIND.WATER_LAKE,
-        lakeState,
-      };
-      this.#nodeMetaMap.set(lake, metadata);
-      this.applyLakeState(lake, lakeState);
-      this.#attachClickPicking(lake, id);
-      this.#applyInitialFlags(lake, options);
-      return { node: lake, id, metadata };
-    }
-
-    let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
-    let defaultName = 'Node';
-    let defaultColor = '#ffffff';
-
-    if (kind === NODE_KIND.POINT_LIGHT) {
-      proxyGeometry = new RedGPU.Primitive.Sphere(ctx, 0.22, 12, 8);
-      defaultName = 'PointLight';
-      defaultColor = '#facc15';
-    } else if (kind === NODE_KIND.SPOT_LIGHT) {
-      proxyGeometry = new RedGPU.Primitive.Cylinder(ctx, 0.04, 0.22, 0.42, 12, 1);
-      defaultName = 'SpotLight';
-      defaultColor = '#fb923c';
-    } else if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
-      proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.3, 0.3, 0.3);
-      defaultName = 'DirectionalLight';
-      defaultColor = '#fde68a';
-    } else {
-      proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.36, 0.24, 0.48);
-      defaultName = 'Camera';
-      defaultColor = '#38bdf8';
-    }
-
-    const colorHex = options?.colorHex ?? defaultColor;
-    const material = new RedGPU.Material.ColorMaterial(ctx, colorHex);
-    const geometryAssetId = this.#assetRegistry.register(ASSET_KIND.GEOMETRY, proxyGeometry, {
-      name: `${defaultName}ProxyGeo`,
-      initialRefCount: 1,
-      metadata: { nodeKind: kind },
-    });
-    const materialAssetId = this.#assetRegistry.register(ASSET_KIND.MATERIAL, material, {
-      name: `${defaultName}ProxyMat`,
-      initialRefCount: 1,
-      metadata: { colorHex },
-    });
-
-    const mesh = new RedGPU.Display.Mesh(ctx, proxyGeometry, material);
-    mesh.name = options?.name ?? `${defaultName}_${this.#idMap.size + 1}`;
-    const id = this.#idMap.register(mesh, options?.id);
-
-    const metadata: EditorNodeMetadata = {
-      nodeKind: kind,
-      geometryAssetId,
-      materialAssetId,
-      colorHex,
-    };
-    this.#nodeMetaMap.set(mesh, metadata);
-    this.#attachClickPicking(mesh, id);
-
-    if (kind === NODE_KIND.POINT_LIGHT) {
-      const lightState = options?.lightState
-        ? cloneLightSnapshot(options.lightState)
-        : createDefaultLightSnapshot('pointLight', colorHex);
-      const light = new RedGPU.Light.PointLight(lightState.colorHex, lightState.intensity);
-      const binding: LightBinding = { kind: 'pointLight', light };
-      this.#nodeLightMap.set(mesh, binding);
-      this.#trackedLightNodes.add(mesh);
-      metadata.lightState = lightState;
-      this.#applyLightBindingState(mesh, binding, lightState);
-      scene.lightManager.addPointLight(light);
-    } else if (kind === NODE_KIND.SPOT_LIGHT) {
-      const lightState = options?.lightState
-        ? cloneLightSnapshot(options.lightState)
-        : createDefaultLightSnapshot('spotLight', colorHex);
-      const light = new RedGPU.Light.SpotLight(lightState.colorHex, lightState.intensity);
-      const binding: LightBinding = { kind: 'spotLight', light };
-      this.#nodeLightMap.set(mesh, binding);
-      this.#trackedLightNodes.add(mesh);
-      metadata.lightState = lightState;
-      this.#applyLightBindingState(mesh, binding, lightState);
-      scene.lightManager.addSpotLight(light);
-    } else if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
-      const lightState = options?.lightState
-        ? cloneLightSnapshot(options.lightState)
-        : createDefaultLightSnapshot('directionalLight', colorHex);
-      const light = new RedGPU.Light.DirectionalLight(
-        [-1, -2, -1],
-        lightState.colorHex,
-        lightState.intensity
-      );
-      const binding: LightBinding = { kind: 'directionalLight', light };
-      this.#nodeLightMap.set(mesh, binding);
-      this.#trackedLightNodes.add(mesh);
-      metadata.lightState = lightState;
-      this.#applyLightBindingState(mesh, binding, lightState);
-      scene.lightManager.addDirectionalLight(light);
-    } else if (kind === NODE_KIND.CAMERA) {
-      metadata.cameraState = options?.cameraState
-        ? cloneCameraSnapshot(options.cameraState)
-        : createDefaultCameraSnapshot();
-    }
-
-    this.#applyInitialFlags(mesh, options);
-    return { node: mesh, id, metadata };
-  }
-
-  #createPrimitiveMesh(
-    kind: PrimitiveKind,
-    options?: CreateSceneNodeOptions
-  ): { mesh: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null {
-    const ctx = this.#redGPUContext;
-    if (!ctx) return null;
-
-    let geometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Plane;
-    let defaultName = 'Box';
-    let defaultColor = '#5b8def';
-
-    if (kind === PRIMITIVE_KIND.SPHERE) {
-      geometry = new RedGPU.Primitive.Sphere(ctx, 0.75, 24, 16);
-      defaultName = 'Sphere';
-      defaultColor = '#e03e52';
-    } else if (kind === PRIMITIVE_KIND.PLANE) {
-      geometry = new RedGPU.Primitive.Plane(ctx, 2, 2);
-      defaultName = 'Plane';
-      defaultColor = '#38bdf8';
-    } else {
-      geometry = new RedGPU.Primitive.Box(ctx, 1, 1, 1);
-      defaultName = 'Box';
-      defaultColor = '#5b8def';
-    }
-
-    const pbrState = options?.pbrState
-      ? clonePBRMaterialSnapshot(options.pbrState)
-      : createDefaultPBRMaterialSnapshot(options?.colorHex ?? defaultColor);
-    const colorHex = pbrState.baseColorHex;
-    const material = new RedGPU.Material.PBRMaterial(ctx);
-    this.#applyPBRStateToMaterial(material, pbrState);
-
-    const geometryAssetId = this.#assetRegistry.register(ASSET_KIND.GEOMETRY, geometry, {
-      name: `${defaultName}Geometry`,
-      initialRefCount: 1,
-      metadata: { primitiveKind: kind },
-    });
-    const materialAssetId = this.#assetRegistry.register(ASSET_KIND.MATERIAL, material, {
-      name: `${defaultName}Material`,
-      initialRefCount: 1,
-      metadata: { colorHex },
-    });
-
-    const resolvedMeshRenderState: MeshRenderStateSnapshot = {
-      ...DEFAULT_MESH_RENDER_STATE,
-      ...(options?.meshRenderState ?? {}),
-    };
-    const mesh = new RedGPU.Display.Mesh(ctx, geometry, material);
-    mesh.name = options?.name ?? `${defaultName}_${this.#idMap.size + 1}`;
-    const id = this.#idMap.register(mesh, options?.id);
-
-    const metadata: EditorNodeMetadata = {
-      nodeKind: kind,
-      primitiveKind: kind,
-      geometryAssetId,
-      materialAssetId,
-      colorHex,
-      pbrState,
-      customShaderState: options?.customShaderState
-        ? cloneCustomShaderSnapshot(options.customShaderState)
-        : undefined,
-      meshRenderState: cloneMeshRenderState(resolvedMeshRenderState),
-    };
-    this.#nodeMetaMap.set(mesh, metadata);
-    this.applyMeshRenderState(mesh, resolvedMeshRenderState);
-    this.#attachClickPicking(mesh, id);
-    if (this.#shadingMode !== SHADING_MODE.LIT) {
-      this.#applyShadingToSubtree(mesh, this.#shadingMode);
-    }
-
-    return { mesh, id, metadata };
+    return this.#nodeFactory.createSceneNode(kind, options);
   }
 
   cloneSceneNode(
     sourceNode: RedGPU.Display.Mesh,
     offsetX: number = 0.5
   ): { node: RedGPU.Display.Mesh; id: string } | null {
-    const meta = this.#nodeMetaMap.get(sourceNode);
-    const kind: NodeKind = meta?.nodeKind ?? NODE_KIND.BOX;
-    const flags = this.#nodeMeta.getFlags(sourceNode);
-
-    const cloned = this.createSceneNode(kind, {
-      name: `${sourceNode.name || kind}_copy`,
-      colorHex: meta?.colorHex,
-      visible: flags.visible,
-      locked: false,
-      pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
-      lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
-      cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
-      particleState: meta?.particleState
-        ? cloneParticleEmitterSnapshot(meta.particleState)
-        : undefined,
-      lakeState: meta?.lakeState ? cloneLakeSnapshot(meta.lakeState) : undefined,
-      customShaderState: meta?.customShaderState
-        ? cloneCustomShaderSnapshot(meta.customShaderState)
-        : undefined,
-      meshRenderState: meta?.meshRenderState
-        ? cloneMeshRenderState(meta.meshRenderState)
-        : undefined,
-    });
-    if (!cloned) return null;
-
-    cloned.node.x = sourceNode.x + offsetX;
-    cloned.node.y = sourceNode.y;
-    cloned.node.z = sourceNode.z;
-    cloned.node.rotationX = sourceNode.rotationX;
-    cloned.node.rotationY = sourceNode.rotationY;
-    cloned.node.rotationZ = sourceNode.rotationZ;
-    cloned.node.scaleX = sourceNode.scaleX;
-    cloned.node.scaleY = sourceNode.scaleY;
-    cloned.node.scaleZ = sourceNode.scaleZ;
-
-    const children = this.getUserSceneChildren(sourceNode);
-    for (let i = 0; i < children.length; i += 1) {
-      const childClone = this.cloneSceneNode(children[i], 0);
-      if (childClone) {
-        cloned.node.addChild(childClone.node);
-      }
-    }
-
-    return { node: cloned.node, id: cloned.id };
-  }
-
-  attachLightsForSubtree(node: object): void {
-    const scene = this.#scene;
-    if (!scene) return;
-    const binding = this.#nodeLightMap.get(node);
-    if (binding) {
-      const lm = scene.lightManager;
-      if (binding.kind === 'pointLight' && !lm.pointLights.includes(binding.light as RedGPU.Light.PointLight)) {
-        lm.addPointLight(binding.light as RedGPU.Light.PointLight);
-      } else if (binding.kind === 'spotLight' && !lm.spotLights.includes(binding.light as RedGPU.Light.SpotLight)) {
-        lm.addSpotLight(binding.light as RedGPU.Light.SpotLight);
-      } else if (
-        binding.kind === 'directionalLight' &&
-        !lm.directionalLights.includes(binding.light as RedGPU.Light.DirectionalLight)
-      ) {
-        lm.addDirectionalLight(binding.light as RedGPU.Light.DirectionalLight);
-      }
-      this.#trackedLightNodes.add(node as RedGPU.Display.Mesh);
-      this.syncNodeFlags(node);
-    }
-
-    const container = node as { children?: object[] };
-    if (Array.isArray(container.children)) {
-      for (let i = 0; i < container.children.length; i += 1) {
-        this.attachLightsForSubtree(container.children[i]);
-      }
-    }
-  }
-
-  detachLightsForSubtree(node: object): void {
-    const scene = this.#scene;
-    if (!scene) return;
-    const binding = this.#nodeLightMap.get(node);
-    if (binding) {
-      const lm = scene.lightManager;
-      if (binding.kind === 'pointLight') {
-        lm.removePointLight(binding.light as RedGPU.Light.PointLight);
-      } else if (binding.kind === 'spotLight') {
-        lm.removeSpotLight(binding.light as RedGPU.Light.SpotLight);
-      } else if (binding.kind === 'directionalLight') {
-        lm.removeDirectionalLight(binding.light as RedGPU.Light.DirectionalLight);
-      }
-      this.#trackedLightNodes.delete(node as RedGPU.Display.Mesh);
-    }
-
-    const container = node as { children?: object[] };
-    if (Array.isArray(container.children)) {
-      for (let i = 0; i < container.children.length; i += 1) {
-        this.detachLightsForSubtree(container.children[i]);
-      }
-    }
-  }
-
-  syncNodeFlags(node: object): void {
-    const binding = this.#nodeLightMap.get(node);
-    if (binding) {
-      binding.light.intensityMultiplier = this.#nodeMeta.isVisible(node) ? 1 : 0;
-    }
+    return this.#nodeFactory.cloneSceneNode(sourceNode, offsetX);
   }
 
   async instantiateGltfAsset(params: {
@@ -1009,982 +613,108 @@ export class ViewportBridge {
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {
-    const ctx = this.#redGPUContext;
-    if (!ctx || !this.#scene) return null;
-
-    const abortController = new AbortController();
-    this.#activeLoadControllers.add(abortController);
-    try {
-      const loader = await RedGPU.GLTFLoader.loadAsync(ctx, params.url, {
-        signal: abortController.signal,
-      });
-      if (abortController.signal.aborted || this.#redGPUContext !== ctx) {
-        return null;
-      }
-
-      const rootNode = loader.resultMesh;
-      rootNode.name = params.name;
-      const id = this.#idMap.register(rootNode, params.id);
-      const metadata: EditorNodeMetadata = {
-        nodeKind: NODE_KIND.GLTF_MODEL,
-        modelAssetId: params.assetId,
-      };
-      this.#nodeMetaMap.set(rootNode, metadata);
-      this.#gltfLoaderMap.set(rootNode, loader);
-
-      this.#indexAndBindGltfSubtree(rootNode, id, loader);
-      if (params.meshRenderState) {
-        const baseState = this.getMeshRenderState(rootNode) ?? cloneMeshRenderState(DEFAULT_MESH_RENDER_STATE);
-        this.applyMeshRenderState(rootNode, {
-          ...baseState,
-          ...params.meshRenderState,
-        });
-      }
-      if (params.gltfSubnodeOverrides) {
-        this.applyGltfSubnodeOverrides(rootNode, params.gltfSubnodeOverrides);
-      }
-      this.#applyInitialFlags(rootNode, {
-        visible: params.visible,
-        locked: params.locked,
-      });
-      if (this.#shadingMode !== SHADING_MODE.LIT) {
-        this.#applyShadingToSubtree(rootNode, this.#shadingMode);
-      }
-
-      return { node: rootNode, id, metadata };
-    } catch (err) {
-      if (!abortController.signal.aborted) {
-        const message = err instanceof Error ? err.message : String(err);
-        this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'GLTF', `Failed to load "${params.name}": ${message}`);
-      }
-      throw err;
-    } finally {
-      this.#activeLoadControllers.delete(abortController);
-    }
-  }
-
-  #isPbrEditableMesh(mesh: RedGPU.Display.Mesh, meta?: EditorNodeMetadata): boolean {
-    if (!meta) return false;
-    if (isTextureTargetMetadata(meta)) return true;
-    return isGltfSubnodeMetadata(meta) && mesh.material instanceof RedGPU.Material.PBRMaterial;
+    return this.#nodeFactory.instantiateGltfAsset(params);
   }
 
   getPBRMaterialState(mesh: RedGPU.Display.Mesh): PBRMaterialSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!this.#isPbrEditableMesh(mesh, meta)) return null;
-    if (meta?.pbrState) {
-      return clonePBRMaterialSnapshot(meta.pbrState);
-    }
-    if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
-      return captureLivePBRMaterialState(mesh.material);
-    }
-    return createDefaultPBRMaterialSnapshot(meta?.colorHex ?? '#5b8def');
+    return this.#nodeFactory.getPBRMaterialState(mesh);
   }
 
-  applyPBRMaterialState(
-    mesh: RedGPU.Display.Mesh,
-    nextState: PBRMaterialSnapshot
-  ): boolean {
-    const ctx = this.#redGPUContext;
-    if (!ctx) return false;
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || !this.#isPbrEditableMesh(mesh, meta)) return false;
-
-    const normalized = clonePBRMaterialSnapshot(nextState);
-    let material: RedGPU.Material.PBRMaterial;
-    if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
-      material = mesh.material;
-    } else {
-      const prevMaterial = mesh.material as unknown as { destroy?: () => void } | undefined;
-      material = new RedGPU.Material.PBRMaterial(ctx);
-      mesh.material = material;
-      if (
-        prevMaterial &&
-        prevMaterial !== (material as unknown) &&
-        !this.#assetRegistry.getIdByResource(prevMaterial)
-      ) {
-        prevMaterial.destroy?.();
-      }
-    }
-
-    const embeddedFallback = this.#embeddedGltfTextures.get(mesh);
-    applyPBRStateToMaterial(
-      material,
-      normalized,
-      (assetId) => this.#acquireCachedBitmapTexture(assetId) as RedGPU.Resource.BitmapTexture | null,
-      embeddedFallback,
-      Boolean(meta.meshRenderState?.transparent)
-    );
-
-    meta.pbrState = normalized;
-    meta.colorHex = normalized.baseColorHex;
-    this.syncLibraryAssetRefCounts();
-    return true;
+  applyPBRMaterialState(mesh: RedGPU.Display.Mesh, nextState: PBRMaterialSnapshot): boolean {
+    return this.#nodeFactory.applyPBRMaterialState(mesh, nextState);
   }
 
   isMeshRenderTarget(mesh: RedGPU.Display.Mesh): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta) return false;
-    return isTextureTargetMetadata(meta) || meta.nodeKind === NODE_KIND.GLTF_MODEL;
+    return this.#nodeFactory.isMeshRenderTarget(mesh);
   }
 
   hasMeshMaterial(mesh: RedGPU.Display.Mesh): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta) return false;
-    if ((mesh as unknown as { material?: unknown }).material) return true;
-    if (meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta)) {
-      const subnodes = this.#gltfSubnodeMap.get(mesh);
-      if (subnodes) {
-        for (const sub of subnodes.values()) {
-          if ((sub as unknown as { material?: unknown }).material) return true;
-        }
-      }
-    }
-    return false;
+    return this.#nodeFactory.hasMeshMaterial(mesh);
   }
 
   getMeshRenderState(mesh: RedGPU.Display.Mesh): MeshRenderStateSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || !this.isMeshRenderTarget(mesh)) return null;
-    if (meta.meshRenderState) {
-      return cloneMeshRenderState(meta.meshRenderState);
-    }
-    return captureLiveMeshRenderState(
-      mesh,
-      meta,
-      this.#gltfSubnodeMap.get(mesh),
-      this.#savedWireCastShadow
-    );
+    return this.#nodeFactory.getMeshRenderState(mesh);
   }
 
-  applyMeshRenderState(
-    mesh: RedGPU.Display.Mesh,
-    state: MeshRenderStateSnapshot
-  ): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || !this.isMeshRenderTarget(mesh)) return false;
-
-    const normalized: MeshRenderStateSnapshot = {
-      transparent: Boolean(state.transparent),
-      castShadow: Boolean(state.castShadow),
-      receiveShadow: Boolean(state.receiveShadow),
-      cullMode: normalizeCullMode(state.cullMode),
-      ignoreFrustumCulling: Boolean(state.ignoreFrustumCulling),
-    };
-
-    meta.meshRenderState = cloneMeshRenderState(normalized);
-
-    const isGltfRoot = meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta);
-    if (isGltfRoot) {
-      applyRenderStateToSingleMesh(
-        mesh,
-        normalized,
-        this.#shadingMode,
-        this.#savedWireCastShadow
-      );
-      const subnodes = this.#gltfSubnodeMap.get(mesh);
-      if (subnodes) {
-        for (const sub of subnodes.values()) {
-          applyRenderStateToSingleMesh(
-            sub,
-            normalized,
-            this.#shadingMode,
-            this.#savedWireCastShadow
-          );
-          const subMeta = this.#nodeMetaMap.get(sub);
-          if (subMeta) {
-            const prevSub =
-              subMeta.meshRenderState ??
-              captureLiveMeshRenderState(sub, subMeta, undefined, this.#savedWireCastShadow);
-            subMeta.meshRenderState = {
-              ...prevSub,
-              transparent: normalized.transparent,
-              castShadow: normalized.castShadow,
-              receiveShadow: normalized.receiveShadow,
-              cullMode: normalized.cullMode,
-              ignoreFrustumCulling: normalized.ignoreFrustumCulling,
-            };
-          }
-        }
-      }
-      return true;
-    }
-
-    applyRenderStateToSingleMesh(
-      mesh,
-      normalized,
-      this.#shadingMode,
-      this.#savedWireCastShadow
-    );
-    return true;
-  }
-
-  getLightState(mesh: RedGPU.Display.Mesh): LightSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    const binding = this.#nodeLightMap.get(mesh);
-    if (!meta || !binding) return null;
-    if (meta.lightState) {
-      return cloneLightSnapshot(meta.lightState);
-    }
-    return createDefaultLightSnapshot(binding.kind, meta.colorHex);
-  }
-
-  applyLightState(mesh: RedGPU.Display.Mesh, nextState: LightSnapshot): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    const binding = this.#nodeLightMap.get(mesh);
-    if (!meta || !binding) return false;
-    const normalized = cloneLightSnapshot(nextState);
-    this.#applyLightBindingState(mesh, binding, normalized);
-    meta.lightState = normalized;
-    meta.colorHex = normalized.colorHex;
-    return true;
-  }
-
-  getEnvironmentState(): EnvironmentSnapshot {
-    return cloneEnvironmentSnapshot(this.#environmentState);
-  }
-
-  applyEnvironmentState(nextState: EnvironmentSnapshot): boolean {
-    const ctx = this.#redGPUContext;
-    const view = this.#view;
-    const scene = this.#scene;
-    if (!ctx || !view || !scene) return false;
-
-    const normalized = cloneEnvironmentSnapshot(nextState);
-    this.#environmentState = normalized;
-
-    view.toneMappingManager.mode = normalized.toneMappingMode;
-    view.toneMappingManager.contrast = normalized.toneMappingContrast;
-    view.toneMappingManager.brightness = normalized.toneMappingBrightness;
-
-    const effectiveAmbientLux = normalized.useAmbientLight ? normalized.ambientLux : 0;
-    const ambientMultiplier = normalized.useAmbientLight ? 1 : 0;
-    if (!scene.lightManager.ambientLight) {
-      const ambientLight = new RedGPU.Light.AmbientLight(
-        normalized.ambientColorHex,
-        effectiveAmbientLux
-      );
-      ambientLight.intensityMultiplier = ambientMultiplier;
-      scene.lightManager.ambientLight = ambientLight;
-    } else {
-      scene.lightManager.ambientLight.color.setColorByHEX(normalized.ambientColorHex);
-      scene.lightManager.ambientLight.lux = effectiveAmbientLux;
-      scene.lightManager.ambientLight.intensityMultiplier = ambientMultiplier;
-    }
-
-    const dirShadow = scene.shadowManager.directionalShadowManager;
-    if (dirShadow) {
-      dirShadow.bias = normalized.shadowBias;
-      dirShadow.strength = normalized.shadowStrength;
-    }
-
-    if (view.skybox) {
-      view.skybox.blur = normalized.skyboxBlur;
-      view.skybox.opacity = normalized.skyboxOpacity;
-      view.skybox.intensityMultiplier = normalized.skyboxIntensity;
-    }
-
-    if (normalized.useSkyAtmosphere) {
-      if (!this.#skyAtmosphere) {
-        this.#skyAtmosphere = new RedGPU.Display.SkyAtmosphere(ctx);
-        view.skyAtmosphere = this.#skyAtmosphere;
-      }
-      this.#skyAtmosphere.cloudCoverage = normalized.cloudCoverage;
-      this.#skyAtmosphere.cloudDensity = normalized.cloudDensity;
-      this.#skyAtmosphere.sunSize = normalized.sunSize;
-    } else if (this.#skyAtmosphere) {
-      view.skyAtmosphere = null as unknown as RedGPU.Display.SkyAtmosphere;
-      this.#skyAtmosphere.destroy();
-      this.#skyAtmosphere = null;
-    }
-
-    return true;
-  }
-
-  getPostEffectState(): PostEffectSnapshot {
-    return clonePostEffectSnapshot(this.#postEffectState);
-  }
-
-  applyPostEffectState(nextState: PostEffectSnapshot): boolean {
-    const ctx = this.#redGPUContext;
-    const view = this.#view;
-    const normalized = clonePostEffectSnapshot(nextState);
-    this.#postEffectState = normalized;
-
-    if (!ctx || !view) return false;
-    this.#postEffectBridge.apply(ctx, view, normalized);
-    return true;
-  }
-
-  getCameraState(mesh: RedGPU.Display.Mesh): CameraSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return null;
-    return meta.cameraState ? cloneCameraSnapshot(meta.cameraState) : createDefaultCameraSnapshot();
-  }
-
-  applyCameraState(mesh: RedGPU.Display.Mesh, nextState: CameraSnapshot): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return false;
-    const normalized = cloneCameraSnapshot(nextState);
-    meta.cameraState = normalized;
-
-    const nodeId = this.#idMap.getId(mesh);
-    if (nodeId && nodeId === this.#pipCameraNodeId && this.#pipView) {
-      const wantsOrtho = normalized.projection === 'orthographic';
-      const cam = wantsOrtho ? this.#pipOrthoCamera : this.#pipPerspCamera;
-      if (cam && this.#pipView.camera !== cam) {
-        this.#pipView.camera = cam;
-      }
-      this.#syncPipCameraProperties(normalized);
-      this.#syncPipCameraFromProxy();
-    }
-    return true;
-  }
-
-  setShadingMode(mode: ShadingMode): void {
-    this.#shadingMode = mode;
-    if (this.#scene) {
-      this.#applyShadingToSubtree(this.#scene, mode);
-    }
-    this.#emitViewportConfig();
-  }
-
-  setShowGrid(enabled: boolean): void {
-    const next = Boolean(enabled);
-    if (this.#showGrid === next) return;
-    this.#showGrid = next;
-    if (this.#view) {
-      this.#view.grid = next;
-    }
-    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
-      this.#quadAuxViews[i].grid = next;
-    }
-    this.#emitViewportConfig();
-  }
-
-  setShowAxis(enabled: boolean): void {
-    const next = Boolean(enabled);
-    if (this.#showAxis === next) return;
-    this.#showAxis = next;
-    if (this.#view) {
-      this.#view.axis = next;
-    }
-    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
-      this.#quadAuxViews[i].axis = next;
-    }
-    this.#emitViewportConfig();
-  }
-
-  setShowViewCube(enabled: boolean): void {
-    const next = Boolean(enabled);
-    if (this.#showViewCube === next) return;
-    this.#showViewCube = next;
-    this.#emitViewportConfig();
-  }
-
-  setViewportLayout(layout: ViewportLayout): void {
-    this.#viewportLayout = layout;
-    const ctx = this.#redGPUContext;
-    const view = this.#view;
-    const scene = this.#scene;
-    if (!ctx || !view || !scene) {
-      this.#emitViewportConfig();
-      return;
-    }
-
-    if (layout === VIEWPORT_LAYOUT.QUAD) {
-      view.setPosition(0, 0);
-      view.setSize('50%', '50%');
-
-      if (this.#quadAuxViews.length === 0) {
-        const defs: Array<{
-          name: string;
-          x: string | number;
-          y: string | number;
-          pos: [number, number, number];
-        }> = [
-          { name: 'EditorTopView', x: '50%', y: 0, pos: [0, 18, 0.001] },
-          { name: 'EditorFrontView', x: 0, y: '50%', pos: [0, 0, 18] },
-          { name: 'EditorRightView', x: '50%', y: '50%', pos: [18, 0, 0] },
-        ];
-
-        for (let i = 0; i < defs.length; i += 1) {
-          const def = defs[i];
-          const ortho = new RedGPU.Camera.OrthographicCamera();
-          ortho.nearClipping = 0.1;
-          ortho.farClipping = 250;
-          ortho.setPosition(def.pos[0], def.pos[1], def.pos[2]);
-          ortho.lookAt(0, 0, 0);
-
-          const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
-          auxView.grid = this.#showGrid;
-          auxView.axis = this.#showAxis;
-          auxView.setPosition(def.x, def.y);
-          auxView.setSize('50%', '50%');
-          this.#quadAuxViews.push(auxView);
-        }
-      }
-
-      for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
-        const auxView = this.#quadAuxViews[i];
-        auxView.grid = this.#showGrid;
-        auxView.axis = this.#showAxis;
-        if (!ctx.viewList.includes(auxView)) {
-          ctx.addView(auxView);
-        }
-      }
-      this.#syncQuadOrthoBounds();
-
-      // Keep PIP overlay above aux views when active
-      if (this.#pipCameraNodeId && this.#pipView && ctx.viewList.includes(this.#pipView)) {
-        ctx.removeView(this.#pipView);
-        ctx.addView(this.#pipView);
-      }
-    } else {
-      this.#detachQuadAuxViews();
-      view.setPosition(0, 0);
-      view.setSize('100%', '100%');
-    }
-
-    this.#emitViewportConfig();
-  }
-
-  applyCameraPreset(preset: CameraPreset): void {
-    const controller = this.#controller;
-    if (!controller) return;
-
-    if (preset === CAMERA_PRESET.TOP) {
-      controller.pan = 0;
-      controller.tilt = -89.9;
-      controller.distance = 16;
-    } else if (preset === CAMERA_PRESET.FRONT) {
-      controller.pan = 0;
-      controller.tilt = 0;
-      controller.distance = 14;
-    } else if (preset === CAMERA_PRESET.RIGHT) {
-      controller.pan = 90;
-      controller.tilt = 0;
-      controller.distance = 14;
-    } else if (preset === CAMERA_PRESET.ISOMETRIC) {
-      controller.pan = 45;
-      controller.tilt = -35.264;
-      controller.distance = 15;
-    } else {
-      controller.pan = 35;
-      controller.tilt = -28;
-      controller.distance = 12;
-    }
-  }
-
-  getCameraOrientation(out: Float32Array): boolean {
-    const controller = this.#controller;
-    if (!controller || out.length < 2) return false;
-    out[0] = controller.pan;
-    out[1] = controller.tilt;
-    return true;
-  }
-
-  setCameraOrientation(panDeg: number, tiltDeg: number): void {
-    const controller = this.#controller;
-    if (!controller) return;
-    controller.pan = panDeg;
-    controller.tilt = Math.max(-89.9, Math.min(89.9, tiltDeg));
-  }
-
-  orbitCameraByDelta(deltaPanDeg: number, deltaTiltDeg: number): void {
-    const controller = this.#controller;
-    if (!controller) return;
-    controller.pan = controller.pan + deltaPanDeg;
-    controller.tilt = Math.max(-89.9, Math.min(89.9, controller.tilt + deltaTiltDeg));
-  }
-
-  onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
-    this.#cameraOrientationListeners.add(listener);
-    if (this.#controller) {
-      listener(this.#controller.pan, this.#controller.tilt);
-    }
-    return () => {
-      this.#cameraOrientationListeners.delete(listener);
-    };
-  }
-
-  #notifyCameraOrientationIfChanged(): void {
-    const controller = this.#controller;
-    if (!controller || this.#cameraOrientationListeners.size === 0) return;
-    const pan = controller.pan;
-    const tilt = controller.tilt;
-    if (
-      Math.abs(pan - this.#lastNotifiedPan) < 1e-3 &&
-      Math.abs(tilt - this.#lastNotifiedTilt) < 1e-3
-    ) {
-      return;
-    }
-    this.#lastNotifiedPan = pan;
-    this.#lastNotifiedTilt = tilt;
-    for (const listener of this.#cameraOrientationListeners) {
-      listener(pan, tilt);
-    }
-  }
-
-  setPipCameraNode(nodeId: string | null): void {
-    const ctx = this.#redGPUContext;
-    const scene = this.#scene;
-    if (!nodeId || !ctx || !scene) {
-      this.#pipCameraNodeId = null;
-      this.#detachPipView();
-      this.#emitViewportConfig();
-      return;
-    }
-
-    const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    const meta = mesh ? this.#nodeMetaMap.get(mesh) : null;
-    if (!mesh || !meta || meta.nodeKind !== NODE_KIND.CAMERA) {
-      this.#pipCameraNodeId = null;
-      this.#detachPipView();
-      this.#emitViewportConfig();
-      return;
-    }
-
-    this.#pipCameraNodeId = nodeId;
-    const state = this.getCameraState(mesh) ?? createDefaultCameraSnapshot();
-
-    if (!this.#pipPerspCamera) {
-      this.#pipPerspCamera = new RedGPU.Camera.PerspectiveCamera();
-    }
-    if (!this.#pipOrthoCamera) {
-      this.#pipOrthoCamera = new RedGPU.Camera.OrthographicCamera();
-    }
-
-    const cam =
-      state.projection === 'orthographic'
-        ? this.#pipOrthoCamera
-        : this.#pipPerspCamera;
-
-    if (!this.#pipView) {
-      const pipView = new RedGPU.Display.View3D(ctx, scene, cam, 'EditorCameraPIP');
-      pipView.grid = false;
-      pipView.axis = false;
-      pipView.setPosition('72%', '72%');
-      pipView.setSize('26%', '26%');
-      this.#pipView = pipView;
-    } else {
-      this.#pipView.camera = cam;
-    }
-
-    if (ctx.viewList.includes(this.#pipView)) {
-      ctx.removeView(this.#pipView);
-    }
-    ctx.addView(this.#pipView);
-
-    this.#syncPipCameraProperties(state);
-    this.#syncPipCameraFromProxy();
-    this.#emitViewportConfig();
-  }
-
-  syncWaterRegistration(node: object, attached: boolean): void {
-    const scene = this.#scene;
-    if (!scene) return;
-
-    const meta = this.#nodeMetaMap.get(node);
-    if (meta?.nodeKind === NODE_KIND.WATER_LAKE) {
-      const lake = node as unknown as RedGPU.Water.Lake;
-      const lakeAsChild = node as unknown as RedGPU.Display.Mesh;
-      if (attached) {
-        if (scene.children.includes(lakeAsChild) && !scene.waterChildren.includes(lake)) {
-          scene.addWater(lake);
-        }
-      } else if (scene.waterChildren.includes(lake)) {
-        if (scene.children.includes(lakeAsChild)) {
-          scene.removeWater(lake);
-        } else {
-          const prevParent = (
-            lakeAsChild as unknown as {
-              parent?: { addChild?: (child: RedGPU.Display.Mesh) => unknown } | null;
-            }
-          ).parent;
-          scene.addChild(lakeAsChild);
-          scene.removeWater(lake);
-          if (
-            prevParent &&
-            prevParent !== (scene as unknown) &&
-            typeof prevParent.addChild === 'function'
-          ) {
-            prevParent.addChild(lakeAsChild);
-          }
-        }
-      }
-    }
-
-    const container = node as { children?: object[] };
-    if (Array.isArray(container.children)) {
-      for (let i = 0; i < container.children.length; i += 1) {
-        this.syncWaterRegistration(container.children[i], attached);
-      }
-    }
-  }
-
-  getWindState(): WindSnapshot {
-    return cloneWindSnapshot(this.#windState);
-  }
-
-  applyWindState(nextState: WindSnapshot): boolean {
-    const normalized = cloneWindSnapshot(nextState);
-    this.#windState = normalized;
-    const scene = this.#scene;
-    if (!scene) return false;
-
-    const wm = scene.windManager;
-    wm.enabled = normalized.enabled;
-    wm.directionAngle = normalized.directionAngle;
-    wm.speed = Math.max(0, normalized.speed);
-    wm.strength = Math.max(0, normalized.strength);
-    return true;
-  }
-
-  getLandscapeState(): LandscapeSnapshot {
-    return cloneLandscapeSnapshot(this.#landscapeState);
-  }
-
-  applyLandscapeState(nextState: LandscapeSnapshot): boolean {
-    const normalized = cloneLandscapeSnapshot(nextState);
-    const prevWorldSize = this.#landscapeState.worldSize;
-    this.#landscapeState = normalized;
-    const ctx = this.#redGPUContext;
-    const scene = this.#scene;
-    if (!ctx || !scene) return false;
-
-    if (!normalized.enabled) {
-      if (this.#landscape) {
-        scene.landscape = null;
-        this.#landscape.destroy();
-        this.#landscape = null;
-      }
-      return true;
-    }
-
-    if (this.#landscape && prevWorldSize !== normalized.worldSize) {
-      scene.landscape = null;
-      this.#landscape.destroy();
-      this.#landscape = null;
-    }
-
-    if (!this.#landscape) {
-      const worldSize = Math.max(32, normalized.worldSize);
-      this.#landscape = new RedGPU.Landscape.Landscape(ctx, worldSize);
-      scene.landscape = this.#landscape;
-    }
-
-    this.#landscape.heightScale = Math.max(0, normalized.heightScale);
-    this.#landscape.debuggerManager.landscapeWireframe = normalized.wireframe;
-    return true;
-  }
-
-  getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return null;
-    return meta.particleState
-      ? cloneParticleEmitterSnapshot(meta.particleState)
-      : createDefaultParticleEmitterSnapshot();
-  }
-
-  applyParticleState(mesh: RedGPU.Display.Mesh, nextState: ParticleEmitterSnapshot): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return false;
-    const normalized = cloneParticleEmitterSnapshot(nextState);
-    meta.particleState = normalized;
-
-    const emitter = mesh as unknown as RedGPU.Display.ParticleEmitter;
-    emitter.particleNum = Math.max(1, Math.min(50000, Math.round(normalized.particleNum)));
-    emitter.minLife = Math.max(0.05, normalized.minLife);
-    emitter.maxLife = Math.max(emitter.minLife, normalized.maxLife);
-    emitter.minStartScale = Math.max(0.01, normalized.minStartScale);
-    emitter.maxStartScale = Math.max(emitter.minStartScale, normalized.maxStartScale);
-    emitter.minEndScale = Math.max(0, normalized.minEndScale);
-    emitter.maxEndScale = Math.max(emitter.minEndScale, normalized.maxEndScale);
-    emitter.minEndY = normalized.minEndY;
-    emitter.maxEndY = Math.max(normalized.minEndY, normalized.maxEndY);
-    emitter.useBillboard = normalized.useBillboard;
-    return true;
-  }
-
-  getLakeState(mesh: RedGPU.Display.Mesh): LakeSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.WATER_LAKE) return null;
-    return meta.lakeState ? cloneLakeSnapshot(meta.lakeState) : createDefaultLakeSnapshot();
-  }
-
-  applyLakeState(mesh: RedGPU.Display.Mesh, nextState: LakeSnapshot): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.WATER_LAKE) return false;
-    const normalized = cloneLakeSnapshot(nextState);
-    meta.lakeState = normalized;
-
-    const lake = mesh as unknown as RedGPU.Water.Lake;
-    lake.waveAmplitude = Math.max(0, normalized.waveAmplitude);
-    lake.waveWavelength = Math.max(0.1, normalized.waveWavelength);
-    lake.interactionEnabled = normalized.interactionEnabled;
-    lake.material.baseColor.setColorByHEX(normalized.baseColorHex);
-    lake.material.deepColor.setColorByHEX(normalized.deepColorHex);
-    lake.material.opacity = Math.max(0, Math.min(1, normalized.opacity));
-    lake.material.roughness = Math.max(0, Math.min(1, normalized.roughness));
-    lake.material.refractionStrength = Math.max(0, Math.min(1, normalized.refractionStrength));
-    lake.material.flowRateScale = Math.max(0, normalized.flowRateScale);
-    return true;
-  }
-
-  getCustomShaderState(mesh: RedGPU.Display.Mesh): CustomShaderSnapshot | null {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!isTextureTargetMetadata(meta)) return null;
-    return meta.customShaderState
-      ? cloneCustomShaderSnapshot(meta.customShaderState)
-      : createDefaultCustomShaderSnapshot();
-  }
-
-  async applyCustomShaderStateAsync(
-    mesh: RedGPU.Display.Mesh,
-    nextState: CustomShaderSnapshot
-  ): Promise<{ ok: boolean; error: string | null }> {
-    const ctx = this.#redGPUContext;
-    const meta = this.#nodeMetaMap.get(mesh);
-    const nodeId = this.#idMap.getId(mesh) ?? 'unknown';
-    if (!ctx || !isTextureTargetMetadata(meta)) {
-      return { ok: false, error: 'ShaderMaterial target is unavailable.' };
-    }
-
-    const normalized = cloneCustomShaderSnapshot(nextState);
-
-    if (!normalized.enabled) {
-      const prevShader =
-        mesh.material instanceof RedGPU.Material.ShaderMaterial ? mesh.material : null;
-      const savedPbr = this.#savedPbrBeforeShader.get(mesh);
-      if (savedPbr) {
-        mesh.material = savedPbr;
-        this.#savedPbrBeforeShader.delete(mesh);
-      } else {
-        this.applyPBRMaterialState(
-          mesh,
-          meta.pbrState ?? createDefaultPBRMaterialSnapshot(meta.colorHex ?? '#5b8def')
-        );
-      }
-      this.#activeShaderMeshes.delete(mesh);
-      if (prevShader && prevShader !== (mesh.material as unknown)) {
-        prevShader.destroy();
-      }
-      meta.customShaderState = normalized;
-      this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-        targetId: nodeId,
-        ok: true,
-        error: null,
-      });
-      return { ok: true, error: null };
-    }
-
-    let candidate: RedGPU.Material.ShaderMaterial | null = null;
-    try {
-      const uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
-      candidate = new RedGPU.Material.ShaderMaterial(ctx, {
-        label: normalized.label || 'CustomShader',
-        fragmentBody: normalized.fragmentBody,
-        ...(normalized.helpers.trim() ? { helpers: normalized.helpers.trim() } : {}),
-        uniforms: uniformMap,
-        transparent: normalized.transparent,
-      });
-
-      const shaderMod = (
-        candidate as unknown as {
-          gpuRenderInfo?: { fragmentShaderModule?: GPUShaderModule };
-        }
-      ).gpuRenderInfo?.fragmentShaderModule;
-
-      if (shaderMod && typeof shaderMod.getCompilationInfo === 'function') {
-        const compInfo = await shaderMod.getCompilationInfo();
-        const errText = formatWgslCompilationMessages(compInfo.messages);
-        if (errText) {
-          candidate.destroy();
-          this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WGSL', errText);
-          this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-            targetId: nodeId,
-            ok: false,
-            error: errText,
-          });
-          return { ok: false, error: errText };
-        }
-      }
-
-      if (mesh.material instanceof RedGPU.Material.PBRMaterial && !this.#savedPbrBeforeShader.has(mesh)) {
-        this.#savedPbrBeforeShader.set(mesh, mesh.material);
-      }
-      const prevShader =
-        mesh.material instanceof RedGPU.Material.ShaderMaterial ? mesh.material : null;
-      mesh.material = candidate;
-      this.#savedLitMaterials.delete(mesh);
-      this.#activeShaderMeshes.add(mesh);
-      if (prevShader && prevShader !== candidate) {
-        prevShader.destroy();
-      }
-
-      meta.customShaderState = normalized;
-      this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-        targetId: nodeId,
-        ok: true,
-        error: null,
-      });
-      return { ok: true, error: null };
-    } catch (err) {
-      if (candidate) {
-        try {
-          candidate.destroy();
-        } catch {
-          // Ignore partial destruction failure.
-        }
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WGSL', message);
-      this.#eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-        targetId: nodeId,
-        ok: false,
-        error: message,
-      });
-      return { ok: false, error: message };
-    }
-  }
-
-  updateCustomShaderUniform(
-    mesh: RedGPU.Display.Mesh,
-    name: string,
-    value: number | number[]
-  ): boolean {
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (!meta?.customShaderState) return false;
-    if (mesh.material instanceof RedGPU.Material.ShaderMaterial) {
-      mesh.material.setUniform(name, value);
-    }
-    const existing = meta.customShaderState.uniforms.find((u) => u.name === name);
-    if (existing) {
-      existing.value = Array.isArray(value) ? [...value] : value;
-    }
-    return true;
+  applyMeshRenderState(mesh: RedGPU.Display.Mesh, state: MeshRenderStateSnapshot): boolean {
+    return this.#nodeFactory.applyMeshRenderState(mesh, state);
   }
 
   getGltfInspection(mesh: RedGPU.Display.Mesh): GltfInspectionInfo | null {
-    const loader = this.#gltfLoaderMap.get(mesh);
-    if (!loader) return null;
-    return inspectGltfRoot(mesh, loader, this.#nodeMetaMap, this.#idMap);
+    return this.#nodeFactory.getGltfInspection(mesh);
   }
 
   getGltfSubnodeInspection(mesh: RedGPU.Display.Mesh): GltfSubnodeInspectionInfo | null {
-    return inspectGltfSubnode(mesh, this.#nodeMetaMap, this.#idMap, (target) =>
-      this.findParentContainer(target)
-    );
+    return this.#nodeFactory.getGltfSubnodeInspection(mesh);
   }
 
   getInitialGltfSubnodeTransform(node: object): TransformSnapshot | null {
-    const initial = this.#initialGltfTransforms.get(node);
-    return initial ? { ...initial } : null;
+    return this.#nodeFactory.getInitialGltfSubnodeTransform(node);
   }
 
-  getGltfSubnodeOverrides(
-    rootNode: object
-  ): Record<string, GltfSubnodeOverride> | undefined {
-    const subnodeMap = this.#gltfSubnodeMap.get(rootNode);
-    if (!subnodeMap) return undefined;
-
-    const overrides: Record<string, GltfSubnodeOverride> = {};
-    let count = 0;
-    for (const [nodePath, subnode] of subnodeMap.entries()) {
-      const initial = this.#initialGltfTransforms.get(subnode);
-      if (!initial) continue;
-      const current = captureTransform(subnode as unknown as TransformSnapshot);
-      const visible = this.#nodeMeta.isVisible(subnode);
-      const initialRenderState = this.#initialGltfRenderStates.get(subnode);
-      const currentRenderState = this.getMeshRenderState(subnode) ?? undefined;
-      const initialPbr = this.#initialGltfPbrStates.get(subnode);
-      const currentPbr = this.getPBRMaterialState(subnode) ?? undefined;
-      const diff = computeGltfSubnodeOverride(
-        initial,
-        current,
-        visible,
-        1e-5,
-        initialRenderState,
-        currentRenderState,
-        initialPbr,
-        currentPbr
-      );
-      if (diff) {
-        overrides[nodePath] = diff;
-        count += 1;
-      }
-    }
-    return count > 0 ? cloneGltfSubnodeOverrides(overrides) : undefined;
+  getGltfSubnodeOverrides(rootNode: object): Record<string, GltfSubnodeOverride> | undefined {
+    return this.#nodeFactory.getGltfSubnodeOverrides(rootNode);
   }
 
   applyGltfSubnodeOverrides(
     rootNode: object,
     overrides?: Record<string, GltfSubnodeOverride>
   ): void {
-    if (!overrides) return;
-    const subnodeMap = this.#gltfSubnodeMap.get(rootNode);
-    if (!subnodeMap) return;
-
-    const paths = Object.keys(overrides);
-    for (let i = 0; i < paths.length; i += 1) {
-      const nodePath = paths[i];
-      const subnode = subnodeMap.get(nodePath);
-      if (!subnode) continue;
-      const ov = overrides[nodePath];
-      if (typeof ov.visible === 'boolean') {
-        this.#nodeMeta.setVisible(subnode, ov.visible);
-      }
-      if (ov.transform) {
-        const tf = ov.transform;
-        if (typeof tf.x === 'number') subnode.x = tf.x;
-        if (typeof tf.y === 'number') subnode.y = tf.y;
-        if (typeof tf.z === 'number') subnode.z = tf.z;
-        if (typeof tf.rotationX === 'number') subnode.rotationX = tf.rotationX;
-        if (typeof tf.rotationY === 'number') subnode.rotationY = tf.rotationY;
-        if (typeof tf.rotationZ === 'number') subnode.rotationZ = tf.rotationZ;
-        if (typeof tf.scaleX === 'number') subnode.scaleX = tf.scaleX;
-        if (typeof tf.scaleY === 'number') subnode.scaleY = tf.scaleY;
-        if (typeof tf.scaleZ === 'number') subnode.scaleZ = tf.scaleZ;
-      }
-      if (ov.meshRenderState) {
-        const baseRender =
-          this.getMeshRenderState(subnode) ?? cloneMeshRenderState(DEFAULT_MESH_RENDER_STATE);
-        this.applyMeshRenderState(subnode, {
-          ...baseRender,
-          ...ov.meshRenderState,
-        });
-      }
-      if (ov.pbr) {
-        const basePbr = this.getPBRMaterialState(subnode);
-        if (basePbr) {
-          this.applyPBRMaterialState(subnode, {
-            ...basePbr,
-            ...ov.pbr,
-          });
-        }
-      }
-    }
+    this.#nodeFactory.applyGltfSubnodeOverrides(rootNode, overrides);
   }
 
   applyGltfVariant(mesh: RedGPU.Display.Mesh, variant: string | null): boolean {
-    const loader = this.#gltfLoaderMap.get(mesh);
-    if (!loader) return false;
-    loader.applyMaterialVariant(variant);
-    return true;
+    return this.#nodeFactory.applyGltfVariant(mesh, variant);
   }
 
   playGltfAnimation(mesh: RedGPU.Display.Mesh, clipIndex: number | null): boolean {
-    const loader = this.#gltfLoaderMap.get(mesh);
-    if (!loader) return false;
-    loader.stopAnimation();
-    if (clipIndex !== null) {
-      const clip = loader.parsingResult?.animations?.[clipIndex];
-      if (clip) {
-        loader.playAnimation(clip);
-      }
+    return this.#nodeFactory.playGltfAnimation(mesh, clipIndex);
+  }
+
+  evictTextureCache(assetIds: string[]): void {
+    this.#nodeFactory.evictTextureCache(assetIds);
+    this.#envSim.evictIblCache(assetIds);
+  }
+
+  syncLibraryAssetRefCounts(): boolean {
+    return this.#nodeFactory.syncLibraryAssetRefCounts();
+  }
+
+  releaseMeshAssets(mesh: object): void {
+    this.#nodeFactory.releaseMeshAssets(mesh);
+  }
+
+  // --- Lights, Environment, PostEffect & Simulation ---
+
+  attachLightsForSubtree(node: object): void {
+    this.#envSim.attachLightsForSubtree(node);
+  }
+
+  detachLightsForSubtree(node: object): void {
+    this.#envSim.detachLightsForSubtree(node);
+  }
+
+  syncNodeFlags(node: object): void {
+    const binding = this.#envSim.getLightBinding(node);
+    if (binding) {
+      binding.light.intensityMultiplier = this.#nodeMeta.isVisible(node) ? 1 : 0;
     }
-    return true;
+  }
+
+  getLightState(mesh: RedGPU.Display.Mesh): LightSnapshot | null {
+    return this.#envSim.getLightState(mesh);
+  }
+
+  applyLightState(mesh: RedGPU.Display.Mesh, nextState: LightSnapshot): boolean {
+    return this.#envSim.applyLightState(mesh, nextState);
+  }
+
+  getEnvironmentState(): EnvironmentSnapshot {
+    return this.#envSim.getEnvironmentState();
+  }
+
+  applyEnvironmentState(nextState: EnvironmentSnapshot): boolean {
+    return this.#envSim.applyEnvironmentState(nextState);
   }
 
   applyEnvironmentAsset(
@@ -1993,129 +723,133 @@ export class ViewportBridge {
       source: string | [string, string, string, string, string, string];
     } | null
   ): boolean {
-    const ctx = this.#redGPUContext;
-    const view = this.#view;
-    if (!ctx || !view) return false;
-
-    this.#environmentAssetId = null;
-    if (this.#activeIbl) {
-      view.skybox = null as unknown as RedGPU.Display.SkyBox;
-      view.ibl = null as unknown as RedGPU.Resource.IBL;
-      this.#activeIbl = null;
-    }
-
-    if (hdrAsset === null) {
-      this.syncLibraryAssetRefCounts();
-      return true;
-    }
-
-    let cached = this.#iblCache.get(hdrAsset.assetId);
-    if (!cached) {
-      const ibl = new RedGPU.Resource.IBL(ctx, hdrAsset.source);
-      const skybox = new RedGPU.Display.SkyBox(ctx, ibl.environmentTexture);
-      cached = { ibl, skybox };
-      this.#iblCache.set(hdrAsset.assetId, cached);
-    }
-
-    cached.skybox.blur = this.#environmentState.skyboxBlur;
-    cached.skybox.opacity = this.#environmentState.skyboxOpacity;
-    cached.skybox.intensityMultiplier = this.#environmentState.skyboxIntensity;
-    view.ibl = cached.ibl;
-    view.skybox = cached.skybox;
-    this.#activeIbl = cached.ibl;
-    this.#environmentAssetId = hdrAsset.assetId;
-    this.syncLibraryAssetRefCounts();
-    return true;
+    return this.#envSim.applyEnvironmentAsset(hdrAsset);
   }
 
-  evictTextureCache(assetIds: string[]): void {
-    for (let i = 0; i < assetIds.length; i += 1) {
-      this.#textureCache.delete(assetIds[i]);
-      this.#iblCache.delete(assetIds[i]);
-    }
+  getPostEffectState(): PostEffectSnapshot {
+    return this.#envSim.getPostEffectState();
   }
 
-  syncLibraryAssetRefCounts(): boolean {
-    const counts = new Map<string, number>();
-
-    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
-      const nodes = this.getUserSceneChildren(container);
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        const meta = this.#nodeMetaMap.get(node);
-        if (meta?.modelAssetId) {
-          counts.set(meta.modelAssetId, (counts.get(meta.modelAssetId) ?? 0) + 1);
-        }
-        if (meta?.pbrState) {
-          for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
-            const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
-            if (texId) {
-              counts.set(texId, (counts.get(texId) ?? 0) + 1);
-            }
-          }
-        }
-        walk(node);
-      }
-    };
-
-    if (this.#scene) {
-      walk();
-    }
-    if (this.#environmentAssetId) {
-      counts.set(this.#environmentAssetId, (counts.get(this.#environmentAssetId) ?? 0) + 1);
-    }
-
-    let changed = false;
-    const allEntries = this.#assetRegistry.listByKind();
-    for (let i = 0; i < allEntries.length; i += 1) {
-      const entry = allEntries[i];
-      if (!entry.keepAliveWhenUnused) continue;
-      const nextCount = counts.get(entry.id) ?? 0;
-      if (this.#assetRegistry.setRefCount(entry.id, nextCount)) {
-        changed = true;
-      }
-    }
-    return changed;
+  applyPostEffectState(nextState: PostEffectSnapshot): boolean {
+    return this.#envSim.applyPostEffectState(nextState);
   }
 
-  releaseMeshAssets(mesh: object): void {
-    this.detachLightsForSubtree(mesh);
-    this.syncWaterRegistration(mesh, false);
-    const asMesh = mesh as RedGPU.Display.Mesh;
-    this.#activeShaderMeshes.delete(asMesh);
-    this.#savedPbrBeforeShader.delete(mesh);
-    this.#gltfLoaderMap.delete(mesh);
-    this.#gltfSubnodeMap.delete(mesh);
-    this.#initialGltfTransforms.delete(mesh);
-    this.#initialGltfRenderStates.delete(mesh);
-    this.#initialGltfPbrStates.delete(mesh);
-    this.#embeddedGltfTextures.delete(mesh);
-    this.#gltfInternalSubmeshes.delete(mesh);
-    if (asMesh.material instanceof RedGPU.Material.ShaderMaterial) {
-      asMesh.material.destroy();
-    }
-    const meta = this.#nodeMetaMap.get(mesh);
-    if (meta) {
-      if (meta.geometryAssetId) {
-        this.#assetRegistry.release(meta.geometryAssetId);
-      }
-      if (meta.materialAssetId) {
-        this.#assetRegistry.release(meta.materialAssetId);
-      }
-      this.#nodeMetaMap.delete(mesh);
-    }
-
-    const container = mesh as { children?: object[] };
-    if (Array.isArray(container.children)) {
-      for (let i = 0; i < container.children.length; i += 1) {
-        this.releaseMeshAssets(container.children[i]);
-      }
-    }
+  syncWaterRegistration(node: object, attached: boolean): void {
+    this.#envSim.syncWaterRegistration(node, attached);
   }
 
-  findParentContainer(
-    targetNode: object
-  ): SceneContainerLike<RedGPU.Display.Mesh> | null {
+  getWindState(): WindSnapshot {
+    return this.#envSim.getWindState();
+  }
+
+  applyWindState(nextState: WindSnapshot): boolean {
+    return this.#envSim.applyWindState(nextState);
+  }
+
+  getLandscapeState(): LandscapeSnapshot {
+    return this.#envSim.getLandscapeState();
+  }
+
+  applyLandscapeState(nextState: LandscapeSnapshot): boolean {
+    return this.#envSim.applyLandscapeState(nextState);
+  }
+
+  getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
+    return this.#envSim.getParticleState(mesh);
+  }
+
+  applyParticleState(mesh: RedGPU.Display.Mesh, nextState: ParticleEmitterSnapshot): boolean {
+    return this.#envSim.applyParticleState(mesh, nextState);
+  }
+
+  getLakeState(mesh: RedGPU.Display.Mesh): LakeSnapshot | null {
+    return this.#envSim.getLakeState(mesh);
+  }
+
+  applyLakeState(mesh: RedGPU.Display.Mesh, nextState: LakeSnapshot): boolean {
+    return this.#envSim.applyLakeState(mesh, nextState);
+  }
+
+  // --- Camera, Layout, Shading & Custom Shaders ---
+
+  getCameraState(mesh: RedGPU.Display.Mesh): CameraSnapshot | null {
+    return this.#cameraManager.getCameraState(mesh);
+  }
+
+  applyCameraState(mesh: RedGPU.Display.Mesh, nextState: CameraSnapshot): boolean {
+    return this.#cameraManager.applyCameraState(mesh, nextState);
+  }
+
+  setShadingMode(mode: ShadingMode): void {
+    this.#shaderShading.setShadingMode(mode);
+  }
+
+  setShowGrid(enabled: boolean): void {
+    this.#cameraManager.setShowGrid(enabled);
+  }
+
+  setShowAxis(enabled: boolean): void {
+    this.#cameraManager.setShowAxis(enabled);
+  }
+
+  setShowViewCube(enabled: boolean): void {
+    this.#cameraManager.setShowViewCube(enabled);
+  }
+
+  setViewportLayout(layout: ViewportLayout): void {
+    this.#cameraManager.setViewportLayout(layout);
+  }
+
+  applyCameraPreset(preset: CameraPreset): void {
+    this.#cameraManager.applyCameraPreset(preset);
+  }
+
+  getCameraOrientation(out: Float32Array): boolean {
+    return this.#cameraManager.getCameraOrientation(out);
+  }
+
+  setCameraOrientation(panDeg: number, tiltDeg: number): void {
+    this.#cameraManager.setCameraOrientation(panDeg, tiltDeg);
+  }
+
+  orbitCameraByDelta(deltaPanDeg: number, deltaTiltDeg: number): void {
+    this.#cameraManager.orbitCameraByDelta(deltaPanDeg, deltaTiltDeg);
+  }
+
+  onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
+    return this.#cameraManager.onCameraOrientationChange(listener);
+  }
+
+  setPipCameraNode(nodeId: string | null): void {
+    this.#cameraManager.setPipCameraNode(nodeId);
+  }
+
+  focusOnSelection(): void {
+    this.#cameraManager.focusOnSelection();
+  }
+
+  getCustomShaderState(mesh: RedGPU.Display.Mesh): CustomShaderSnapshot | null {
+    return this.#shaderShading.getCustomShaderState(mesh);
+  }
+
+  async applyCustomShaderStateAsync(
+    mesh: RedGPU.Display.Mesh,
+    nextState: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    return this.#shaderShading.applyCustomShaderStateAsync(mesh, nextState);
+  }
+
+  updateCustomShaderUniform(
+    mesh: RedGPU.Display.Mesh,
+    name: string,
+    value: number | number[]
+  ): boolean {
+    return this.#shaderShading.updateCustomShaderUniform(mesh, name, value);
+  }
+
+  // --- Scene Traversal & Picking ---
+
+  findParentContainer(targetNode: object): SceneContainerLike<RedGPU.Display.Mesh> | null {
     const scene = this.#scene;
     if (!scene) return null;
 
@@ -2146,7 +880,7 @@ export class ViewportBridge {
     const children = targetContainer.children;
     for (let i = 0; i < children.length; i += 1) {
       const child = children[i];
-      if (!isEditorInternal(child) && !this.#gltfInternalSubmeshes.has(child)) {
+      if (!isEditorInternal(child) && !this.#nodeFactory.isGltfInternalSubmesh(child)) {
         result.push(child);
       }
     }
@@ -2167,171 +901,22 @@ export class ViewportBridge {
     return result;
   }
 
-  focusOnSelection(): void {
-    const controller = this.#controller;
-    if (!controller) return;
-
-    const targets = this.getSelectedTargets();
-    if (targets.length === 0) {
-      controller.centerX = 0;
-      controller.centerY = 0;
-      controller.centerZ = 0;
-      controller.distance = 12;
-      return;
-    }
-
-    let minX = Infinity;
-    let minY = Infinity;
-    let minZ = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let maxZ = -Infinity;
-
-    for (let i = 0; i < targets.length; i += 1) {
-      const m = targets[i].mesh;
-      const mm = (m as unknown as { modelMatrix?: ArrayLike<number> }).modelMatrix;
-      const hasWorldMatrix =
-        mm &&
-        typeof mm.length === 'number' &&
-        mm.length >= 16 &&
-        Number.isFinite(mm[12]) &&
-        Number.isFinite(mm[13]) &&
-        Number.isFinite(mm[14]);
-      const worldX = hasWorldMatrix ? mm[12] : m.x;
-      const worldY = hasWorldMatrix ? mm[13] : m.y;
-      const worldZ = hasWorldMatrix ? mm[14] : m.z;
-      const halfX = Math.max(0.5, Math.abs(m.scaleX) * 0.75);
-      const halfY = Math.max(0.5, Math.abs(m.scaleY) * 0.75);
-      const halfZ = Math.max(0.5, Math.abs(m.scaleZ) * 0.75);
-      if (worldX - halfX < minX) minX = worldX - halfX;
-      if (worldY - halfY < minY) minY = worldY - halfY;
-      if (worldZ - halfZ < minZ) minZ = worldZ - halfZ;
-      if (worldX + halfX > maxX) maxX = worldX + halfX;
-      if (worldY + halfY > maxY) maxY = worldY + halfY;
-      if (worldZ + halfZ > maxZ) maxZ = worldZ + halfZ;
-    }
-
-    const centerX = (minX + maxX) * 0.5;
-    const centerY = (minY + maxY) * 0.5;
-    const centerZ = (minZ + maxZ) * 0.5;
-    const radius = Math.hypot(maxX - centerX, maxY - centerY, maxZ - centerZ);
-
-    controller.centerX = centerX;
-    controller.centerY = centerY;
-    controller.centerZ = centerZ;
-    controller.distance = Math.max(3.5, radius * 3.0);
-  }
-
-  unmount(): void {
-    this.#mountGeneration += 1;
-    for (const controller of this.#activeLoadControllers) {
-      controller.abort();
-    }
-    this.#activeLoadControllers.clear();
-    if (this.#resizeRafId !== 0) {
-      cancelAnimationFrame(this.#resizeRafId);
-      this.#resizeRafId = 0;
-    }
-    if (this.#canvasAbortController) {
-      this.#canvasAbortController.abort();
-      this.#canvasAbortController = null;
-    }
-    if (this.#view) {
-      this.#view.skybox = null as unknown as RedGPU.Display.SkyBox;
-      this.#view.ibl = null as unknown as RedGPU.Resource.IBL;
-    }
-    this.#activeIbl = null;
-    for (const cached of this.#iblCache.values()) {
-      cached.ibl.destroy();
-    }
-    this.#iblCache.clear();
-    if (this.#skyAtmosphere) {
-      if (this.#view) {
-        this.#view.skyAtmosphere = null as unknown as RedGPU.Display.SkyAtmosphere;
+  #getTransformableSelectedTargets(): GizmoTargetEntry[] {
+    if (this.#gizmoInteractionLocked) return [];
+    const selectedIds = this.#state.selectedIds;
+    const targets: GizmoTargetEntry[] = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
+      const meta = this.#nodeMetaMap.get(mesh);
+      if (isGltfSubnodeMetadata(meta)) {
+        const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
+        if (rootNode && this.#nodeMeta.isLocked(rootNode)) continue;
       }
-      this.#skyAtmosphere.destroy();
-      this.#skyAtmosphere = null;
+      targets.push({ id, mesh });
     }
-    this.#environmentAssetId = null;
-    this.#environmentState = createDefaultEnvironmentSnapshot();
-    this.#textureCache.clear();
-    if (this.#scene) {
-      const existingChildren = this.getUserSceneChildren();
-      for (let i = 0; i < existingChildren.length; i += 1) {
-        this.releaseMeshAssets(existingChildren[i]);
-      }
-    }
-    if (this.#selectionHighlighter) {
-      this.#selectionHighlighter.dispose();
-      this.#selectionHighlighter = null;
-    }
-    if (this.#transformGizmo) {
-      this.#transformGizmo.dispose();
-      this.#transformGizmo = null;
-    }
-    if (this.#cameraFlyController) {
-      this.#cameraFlyController.detach();
-      this.#cameraFlyController = null;
-    }
-    this.#detachQuadAuxViews();
-    this.#detachPipView();
-    this.#quadAuxViews.length = 0;
-    this.#pipView = null;
-    this.#pipPerspCamera = null;
-    this.#pipOrthoCamera = null;
-    if (this.#unlitOverrideMaterial) {
-      this.#unlitOverrideMaterial.destroy();
-      this.#unlitOverrideMaterial = null;
-    }
-    this.#savedLitMaterials = new WeakMap();
-    this.#savedWireCastShadow = new WeakMap();
-    if (this.#landscape) {
-      if (this.#scene) {
-        this.#scene.landscape = null;
-      }
-      this.#landscape.destroy();
-      this.#landscape = null;
-    }
-    this.#activeShaderMeshes.clear();
-    this.#savedPbrBeforeShader = new WeakMap();
-    this.#gltfLoaderMap = new WeakMap();
-    this.#gltfSubnodeMap = new WeakMap();
-    this.#initialGltfTransforms = new WeakMap();
-    this.#initialGltfRenderStates = new WeakMap();
-    this.#initialGltfPbrStates = new WeakMap();
-    this.#embeddedGltfTextures = new WeakMap();
-    this.#shaderElapsedSec = 0;
-    this.#shaderPaused = false;
-    this.#gizmoInteractionLocked = false;
-    this.#windState = createDefaultWindSnapshot();
-    this.#landscapeState = createDefaultLandscapeSnapshot();
-    this.#pipCameraNodeId = null;
-    this.#postEffectBridge.reset();
-    this.#postEffectState = createDefaultPostEffectSnapshot();
-    this.#frameRingCursor = 0;
-    this.#frameRingCount = 0;
-    this.#fpsAccumFrames = 0;
-    this.#fpsAccumMs = 0;
-    this.#lastPerformanceMetrics = createEmptyPerformanceMetrics();
-    if (this.#renderer && this.#redGPUContext) {
-      this.#renderer.stop(this.#redGPUContext);
-      this.#renderer.destroy(this.#redGPUContext);
-    }
-    if (this.#redGPUContext && !this.#redGPUContext.destroyed) {
-      this.#redGPUContext.destroy();
-    }
-    this.#trackedLightNodes.clear();
-    this.#renderer = null;
-    this.#view = null;
-    this.#controller = null;
-    this.#scene = null;
-    this.#redGPUContext = null;
-    this.#canvas = null;
-    this.syncLibraryAssetRefCounts();
-  }
-
-  get controller(): RedGPU.Camera.OrbitController | null {
-    return this.#controller;
+    return targets;
   }
 
   #isGltfRootOrSubnodeSelected(rootId: string): boolean {
@@ -2366,440 +951,14 @@ export class ViewportBridge {
     });
   }
 
-  #indexAndBindGltfSubtree(
-    rootNode: RedGPU.Display.Mesh,
-    rootId: string,
-    loader?: RedGPU.GLTFLoader
-  ): void {
-    this.#bindPickingHandler(rootNode, rootNode, () => rootId);
-
-    const indexed = assignGltfNodePaths(
-      rootNode as unknown as { name?: string; children?: RedGPU.Display.Mesh[] }
-    );
-    const gltfData = (loader as unknown as { gltfData?: GltfJsonDataLike } | undefined)?.gltfData;
-    const primitiveInfoMap = extractGltfSubnodePrimitiveInfo(
-      gltfData,
-      rootNode as unknown as GltfRuntimeNodeLike
-    );
-    const subnodeMap = new Map<string, RedGPU.Display.Mesh>();
-
-    for (let i = 0; i < indexed.length; i += 1) {
-      const entry = indexed[i];
-      const subnode = entry.node as unknown as RedGPU.Display.Mesh;
-      this.#gltfInternalSubmeshes.add(subnode);
-
-      const candidate = subnode as unknown as {
-        isJoint?: boolean;
-        geometry?: unknown;
-      };
-      const role: GltfSubnodeRole = candidate.isJoint
-        ? GLTF_SUBNODE_ROLE.JOINT
-        : candidate.geometry
-          ? GLTF_SUBNODE_ROLE.MESH
-          : GLTF_SUBNODE_ROLE.GROUP;
-
-      const primInfo = primitiveInfoMap.get(subnode);
-      const subnodeId = buildGltfSubnodeId(rootId, entry.nodePath);
-      this.#idMap.register(subnode, subnodeId);
-      this.#nodeMetaMap.set(subnode, {
-        nodeKind: NODE_KIND.GLTF_MODEL,
-        gltfRootId: rootId,
-        gltfNodePath: entry.nodePath,
-        gltfSubnodeRole: role,
-        ...(primInfo?.materialName ? { gltfMaterialName: primInfo.materialName } : {}),
-        ...(typeof primInfo?.primitiveIndex === 'number'
-          ? { gltfPrimitiveIndex: primInfo.primitiveIndex }
-          : {}),
-      });
-      this.#initialGltfTransforms.set(
-        subnode,
-        captureTransform(subnode as unknown as TransformSnapshot)
-      );
-      this.#initialGltfRenderStates.set(
-        subnode,
-        captureLiveMeshRenderState(subnode, this.#nodeMetaMap.get(subnode), undefined, this.#savedWireCastShadow)
-      );
-      if (subnode.material instanceof RedGPU.Material.PBRMaterial) {
-        const mat = subnode.material;
-        this.#initialGltfPbrStates.set(subnode, captureLivePBRMaterialState(mat));
-        this.#embeddedGltfTextures.set(subnode, captureEmbeddedPbrTextures(mat));
-      }
-      subnodeMap.set(entry.nodePath, subnode);
-
-      this.#bindPickingHandler(subnode, rootNode, () =>
-        this.#lastPointerDownModifiers.alt || this.#isGltfRootOrSubnodeSelected(rootId)
-          ? subnodeId
-          : rootId
-      );
-    }
-
-    this.#gltfSubnodeMap.set(rootNode, subnodeMap);
-  }
-
-  #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {
-    this.#bindPickingHandler(mesh, mesh, () => id);
-  }
-
-  #applyInitialFlags(node: object, options?: CreateSceneNodeOptions): void {
-    const visible = options?.visible ?? true;
-    const locked = options?.locked ?? false;
-    this.#nodeMeta.setVisible(node, visible);
-    this.#nodeMeta.setLocked(node, locked);
-    this.syncNodeFlags(node);
-  }
-
-  #syncLightsFromProxies(): void {
-    for (const proxy of this.#trackedLightNodes) {
-      const binding = this.#nodeLightMap.get(proxy);
-      if (!binding) continue;
-      if (binding.kind === 'pointLight') {
-        const light = binding.light as RedGPU.Light.PointLight;
-        light.x = proxy.x;
-        light.y = proxy.y;
-        light.z = proxy.z;
-      } else if (binding.kind === 'spotLight') {
-        const light = binding.light as RedGPU.Light.SpotLight;
-        light.x = proxy.x;
-        light.y = proxy.y;
-        light.z = proxy.z;
-      }
-    }
-  }
-
-  #acquireCachedBitmapTexture(assetId: string | null): RedGPU.Resource.BitmapTexture | null {
-    if (!assetId || !this.#redGPUContext) return null;
-    const existing = this.#textureCache.get(assetId);
-    if (existing) return existing;
-    const resolved = this.#textureSourceResolver?.(assetId);
-    if (!resolved) return null;
-
-    const created = new RedGPU.Resource.BitmapTexture(
-      this.#redGPUContext,
-      {
-        src: resolved.rawUrl,
-        cacheKey: assetId,
-        mimeType: resolved.mimeType,
-      },
-      {
-        onLoad: (loadedTex) => {
-          if (loadedTex) {
-            this.#repackOrmForTexture(loadedTex);
-          }
-        },
-      }
-    );
-    this.#textureCache.set(assetId, created);
-    return created;
-  }
-
-  #repackOrmForTexture(loadedTex: RedGPU.Resource.BitmapTexture): void {
-    if (!this.#scene) return;
-    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
-      const nodes = this.getUserSceneChildren(container);
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        if (node.material instanceof RedGPU.Material.PBRMaterial) {
-          if (
-            node.material.metallicRoughnessTexture === loadedTex ||
-            node.material.occlusionTexture === loadedTex
-          ) {
-            void node.material.setupPackORMTexture().catch(() => {});
-          }
-        }
-        walk(node);
-      }
-    };
-    walk();
-  }
-
-  #applyPBRStateToMaterial(
-    material: RedGPU.Material.PBRMaterial,
-    state: PBRMaterialSnapshot
-  ): void {
-    applyPBRStateToMaterial(
-      material,
-      state,
-      (assetId) => this.#acquireCachedBitmapTexture(assetId) as RedGPU.Resource.BitmapTexture | null
-    );
-  }
-
-  #applyLightBindingState(
-    proxyMesh: RedGPU.Display.Mesh,
-    binding: LightBinding,
-    state: LightSnapshot
-  ): void {
-    binding.light.color.setColorByHEX(state.colorHex);
-    binding.light.enableDebugger = state.enableDebugger;
-
-    if (proxyMesh.material instanceof RedGPU.Material.ColorMaterial) {
-      proxyMesh.material.color.setColorByHEX(state.colorHex);
-    }
-
-    if (binding.kind === 'directionalLight') {
-      const dirLight = binding.light as RedGPU.Light.DirectionalLight;
-      dirLight.lux = state.intensity;
-      dirLight.elevation = state.elevation;
-      dirLight.azimuth = state.azimuth;
-    } else if (binding.kind === 'pointLight') {
-      const pointLight = binding.light as RedGPU.Light.PointLight;
-      pointLight.lumen = state.intensity;
-      pointLight.radius = state.radius;
-    } else if (binding.kind === 'spotLight') {
-      const spotLight = binding.light as RedGPU.Light.SpotLight;
-      spotLight.lumen = state.intensity;
-      spotLight.radius = state.radius;
-      spotLight.innerCutoff = state.innerCutoff;
-      spotLight.outerCutoff = Math.max(state.innerCutoff, state.outerCutoff);
-    }
-  }
-
-  #syncPipCameraFromProxy(): void {
-    const pipView = this.#pipView;
-    const nodeId = this.#pipCameraNodeId;
-    const ctx = this.#redGPUContext;
-    if (!pipView || !nodeId || !ctx || !ctx.viewList.includes(pipView)) return;
-
-    const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!mesh) return;
-
-    const cam = pipView.camera as RedGPU.Camera.PerspectiveCamera;
-    cam.setPosition(mesh.x, mesh.y, mesh.z);
-    cam.rotationX = mesh.rotationX;
-    cam.rotationY = mesh.rotationY;
-    cam.rotationZ = mesh.rotationZ;
-  }
-
-  #syncPipCameraProperties(state: CameraSnapshot): void {
-    const pipView = this.#pipView;
-    if (!pipView) return;
-    const cam = pipView.camera;
-    if (cam instanceof RedGPU.Camera.OrthographicCamera) {
-      cam.nearClipping = state.near;
-      cam.farClipping = Math.max(state.near + 0.1, state.far);
-      this.#syncPipOrthoBounds(state.orthoZoom);
-    } else if (cam instanceof RedGPU.Camera.PerspectiveCamera) {
-      cam.fieldOfView = state.fov;
-      cam.nearClipping = state.near;
-      cam.farClipping = Math.max(state.near + 0.1, state.far);
-    }
-  }
-
-  #syncPipOrthoBounds(zoomOverride?: number): void {
-    const pipView = this.#pipView;
-    if (!pipView) return;
-    const cam = pipView.camera;
-    if (!(cam instanceof RedGPU.Camera.OrthographicCamera)) return;
-
-    let orthoZoom = zoomOverride ?? 1;
-    if (zoomOverride === undefined && this.#pipCameraNodeId) {
-      const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(this.#pipCameraNodeId);
-      const state = mesh ? this.getCameraState(mesh) : null;
-      if (state) {
-        orthoZoom = state.orthoZoom;
-      }
-    }
-
-    const aspect = Math.max(0.1, pipView.aspect || 1);
-    const halfH = 10 / Math.max(0.1, orthoZoom);
-    cam.top = halfH;
-    cam.bottom = -halfH;
-    cam.left = -halfH * aspect;
-    cam.right = halfH * aspect;
-  }
-
-  #syncQuadOrthoBounds(): void {
-    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
-      const auxView = this.#quadAuxViews[i];
-      const cam = auxView.camera;
-      if (cam instanceof RedGPU.Camera.OrthographicCamera) {
-        const aspect = Math.max(0.1, auxView.aspect || 1);
-        const halfH = 10;
-        cam.top = halfH;
-        cam.bottom = -halfH;
-        cam.left = -halfH * aspect;
-        cam.right = halfH * aspect;
-      }
-    }
-  }
-
-  #detachQuadAuxViews(): void {
-    const ctx = this.#redGPUContext;
-    if (!ctx) return;
-    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
-      const auxView = this.#quadAuxViews[i];
-      if (ctx.viewList.includes(auxView)) {
-        ctx.removeView(auxView);
-      }
-    }
-  }
-
-  #detachPipView(): void {
-    const ctx = this.#redGPUContext;
-    if (!this.#pipView || !ctx) return;
-    if (ctx.viewList.includes(this.#pipView)) {
-      ctx.removeView(this.#pipView);
-    }
-  }
-
-  #applyShadingToSubtree(root: object, mode: ShadingMode): void {
-    const ctx = this.#redGPUContext;
-    if (!ctx) return;
-
-    const visit = (node: object) => {
-      if (isEditorInternal(node)) return;
-
-      const mesh = node as RedGPU.Display.Mesh;
-      if (mesh.geometry && mesh.primitiveState) {
-        if (mode === SHADING_MODE.WIREFRAME) {
-          if (!this.#savedWireCastShadow.has(mesh)) {
-            this.#savedWireCastShadow.set(mesh, Boolean(mesh.castShadow));
-          }
-          // WebGPU forbids non-zero depthBias with LineList; suspend CSM casting in Wireframe.
-          mesh.castShadow = false;
-          mesh.primitiveState.topology = 'line-list';
-        } else {
-          mesh.primitiveState.topology = 'triangle-list';
-          if (this.#savedWireCastShadow.has(mesh)) {
-            mesh.castShadow = this.#savedWireCastShadow.get(mesh) ?? false;
-            this.#savedWireCastShadow.delete(mesh);
-          }
-        }
-
-        if (mode === SHADING_MODE.UNLIT) {
-          if (!this.#unlitOverrideMaterial) {
-            this.#unlitOverrideMaterial = new RedGPU.Material.ColorMaterial(ctx, '#cbd5e1');
-          }
-          if (!this.#savedLitMaterials.has(mesh)) {
-            this.#savedLitMaterials.set(mesh, mesh.material);
-          }
-          mesh.material = this.#unlitOverrideMaterial;
-        } else if (this.#savedLitMaterials.has(mesh)) {
-          mesh.material = this.#savedLitMaterials.get(mesh) as RedGPU.Material.PBRMaterial;
-          this.#savedLitMaterials.delete(mesh);
-        }
-
-        if ('enableDebugger' in mesh) {
-          if (mode === SHADING_MODE.BOUNDS) {
-            mesh.enableDebugger = true;
-            if (mesh.drawDebugger) {
-              mesh.drawDebugger.debugMode = 'AABB';
-            }
-          } else {
-            mesh.enableDebugger = false;
-          }
-        }
-      }
-
-      const children = (node as { children?: object[] }).children;
-      if (Array.isArray(children)) {
-        for (let i = 0; i < children.length; i += 1) {
-          visit(children[i]);
-        }
-      }
-    };
-
-    visit(root);
-    this.#selectionHighlighter?.sync();
-  }
-
-  #recordFrameSample(timeMs: number, dtMs: number): void {
-    this.#frameTimeRing[this.#frameRingCursor] = dtMs;
-    this.#frameRingCursor = (this.#frameRingCursor + 1) % 60;
-    if (this.#frameRingCount < 60) {
-      this.#frameRingCount += 1;
-    }
-
-    this.#fpsAccumFrames += 1;
-    this.#fpsAccumMs += dtMs;
-
-    if (timeMs - this.#lastPerfEmitMs >= 250) {
-      this.#collectAndEmitPerformance(timeMs);
-    }
-  }
-
-  #collectAndEmitPerformance(nowMs: number): void {
-    const view = this.#view;
-    const ctx = this.#redGPUContext;
-    if (!view || !ctx) return;
-
-    const avgMs =
-      this.#fpsAccumFrames > 0 ? this.#fpsAccumMs / this.#fpsAccumFrames : 16.67;
-    const fps = avgMs > 0 ? Math.min(240, Math.round(1000 / avgMs)) : 0;
-
-    this.#lastPerfEmitMs = nowMs;
-    this.#fpsAccumFrames = 0;
-    this.#fpsAccumMs = 0;
-
-    const stateData = view.renderViewStateData;
-    const rr = stateData.renderResults;
-    const rm = ctx.resourceManager;
-
-    const texturesBytes =
-      (rm.managedBitmapTextureState?.videoMemory ?? 0) +
-      (rm.managedTextureArrayState?.videoMemory ?? 0);
-    const cubeHdrBytes =
-      (rm.managedCubeTextureState?.videoMemory ?? 0) +
-      (rm.managedHDRTextureState?.videoMemory ?? 0);
-    const geometryBytes =
-      (rm.managedVertexBufferState?.videoMemory ?? 0) +
-      (rm.managedIndexBufferState?.videoMemory ?? 0);
-    const buffersBytes =
-      (rm.managedUniformBufferState?.videoMemory ?? 0) +
-      (rm.managedStorageBufferState?.videoMemory ?? 0);
-    const postEffectBytes = view.builtInEffectManager?.videoMemorySize ?? 0;
-
-    const count = this.#frameRingCount;
-    const history: number[] = new Array(count);
-    const startIdx =
-      count === 60 ? this.#frameRingCursor : (this.#frameRingCursor - count + 60) % 60;
-    for (let i = 0; i < count; i += 1) {
-      history[i] = this.#frameTimeRing[(startIdx + i) % 60];
-    }
-
-    const metrics: PerformanceMetricsSnapshot = {
-      fps,
-      frameTimeMs: Number(avgMs.toFixed(2)),
-      cpuRecordingMs: Number((stateData.viewRenderCPURecordingTime ?? 0).toFixed(2)),
-      drawCalls: rr?.numDrawCalls ?? 0,
-      triangles: Math.round(rr?.numTriangles ?? 0),
-      objects: rr?.num3DObjects ?? 0,
-      vramTotalBytes:
-        texturesBytes + cubeHdrBytes + geometryBytes + buffersBytes + postEffectBytes,
-      vramBreakdown: {
-        texturesBytes,
-        cubeHdrBytes,
-        geometryBytes,
-        buffersBytes,
-        postEffectBytes,
-      },
-      frameTimeHistory: history,
-    };
-
-    this.#lastPerformanceMetrics = metrics;
-    this.#eventBus.emit(EDITOR_EVENT.PERFORMANCE_UPDATED, metrics);
-  }
-
   #emitViewportConfig(): void {
     this.#eventBus.emit(EDITOR_EVENT.VIEWPORT_CONFIG_CHANGED, {
-      shadingMode: this.#shadingMode,
-      layout: this.#viewportLayout,
-      pipCameraNodeId: this.#pipCameraNodeId,
-      showGrid: this.#showGrid,
-      showAxis: this.#showAxis,
-      showViewCube: this.#showViewCube,
+      shadingMode: this.#shaderShading.shadingMode,
+      layout: this.#cameraManager.viewportLayout,
+      pipCameraNodeId: this.#cameraManager.pipCameraNodeId,
+      showGrid: this.#cameraManager.showGrid,
+      showAxis: this.#cameraManager.showAxis,
+      showViewCube: this.#cameraManager.showViewCube,
     });
-  }
-
-  #advanceActiveShaderTime(dtSec: number): void {
-    if (this.#shaderPaused || this.#activeShaderMeshes.size === 0) return;
-    const clamped = dtSec > 0 ? (dtSec > 0.05 ? 0.05 : dtSec) : 0;
-    if (clamped <= 0) return;
-    this.#shaderElapsedSec += clamped;
-    for (const mesh of this.#activeShaderMeshes) {
-      const mat = mesh.material;
-      if (mat instanceof RedGPU.Material.ShaderMaterial && mat.getUniform('uTime') !== undefined) {
-        mat.setUniform('uTime', this.#shaderElapsedSec);
-      }
-    }
   }
 }

@@ -1,0 +1,416 @@
+import type * as RedGPU from 'redgpu';
+import { EDITOR_EVENT } from '../core/EditorEventBus';
+import { createDefaultEnvironmentSnapshot } from '../core/LookDevTypes';
+import {
+  NODE_KIND,
+  type MeshRenderStateSnapshot,
+  type NodeKind,
+} from '../core/PrimitiveTypes';
+import { createDefaultPostEffectSnapshot } from '../core/RenderDiagnosticsTypes';
+import {
+  createDefaultLandscapeSnapshot,
+  createDefaultWindSnapshot,
+  type GltfSubnodeOverride,
+} from '../core/RuntimeSimulationTypes';
+import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
+import { AutoSaveStore } from '../serialization/AutoSaveStore';
+import { deserializeScene } from '../serialization/SceneDeserializer';
+import {
+  serializeScene,
+  type SerializableNodeLike,
+} from '../serialization/SceneSerializer';
+import type { ViewportBridge } from '../viewport/ViewportBridge';
+import type { EditorControllerContext } from './EditorControllerContext';
+
+const AUTOSAVE_DEBOUNCE_MS = 1500;
+
+export interface ScenePersistenceDeps {
+  applyEnvironmentInternal: (assetId: string | null) => boolean;
+  applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
+  stopSandbox: () => void;
+}
+
+export class ScenePersistenceController {
+  #ctx: EditorControllerContext;
+  #deps: ScenePersistenceDeps;
+  #autoSaveStore: AutoSaveStore;
+  #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  #lastSavedAt: number | null = null;
+  #suppressAutoSave: boolean = false;
+  #unsubscribers: Array<() => void> = [];
+
+  constructor(ctx: EditorControllerContext, deps: ScenePersistenceDeps) {
+    this.#ctx = ctx;
+    this.#deps = deps;
+    this.#autoSaveStore = new AutoSaveStore();
+    this.#bindAutoSaveListeners();
+  }
+
+  get lastSavedAt(): number | null {
+    return this.#lastSavedAt;
+  }
+
+  setAutoSaveSuppressed(suppressed: boolean): void {
+    this.#suppressAutoSave = suppressed;
+  }
+
+  exportSceneJson(): string {
+    const children = this.#ctx.viewport.getUserSceneChildren() as unknown as SerializableNodeLike[];
+    const serialized = serializeScene(children, {
+      sceneId: this.#ctx.state.sceneId,
+      environmentAssetId: this.#ctx.viewport.environmentAssetId,
+      environment: this.#ctx.viewport.getEnvironmentState(),
+      postEffect: this.#ctx.viewport.getPostEffectState(),
+      wind: this.#ctx.viewport.getWindState(),
+      landscape: this.#ctx.viewport.getLandscapeState(),
+      getNodeId: (node) => this.#ctx.idMap.register(node),
+      getNodeMetadata: (node) => this.#ctx.viewport.getNodeMetadata(node),
+      getNodeFlags: (node) => this.#ctx.nodeMeta.getFlags(node),
+      getAssetInfo: (id) => {
+        const entry = this.#ctx.assetRegistry.get(id);
+        if (!entry) return null;
+        return {
+          name: entry.name,
+          mimeType:
+            typeof entry.metadata?.mimeType === 'string' ? entry.metadata.mimeType : undefined,
+        };
+      },
+      shouldSkipChild: (node) => this.#ctx.viewport.isGltfInternalSubmesh(node),
+      getGltfSubnodeOverrides: (node) => this.#ctx.viewport.getGltfSubnodeOverrides(node),
+    });
+    return JSON.stringify(serialized, null, 2);
+  }
+
+  importSceneJson(rawJson: string): void {
+    const scene = this.#ctx.viewport.scene;
+    if (!scene) return;
+
+    const pendingGltfRestores: Array<() => Promise<void>> = [];
+    const pendingShaderRestores: Array<() => Promise<void>> = [];
+    this.#suppressAutoSave = true;
+    try {
+      this.#clearUserScene();
+
+      deserializeScene<RedGPU.Display.Mesh>(rawJson, {
+        createNode: ({
+          id,
+          name,
+          nodeKind,
+          visible,
+          locked,
+          transform,
+          primitiveKind,
+          colorHex,
+          pbr,
+          light,
+          camera,
+          particle,
+          lake,
+          customShader,
+          meshRenderState,
+          modelAssetId,
+          gltfSubnodeOverrides,
+        }) => {
+          const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
+          if (resolvedKind === NODE_KIND.GLTF_MODEL && modelAssetId) {
+            const groupContainer = this.#ctx.viewport.createSceneNode(NODE_KIND.GROUP, {
+              id,
+              name,
+              visible,
+              locked,
+            });
+            if (!groupContainer) return null;
+            this.#deps.applyTransformSnapshot(groupContainer.node, transform);
+            pendingGltfRestores.push(async () => {
+              await this.#replacePlaceholderWithGltfAsync(
+                groupContainer.node,
+                id,
+                name,
+                modelAssetId,
+                transform,
+                visible,
+                locked,
+                meshRenderState,
+                gltfSubnodeOverrides
+              );
+            });
+            return groupContainer.node;
+          }
+
+          const created = this.#ctx.viewport.createSceneNode(resolvedKind, {
+            id,
+            name,
+            colorHex,
+            visible,
+            locked,
+            pbrState: pbr,
+            lightState: light,
+            cameraState: camera,
+            particleState: particle,
+            lakeState: lake,
+            customShaderState: customShader,
+            meshRenderState,
+          });
+          if (!created) return null;
+          this.#deps.applyTransformSnapshot(created.node, transform);
+          if (customShader?.enabled) {
+            pendingShaderRestores.push(async () => {
+              if (this.#ctx.viewport.scene === scene) {
+                await this.#ctx.viewport.applyCustomShaderStateAsync(created.node, customShader);
+              }
+            });
+          }
+          return created.node;
+        },
+        attachChild: (parent, child) => {
+          if (parent) {
+            parent.addChild(child);
+          } else {
+            scene.addChild(child);
+            this.#ctx.viewport.syncWaterRegistration(child, true);
+          }
+        },
+        applyEnvironment: (environmentAssetId) => {
+          if (environmentAssetId) {
+            this.#deps.applyEnvironmentInternal(environmentAssetId);
+          }
+        },
+        applyEnvironmentState: (environment) => {
+          this.#ctx.viewport.applyEnvironmentState(environment);
+        },
+        applyPostEffectState: (postEffect) => {
+          this.#ctx.viewport.applyPostEffectState(postEffect);
+        },
+        applyWindState: (wind) => {
+          this.#ctx.viewport.applyWindState(wind);
+        },
+        applyLandscapeState: (landscape) => {
+          this.#ctx.viewport.applyLandscapeState(landscape);
+        },
+      });
+
+      this.#ctx.eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#ctx.state.sceneId });
+      this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+      this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+    } finally {
+      this.#suppressAutoSave = false;
+    }
+
+    if (pendingGltfRestores.length > 0) {
+      void Promise.all(pendingGltfRestores.map((task) => task())).then(() => {
+        if (this.#ctx.viewport.scene === scene) {
+          this.#ctx.viewport.syncLibraryAssetRefCounts();
+          this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+          this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+        }
+      });
+    }
+
+    if (pendingShaderRestores.length > 0) {
+      void Promise.all(pendingShaderRestores.map((task) => task()));
+    }
+  }
+
+  populateDefaultScene(options?: { includeBox?: boolean }): void {
+    const scene = this.#ctx.viewport.scene;
+    if (!scene) return;
+
+    const dirCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
+      name: 'Directional Light',
+      colorHex: '#ffffff',
+    });
+    if (dirCreated) {
+      dirCreated.node.x = 3;
+      dirCreated.node.y = 5;
+      dirCreated.node.z = 3;
+      scene.addChild(dirCreated.node);
+    }
+
+    if (options?.includeBox) {
+      const boxCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.BOX, {
+        name: 'Box_1',
+      });
+      if (boxCreated) {
+        scene.addChild(boxCreated.node);
+        this.#ctx.state.setSelection([boxCreated.id]);
+      }
+    }
+
+    this.#ctx.syncAssetUsage();
+    this.#ctx.eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#ctx.state.sceneId });
+    this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+    this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+  }
+
+  async newScene(): Promise<void> {
+    this.#clearAutoSaveTimer();
+    this.#suppressAutoSave = true;
+    try {
+      this.#clearUserScene();
+      await this.#autoSaveStore.clear();
+      this.#lastSavedAt = null;
+      this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: null });
+      this.populateDefaultScene({ includeBox: false });
+    } finally {
+      this.#suppressAutoSave = false;
+    }
+  }
+
+  async saveAutoSnapshot(): Promise<number | null> {
+    if (!this.#ctx.viewport.scene) return null;
+    this.#clearAutoSaveTimer();
+    const json = this.exportSceneJson();
+    const record = await this.#autoSaveStore.save(json);
+    this.#lastSavedAt = record.savedAt;
+    this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
+    return record.savedAt;
+  }
+
+  async restoreAutoSnapshot(): Promise<boolean> {
+    if (!this.#ctx.viewport.scene) return false;
+    try {
+      await this.#ctx.assetImporter.hydrateFromBlobStore();
+      const record = await this.#autoSaveStore.load();
+      if (!record) return false;
+      this.importSceneJson(record.sceneJson);
+      this.#lastSavedAt = record.savedAt;
+      this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  dispose(): void {
+    this.#clearAutoSaveTimer();
+    for (let i = 0; i < this.#unsubscribers.length; i += 1) {
+      this.#unsubscribers[i]();
+    }
+    this.#unsubscribers.length = 0;
+  }
+
+  async #replacePlaceholderWithGltfAsync(
+    placeholder: RedGPU.Display.Mesh,
+    id: string,
+    name: string,
+    modelAssetId: string,
+    transform: TransformSnapshot,
+    visible: boolean,
+    locked: boolean,
+    meshRenderState?: Partial<MeshRenderStateSnapshot>,
+    gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>
+  ): Promise<void> {
+    const scene = this.#ctx.viewport.scene;
+    if (!scene) return;
+    const acquired = this.#ctx.assetImporter.acquireObjectUrl(modelAssetId);
+    if (!acquired) return;
+    const initialParent = this.#ctx.viewport.findParentContainer(placeholder);
+    if (!initialParent) return;
+
+    let created: Awaited<ReturnType<ViewportBridge['instantiateGltfAsset']>> = null;
+    try {
+      created = await this.#ctx.viewport.instantiateGltfAsset({
+        assetId: modelAssetId,
+        url: acquired.taggedUrl,
+        name,
+        id,
+        visible,
+        locked,
+        meshRenderState,
+        gltfSubnodeOverrides,
+      });
+    } catch {
+      return;
+    }
+    if (!created) return;
+
+    const currentParent =
+      this.#ctx.viewport.scene === scene ? this.#ctx.viewport.findParentContainer(placeholder) : null;
+    if (!currentParent) {
+      this.#ctx.viewport.releaseMeshAssets(created.node);
+      this.#ctx.idMap.unregisterObject(created.node);
+      return;
+    }
+
+    const indexInParent = currentParent.children.indexOf(placeholder);
+    const existingChildren = this.#ctx.viewport.getUserSceneChildren(placeholder);
+    for (let i = 0; i < existingChildren.length; i += 1) {
+      placeholder.removeChild(existingChildren[i]);
+    }
+
+    this.#ctx.idMap.unregisterObject(placeholder);
+    this.#ctx.viewport.releaseMeshAssets(placeholder);
+    currentParent.removeChild(placeholder);
+
+    this.#deps.applyTransformSnapshot(created.node, transform);
+    if (typeof currentParent.addChildAt === 'function' && indexInParent >= 0) {
+      currentParent.addChildAt(created.node, indexInParent);
+    } else {
+      currentParent.addChild(created.node);
+    }
+
+    for (let i = 0; i < existingChildren.length; i += 1) {
+      created.node.addChild(existingChildren[i]);
+    }
+    this.#ctx.syncAssetUsage();
+  }
+
+  #clearUserScene(): void {
+    const scene = this.#ctx.viewport.scene;
+    if (!scene) return;
+
+    this.#deps.stopSandbox();
+    this.#ctx.history.clear();
+    this.#ctx.state.clearSelection();
+    this.#ctx.viewport.setPipCameraNode(null);
+    this.#ctx.viewport.applyEnvironmentAsset(null);
+    this.#ctx.viewport.applyEnvironmentState(createDefaultEnvironmentSnapshot());
+    this.#ctx.viewport.applyPostEffectState(createDefaultPostEffectSnapshot());
+    this.#ctx.viewport.applyWindState(createDefaultWindSnapshot());
+    this.#ctx.viewport.applyLandscapeState(createDefaultLandscapeSnapshot());
+
+    const existingChildren = this.#ctx.viewport.getUserSceneChildren();
+    for (let i = 0; i < existingChildren.length; i += 1) {
+      const child = existingChildren[i];
+      this.#ctx.viewport.syncWaterRegistration(child, false);
+      if (scene.children.includes(child)) {
+        scene.removeChild(child);
+      }
+      this.#ctx.viewport.releaseMeshAssets(child);
+      this.#ctx.unregisterSubtreeIds(child);
+    }
+    this.#ctx.syncAssetUsage();
+  }
+
+  #bindAutoSaveListeners(): void {
+    const schedule = () => {
+      if (this.#suppressAutoSave || !this.#ctx.viewport.scene) return;
+      this.#clearAutoSaveTimer();
+      this.#autoSaveTimer = setTimeout(() => {
+        this.#autoSaveTimer = null;
+        void this.saveAutoSnapshot();
+      }, AUTOSAVE_DEBOUNCE_MS);
+    };
+
+    this.#unsubscribers.push(
+      this.#ctx.eventBus.on(EDITOR_EVENT.HISTORY_CHANGED, schedule),
+      this.#ctx.eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, (payload) => {
+        if (payload.reason !== 'reset') {
+          schedule();
+        }
+      }),
+      this.#ctx.eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, (payload) => {
+        if (payload.reason === 'update') {
+          schedule();
+        }
+      })
+    );
+  }
+
+  #clearAutoSaveTimer(): void {
+    if (this.#autoSaveTimer !== null) {
+      clearTimeout(this.#autoSaveTimer);
+      this.#autoSaveTimer = null;
+    }
+  }
+}

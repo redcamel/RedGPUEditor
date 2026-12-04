@@ -1,0 +1,117 @@
+import { EDITOR_EVENT, type EditorEventBus } from '../core/EditorEventBus';
+import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
+import { GIZMO_MODE, type EditorState } from '../core/EditorState';
+import type { HistoryManager } from '../core/HistoryManager';
+import type { KeymapManager } from '../core/KeymapManager';
+import type { ViewportBridge } from '../viewport/ViewportBridge';
+
+export interface DefaultKeymapDeps {
+  keymap: KeymapManager;
+  history: HistoryManager;
+  state: EditorState;
+  idMap: EditorObjectIdMap;
+  viewport: ViewportBridge;
+  eventBus: EditorEventBus;
+  isEffectivelyLocked: (node: object) => boolean;
+  onDuplicateSelected: () => void;
+  onGroupSelected: () => void;
+  onSaveSnapshot: () => void;
+  onRemoveSelected: () => void;
+  onFocusSelected: () => void;
+}
+
+export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
+  deps.keymap.register({
+    id: 'undo',
+    key: 'z',
+    ctrlOrMeta: true,
+    handler: () => {
+      deps.history.undo();
+    },
+  });
+  deps.keymap.register({
+    id: 'redo-shift-z',
+    key: 'z',
+    ctrlOrMeta: true,
+    shift: true,
+    handler: () => {
+      deps.history.redo();
+    },
+  });
+  deps.keymap.register({
+    id: 'duplicate-selected',
+    key: 'd',
+    ctrlOrMeta: true,
+    handler: () => {
+      deps.onDuplicateSelected();
+    },
+  });
+  deps.keymap.register({
+    id: 'group-selected',
+    key: 'g',
+    ctrlOrMeta: true,
+    handler: () => {
+      deps.onGroupSelected();
+    },
+  });
+  deps.keymap.register({
+    id: 'save-snapshot',
+    key: 's',
+    ctrlOrMeta: true,
+    handler: () => {
+      deps.onSaveSnapshot();
+    },
+  });
+  deps.keymap.register({
+    id: 'rename-selected',
+    key: 'F2',
+    handler: () => {
+      const primaryId = deps.state.primarySelectedId;
+      if (!primaryId) return;
+      const target = deps.idMap.getObject(primaryId);
+      if (
+        !target ||
+        deps.viewport.isGltfInternalSubmesh(target) ||
+        deps.isEffectivelyLocked(target)
+      ) {
+        return;
+      }
+      deps.eventBus.emit(EDITOR_EVENT.RENAME_REQUESTED, { targetId: primaryId });
+    },
+  });
+  deps.keymap.register({
+    id: 'delete-selected',
+    key: 'Delete',
+    handler: () => {
+      deps.onRemoveSelected();
+    },
+  });
+  deps.keymap.register({
+    id: 'gizmo-translate',
+    key: 'w',
+    handler: () => {
+      deps.state.setGizmoMode(GIZMO_MODE.TRANSLATE);
+    },
+  });
+  deps.keymap.register({
+    id: 'gizmo-rotate',
+    key: 'e',
+    handler: () => {
+      deps.state.setGizmoMode(GIZMO_MODE.ROTATE);
+    },
+  });
+  deps.keymap.register({
+    id: 'gizmo-scale',
+    key: 'r',
+    handler: () => {
+      deps.state.setGizmoMode(GIZMO_MODE.SCALE);
+    },
+  });
+  deps.keymap.register({
+    id: 'focus-selection',
+    key: 'f',
+    handler: () => {
+      deps.onFocusSelected();
+    },
+  });
+}

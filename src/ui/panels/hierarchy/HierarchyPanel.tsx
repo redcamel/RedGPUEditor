@@ -1,3 +1,4 @@
+import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -18,15 +19,30 @@ import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/command
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
+import { useVirtualRows } from '../../hooks/useVirtualRows';
 import {
   buildHierarchyEmptyContextMenu,
   buildHierarchyRowContextMenu,
   type HierarchyContextMenuActions,
 } from './buildHierarchyContextMenu';
 import { HierarchyHeader } from './HierarchyHeader';
+import {
+  HIERARCHY_FILTER,
+  filterHierarchyTree,
+  flattenHierarchyTree,
+  type HierarchyFilter,
+} from './hierarchyFilterUtils';
 import { HierarchyTreeRow } from './HierarchyTreeRow';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 import styles from './HierarchyPanel.module.css';
+
+const HIERARCHY_ROW_HEIGHT = 28;
+const HIERARCHY_FILTER_CHIPS: Array<{ id: HierarchyFilter; label: string }> = [
+  { id: HIERARCHY_FILTER.ALL, label: 'All' },
+  { id: HIERARCHY_FILTER.MESH, label: 'Mesh' },
+  { id: HIERARCHY_FILTER.LIGHT, label: 'Light' },
+  { id: HIERARCHY_FILTER.CAMERA, label: 'Camera' },
+];
 
 export function HierarchyPanel() {
   const app = useEditorApp();
@@ -34,6 +50,7 @@ export function HierarchyPanel() {
   const revision = useHierarchyRevision();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<HierarchyFilter>(HIERARCHY_FILTER.ALL);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
@@ -43,10 +60,17 @@ export function HierarchyPanel() {
     placement: DropPlacement;
   } | null>(null);
   const draggedIdRef = useRef<string | null>(null);
+  const dragToggleRef = useRef<{
+    kind: 'visible' | 'locked';
+    targetValue: boolean;
+    appliedIds: Set<string>;
+  } | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const treeListRef = useRef<HTMLDivElement | null>(null);
   const seenGltfRootsRef = useRef<Set<string>>(new Set());
   const skipNextBlurRef = useRef(false);
+  const lastSelectionKeyRef = useRef('');
+  const pendingScrollIdRef = useRef<string | null>(null);
 
   const treeEntries = useMemo(() => {
     void revision;
@@ -154,8 +178,45 @@ export function HierarchyPanel() {
     }
   }, [entryById]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   useEffect(() => {
-    if (selectedIds.length === 0) return;
+    if (normalizedQuery.length > 0 || typeFilter !== HIERARCHY_FILTER.ALL) {
+      setCollapsedIds((prev) => (prev.size === 0 ? prev : new Set()));
+    }
+  }, [normalizedQuery, typeFilter]);
+
+  const filteredTree = useMemo(
+    () => filterHierarchyTree(treeEntries, normalizedQuery, typeFilter),
+    [treeEntries, normalizedQuery, typeFilter]
+  );
+
+  const flattenedRows = useMemo(
+    () => flattenHierarchyTree(filteredTree, collapsedIds),
+    [filteredTree, collapsedIds]
+  );
+
+  const visibleOrderedIds = useMemo(
+    () => flattenedRows.map((row) => row.entry.id),
+    [flattenedRows]
+  );
+
+  const virtualRows = useVirtualRows({
+    count: flattenedRows.length,
+    rowHeight: HIERARCHY_ROW_HEIGHT,
+    overscan: 8,
+    scrollRef: treeListRef,
+  });
+
+  useEffect(() => {
+    const selectionKey = selectedIds.join('\0');
+    if (selectionKey === lastSelectionKeyRef.current) return;
+    lastSelectionKeyRef.current = selectionKey;
+
+    if (selectedIds.length === 0) {
+      pendingScrollIdRef.current = null;
+      return;
+    }
 
     setCollapsedIds((prev) => {
       let next: Set<string> | null = null;
@@ -174,54 +235,42 @@ export function HierarchyPanel() {
       return next ?? prev;
     });
 
-    const primaryId = selectedIds[0];
-    if (treeListRef.current && primaryId) {
-      const safeTarget = Array.from(
-        treeListRef.current.querySelectorAll<HTMLElement>('[data-node-id]')
-      ).find((el) => el.dataset.nodeId === primaryId);
-      safeTarget?.scrollIntoView({ block: 'nearest' });
-    }
+    pendingScrollIdRef.current = selectedIds[0] ?? null;
   }, [selectedIds, entryById]);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
+  useEffect(() => {
+    const targetId = pendingScrollIdRef.current;
+    if (!targetId) return;
+    const idx = visibleOrderedIds.indexOf(targetId);
+    if (idx !== -1) {
+      virtualRows.scrollToIndex(idx);
+      pendingScrollIdRef.current = null;
+    }
+  }, [visibleOrderedIds, virtualRows.scrollToIndex]);
 
-  const filteredTree = useMemo(() => {
-    if (!normalizedQuery) return treeEntries;
-    const filterEntries = (entries: HierarchyTreeEntry[]): HierarchyTreeEntry[] => {
-      const matched: HierarchyTreeEntry[] = [];
-      for (let i = 0; i < entries.length; i += 1) {
-        const entry = entries[i];
-        const filteredChildren = filterEntries(entry.children);
-        const selfMatches =
-          entry.name.toLowerCase().includes(normalizedQuery) ||
-          Boolean(entry.subLabel && entry.subLabel.toLowerCase().includes(normalizedQuery));
-        if (selfMatches || filteredChildren.length > 0) {
-          matched.push({
-            ...entry,
-            children: selfMatches && filteredChildren.length === 0 ? entry.children : filteredChildren,
-          });
-        }
-      }
-      return matched;
+  useEffect(() => {
+    const clearDragToggle = () => {
+      dragToggleRef.current = null;
     };
-    return filterEntries(treeEntries);
-  }, [treeEntries, normalizedQuery]);
-
-  const visibleOrderedIds = useMemo(() => {
-    const ids: string[] = [];
-    const walk = (entries: HierarchyTreeEntry[]) => {
-      for (let i = 0; i < entries.length; i += 1) {
-        const entry = entries[i];
-        ids.push(entry.id);
-        const expanded = normalizedQuery.length > 0 || !collapsedIds.has(entry.id);
-        if (expanded && entry.children.length > 0) {
-          walk(entry.children);
-        }
+    const clearRowDrag = () => {
+      if (draggedIdRef.current !== null) {
+        draggedIdRef.current = null;
+        setDraggedId(null);
+        setDropIndicator(null);
       }
     };
-    walk(filteredTree);
-    return ids;
-  }, [filteredTree, collapsedIds, normalizedQuery]);
+
+    window.addEventListener('pointerup', clearDragToggle);
+    window.addEventListener('pointercancel', clearDragToggle);
+    window.addEventListener('blur', clearDragToggle);
+    window.addEventListener('dragend', clearRowDrag);
+    return () => {
+      window.removeEventListener('pointerup', clearDragToggle);
+      window.removeEventListener('pointercancel', clearDragToggle);
+      window.removeEventListener('blur', clearDragToggle);
+      window.removeEventListener('dragend', clearRowDrag);
+    };
+  }, []);
 
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.RENAME_REQUESTED, ({ targetId }) => {
@@ -394,137 +443,33 @@ export function HierarchyPanel() {
     }
   };
 
-  const renderRows = (
-    entries: HierarchyTreeEntry[],
-    depth: number,
-    ancestorContinues: boolean[] = []
-  ): React.ReactNode => {
-    return entries.map((entry, idx) => {
-      const isLastChild = idx === entries.length - 1;
-      const selected = selectedIds.includes(entry.id);
-      const isExpanded = normalizedQuery.length > 0 || !collapsedIds.has(entry.id);
-      const activePlacement =
-        dropIndicator?.targetId === entry.id ? dropIndicator.placement : null;
-      const isEditing = editingId === entry.id;
-      const effectiveHidden = !entry.visible || entry.inheritedHidden;
-      const effectiveLocked =
-        entry.locked ||
-        entry.inheritedLocked ||
-        (entry.isGltfSubnode && app.isNodeEffectivelyLocked(entry.id));
+  const handleFlagPointerDown = (entry: HierarchyTreeEntry, kind: 'visible' | 'locked') => {
+    const targetValue = kind === 'visible' ? !entry.visible : !entry.locked;
+    const appliedIds = new Set<string>([entry.id]);
+    dragToggleRef.current = { kind, targetValue, appliedIds };
 
-      return (
-        <div key={entry.id}>
-          <HierarchyTreeRow
-            entry={entry}
-            depth={depth}
-            isLastChild={isLastChild}
-            ancestorContinues={ancestorContinues}
-            selected={selected}
-            isExpanded={isExpanded}
-            isEditing={isEditing}
-            editingText={editingText}
-            renameInputRef={renameInputRef}
-            effectiveHidden={effectiveHidden}
-            effectiveLocked={effectiveLocked}
-            activePlacement={activePlacement}
-            contextMenuEntries={buildHierarchyRowContextMenu(entry, effectiveLocked, menuActions)}
-            onContextSelect={() => {
-              if (!selectedIds.includes(entry.id)) {
-                app.state.setSelection([entry.id]);
-              }
-            }}
-            onDragStart={(event) => {
-              if (entry.isGltfSubnode) {
-                event.preventDefault();
-                return;
-              }
-              draggedIdRef.current = entry.id;
-              setDraggedId(entry.id);
-              event.dataTransfer.effectAllowed = 'move';
-              event.dataTransfer.setData('text/plain', entry.id);
-            }}
-            onDragEnd={() => {
-              draggedIdRef.current = null;
-              setDraggedId(null);
-              setDropIndicator(null);
-            }}
-            onDragOver={(event) => {
-              const sourceId =
-                draggedIdRef.current ??
-                draggedId ??
-                event.dataTransfer.getData('text/plain');
-              if (!sourceId) return;
-              const placement = resolveRowPlacement(event.currentTarget, event.clientY);
-              if (app.canDropRelative(sourceId, entry.id, placement)) {
-                event.preventDefault();
-                event.dataTransfer.dropEffect = 'move';
-                if (
-                  dropIndicator?.targetId !== entry.id ||
-                  dropIndicator.placement !== placement
-                ) {
-                  setDropIndicator({ targetId: entry.id, placement });
-                }
-              } else if (dropIndicator?.targetId === entry.id) {
-                setDropIndicator(null);
-              }
-            }}
-            onDragLeave={(event) => {
-              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-              if (dropIndicator?.targetId === entry.id) {
-                setDropIndicator(null);
-              }
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              const sourceId =
-                draggedIdRef.current ||
-                draggedId ||
-                event.dataTransfer.getData('text/plain');
-              const placement = resolveRowPlacement(event.currentTarget, event.clientY);
-              draggedIdRef.current = null;
-              setDraggedId(null);
-              setDropIndicator(null);
-              if (sourceId) {
-                app.reparentRelative(sourceId, entry.id, placement, true);
-              }
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              treeListRef.current?.focus();
-              if (event.shiftKey) {
-                app.state.selectRange(visibleOrderedIds, entry.id);
-              } else if (event.ctrlKey || event.metaKey) {
-                app.state.toggleSelection(entry.id);
-              } else {
-                app.state.setSelection([entry.id]);
-              }
-            }}
-            onDoubleClick={(event) => {
-              event.stopPropagation();
-              if (effectiveLocked || entry.isGltfSubnode) return;
-              setEditingId(entry.id);
-              setEditingText(entry.name);
-            }}
-            onToggleCollapse={() => toggleCollapse(entry.id)}
-            onEditingTextChange={setEditingText}
-            onCommitRename={commitRename}
-            onCancelRename={cancelRename}
-            onToggleVisibility={() => app.setNodeVisibility(entry.id, !entry.visible)}
-            onToggleLocked={() => app.setNodeLocked(entry.id, !entry.locked)}
-          />
-
-          {isExpanded && entry.children.length > 0
-            ? renderRows(
-                entry.children,
-                depth + 1,
-                depth > 0 ? [...ancestorContinues, !isLastChild] : []
-              )
-            : null}
-        </div>
-      );
-    });
+    if (kind === 'visible') {
+      app.setNodeVisibility(entry.id, targetValue);
+    } else if (!entry.isGltfSubnode) {
+      app.setNodeLocked(entry.id, targetValue);
+    }
   };
+
+  const handleRowPointerEnter = (entry: HierarchyTreeEntry) => {
+    const active = dragToggleRef.current;
+    if (!active || active.appliedIds.has(entry.id)) return;
+    active.appliedIds.add(entry.id);
+
+    if (active.kind === 'visible') {
+      if (entry.visible !== active.targetValue) {
+        app.setNodeVisibility(entry.id, active.targetValue);
+      }
+    } else if (!entry.isGltfSubnode && entry.locked !== active.targetValue) {
+      app.setNodeLocked(entry.id, active.targetValue);
+    }
+  };
+
+  const visibleSlice = flattenedRows.slice(virtualRows.startIndex, virtualRows.endIndex);
 
   return (
     <div className={styles.panel}>
@@ -537,6 +482,51 @@ export function HierarchyPanel() {
         onRemoveSelected={() => app.removeSelectedObjects()}
       />
 
+      <div className={styles.filterBar} data-testid="hierarchy-filter-bar">
+        <div className={styles.filterChips} role="tablist" aria-label="Filter hierarchy by type">
+          {HIERARCHY_FILTER_CHIPS.map((chip) => {
+            const active = typeFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`hierarchy-filter-${chip.id}`}
+                className={
+                  active ? `${styles.filterChip} ${styles.filterChipActive}` : styles.filterChip
+                }
+                onClick={() => setTypeFilter(chip.id)}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className={styles.filterActions}>
+          <button
+            type="button"
+            className={styles.filterActionButton}
+            data-testid="hierarchy-expand-all"
+            title="Expand All"
+            aria-label="Expand All"
+            onClick={expandAll}
+          >
+            <ChevronsUpDown size={13} />
+          </button>
+          <button
+            type="button"
+            className={styles.filterActionButton}
+            data-testid="hierarchy-collapse-all"
+            title="Collapse All"
+            aria-label="Collapse All"
+            onClick={collapseAll}
+          >
+            <ChevronsDownUp size={13} />
+          </button>
+        </div>
+      </div>
+
       <EditorContextMenu entries={emptyAreaMenuEntries}>
         <div
           ref={treeListRef}
@@ -547,14 +537,144 @@ export function HierarchyPanel() {
           onKeyDown={handleTreeKeyDown}
           onClick={() => app.state.clearSelection()}
         >
-          {filteredTree.length === 0 ? (
+          {flattenedRows.length === 0 ? (
             <div className={styles.empty}>
-              {normalizedQuery
+              {normalizedQuery || typeFilter !== HIERARCHY_FILTER.ALL
                 ? 'No matching objects.'
                 : 'Scene is empty. Add a primitive or group above.'}
             </div>
           ) : (
-            renderRows(filteredTree, 0)
+            <div
+              className={styles.virtualTrack}
+              style={{ height: `${virtualRows.totalHeight}px` }}
+            >
+              <div
+                className={styles.virtualSlice}
+                style={{ transform: `translate3d(0, ${virtualRows.offsetTop}px, 0)` }}
+              >
+                {visibleSlice.map((row) => {
+                  const { entry, depth, isLastChild, ancestorContinues, isExpanded } = row;
+                  const selected = selectedIds.includes(entry.id);
+                  const activePlacement =
+                    dropIndicator?.targetId === entry.id ? dropIndicator.placement : null;
+                  const isEditing = editingId === entry.id;
+                  const effectiveHidden = !entry.visible || entry.inheritedHidden;
+                  const effectiveLocked =
+                    entry.locked ||
+                    entry.inheritedLocked ||
+                    (entry.isGltfSubnode && app.isNodeEffectivelyLocked(entry.id));
+
+                  return (
+                    <HierarchyTreeRow
+                      key={entry.id}
+                      entry={entry}
+                      depth={depth}
+                      isLastChild={isLastChild}
+                      ancestorContinues={ancestorContinues}
+                      selected={selected}
+                      isExpanded={isExpanded}
+                      isEditing={isEditing}
+                      editingText={editingText}
+                      renameInputRef={renameInputRef}
+                      effectiveHidden={effectiveHidden}
+                      effectiveLocked={effectiveLocked}
+                      activePlacement={activePlacement}
+                      contextMenuEntries={buildHierarchyRowContextMenu(
+                        entry,
+                        effectiveLocked,
+                        menuActions
+                      )}
+                      onContextSelect={() => {
+                        if (!selectedIds.includes(entry.id)) {
+                          app.state.setSelection([entry.id]);
+                        }
+                      }}
+                      onDragStart={(event) => {
+                        if (entry.isGltfSubnode) {
+                          event.preventDefault();
+                          return;
+                        }
+                        draggedIdRef.current = entry.id;
+                        setDraggedId(entry.id);
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', entry.id);
+                      }}
+                      onDragEnd={() => {
+                        draggedIdRef.current = null;
+                        setDraggedId(null);
+                        setDropIndicator(null);
+                      }}
+                      onDragOver={(event) => {
+                        const sourceId =
+                          draggedIdRef.current ??
+                          draggedId ??
+                          event.dataTransfer.getData('text/plain');
+                        if (!sourceId) return;
+                        const placement = resolveRowPlacement(event.currentTarget, event.clientY);
+                        if (app.canDropRelative(sourceId, entry.id, placement)) {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = 'move';
+                          if (
+                            dropIndicator?.targetId !== entry.id ||
+                            dropIndicator.placement !== placement
+                          ) {
+                            setDropIndicator({ targetId: entry.id, placement });
+                          }
+                        } else if (dropIndicator?.targetId === entry.id) {
+                          setDropIndicator(null);
+                        }
+                      }}
+                      onDragLeave={(event) => {
+                        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                        if (dropIndicator?.targetId === entry.id) {
+                          setDropIndicator(null);
+                        }
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const sourceId =
+                          draggedIdRef.current ||
+                          draggedId ||
+                          event.dataTransfer.getData('text/plain');
+                        const placement = resolveRowPlacement(event.currentTarget, event.clientY);
+                        draggedIdRef.current = null;
+                        setDraggedId(null);
+                        setDropIndicator(null);
+                        if (sourceId) {
+                          app.reparentRelative(sourceId, entry.id, placement, true);
+                        }
+                      }}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        treeListRef.current?.focus();
+                        if (event.shiftKey) {
+                          app.state.selectRange(visibleOrderedIds, entry.id);
+                        } else if (event.ctrlKey || event.metaKey) {
+                          app.state.toggleSelection(entry.id);
+                        } else {
+                          app.state.setSelection([entry.id]);
+                        }
+                      }}
+                      onDoubleClick={(event) => {
+                        event.stopPropagation();
+                        if (effectiveLocked || entry.isGltfSubnode) return;
+                        setEditingId(entry.id);
+                        setEditingText(entry.name);
+                      }}
+                      onToggleCollapse={() => toggleCollapse(entry.id)}
+                      onEditingTextChange={setEditingText}
+                      onCommitRename={commitRename}
+                      onCancelRename={cancelRename}
+                      onToggleVisibility={() => app.setNodeVisibility(entry.id, !entry.visible)}
+                      onToggleLocked={() => app.setNodeLocked(entry.id, !entry.locked)}
+                      onFlagPointerDown={(kind) => handleFlagPointerDown(entry, kind)}
+                      onRowPointerEnter={() => handleRowPointerEnter(entry)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           <div

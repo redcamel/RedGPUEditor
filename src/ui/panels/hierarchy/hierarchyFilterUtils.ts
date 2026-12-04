@@ -1,0 +1,121 @@
+import { GLTF_SUBNODE_ROLE, NODE_KIND } from '../../../editor/core/PrimitiveTypes';
+import type { HierarchyTreeEntry } from './HierarchyTypes';
+
+export const HIERARCHY_FILTER = Object.freeze({
+  ALL: 'all',
+  MESH: 'mesh',
+  LIGHT: 'light',
+  CAMERA: 'camera',
+} as const);
+
+export type HierarchyFilter = (typeof HIERARCHY_FILTER)[keyof typeof HIERARCHY_FILTER];
+
+export interface FlattenedHierarchyRow {
+  entry: HierarchyTreeEntry;
+  depth: number;
+  isLastChild: boolean;
+  ancestorContinues: boolean[];
+  isExpanded: boolean;
+}
+
+function matchesHierarchyTypeFilter(
+  entry: Pick<HierarchyTreeEntry, 'nodeKind' | 'isGltfSubnode' | 'gltfSubnodeRole'>,
+  filter: HierarchyFilter
+): boolean {
+  if (filter === HIERARCHY_FILTER.ALL) return true;
+  if (filter === HIERARCHY_FILTER.MESH) {
+    if (entry.isGltfSubnode) {
+      return entry.gltfSubnodeRole === GLTF_SUBNODE_ROLE.MESH;
+    }
+    return (
+      entry.nodeKind === NODE_KIND.BOX ||
+      entry.nodeKind === NODE_KIND.SPHERE ||
+      entry.nodeKind === NODE_KIND.PLANE ||
+      entry.nodeKind === NODE_KIND.GLTF_MODEL ||
+      entry.nodeKind === NODE_KIND.WATER_LAKE ||
+      entry.nodeKind === NODE_KIND.PARTICLE_EMITTER
+    );
+  }
+  if (filter === HIERARCHY_FILTER.LIGHT) {
+    return (
+      entry.nodeKind === NODE_KIND.POINT_LIGHT ||
+      entry.nodeKind === NODE_KIND.SPOT_LIGHT ||
+      entry.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT
+    );
+  }
+  if (filter === HIERARCHY_FILTER.CAMERA) {
+    return entry.nodeKind === NODE_KIND.CAMERA;
+  }
+  return true;
+}
+
+export function filterHierarchyTree(
+  entries: HierarchyTreeEntry[],
+  query: string,
+  typeFilter: HierarchyFilter
+): HierarchyTreeEntry[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  const hasQuery = normalizedQuery.length > 0;
+  const hasType = typeFilter !== HIERARCHY_FILTER.ALL;
+  if (!hasQuery && !hasType) return entries;
+
+  const filterEntries = (nodes: HierarchyTreeEntry[]): HierarchyTreeEntry[] => {
+    const matched: HierarchyTreeEntry[] = [];
+    for (let i = 0; i < nodes.length; i += 1) {
+      const entry = nodes[i];
+      const filteredChildren = filterEntries(entry.children);
+      const textMatches =
+        !hasQuery ||
+        entry.name.toLowerCase().includes(normalizedQuery) ||
+        Boolean(entry.subLabel && entry.subLabel.toLowerCase().includes(normalizedQuery));
+      const typeMatches = !hasType || matchesHierarchyTypeFilter(entry, typeFilter);
+      const selfMatches = textMatches && typeMatches;
+
+      if (selfMatches || filteredChildren.length > 0) {
+        matched.push({
+          ...entry,
+          children:
+            selfMatches && !hasType && filteredChildren.length === 0
+              ? entry.children
+              : filteredChildren,
+        });
+      }
+    }
+    return matched;
+  };
+
+  return filterEntries(entries);
+}
+
+export function flattenHierarchyTree(
+  entries: HierarchyTreeEntry[],
+  collapsedIds: Set<string>
+): FlattenedHierarchyRow[] {
+  const rows: FlattenedHierarchyRow[] = [];
+
+  const walk = (
+    nodes: HierarchyTreeEntry[],
+    depth: number,
+    ancestorContinues: boolean[]
+  ) => {
+    for (let i = 0; i < nodes.length; i += 1) {
+      const entry = nodes[i];
+      const isLastChild = i === nodes.length - 1;
+      const isExpanded = !collapsedIds.has(entry.id);
+      rows.push({
+        entry,
+        depth,
+        isLastChild,
+        ancestorContinues,
+        isExpanded,
+      });
+      if (isExpanded && entry.children.length > 0) {
+        const nextAncestors = depth > 0 ? [...ancestorContinues, !isLastChild] : [];
+        walk(entry.children, depth + 1, nextAncestors);
+      }
+    }
+  };
+
+  walk(entries, 0, []);
+  return rows;
+}

@@ -33,6 +33,8 @@ export interface HierarchyTreeRowProps {
   onCancelRename: () => void;
   onToggleVisibility: () => void;
   onToggleLocked: () => void;
+  onFlagPointerDown: (kind: 'visible' | 'locked') => void;
+  onRowPointerEnter: () => void;
 }
 
 export function HierarchyTreeRow({
@@ -63,6 +65,8 @@ export function HierarchyTreeRow({
   onCancelRename,
   onToggleVisibility,
   onToggleLocked,
+  onFlagPointerDown,
+  onRowPointerEnter,
 }: HierarchyTreeRowProps) {
   const rowClasses = [styles.item];
   if (entry.isGltfSubnode) rowClasses.push(styles.itemGltfSubnode);
@@ -97,6 +101,7 @@ export function HierarchyTreeRow({
         onDrop={onDrop}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
+        onPointerEnter={onRowPointerEnter}
       >
         {depth > 0 ? (
           <span className={styles.treeGuides} aria-hidden="true">
@@ -183,9 +188,21 @@ export function HierarchyTreeRow({
                   ? 'Hide Node'
                   : 'Show Node'
             }
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              event.stopPropagation();
+              event.preventDefault();
+              onFlagPointerDown('visible');
+            }}
             onClick={(event) => {
               event.stopPropagation();
-              onToggleVisibility();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.stopPropagation();
+                onToggleVisibility();
+              }
             }}
           >
             {entry.visible ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -207,9 +224,21 @@ export function HierarchyTreeRow({
                     ? 'Unlock Node'
                     : 'Lock Node'
               }
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.stopPropagation();
+                event.preventDefault();
+                onFlagPointerDown('locked');
+              }}
               onClick={(event) => {
                 event.stopPropagation();
-                onToggleLocked();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onToggleLocked();
+                }
               }}
             >
               {entry.locked || entry.inheritedLocked ? <Lock size={14} /> : <Unlock size={14} />}

@@ -6,17 +6,18 @@
   width: 100%;
   min-width: 0;
   height: var(--ed-control-height);
-  padding: 0 5px 0 6px;
+  padding: 0 6px 0 7px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
+  background-color: var(--ed-bg-0);
   color: var(--ed-text-primary);
   font-family: var(--ed-font-sans);
-  font-size: var(--ed-text-sm);
+  font-size: var(--ed-text-xs);
   font-weight: 500;
   cursor: pointer;
   outline: none;
   user-select: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .trigger:hover:not([data-disabled]) {
@@ -26,7 +27,7 @@
 .trigger:focus-visible,
 .trigger[data-state='open'] {
   border-color: var(--ed-accent-secondary);
-  background-color: var(--ed-bg-3);
+  background-color: var(--ed-bg-2);
 }
 
 .triggerCompact {

@@ -3,6 +3,10 @@
   flex-direction: column;
 }
 
+.section + .section {
+  margin-top: 2px;
+}
+
 .headerRow {
   display: flex;
   align-items: center;
@@ -10,10 +14,11 @@
   border-top: 1px solid var(--ed-border);
   border-bottom: 1px solid var(--ed-border);
   background-color: var(--ed-bg-2);
+  transition: background-color 120ms ease;
 }
 
 .headerRowCompact {
-  background-color: var(--ed-bg-1);
+  background-color: color-mix(in srgb, var(--ed-bg-2) 60%, var(--ed-bg-1));
 }
 
 .headerRow:hover {
@@ -29,21 +34,22 @@
   padding: 6px var(--ed-space-2);
   border: none;
   background: transparent;
-  color: var(--ed-text-secondary);
+  color: var(--ed-text-primary);
   font-family: var(--ed-font-sans);
-  font-size: var(--ed-text-xs);
-  font-weight: 600;
+  font-size: var(--ed-text-2xs);
+  font-weight: 700;
   line-height: var(--ed-leading-snug);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
   text-align: left;
 }
 
 .headerCompact {
-  padding: 4px var(--ed-space-2);
-  color: var(--ed-text-muted);
+  padding: 5px var(--ed-space-2);
+  color: var(--ed-text-secondary);
   font-size: var(--ed-text-2xs);
+  font-weight: 600;
 }
 
 .headerRow:hover .header {
@@ -61,14 +67,14 @@
 .titleGroup {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
 }
 
 .body {
-  padding: var(--ed-space-1) 0 var(--ed-space-2);
+  padding: 6px 0 8px;
 }
 
 .bodyCompact {
-  padding: var(--ed-space-1) 0;
+  padding: 4px 0 6px;
 }

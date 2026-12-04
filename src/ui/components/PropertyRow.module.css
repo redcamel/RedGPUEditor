@@ -1,10 +1,15 @@
 .row {
   display: grid;
-  grid-template-columns: clamp(112px, 38%, 144px) minmax(0, 1fr);
+  grid-template-columns: clamp(104px, 36%, 138px) minmax(0, 1fr);
   align-items: center;
   gap: var(--ed-space-2);
   min-height: var(--ed-row-height);
   padding: 2px var(--ed-space-2);
+  transition: background-color 100ms ease;
+}
+
+.row:hover {
+  background-color: color-mix(in srgb, var(--ed-bg-2) 55%, transparent);
 }
 
 .labelGroup {
@@ -18,13 +23,17 @@
 .label {
   min-width: 0;
   color: var(--ed-text-secondary);
-  font-size: var(--ed-text-sm);
-  font-weight: 400;
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
   line-height: var(--ed-leading-snug);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   user-select: none;
+}
+
+.row:hover .label {
+  color: var(--ed-text-primary);
 }
 
 .content {

@@ -9,15 +9,15 @@
 }
 
 .kindBadge {
-  padding: 1px 6px;
-  border: 1px solid var(--ed-border-strong);
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ed-accent-secondary) 45%, transparent);
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-3);
+  background-color: var(--ed-drop-bg);
   color: var(--ed-accent-secondary);
   font-size: var(--ed-text-2xs);
   font-weight: 600;
   text-transform: none;
-  letter-spacing: 0;
+  letter-spacing: 0.01em;
 }
 
 .lockedBadge {
@@ -83,14 +83,15 @@
   flex: 1;
   min-width: 0;
   height: var(--ed-control-height);
-  padding: 0 6px;
+  padding: 0 7px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-1);
+  background-color: var(--ed-bg-0);
   color: var(--ed-text-primary);
-  font-size: var(--ed-text-sm);
-  font-weight: 500;
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
   outline: none;
+  transition: border-color 120ms ease;
 }
 
 .nameInput:focus {

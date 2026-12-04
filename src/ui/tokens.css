@@ -22,9 +22,9 @@
   /* Accents & Drop States */
   --ed-accent: #e03e52;
   --ed-accent-hover: #f25468;
-  --ed-accent-secondary: #38bdf8;
-  --ed-drop-bg: rgba(56, 189, 248, 0.16);
-  --ed-drop-bg-subtle: rgba(56, 189, 248, 0.08);
+  --ed-accent-secondary: #5b8af0;
+  --ed-drop-bg: rgba(91, 138, 240, 0.16);
+  --ed-drop-bg-subtle: rgba(91, 138, 240, 0.08);
 
   /* 3D Axis Colors */
   --ed-axis-x: #ef4444;
@@ -94,9 +94,9 @@
   /* Accents & Drop States */
   --ed-accent: #d63348;
   --ed-accent-hover: #be123c;
-  --ed-accent-secondary: #0284c7;
-  --ed-drop-bg: rgba(2, 132, 199, 0.14);
-  --ed-drop-bg-subtle: rgba(2, 132, 199, 0.08);
+  --ed-accent-secondary: #3b6fd8;
+  --ed-drop-bg: rgba(59, 111, 216, 0.14);
+  --ed-drop-bg-subtle: rgba(59, 111, 216, 0.08);
 
   /* Status */
   --ed-status-ok: #16a34a;

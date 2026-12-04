@@ -2,10 +2,15 @@
   display: flex;
   align-items: center;
   height: var(--ed-control-height);
-  background-color: var(--ed-bg-2);
+  background-color: var(--ed-bg-0);
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
   overflow: hidden;
+  transition: border-color 120ms ease;
+}
+
+.scrubber:hover {
+  border-color: var(--ed-border-strong);
 }
 
 .scrubber:focus-within {
@@ -21,15 +26,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
+  width: 16px;
   height: 100%;
-  font-size: var(--ed-text-2xs);
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 700;
   line-height: var(--ed-leading-tight);
   color: var(--ed-text-on-accent);
+  opacity: 0.88;
   cursor: ew-resize;
   user-select: none;
   flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+.scrubber:hover .axisBadge {
+  opacity: 1;
 }
 
 .input {
@@ -42,7 +53,7 @@
   background: transparent;
   color: var(--ed-text-primary);
   font-family: var(--ed-font-mono);
-  font-size: var(--ed-text-sm);
+  font-size: var(--ed-text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }

@@ -48,16 +48,21 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0 6px;
+  padding: 0 7px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-bg-2);
+  background-color: var(--ed-bg-0);
   color: var(--ed-text-primary);
   font-family: var(--ed-font-mono);
-  font-size: var(--ed-text-sm);
+  font-size: var(--ed-text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   outline: none;
+  transition: border-color 120ms ease;
+}
+
+.hexInput:hover {
+  border-color: var(--ed-border-strong);
 }
 
 .hexInput:focus {

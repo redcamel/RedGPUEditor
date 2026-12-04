@@ -37,7 +37,7 @@ export function InspectorMaterialSection({
 }: InspectorMaterialSectionProps) {
   return (
     <CollapsibleSection title="Material (PBR)" defaultOpen={true}>
-      <MaterialPreviewSphere pbr={pbrState} />
+      <MaterialPreviewSphere pbr={pbrState} mixedFields={mixedFields} />
 
       <PropertyRow label="Preset">
         <SelectInput

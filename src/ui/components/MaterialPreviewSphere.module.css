@@ -9,13 +9,57 @@
   background-color: var(--ed-bg-2);
 }
 
+.canvasWrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
 .canvas {
+  display: block;
   width: 56px;
   height: 56px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);
-  flex-shrink: 0;
+}
+
+.mixedOverlay {
+  position: absolute;
+  inset: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--ed-radius-sm) - 1px);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(15, 23, 42, 0.58) 0 5px,
+    rgba(255, 255, 255, 0.08) 5px 10px
+  );
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mixedBadge {
+  padding: 1px 5px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
+  line-height: var(--ed-leading-tight);
 }
 
 .summary {

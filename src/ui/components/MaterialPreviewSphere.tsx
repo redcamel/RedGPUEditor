@@ -4,6 +4,7 @@ import styles from './MaterialPreviewSphere.module.css';
 
 export interface MaterialPreviewSphereProps {
   pbr: PBRMaterialSnapshot;
+  mixedFields?: Partial<Record<keyof PBRMaterialSnapshot, boolean>>;
 }
 
 const PREVIEW_SIZE = 56;
@@ -13,7 +14,7 @@ function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : v | 0;
 }
 
-export function MaterialPreviewSphere({ pbr }: MaterialPreviewSphereProps) {
+export function MaterialPreviewSphere({ pbr, mixedFields }: MaterialPreviewSphereProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageDataRef = useRef<ImageData | null>(null);
 
@@ -143,28 +144,49 @@ export function MaterialPreviewSphere({ pbr }: MaterialPreviewSphereProps) {
     ctx.putImageData(imageData, 0, 0);
   }, [pbr]);
 
+  const hasAnyMixed = Boolean(
+    mixedFields && Object.values(mixedFields).some((flag) => flag === true)
+  );
+  const hasVisualMixed = Boolean(
+    mixedFields?.baseColorHex ||
+      mixedFields?.metallicFactor ||
+      mixedFields?.roughnessFactor ||
+      mixedFields?.emissiveHex ||
+      mixedFields?.opacity ||
+      mixedFields?.unlit
+  );
+
   const activeTags: string[] = [];
-  if (pbr.unlit) activeTags.push('Unlit');
-  if (pbr.useClearcoat) activeTags.push('Clearcoat');
-  if (pbr.useTransmission) activeTags.push('Transmission');
-  if (pbr.useSheen) activeTags.push('Sheen');
-  if (pbr.useIridescence) activeTags.push('Iridescence');
-  if (pbr.useSpecular) activeTags.push('Specular');
-  if (pbr.useAnisotropy) activeTags.push('Anisotropy');
+  if (pbr.unlit && !mixedFields?.unlit) activeTags.push('Unlit');
+  if (pbr.useClearcoat && !mixedFields?.useClearcoat) activeTags.push('Clearcoat');
+  if (pbr.useTransmission && !mixedFields?.useTransmission) activeTags.push('Transmission');
+  if (pbr.useSheen && !mixedFields?.useSheen) activeTags.push('Sheen');
+  if (pbr.useIridescence && !mixedFields?.useIridescence) activeTags.push('Iridescence');
+  if (pbr.useSpecular && !mixedFields?.useSpecular) activeTags.push('Specular');
+  if (pbr.useAnisotropy && !mixedFields?.useAnisotropy) activeTags.push('Anisotropy');
+
+  const metallicText = mixedFields?.metallicFactor ? '—' : pbr.metallicFactor.toFixed(2);
+  const roughnessText = mixedFields?.roughnessFactor ? '—' : pbr.roughnessFactor.toFixed(2);
+  const iorText = mixedFields?.ior ? '—' : pbr.ior.toFixed(2);
 
   return (
     <div className={styles.card}>
-      <canvas
-        ref={canvasRef}
-        width={PREVIEW_SIZE}
-        height={PREVIEW_SIZE}
-        className={styles.canvas}
-      />
+      <div className={styles.canvasWrap}>
+        <canvas
+          ref={canvasRef}
+          width={PREVIEW_SIZE}
+          height={PREVIEW_SIZE}
+          className={styles.canvas}
+        />
+        {hasVisualMixed ? <span className={styles.mixedOverlay}>Mixed</span> : null}
+      </div>
       <div className={styles.summary}>
-        <div className={styles.title}>PBRMaterial</div>
+        <div className={styles.titleRow}>
+          <span className={styles.title}>PBRMaterial</span>
+          {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
+        </div>
         <div className={styles.meta}>
-          M {pbr.metallicFactor.toFixed(2)} · R {pbr.roughnessFactor.toFixed(2)} · IOR{' '}
-          {pbr.ior.toFixed(2)}
+          M {metallicText} · R {roughnessText} · IOR {iorText}
         </div>
         {activeTags.length > 0 ? (
           <div className={styles.tags}>

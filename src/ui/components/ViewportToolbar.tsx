@@ -2,8 +2,6 @@ import {
   Axis3d,
   Box as BoxIcon,
   Circle,
-  Compass,
-  Eye,
   Globe,
   Grid3x3,
   LayoutGrid,
@@ -15,13 +13,10 @@ import {
   Square,
   Sun,
 } from 'lucide-react';
-import { useState } from 'react';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../editor/core/EditorState';
 import {
-  CAMERA_PRESET,
   SHADING_MODE,
   VIEWPORT_LAYOUT,
-  type CameraPreset,
   type ShadingMode,
 } from '../../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from '../EditorAppContext';
@@ -33,14 +28,6 @@ import {
 } from '../hooks/useEditorState';
 import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './ViewportToolbar.module.css';
-
-const CAMERA_PRESET_OPTIONS: SelectOption<CameraPreset>[] = [
-  { value: CAMERA_PRESET.PERSPECTIVE, label: 'Perspective', triggerLabel: 'Persp', icon: <Eye size={14} /> },
-  { value: CAMERA_PRESET.TOP, label: 'Top', triggerLabel: 'Top', icon: <Compass size={14} /> },
-  { value: CAMERA_PRESET.FRONT, label: 'Front', triggerLabel: 'Front', icon: <Compass size={14} /> },
-  { value: CAMERA_PRESET.RIGHT, label: 'Right', triggerLabel: 'Right', icon: <Compass size={14} /> },
-  { value: CAMERA_PRESET.ISOMETRIC, label: 'Isometric', triggerLabel: 'Iso', icon: <BoxIcon size={14} /> },
-];
 
 const SHADING_MODE_OPTIONS: SelectOption<ShadingMode>[] = [
   { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={14} /> },
@@ -55,7 +42,6 @@ export function ViewportToolbar() {
   const space = useTransformSpace();
   const snapEnabled = useSnapEnabled();
   const viewportConfig = useViewportConfig();
-  const [preset, setPreset] = useState<CameraPreset>(() => app.getCameraPreset());
 
   return (
     <div
@@ -65,19 +51,6 @@ export function ViewportToolbar() {
       onClick={(event) => event.stopPropagation()}
     >
       <div className={styles.section}>
-        <SelectInput
-          variant="compact"
-          menuMinWidth={144}
-          ariaLabel="Camera Preset"
-          title="Camera Preset"
-          value={preset}
-          options={CAMERA_PRESET_OPTIONS}
-          onChange={(nextPreset) => {
-            setPreset(nextPreset);
-            app.applyCameraPreset(nextPreset);
-          }}
-        />
-
         <button
           type="button"
           className={

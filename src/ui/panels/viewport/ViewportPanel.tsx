@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Move } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
@@ -19,11 +20,65 @@ export function ViewportPanel() {
   const canvasStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gizmoTooltipRef = useRef<HTMLDivElement | null>(null);
+  const marqueeBoxRef = useRef<HTMLDivElement | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [isAssetDragOver, setIsAssetDragOver] = useState(false);
+  const [quadSplit, setQuadSplit] = useState<{ x: number; y: number }>(() => app.viewport.quadSplit);
   const viewportConfig = useViewportConfig();
   const hierarchyRevision = useHierarchyRevision();
   const playback = usePlaybackState();
+
+  const applyQuadSplit = useCallback(
+    (nextX: number, nextY: number) => {
+      const clampedX = Math.max(0.2, Math.min(0.8, nextX));
+      const clampedY = Math.max(0.2, Math.min(0.8, nextY));
+      app.viewport.setQuadSplit(clampedX, clampedY);
+      setQuadSplit({ x: clampedX, y: clampedY });
+    },
+    [app]
+  );
+
+  const startQuadSplitDrag = useCallback(
+    (mode: 'x' | 'y' | 'both', event: React.PointerEvent<HTMLElement>) => {
+      if (event.button !== 0) return;
+      const stage = canvasStageRef.current;
+      if (!stage) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      const updateFromClient = (clientX: number, clientY: number) => {
+        const rect = stage.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const current = app.viewport.quadSplit;
+        const nextX =
+          mode === 'x' || mode === 'both' ? (clientX - rect.left) / rect.width : current.x;
+        const nextY =
+          mode === 'y' || mode === 'both' ? (clientY - rect.top) / rect.height : current.y;
+        applyQuadSplit(nextX, nextY);
+      };
+
+      const handleMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.buttons === 0) {
+          cleanup();
+          return;
+        }
+        updateFromClient(moveEvent.clientX, moveEvent.clientY);
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', cleanup);
+        window.removeEventListener('pointercancel', cleanup);
+        window.removeEventListener('blur', cleanup);
+      };
+
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', cleanup);
+      window.addEventListener('pointercancel', cleanup);
+      window.addEventListener('blur', cleanup);
+    },
+    [app, applyQuadSplit]
+  );
 
   const pipCameraName = useMemo(() => {
     if (!viewportConfig.pipCameraNodeId) return null;
@@ -77,9 +132,23 @@ export function ViewportPanel() {
       }
     );
 
+    const unsubMarquee = app.viewport.onMarqueeChange((rect) => {
+      const box = marqueeBoxRef.current;
+      if (!box) return;
+      if (!rect.active) {
+        box.style.opacity = '0';
+        return;
+      }
+      box.style.transform = `translate3d(${rect.x}px, ${rect.y}px, 0)`;
+      box.style.width = `${rect.width}px`;
+      box.style.height = `${rect.height}px`;
+      box.style.opacity = '1';
+    });
+
     return () => {
       disposed = true;
       observer.disconnect();
+      unsubMarquee();
       unsubGizmoFeedback();
       unsubReady();
       unsubScene();
@@ -155,24 +224,91 @@ export function ViewportPanel() {
       >
         <canvas ref={canvasRef} className={styles.canvas} />
         <div
+          ref={marqueeBoxRef}
+          className={styles.marqueeBox}
+          data-testid="viewport-marquee-box"
+          aria-hidden="true"
+        />
+        <div
           ref={gizmoTooltipRef}
           className={styles.gizmoTooltip}
           data-testid="gizmo-drag-tooltip"
           aria-hidden="true"
         />
-        {viewportConfig.showViewCube &&
-        viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
+        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
         playback.state === PLAYBACK_STATE.EDIT ? (
-          <ViewportViewCube />
+          <div className={styles.controlHint} aria-hidden="true">
+            Drag: Select · Alt+Drag: Orbit · MMB: Pan · RMB+WASD: Fly
+          </div>
+        ) : null}
+        {viewportConfig.showViewCube && playback.state === PLAYBACK_STATE.EDIT ? (
+          <ViewportViewCube
+            isQuad={viewportConfig.layout === VIEWPORT_LAYOUT.QUAD}
+            quadSplitX={quadSplit.x}
+          />
         ) : null}
         {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
           <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
-            <div className={styles.quadDividerH} />
-            <div className={styles.quadDividerV} />
-            <span className={styles.quadLabelTL}>Perspective</span>
-            <span className={styles.quadLabelTR}>Top (Ortho)</span>
+            <div
+              className={styles.quadDividerH}
+              style={{ top: `${(quadSplit.y * 100).toFixed(3)}%` }}
+              title="Drag to resize horizontal split"
+              onPointerDown={(event) => startQuadSplitDrag('y', event)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                applyQuadSplit(quadSplit.x, 0.5);
+              }}
+            />
+            <div
+              className={styles.quadDividerV}
+              style={{ left: `${(quadSplit.x * 100).toFixed(3)}%` }}
+              title="Drag to resize vertical split"
+              onPointerDown={(event) => startQuadSplitDrag('x', event)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                applyQuadSplit(0.5, quadSplit.y);
+              }}
+            />
+            <button
+              type="button"
+              className={styles.quadCenterHandle}
+              style={{
+                left: `${(quadSplit.x * 100).toFixed(3)}%`,
+                top: `${(quadSplit.y * 100).toFixed(3)}%`,
+              }}
+              data-testid="quad-split-center-handle"
+              title="Drag to resize 4-View split (Double-click to reset 50/50)"
+              aria-label="Resize 4-View split"
+              onPointerDown={(event) => startQuadSplitDrag('both', event)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                applyQuadSplit(0.5, 0.5);
+              }}
+            >
+              <Move size={10} />
+            </button>
+            <span
+              className={styles.quadLabelTL}
+              style={{ bottom: `calc(${((1 - quadSplit.y) * 100).toFixed(3)}% + 8px)` }}
+            >
+              Perspective
+            </span>
+            <span
+              className={styles.quadLabelTR}
+              style={{
+                left: `calc(${(quadSplit.x * 100).toFixed(3)}% + 8px)`,
+                bottom: `calc(${((1 - quadSplit.y) * 100).toFixed(3)}% + 8px)`,
+              }}
+            >
+              Top (Ortho)
+            </span>
             <span className={styles.quadLabelBL}>Front (Ortho)</span>
-            <span className={styles.quadLabelBR}>Right (Ortho)</span>
+            <span
+              className={styles.quadLabelBR}
+              style={{ left: `calc(${(quadSplit.x * 100).toFixed(3)}% + 8px)` }}
+            >
+              Right (Ortho)
+            </span>
           </div>
         ) : null}
         {viewportConfig.pipCameraNodeId ? (

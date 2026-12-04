@@ -2,11 +2,9 @@ import * as RedGPU from 'redgpu';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
 import {
-  CAMERA_PRESET,
   VIEWPORT_LAYOUT,
   cloneCameraSnapshot,
   createDefaultCameraSnapshot,
-  type CameraPreset,
   type CameraSnapshot,
   type ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
@@ -56,6 +54,8 @@ export class ViewportCameraManager {
   #showViewCube: boolean = true;
   #quadAuxViews: RedGPU.Display.View3D[] = [];
   #quadOrthoControllers: EditorOrthoCameraController[] = [];
+  #quadSplitX: number = 0.5;
+  #quadSplitY: number = 0.5;
   #pipCameraNodeId: string | null = null;
   #pipView: RedGPU.Display.View3D | null = null;
   #pipPerspCamera: RedGPU.Camera.PerspectiveCamera | null = null;
@@ -90,6 +90,26 @@ export class ViewportCameraManager {
 
   get viewportLayout(): ViewportLayout {
     return this.#viewportLayout;
+  }
+
+  get quadSplit(): { x: number; y: number } {
+    return { x: this.#quadSplitX, y: this.#quadSplitY };
+  }
+
+  setQuadSplit(x: number, y: number): void {
+    const nextX = Math.max(0.2, Math.min(0.8, Number.isFinite(x) ? x : 0.5));
+    const nextY = Math.max(0.2, Math.min(0.8, Number.isFinite(y) ? y : 0.5));
+    if (
+      Math.abs(nextX - this.#quadSplitX) < 1e-4 &&
+      Math.abs(nextY - this.#quadSplitY) < 1e-4
+    ) {
+      return;
+    }
+    this.#quadSplitX = nextX;
+    this.#quadSplitY = nextY;
+    if (this.#viewportLayout === VIEWPORT_LAYOUT.QUAD) {
+      this.#applyQuadViewGeometry();
+    }
   }
 
   get pipCameraNodeId(): string | null {
@@ -240,19 +260,14 @@ export class ViewportCameraManager {
     }
 
     if (layout === VIEWPORT_LAYOUT.QUAD) {
-      view.setPosition(0, 0);
-      view.setSize('50%', '50%');
-
       if (this.#quadAuxViews.length === 0) {
         const defs: Array<{
           name: string;
-          x: string | number;
-          y: string | number;
           axis: OrthoViewAxis;
         }> = [
-          { name: 'EditorTopView', x: '50%', y: 0, axis: ORTHO_VIEW_AXIS.TOP },
-          { name: 'EditorFrontView', x: 0, y: '50%', axis: ORTHO_VIEW_AXIS.FRONT },
-          { name: 'EditorRightView', x: '50%', y: '50%', axis: ORTHO_VIEW_AXIS.RIGHT },
+          { name: 'EditorTopView', axis: ORTHO_VIEW_AXIS.TOP },
+          { name: 'EditorFrontView', axis: ORTHO_VIEW_AXIS.FRONT },
+          { name: 'EditorRightView', axis: ORTHO_VIEW_AXIS.RIGHT },
         ];
 
         for (let i = 0; i < defs.length; i += 1) {
@@ -265,8 +280,6 @@ export class ViewportCameraManager {
           const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
           auxView.grid = this.#showGrid;
           auxView.axis = this.#showAxis;
-          auxView.setPosition(def.x, def.y);
-          auxView.setSize('50%', '50%');
 
           const orthoController = new EditorOrthoCameraController(ortho, {
             axis: def.axis,
@@ -275,7 +288,10 @@ export class ViewportCameraManager {
             getAspect: () => auxView.aspect || 1,
             getPaneHeightPx: () => {
               const canvas = this.#deps.getCanvas();
-              return canvas ? Math.max(1, canvas.getBoundingClientRect().height * 0.5) : 400;
+              if (!canvas) return 400;
+              const h = canvas.getBoundingClientRect().height;
+              const ratio = auxIndex === 0 ? this.#quadSplitY : 1 - this.#quadSplitY;
+              return Math.max(1, h * ratio);
             },
             getPaneNormalizedPoint: (clientX, clientY, out) =>
               this.#computeQuadPaneNormalizedPoint(auxIndex, clientX, clientY, out),
@@ -302,7 +318,7 @@ export class ViewportCameraManager {
           this.#quadOrthoControllers[i].attach(canvas);
         }
       }
-      this.#syncQuadOrthoBounds();
+      this.#applyQuadViewGeometry();
 
       // Keep PIP overlay above aux views when active
       if (this.#pipCameraNodeId && this.#pipView && ctx.viewList.includes(this.#pipView)) {
@@ -316,23 +332,6 @@ export class ViewportCameraManager {
     }
 
     this.#deps.emitViewportConfig();
-  }
-
-  applyCameraPreset(preset: CameraPreset): void {
-    const controller = this.#deps.getController();
-    if (!controller) return;
-
-    if (preset === CAMERA_PRESET.TOP) {
-      controller.animateTo({ pan: 0, tilt: -89.9, distance: 16 });
-    } else if (preset === CAMERA_PRESET.FRONT) {
-      controller.animateTo({ pan: 0, tilt: 0, distance: 14 });
-    } else if (preset === CAMERA_PRESET.RIGHT) {
-      controller.animateTo({ pan: 90, tilt: 0, distance: 14 });
-    } else if (preset === CAMERA_PRESET.ISOMETRIC) {
-      controller.animateTo({ pan: 45, tilt: -35.264, distance: 15 });
-    } else {
-      controller.animateTo({ pan: 35, tilt: -28, distance: 12 });
-    }
   }
 
   getCameraOrientation(out: Float32Array): boolean {
@@ -557,16 +556,18 @@ export class ViewportCameraManager {
       return true;
     }
 
-    const paneW = rect.width * 0.5;
-    const paneH = rect.height * 0.5;
+    const leftW = rect.width * this.#quadSplitX;
+    const rightW = rect.width - leftW;
+    const topH = rect.height * this.#quadSplitY;
+    const bottomH = rect.height - topH;
     const auxIdx = this.#resolveQuadAuxIndex(clientX, clientY);
     if (auxIdx === -1) {
       const mainCam = mainView.camera as unknown as { x?: number; y?: number; z?: number };
       out.view = mainView;
       out.paneLeft = rect.left;
       out.paneTop = rect.top;
-      out.paneWidth = paneW;
-      out.paneHeight = paneH;
+      out.paneWidth = leftW;
+      out.paneHeight = topH;
       out.cameraX = mainCam?.x ?? 0;
       out.cameraY = mainCam?.y ?? 0;
       out.cameraZ = mainCam?.z ?? 0;
@@ -577,10 +578,10 @@ export class ViewportCameraManager {
     if (!auxView) return false;
     const auxCam = auxView.camera as unknown as { x?: number; y?: number; z?: number };
     out.view = auxView;
-    out.paneLeft = auxIdx === 1 ? rect.left : rect.left + paneW;
-    out.paneTop = auxIdx === 0 ? rect.top : rect.top + paneH;
-    out.paneWidth = paneW;
-    out.paneHeight = paneH;
+    out.paneLeft = auxIdx === 1 ? rect.left : rect.left + leftW;
+    out.paneTop = auxIdx === 0 ? rect.top : rect.top + topH;
+    out.paneWidth = auxIdx === 1 ? leftW : rightW;
+    out.paneHeight = auxIdx === 0 ? topH : bottomH;
     out.cameraX = auxCam?.x ?? 0;
     out.cameraY = auxCam?.y ?? 0;
     out.cameraZ = auxCam?.z ?? 0;
@@ -646,9 +647,11 @@ export class ViewportCameraManager {
     const nx = (clientX - rect.left) / rect.width;
     const ny = (clientY - rect.top) / rect.height;
     if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return -1;
-    if (nx < 0.5 && ny < 0.5) return -1; // Top-left: Perspective (main view)
-    if (nx >= 0.5 && ny < 0.5) return 0; // Top-right: Top (Ortho)
-    if (nx < 0.5 && ny >= 0.5) return 1; // Bottom-left: Front (Ortho)
+    const sx = this.#quadSplitX;
+    const sy = this.#quadSplitY;
+    if (nx < sx && ny < sy) return -1; // Top-left: Perspective (main view)
+    if (nx >= sx && ny < sy) return 0; // Top-right: Top (Ortho)
+    if (nx < sx && ny >= sy) return 1; // Bottom-left: Front (Ortho)
     return 2; // Bottom-right: Right (Ortho)
   }
 
@@ -661,15 +664,47 @@ export class ViewportCameraManager {
     const canvas = this.#deps.getCanvas();
     if (!canvas || out.length < 2) return false;
     const rect = canvas.getBoundingClientRect();
-    const paneW = rect.width * 0.5;
-    const paneH = rect.height * 0.5;
+    const leftW = rect.width * this.#quadSplitX;
+    const rightW = rect.width - leftW;
+    const topH = rect.height * this.#quadSplitY;
+    const bottomH = rect.height - topH;
+
+    const paneLeft = auxIdx === 1 ? rect.left : rect.left + leftW;
+    const paneTop = auxIdx === 0 ? rect.top : rect.top + topH;
+    const paneW = auxIdx === 1 ? leftW : rightW;
+    const paneH = auxIdx === 0 ? topH : bottomH;
     if (paneW <= 0 || paneH <= 0) return false;
 
-    const paneLeft = auxIdx === 1 ? rect.left : rect.left + paneW;
-    const paneTop = auxIdx === 0 ? rect.top : rect.top + paneH;
     out[0] = ((clientX - paneLeft) / paneW) * 2 - 1;
     out[1] = 1 - ((clientY - paneTop) / paneH) * 2;
     return true;
+  }
+
+  #applyQuadViewGeometry(): void {
+    const mainView = this.#deps.getView();
+    if (!mainView) return;
+
+    const leftPct = `${(this.#quadSplitX * 100).toFixed(3)}%`;
+    const rightPct = `${((1 - this.#quadSplitX) * 100).toFixed(3)}%`;
+    const topPct = `${(this.#quadSplitY * 100).toFixed(3)}%`;
+    const bottomPct = `${((1 - this.#quadSplitY) * 100).toFixed(3)}%`;
+
+    mainView.setPosition(0, 0);
+    mainView.setSize(leftPct, topPct);
+
+    if (this.#quadAuxViews[0]) {
+      this.#quadAuxViews[0].setPosition(leftPct, 0);
+      this.#quadAuxViews[0].setSize(rightPct, topPct);
+    }
+    if (this.#quadAuxViews[1]) {
+      this.#quadAuxViews[1].setPosition(0, topPct);
+      this.#quadAuxViews[1].setSize(leftPct, bottomPct);
+    }
+    if (this.#quadAuxViews[2]) {
+      this.#quadAuxViews[2].setPosition(leftPct, topPct);
+      this.#quadAuxViews[2].setSize(rightPct, bottomPct);
+    }
+    this.#syncQuadOrthoBounds();
   }
 
   #syncQuadOrthoBounds(): void {

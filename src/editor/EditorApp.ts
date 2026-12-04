@@ -23,7 +23,6 @@ import {
   type NodeKind,
 } from './core/PrimitiveTypes';
 import type {
-  CameraPreset,
   CameraSnapshot,
   PerformanceMetricsSnapshot,
   PostEffectSnapshot,
@@ -553,16 +552,6 @@ export class EditorApp {
     this.#viewport.setViewportLayout(layout);
   }
 
-  getCameraPreset(): CameraPreset {
-    return this.#viewportPrefs.cameraPreset;
-  }
-
-  applyCameraPreset(preset: CameraPreset): void {
-    this.#viewportPrefs.cameraPreset = preset;
-    this.#persistViewportPrefs();
-    this.#viewport.applyCameraPreset(preset);
-  }
-
   getPipCameraNodeId(): string | null {
     return this.#viewport.pipCameraNodeId;
   }
@@ -853,9 +842,6 @@ export class EditorApp {
       this.#viewport.setShowViewCube(prefs.showViewCube);
       this.#viewport.setShadingMode(prefs.shadingMode);
       this.#viewport.setViewportLayout(prefs.viewportLayout);
-      if (this.#viewport.isReady && prefs.cameraPreset !== 'perspective') {
-        this.#viewport.applyCameraPreset(prefs.cameraPreset);
-      }
     } finally {
       this.#applyingViewportPrefs = false;
     }

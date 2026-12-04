@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../../src/editor/core/EditorState';
 import {
-  CAMERA_PRESET,
   SHADING_MODE,
   VIEWPORT_LAYOUT,
 } from '../../../src/editor/core/RenderDiagnosticsTypes';
@@ -28,8 +27,7 @@ describe('ViewportPrefsStore', () => {
     expect(normalizeViewportPrefs(null)).toEqual(DEFAULT_VIEWPORT_PREFS);
     expect(
       normalizeViewportPrefs({
-        cameraPreset: 'invalid-preset',
-        shadingMode: SHADING_MODE.WIREFRAME,
+        shadingMode: 'invalid-mode',
         showGrid: false,
         showAxis: false,
         showViewCube: false,
@@ -39,8 +37,7 @@ describe('ViewportPrefsStore', () => {
         viewportLayout: VIEWPORT_LAYOUT.QUAD,
       })
     ).toEqual({
-      cameraPreset: CAMERA_PRESET.PERSPECTIVE,
-      shadingMode: SHADING_MODE.WIREFRAME,
+      shadingMode: SHADING_MODE.LIT,
       showGrid: false,
       showAxis: false,
       showViewCube: false,
@@ -51,7 +48,7 @@ describe('ViewportPrefsStore', () => {
     });
   });
 
-  it('persists and restores all 9 viewport toolbar preferences via localStorage', () => {
+  it('persists and restores all 8 viewport toolbar preferences via localStorage', () => {
     const store = new Map<string, string>();
     (globalThis as { window?: unknown }).window = {
       localStorage: {
@@ -63,7 +60,6 @@ describe('ViewportPrefsStore', () => {
     };
 
     const custom: ViewportPrefsSnapshot = {
-      cameraPreset: CAMERA_PRESET.ISOMETRIC,
       shadingMode: SHADING_MODE.UNLIT,
       showGrid: false,
       showAxis: false,

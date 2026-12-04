@@ -10,6 +10,7 @@ import type {
   PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import {
+  NODE_KIND,
   isGltfSubnodeMetadata,
   type EditorNodeMetadata,
   type MeshRenderStateSnapshot,
@@ -17,7 +18,6 @@ import {
 } from '../core/PrimitiveTypes';
 import {
   CONSOLE_LEVEL,
-  type CameraPreset,
   type CameraSnapshot,
   type PerformanceMetricsSnapshot,
   type PostEffectSnapshot,
@@ -41,17 +41,27 @@ import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { EditorCameraController } from './EditorCameraController';
 import { SelectionHighlighter } from './SelectionHighlighter';
-import { ViewportCameraManager } from './ViewportCameraManager';
+import { ViewportCameraManager, type ViewportViewRegion } from './ViewportCameraManager';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
+import {
+  MARQUEE_MODE,
+  computeMarqueeSelection,
+  doesScreenRectIntersect,
+  projectWorldAabbToScreenRect,
+  resolveNodeWorldBounds,
+  type MarqueeMode,
+  type MarqueeRectSnapshot,
+} from './ViewportMarqueeSelector';
 import {
   ViewportNodeFactory,
   type CreateSceneNodeOptions,
 } from './ViewportNodeFactory';
 import { ViewportPerfMonitor } from './ViewportPerfMonitor';
 import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
+import { multiplyMat4ColMajor } from './gizmo/GizmoMath';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 
-export type { CreateSceneNodeOptions };
+export type { CreateSceneNodeOptions, MarqueeRectSnapshot };
 
 export class ViewportBridge {
   #eventBus: EditorEventBus;
@@ -88,6 +98,32 @@ export class ViewportBridge {
   #gizmoDragFeedbackListeners: Set<
     (active: boolean, clientX: number, clientY: number, label: string) => void
   > = new Set();
+  #marqueeListeners: Set<(rect: MarqueeRectSnapshot) => void> = new Set();
+  #marqueePending: boolean = false;
+  #marqueeActive: boolean = false;
+  #marqueePointerId: number = -1;
+  #marqueeStartX: number = 0;
+  #marqueeStartY: number = 0;
+  #marqueeRectSnapshot: MarqueeRectSnapshot = {
+    active: false,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
+  #marqueeProjViewScratch: Float32Array = new Float32Array(16);
+  #marqueeBoundsScratch: Float32Array = new Float32Array(6);
+  #marqueeScreenRectScratch: Float32Array = new Float32Array(4);
+  #marqueeViewRegion: ViewportViewRegion = {
+    view: null,
+    paneLeft: 0,
+    paneTop: 0,
+    paneWidth: 0,
+    paneHeight: 0,
+    cameraX: 0,
+    cameraY: 0,
+    cameraZ: 0,
+  };
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
   #lastFrameTimeMs: number = 0;
@@ -251,6 +287,13 @@ export class ViewportBridge {
     this.#gizmoDragFeedbackListeners.add(listener);
     return () => {
       this.#gizmoDragFeedbackListeners.delete(listener);
+    };
+  }
+
+  onMarqueeChange(listener: (rect: MarqueeRectSnapshot) => void): () => void {
+    this.#marqueeListeners.add(listener);
+    return () => {
+      this.#marqueeListeners.delete(listener);
     };
   }
 
@@ -472,6 +515,89 @@ export class ViewportBridge {
             { capture: true, signal: canvasEvents.signal }
           );
 
+          // Marquee Box Selection (bubble phase so TransformGizmo capture takes priority)
+          canvas.addEventListener(
+            'pointerdown',
+            (event) => {
+              if (event.button !== 0 || event.altKey) return;
+              if (gizmo.isDragging || controller.isInteracting) return;
+              if (!this.#cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
+              if (!this.#cameraManager.resolveViewAtPoint(event.clientX, event.clientY, this.#marqueeViewRegion)) {
+                return;
+              }
+              this.#marqueePending = true;
+              this.#marqueeActive = false;
+              this.#marqueePointerId = event.pointerId;
+              this.#marqueeStartX = event.clientX;
+              this.#marqueeStartY = event.clientY;
+            },
+            { signal: canvasEvents.signal }
+          );
+
+          window.addEventListener(
+            'pointermove',
+            (event) => {
+              if (!this.#marqueePending && !this.#marqueeActive) return;
+              if (this.#marqueePointerId !== -1 && event.pointerId !== this.#marqueePointerId) {
+                return;
+              }
+              if (event.buttons === 0) {
+                this.#cancelMarquee();
+                return;
+              }
+              if (gizmo.isDragging || controller.isInteracting) {
+                this.#cancelMarquee();
+                return;
+              }
+              if (!this.#marqueeActive) {
+                const dragDist = Math.hypot(
+                  event.clientX - this.#marqueeStartX,
+                  event.clientY - this.#marqueeStartY
+                );
+                if (dragDist < 4) return;
+                this.#marqueeActive = true;
+                this.#marqueePending = false;
+              }
+              this.#updateMarqueeRectFromClient(event.clientX, event.clientY);
+            },
+            { signal: canvasEvents.signal }
+          );
+
+          const finishMarquee = (event: PointerEvent) => {
+            if (!this.#marqueePending && !this.#marqueeActive) return;
+            if (this.#marqueePointerId !== -1 && event.pointerId !== this.#marqueePointerId) {
+              return;
+            }
+            const wasActive = this.#marqueeActive;
+            if (wasActive) {
+              this.#updateMarqueeRectFromClient(event.clientX, event.clientY);
+              const mode: MarqueeMode =
+                event.ctrlKey || event.metaKey || this.#lastPointerDownModifiers.ctrlOrMeta
+                  ? MARQUEE_MODE.TOGGLE
+                  : event.shiftKey || this.#lastPointerDownModifiers.shift
+                    ? MARQUEE_MODE.ADD
+                    : MARQUEE_MODE.REPLACE;
+              this.#commitMarqueeSelection(mode);
+            }
+            this.#cancelMarquee();
+          };
+
+          window.addEventListener('pointerup', finishMarquee, { signal: canvasEvents.signal });
+          window.addEventListener(
+            'pointercancel',
+            () => {
+              this.#cancelMarquee();
+            },
+            { signal: canvasEvents.signal }
+          );
+          window.addEventListener(
+            'blur',
+            () => {
+              this.#cancelMarquee();
+            },
+            { signal: canvasEvents.signal }
+          );
+
           this.#lastFrameTimeMs = performance.now();
           this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
           const renderer = new RedGPU.Renderer();
@@ -560,6 +686,7 @@ export class ViewportBridge {
       this.#canvasAbortController.abort();
       this.#canvasAbortController = null;
     }
+    this.#cancelMarquee();
     this.#envSim.resetOnUnmount();
     if (this.#scene) {
       const existingChildren = this.getUserSceneChildren();
@@ -833,8 +960,12 @@ export class ViewportBridge {
     this.#cameraManager.setViewportLayout(layout);
   }
 
-  applyCameraPreset(preset: CameraPreset): void {
-    this.#cameraManager.applyCameraPreset(preset);
+  get quadSplit(): { x: number; y: number } {
+    return this.#cameraManager.quadSplit;
+  }
+
+  setQuadSplit(x: number, y: number): void {
+    this.#cameraManager.setQuadSplit(x, y);
   }
 
   getCameraOrientation(out: Float32Array): boolean {
@@ -982,6 +1113,129 @@ export class ViewportBridge {
         this.#state.setSelection([selectId]);
       }
     });
+  }
+
+  #updateMarqueeRectFromClient(clientX: number, clientY: number): void {
+    const region = this.#marqueeViewRegion;
+    const canvas = this.#canvas;
+    if (!canvas || region.paneWidth <= 0 || region.paneHeight <= 0) return;
+
+    const canvasRect = canvas.getBoundingClientRect();
+    const paneMinX = region.paneLeft;
+    const paneMaxX = region.paneLeft + region.paneWidth;
+    const paneMinY = region.paneTop;
+    const paneMaxY = region.paneTop + region.paneHeight;
+
+    const clampedStartX = Math.max(paneMinX, Math.min(paneMaxX, this.#marqueeStartX));
+    const clampedStartY = Math.max(paneMinY, Math.min(paneMaxY, this.#marqueeStartY));
+    const clampedEndX = Math.max(paneMinX, Math.min(paneMaxX, clientX));
+    const clampedEndY = Math.max(paneMinY, Math.min(paneMaxY, clientY));
+
+    const left = Math.min(clampedStartX, clampedEndX);
+    const top = Math.min(clampedStartY, clampedEndY);
+    const width = Math.abs(clampedEndX - clampedStartX);
+    const height = Math.abs(clampedEndY - clampedStartY);
+
+    this.#emitMarqueeRect(true, left - canvasRect.left, top - canvasRect.top, width, height);
+  }
+
+  #commitMarqueeSelection(mode: MarqueeMode): void {
+    const region = this.#marqueeViewRegion;
+    const canvas = this.#canvas;
+    if (!canvas || !region.view || region.paneWidth <= 0 || region.paneHeight <= 0) return;
+
+    const candidate = region.view as unknown as {
+      noneJitterProjectionMatrix?: Float32Array;
+      rawCamera?: { viewMatrix?: Float32Array };
+      camera?: { viewMatrix?: Float32Array };
+      noneJitterProjectionViewMatrix?: Float32Array;
+    };
+    const proj = candidate.noneJitterProjectionMatrix;
+    const viewMat = candidate.rawCamera?.viewMatrix ?? candidate.camera?.viewMatrix;
+    let projView: Float32Array | null = null;
+    if (proj && viewMat && proj.length >= 16 && viewMat.length >= 16) {
+      multiplyMat4ColMajor(proj, viewMat, this.#marqueeProjViewScratch);
+      projView = this.#marqueeProjViewScratch;
+    } else {
+      projView = candidate.noneJitterProjectionViewMatrix ?? null;
+    }
+    if (!projView) return;
+
+    const canvasRect = canvas.getBoundingClientRect();
+    const paneOffsetX = region.paneLeft - canvasRect.left;
+    const paneOffsetY = region.paneTop - canvasRect.top;
+    const localLeft = this.#marqueeRectSnapshot.x - paneOffsetX;
+    const localTop = this.#marqueeRectSnapshot.y - paneOffsetY;
+    const localRight = localLeft + this.#marqueeRectSnapshot.width;
+    const localBottom = localTop + this.#marqueeRectSnapshot.height;
+
+    const hitIds: string[] = [];
+    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
+      const children = this.getUserSceneChildren(container);
+      for (let i = 0; i < children.length; i += 1) {
+        const node = children[i];
+        if (!this.#nodeMeta.isVisible(node) || this.#nodeMeta.isLocked(node)) continue;
+
+        const meta = this.#nodeMetaMap.get(node);
+        if (meta?.nodeKind !== NODE_KIND.GROUP) {
+          const id = this.#idMap.getId(node);
+          if (
+            id &&
+            resolveNodeWorldBounds(node, this.#marqueeBoundsScratch) &&
+            projectWorldAabbToScreenRect(
+              this.#marqueeBoundsScratch[0],
+              this.#marqueeBoundsScratch[1],
+              this.#marqueeBoundsScratch[2],
+              this.#marqueeBoundsScratch[3],
+              this.#marqueeBoundsScratch[4],
+              this.#marqueeBoundsScratch[5],
+              projView,
+              region.paneWidth,
+              region.paneHeight,
+              this.#marqueeScreenRectScratch
+            ) &&
+            doesScreenRectIntersect(
+              this.#marqueeScreenRectScratch,
+              localLeft,
+              localTop,
+              localRight,
+              localBottom
+            )
+          ) {
+            hitIds.push(id);
+          }
+        }
+        walk(node);
+      }
+    };
+
+    if (this.#scene) {
+      walk();
+    }
+
+    const nextIds = computeMarqueeSelection(this.#state.selectedIds, hitIds, mode);
+    this.#state.setSelection(nextIds);
+  }
+
+  #cancelMarquee(): void {
+    const wasActive = this.#marqueeActive;
+    this.#marqueePending = false;
+    this.#marqueeActive = false;
+    this.#marqueePointerId = -1;
+    if (wasActive || this.#marqueeRectSnapshot.active) {
+      this.#emitMarqueeRect(false, 0, 0, 0, 0);
+    }
+  }
+
+  #emitMarqueeRect(active: boolean, x: number, y: number, width: number, height: number): void {
+    this.#marqueeRectSnapshot.active = active;
+    this.#marqueeRectSnapshot.x = x;
+    this.#marqueeRectSnapshot.y = y;
+    this.#marqueeRectSnapshot.width = width;
+    this.#marqueeRectSnapshot.height = height;
+    for (const listener of this.#marqueeListeners) {
+      listener(this.#marqueeRectSnapshot);
+    }
   }
 
   #emitViewportConfig(): void {

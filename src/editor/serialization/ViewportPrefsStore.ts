@@ -1,10 +1,8 @@
 import type { GizmoMode, TransformSpace } from '../core/EditorEventBus';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../core/EditorState';
 import {
-  CAMERA_PRESET,
   SHADING_MODE,
   VIEWPORT_LAYOUT,
-  type CameraPreset,
   type ShadingMode,
   type ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
@@ -12,7 +10,6 @@ import {
 const VIEWPORT_PREFS_STORAGE_KEY = 'redgpu-editor-viewport-prefs';
 
 export interface ViewportPrefsSnapshot {
-  cameraPreset: CameraPreset;
   shadingMode: ShadingMode;
   showGrid: boolean;
   showAxis: boolean;
@@ -24,7 +21,6 @@ export interface ViewportPrefsSnapshot {
 }
 
 export const DEFAULT_VIEWPORT_PREFS: ViewportPrefsSnapshot = Object.freeze({
-  cameraPreset: CAMERA_PRESET.PERSPECTIVE,
   shadingMode: SHADING_MODE.LIT,
   showGrid: true,
   showAxis: true,
@@ -35,7 +31,6 @@ export const DEFAULT_VIEWPORT_PREFS: ViewportPrefsSnapshot = Object.freeze({
   viewportLayout: VIEWPORT_LAYOUT.SINGLE,
 });
 
-const VALID_CAMERA_PRESETS = new Set<string>(Object.values(CAMERA_PRESET));
 const VALID_SHADING_MODES = new Set<string>(Object.values(SHADING_MODE));
 const VALID_GIZMO_MODES = new Set<string>(Object.values(GIZMO_MODE));
 const VALID_TRANSFORM_SPACES = new Set<string>(Object.values(TRANSFORM_SPACE));
@@ -47,10 +42,6 @@ export function normalizeViewportPrefs(raw: unknown): ViewportPrefsSnapshot {
   }
   const obj = raw as Record<string, unknown>;
   return {
-    cameraPreset:
-      typeof obj.cameraPreset === 'string' && VALID_CAMERA_PRESETS.has(obj.cameraPreset)
-        ? (obj.cameraPreset as CameraPreset)
-        : DEFAULT_VIEWPORT_PREFS.cameraPreset,
     shadingMode:
       typeof obj.shadingMode === 'string' && VALID_SHADING_MODES.has(obj.shadingMode)
         ? (obj.shadingMode as ShadingMode)

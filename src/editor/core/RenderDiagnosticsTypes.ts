@@ -28,16 +28,6 @@ export const VIEWPORT_LAYOUT = Object.freeze({
 
 export type ViewportLayout = (typeof VIEWPORT_LAYOUT)[keyof typeof VIEWPORT_LAYOUT];
 
-export const CAMERA_PRESET = Object.freeze({
-  PERSPECTIVE: 'perspective',
-  TOP: 'top',
-  FRONT: 'front',
-  RIGHT: 'right',
-  ISOMETRIC: 'isometric',
-} as const);
-
-export type CameraPreset = (typeof CAMERA_PRESET)[keyof typeof CAMERA_PRESET];
-
 export const CONSOLE_LEVEL = Object.freeze({
   INFO: 'info',
   WARN: 'warn',

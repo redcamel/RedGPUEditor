@@ -29,15 +29,36 @@ export class SelectionHighlighter {
     }
 
     for (const nextMesh of nextSelected) {
-      if ('enableDebugger' in nextMesh) {
+      if (!('enableDebugger' in nextMesh)) continue;
+
+      if (nextMesh.geometry) {
         nextMesh.enableDebugger = true;
         if (nextMesh.drawDebugger) {
           nextMesh.drawDebugger.debugMode = 'OBB';
         }
+      } else if (this.#hasDescendantGeometry(nextMesh)) {
+        nextMesh.enableDebugger = true;
+        if (nextMesh.drawDebugger) {
+          nextMesh.drawDebugger.debugMode = 'COMBINED_AABB';
+        }
+      } else {
+        nextMesh.enableDebugger = false;
       }
     }
 
     this.#activeMeshes = nextSelected;
+  }
+
+  #hasDescendantGeometry(node: RedGPU.Display.Mesh): boolean {
+    const children = (node as { children?: unknown[] }).children;
+    if (!Array.isArray(children)) return false;
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i] as { geometry?: unknown; children?: unknown[] } | null;
+      if (!child || typeof child !== 'object') continue;
+      if (child.geometry) return true;
+      if (this.#hasDescendantGeometry(child as RedGPU.Display.Mesh)) return true;
+    }
+    return false;
   }
 
   dispose(): void {

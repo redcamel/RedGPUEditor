@@ -62,7 +62,12 @@ const FACES: ViewCubeFaceDef[] = [
   },
 ];
 
-export function ViewportViewCube() {
+interface ViewportViewCubeProps {
+  isQuad?: boolean;
+  quadSplitX?: number;
+}
+
+export function ViewportViewCube({ isQuad = false, quadSplitX = 0.5 }: ViewportViewCubeProps) {
   const app = useEditorApp();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const cubeRef = useRef<HTMLDivElement | null>(null);
@@ -144,6 +149,9 @@ export function ViewportViewCube() {
     <div
       ref={wrapperRef}
       className={styles.wrapper}
+      style={
+        isQuad ? { right: `calc(${((1 - quadSplitX) * 100).toFixed(3)}% + 12px)` } : undefined
+      }
       data-testid="viewport-viewcube"
       aria-label="Viewport Orientation Cube"
     >

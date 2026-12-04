@@ -79,6 +79,7 @@ export interface CreateSceneNodeOptions {
   colorHex?: string;
   visible?: boolean;
   locked?: boolean;
+  scaleLocked?: boolean;
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
@@ -333,6 +334,7 @@ export class ViewportNodeFactory {
       colorHex: meta?.colorHex,
       visible: flags.visible,
       locked: false,
+      scaleLocked: flags.scaleLocked,
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
@@ -377,6 +379,7 @@ export class ViewportNodeFactory {
     id?: string;
     visible?: boolean;
     locked?: boolean;
+    scaleLocked?: boolean;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {
@@ -418,6 +421,7 @@ export class ViewportNodeFactory {
       this.#applyInitialFlags(rootNode, {
         visible: params.visible,
         locked: params.locked,
+        scaleLocked: params.scaleLocked,
       });
       const shadingMode = this.#deps.getShadingMode();
       if (shadingMode !== SHADING_MODE.LIT) {
@@ -949,8 +953,10 @@ export class ViewportNodeFactory {
   #applyInitialFlags(node: object, options?: CreateSceneNodeOptions): void {
     const visible = options?.visible ?? true;
     const locked = options?.locked ?? false;
+    const scaleLocked = options?.scaleLocked ?? false;
     this.#deps.nodeMeta.setVisible(node, visible);
     this.#deps.nodeMeta.setLocked(node, locked);
+    this.#deps.nodeMeta.setScaleLocked(node, scaleLocked);
     this.#deps.syncNodeFlags(node);
   }
 

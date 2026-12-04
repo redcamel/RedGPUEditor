@@ -16,6 +16,7 @@ export type SelectVariant = 'field' | 'compact' | 'inline';
 
 export interface SelectInputProps<T extends string = string> {
   value: T;
+  mixed?: boolean;
   options: SelectOption<T>[];
   onChange: (value: T) => void;
   ariaLabel: string;
@@ -46,6 +47,7 @@ interface OptionGroupBucket<T extends string> {
 
 export function SelectInput<T extends string = string>({
   value,
+  mixed = false,
   options,
   onChange,
   ariaLabel,
@@ -76,8 +78,10 @@ export function SelectInput<T extends string = string>({
     return result;
   }, [options]);
 
-  const triggerText = selectedOption?.triggerLabel ?? selectedOption?.label ?? placeholder;
-  const hasSelectedOption = selectedOption !== undefined;
+  const triggerText = mixed
+    ? 'Mixed (—)'
+    : (selectedOption?.triggerLabel ?? selectedOption?.label ?? placeholder);
+  const hasSelectedOption = !mixed && selectedOption !== undefined;
   const triggerClassName = [
     styles.trigger,
     variant === 'compact' ? styles.triggerCompact : '',
@@ -96,7 +100,7 @@ export function SelectInput<T extends string = string>({
       disabled={disabled || options.length === 0}
       onValueChange={(nextEncoded) => {
         const nextValue = decodeValue<T>(nextEncoded);
-        if (nextValue !== value) {
+        if (mixed || nextValue !== value) {
           onChange(nextValue);
         }
       }}

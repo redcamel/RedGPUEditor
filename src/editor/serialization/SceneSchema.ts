@@ -59,6 +59,7 @@ export interface SerializedNode {
   nodeKind?: NodeKind;
   visible?: boolean;
   locked?: boolean;
+  scaleLocked?: boolean;
   colorHex?: string;
   transform: TransformSnapshot;
   geometryId?: string;

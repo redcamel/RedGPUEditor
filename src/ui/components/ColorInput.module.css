@@ -23,6 +23,18 @@
   flex-shrink: 0;
 }
 
+.swatchMixed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.22) 0 4px,
+    rgba(0, 0, 0, 0.35) 4px 8px
+  );
+}
+
 .colorPicker {
   width: 36px;
   height: 28px;

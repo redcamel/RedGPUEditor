@@ -4,6 +4,10 @@ import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
 import {
+  BatchNodeFlagsCommand,
+  type BatchNodeFlagsItem,
+} from '../core/commands/BatchPropertyCommands';
+import {
   BatchTransformCommand,
   type BatchTransformItem,
 } from '../core/commands/BatchTransformCommand';
@@ -442,6 +446,36 @@ export class SceneGraphController {
         nodeId,
         nodeMeta: this.#ctx.nodeMeta,
         nextFlags: { visible },
+        eventBus: this.#ctx.eventBus,
+        onSyncFlags: (target) => {
+          this.#ctx.viewport.syncNodeFlags(target);
+        },
+      })
+    );
+    return true;
+  }
+
+  setBatchNodeVisibility(nodeIds: string[], visible: boolean): boolean {
+    const items: BatchNodeFlagsItem[] = [];
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const nodeId = nodeIds[i];
+      const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+      if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
+      const current = this.#ctx.nodeMeta.getFlags(node);
+      if (current.visible === visible) continue;
+      items.push({
+        node,
+        nodeId,
+        prevFlags: current,
+        nextFlags: { visible, locked: current.locked },
+      });
+    }
+    if (items.length === 0) return false;
+
+    this.#ctx.history.execute(
+      new BatchNodeFlagsCommand({
+        items,
+        nodeMeta: this.#ctx.nodeMeta,
         eventBus: this.#ctx.eventBus,
         onSyncFlags: (target) => {
           this.#ctx.viewport.syncNodeFlags(target);

@@ -5,6 +5,7 @@ import styles from './SliderInput.module.css';
 
 export interface SliderInputProps {
   value: number;
+  mixed?: boolean;
   min: number;
   max: number;
   step?: number;
@@ -24,6 +25,7 @@ function roundToPrecision(value: number, precision: number): number {
 
 export function SliderInput({
   value,
+  mixed = false,
   min,
   max,
   step = 0.01,
@@ -34,16 +36,18 @@ export function SliderInput({
   ariaLabel,
   onChange,
 }: SliderInputProps) {
-  const [text, setText] = useState(() => String(roundToPrecision(value, precision)));
+  const [text, setText] = useState(() =>
+    mixed ? '—' : String(roundToPrecision(value, precision))
+  );
   const [isEditing, setIsEditing] = useState(false);
   const skipBlurRef = useRef(false);
   const dragMergeKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isEditing) {
-      setText(String(roundToPrecision(value, precision)));
+      setText(mixed ? '—' : String(roundToPrecision(value, precision)));
     }
-  }, [value, precision, isEditing]);
+  }, [value, mixed, precision, isEditing]);
 
   const clampSlider = (raw: number): number => {
     return roundToPrecision(Math.max(min, Math.min(max, raw)), precision);
@@ -54,11 +58,11 @@ export function SliderInput({
     if (parsed !== null) {
       const rounded = clampSlider(parsed);
       setText(String(rounded));
-      if (rounded !== value) {
+      if (mixed || rounded !== value) {
         onChange(rounded);
       }
     } else {
-      setText(String(roundToPrecision(value, precision)));
+      setText(mixed ? '—' : String(roundToPrecision(value, precision)));
     }
   };
 
@@ -99,7 +103,14 @@ export function SliderInput({
           disabled={disabled}
           value={text}
           aria-label={ariaLabel ? `${ariaLabel} numeric` : undefined}
-          onFocus={() => setIsEditing(true)}
+          onFocus={(event) => {
+            setIsEditing(true);
+            if (mixed) {
+              setText('');
+            } else {
+              event.currentTarget.select();
+            }
+          }}
           onChange={(event) => setText(event.target.value)}
           onBlur={() => {
             setIsEditing(false);
@@ -114,7 +125,7 @@ export function SliderInput({
               event.currentTarget.blur();
             } else if (event.key === 'Escape') {
               skipBlurRef.current = true;
-              setText(String(roundToPrecision(value, precision)));
+              setText(mixed ? '—' : String(roundToPrecision(value, precision)));
               event.currentTarget.blur();
             }
           }}

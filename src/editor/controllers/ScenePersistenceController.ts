@@ -98,6 +98,7 @@ export class ScenePersistenceController {
           nodeKind,
           visible,
           locked,
+          scaleLocked,
           transform,
           primitiveKind,
           colorHex,
@@ -118,6 +119,7 @@ export class ScenePersistenceController {
               name,
               visible,
               locked,
+              scaleLocked,
             });
             if (!groupContainer) return null;
             this.#deps.applyTransformSnapshot(groupContainer.node, transform);
@@ -130,6 +132,7 @@ export class ScenePersistenceController {
                 transform,
                 visible,
                 locked,
+                scaleLocked,
                 meshRenderState,
                 gltfSubnodeOverrides
               );
@@ -143,6 +146,7 @@ export class ScenePersistenceController {
             colorHex,
             visible,
             locked,
+            scaleLocked,
             pbrState: pbr,
             lightState: light,
             cameraState: camera,
@@ -297,6 +301,7 @@ export class ScenePersistenceController {
     transform: TransformSnapshot,
     visible: boolean,
     locked: boolean,
+    scaleLocked: boolean,
     meshRenderState?: Partial<MeshRenderStateSnapshot>,
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>
   ): Promise<void> {
@@ -316,6 +321,7 @@ export class ScenePersistenceController {
         id,
         visible,
         locked,
+        scaleLocked,
         meshRenderState,
         gltfSubnodeOverrides,
       });

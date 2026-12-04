@@ -9,11 +9,13 @@ import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
 
 interface InspectorPbrExtensionsSectionProps {
   targetId: string;
   pbrState: PBRMaterialSnapshot;
+  mixedFields?: MixedFieldMap<PBRMaterialSnapshot>;
   textureAssets: AssetEntry[];
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
@@ -22,6 +24,7 @@ interface InspectorPbrExtensionsSectionProps {
 export function InspectorPbrExtensionsSection({
   targetId,
   pbrState,
+  mixedFields,
   textureAssets,
   isLocked,
   onUpdatePbr,
@@ -44,6 +47,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Clearcoat">
         <ToggleInput
           checked={pbrState.useClearcoat}
+          mixed={Boolean(mixedFields?.useClearcoat)}
           disabled={isLocked}
           label={pbrState.useClearcoat ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useClearcoat: checked })}
@@ -54,6 +58,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Coat Factor">
             <SliderInput
               value={pbrState.clearcoatFactor}
+              mixed={Boolean(mixedFields?.clearcoatFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -65,6 +70,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Coat Rough">
             <SliderInput
               value={pbrState.clearcoatRoughnessFactor}
+              mixed={Boolean(mixedFields?.clearcoatRoughnessFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -76,6 +82,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Coat Normal">
             <SliderInput
               value={pbrState.clearcoatNormalScale}
+              mixed={Boolean(mixedFields?.clearcoatNormalScale)}
               min={0}
               max={3}
               step={0.05}
@@ -88,6 +95,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.clearcoatTextureId}
+              mixed={Boolean(mixedFields?.clearcoatTextureId)}
               assets={textureAssets}
               placeholder="None (Clearcoat)"
               disabled={isLocked}
@@ -98,6 +106,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.clearcoatRoughnessTextureId}
+              mixed={Boolean(mixedFields?.clearcoatRoughnessTextureId)}
               assets={textureAssets}
               placeholder="None (Clearcoat Rough)"
               disabled={isLocked}
@@ -108,6 +117,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.clearcoatNormalTextureId}
+              mixed={Boolean(mixedFields?.clearcoatNormalTextureId)}
               assets={textureAssets}
               placeholder="None (Clearcoat Normal)"
               disabled={isLocked}
@@ -120,6 +130,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Transmission">
         <ToggleInput
           checked={pbrState.useTransmission}
+          mixed={Boolean(mixedFields?.useTransmission)}
           disabled={isLocked}
           label={pbrState.useTransmission ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useTransmission: checked })}
@@ -130,6 +141,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Trans Factor">
             <SliderInput
               value={pbrState.transmissionFactor}
+              mixed={Boolean(mixedFields?.transmissionFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -142,6 +154,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.transmissionTextureId}
+              mixed={Boolean(mixedFields?.transmissionTextureId)}
               assets={textureAssets}
               placeholder="None (Transmission)"
               disabled={isLocked}
@@ -154,6 +167,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Volume">
         <ToggleInput
           checked={pbrState.useVolume}
+          mixed={Boolean(mixedFields?.useVolume)}
           disabled={isLocked}
           label={pbrState.useVolume ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useVolume: checked })}
@@ -164,6 +178,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Thickness">
             <SliderInput
               value={pbrState.thicknessFactor}
+              mixed={Boolean(mixedFields?.thicknessFactor)}
               min={0}
               max={10}
               step={0.05}
@@ -175,6 +190,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Atten Dist">
             <SliderInput
               value={pbrState.attenuationDistance}
+              mixed={Boolean(mixedFields?.attenuationDistance)}
               min={0.01}
               max={100}
               step={0.1}
@@ -186,6 +202,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Atten Color">
             <ColorInput
               value={pbrState.attenuationColorHex}
+              mixed={Boolean(mixedFields?.attenuationColorHex)}
               disabled={isLocked}
               mergeKeyPrefix={`mat-vol-col-${targetId}`}
               onChange={(hex, mk) => onUpdatePbr({ attenuationColorHex: hex }, mk)}
@@ -195,6 +212,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.thicknessTextureId}
+              mixed={Boolean(mixedFields?.thicknessTextureId)}
               assets={textureAssets}
               placeholder="None (Thickness)"
               disabled={isLocked}
@@ -207,6 +225,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Dispersion">
         <SliderInput
           value={pbrState.dispersion}
+          mixed={Boolean(mixedFields?.dispersion)}
           min={0}
           max={10}
           step={0.05}
@@ -220,6 +239,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Diffuse Trans">
         <ToggleInput
           checked={pbrState.useDiffuseTransmission}
+          mixed={Boolean(mixedFields?.useDiffuseTransmission)}
           disabled={isLocked}
           label={pbrState.useDiffuseTransmission ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useDiffuseTransmission: checked })}
@@ -230,6 +250,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Diff Factor">
             <SliderInput
               value={pbrState.diffuseTransmissionFactor}
+              mixed={Boolean(mixedFields?.diffuseTransmissionFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -241,6 +262,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Diff Color">
             <ColorInput
               value={pbrState.diffuseTransmissionColorHex}
+              mixed={Boolean(mixedFields?.diffuseTransmissionColorHex)}
               disabled={isLocked}
               mergeKeyPrefix={`mat-dtrans-col-${targetId}`}
               onChange={(hex, mk) => onUpdatePbr({ diffuseTransmissionColorHex: hex }, mk)}
@@ -250,6 +272,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.diffuseTransmissionTextureId}
+              mixed={Boolean(mixedFields?.diffuseTransmissionTextureId)}
               assets={textureAssets}
               placeholder="None (Diffuse Trans)"
               disabled={isLocked}
@@ -260,6 +283,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.diffuseTransmissionColorTextureId}
+              mixed={Boolean(mixedFields?.diffuseTransmissionColorTextureId)}
               assets={textureAssets}
               placeholder="None (Diff Trans Color)"
               disabled={isLocked}
@@ -274,6 +298,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Sheen">
         <ToggleInput
           checked={pbrState.useSheen}
+          mixed={Boolean(mixedFields?.useSheen)}
           disabled={isLocked}
           label={pbrState.useSheen ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useSheen: checked })}
@@ -284,6 +309,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Sheen Color">
             <ColorInput
               value={pbrState.sheenColorHex}
+              mixed={Boolean(mixedFields?.sheenColorHex)}
               disabled={isLocked}
               mergeKeyPrefix={`mat-sheen-col-${targetId}`}
               onChange={(hex, mk) => onUpdatePbr({ sheenColorHex: hex }, mk)}
@@ -292,6 +318,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Sheen Rough">
             <SliderInput
               value={pbrState.sheenRoughnessFactor}
+              mixed={Boolean(mixedFields?.sheenRoughnessFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -304,6 +331,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.sheenColorTextureId}
+              mixed={Boolean(mixedFields?.sheenColorTextureId)}
               assets={textureAssets}
               placeholder="None (Sheen Color)"
               disabled={isLocked}
@@ -314,6 +342,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.sheenRoughnessTextureId}
+              mixed={Boolean(mixedFields?.sheenRoughnessTextureId)}
               assets={textureAssets}
               placeholder="None (Sheen Rough)"
               disabled={isLocked}
@@ -326,6 +355,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Iridescence">
         <ToggleInput
           checked={pbrState.useIridescence}
+          mixed={Boolean(mixedFields?.useIridescence)}
           disabled={isLocked}
           label={pbrState.useIridescence ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useIridescence: checked })}
@@ -336,6 +366,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Irid Factor">
             <SliderInput
               value={pbrState.iridescenceFactor}
+              mixed={Boolean(mixedFields?.iridescenceFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -347,6 +378,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Irid IOR">
             <SliderInput
               value={pbrState.iridescenceIor}
+              mixed={Boolean(mixedFields?.iridescenceIor)}
               min={1}
               max={2.5}
               step={0.02}
@@ -358,6 +390,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Thick Min">
             <SliderInput
               value={pbrState.iridescenceThicknessMin}
+              mixed={Boolean(mixedFields?.iridescenceThicknessMin)}
               min={0}
               max={1000}
               step={10}
@@ -379,6 +412,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Thick Max">
             <SliderInput
               value={pbrState.iridescenceThicknessMax}
+              mixed={Boolean(mixedFields?.iridescenceThicknessMax)}
               min={0}
               max={1200}
               step={10}
@@ -398,6 +432,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.iridescenceTextureId}
+              mixed={Boolean(mixedFields?.iridescenceTextureId)}
               assets={textureAssets}
               placeholder="None (Iridescence)"
               disabled={isLocked}
@@ -408,6 +443,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.iridescenceThicknessTextureId}
+              mixed={Boolean(mixedFields?.iridescenceThicknessTextureId)}
               assets={textureAssets}
               placeholder="None (Irid Thickness)"
               disabled={isLocked}
@@ -420,6 +456,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Specular">
         <ToggleInput
           checked={pbrState.useSpecular}
+          mixed={Boolean(mixedFields?.useSpecular)}
           disabled={isLocked}
           label={pbrState.useSpecular ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useSpecular: checked })}
@@ -430,6 +467,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Spec Factor">
             <SliderInput
               value={pbrState.specularFactor}
+              mixed={Boolean(mixedFields?.specularFactor)}
               min={0}
               max={1}
               step={0.01}
@@ -441,6 +479,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Spec Color">
             <ColorInput
               value={pbrState.specularColorHex}
+              mixed={Boolean(mixedFields?.specularColorHex)}
               disabled={isLocked}
               mergeKeyPrefix={`mat-spec-col-${targetId}`}
               onChange={(hex, mk) => onUpdatePbr({ specularColorHex: hex }, mk)}
@@ -450,6 +489,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.specularTextureId}
+              mixed={Boolean(mixedFields?.specularTextureId)}
               assets={textureAssets}
               placeholder="None (Specular)"
               disabled={isLocked}
@@ -460,6 +500,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.specularColorTextureId}
+              mixed={Boolean(mixedFields?.specularColorTextureId)}
               assets={textureAssets}
               placeholder="None (Specular Color)"
               disabled={isLocked}
@@ -472,6 +513,7 @@ export function InspectorPbrExtensionsSection({
       <PropertyRow label="Anisotropy">
         <ToggleInput
           checked={pbrState.useAnisotropy}
+          mixed={Boolean(mixedFields?.useAnisotropy)}
           disabled={isLocked}
           label={pbrState.useAnisotropy ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ useAnisotropy: checked })}
@@ -482,6 +524,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Aniso Str">
             <SliderInput
               value={pbrState.anisotropyStrength}
+              mixed={Boolean(mixedFields?.anisotropyStrength)}
               min={0}
               max={1}
               step={0.01}
@@ -493,6 +536,7 @@ export function InspectorPbrExtensionsSection({
           <PropertyRow label="Aniso Rot">
             <SliderInput
               value={pbrState.anisotropyRotation}
+              mixed={Boolean(mixedFields?.anisotropyRotation)}
               min={-3.14}
               max={3.14}
               step={0.02}
@@ -506,6 +550,7 @@ export function InspectorPbrExtensionsSection({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.anisotropyTextureId}
+              mixed={Boolean(mixedFields?.anisotropyTextureId)}
               assets={textureAssets}
               placeholder="None (Anisotropy)"
               disabled={isLocked}

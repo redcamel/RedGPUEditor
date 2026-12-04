@@ -397,6 +397,7 @@ export class ViewportBridge {
                 listener(active, clientX, clientY, label);
               }
             },
+            isScaleLocked: (mesh) => this.#nodeMeta.isScaleLocked(mesh),
           });
 
           const highlighter = new SelectionHighlighter(this.#eventBus, () =>
@@ -610,6 +611,7 @@ export class ViewportBridge {
     id?: string;
     visible?: boolean;
     locked?: boolean;
+    scaleLocked?: boolean;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): Promise<{ node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } | null> {

@@ -38,6 +38,12 @@ import {
 } from '../core/RuntimeSimulationTypes';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
 import {
+  BatchMaterialPropertyCommand,
+  BatchMeshRenderStateCommand,
+  type BatchMaterialPropertyItem,
+  type BatchMeshRenderStateItem,
+} from '../core/commands/BatchPropertyCommands';
+import {
   SetNodeComponentCommand,
   SetSceneSimulationCommand,
 } from '../core/commands/RuntimePropertyCommands';
@@ -143,6 +149,62 @@ export class LookDevController {
     return true;
   }
 
+  setBatchPBRMaterialState(
+    nodeIds: string[],
+    patch: Partial<PBRMaterialSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    if (nodeIds.length === 1) {
+      return this.setPBRMaterialState(nodeIds[0], patch, mergeKey);
+    }
+
+    const items: BatchMaterialPropertyItem[] = [];
+    let hasAssetChange = false;
+
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const nodeId = nodeIds[i];
+      const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+      if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
+
+      const prev = this.#ctx.viewport.getPBRMaterialState(node);
+      if (!prev) continue;
+
+      const next = clonePBRMaterialSnapshot({ ...prev, ...patch });
+      let invalidTex = false;
+      for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+        const channel = PBR_TEXTURE_CHANNELS[c];
+        const texId = next[channel];
+        if (texId !== null) {
+          const entry = this.#ctx.assetRegistry.get(texId);
+          if (!entry || entry.kind !== ASSET_KIND.TEXTURE) {
+            invalidTex = true;
+            break;
+          }
+        }
+        if (prev[channel] !== next[channel]) {
+          hasAssetChange = true;
+        }
+      }
+      if (invalidTex) continue;
+
+      items.push({ node, nodeId, prev, next });
+    }
+
+    if (items.length === 0) return false;
+
+    this.#ctx.history.execute(
+      new BatchMaterialPropertyCommand({
+        items,
+        applyFn: (target, state) =>
+          this.#ctx.viewport.applyPBRMaterialState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+        emitAssetsChanged: hasAssetChange,
+      })
+    );
+    return true;
+  }
+
   isMeshRenderTarget(nodeId: string): boolean {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     return node ? this.#ctx.viewport.isMeshRenderTarget(node) : false;
@@ -192,6 +254,59 @@ export class LookDevController {
         nodeId,
         prev,
         next,
+        mergeKey,
+        applyFn: (id, state) => {
+          const target = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
+          return target ? this.#ctx.viewport.applyMeshRenderState(target, state) : false;
+        },
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
+  }
+
+  setBatchMeshRenderState(
+    nodeIds: string[],
+    patch: Partial<MeshRenderStateSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    if (nodeIds.length === 1) {
+      return this.setMeshRenderState(nodeIds[0], patch, mergeKey);
+    }
+
+    const items: BatchMeshRenderStateItem[] = [];
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const nodeId = nodeIds[i];
+      const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+      if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
+
+      const prev = this.#ctx.viewport.getMeshRenderState(node);
+      if (!prev) continue;
+
+      const next: MeshRenderStateSnapshot = {
+        transparent: patch.transparent ?? prev.transparent,
+        castShadow: patch.castShadow ?? prev.castShadow,
+        receiveShadow: patch.receiveShadow ?? prev.receiveShadow,
+        cullMode: patch.cullMode ?? prev.cullMode,
+        ignoreFrustumCulling: patch.ignoreFrustumCulling ?? prev.ignoreFrustumCulling,
+      };
+      if (
+        prev.transparent === next.transparent &&
+        prev.castShadow === next.castShadow &&
+        prev.receiveShadow === next.receiveShadow &&
+        prev.cullMode === next.cullMode &&
+        prev.ignoreFrustumCulling === next.ignoreFrustumCulling
+      ) {
+        continue;
+      }
+      items.push({ nodeId, prev, next });
+    }
+
+    if (items.length === 0) return false;
+
+    this.#ctx.history.execute(
+      new BatchMeshRenderStateCommand({
+        items,
         mergeKey,
         applyFn: (id, state) => {
           const target = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);

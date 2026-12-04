@@ -194,6 +194,9 @@ function serializeNode(
   if (flags) {
     result.visible = flags.visible;
     result.locked = flags.locked;
+    if (flags.scaleLocked) {
+      result.scaleLocked = true;
+    }
   }
 
   return result;

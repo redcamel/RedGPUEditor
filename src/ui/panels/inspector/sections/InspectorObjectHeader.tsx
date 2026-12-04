@@ -12,6 +12,7 @@ interface InspectorObjectHeaderProps {
   nodeKind: NodeKind | undefined;
   isLocked: boolean;
   isVisible: boolean;
+  isVisibleMixed?: boolean;
   isGltfSubnode: boolean;
   gltfSubnodeInfo: GltfSubnodeInspectionInfo | null;
   onRename: (name: string) => void;
@@ -28,6 +29,7 @@ export function InspectorObjectHeader({
   nodeKind,
   isLocked,
   isVisible,
+  isVisibleMixed = false,
   isGltfSubnode,
   gltfSubnodeInfo,
   onRename,
@@ -123,32 +125,35 @@ export function InspectorObjectHeader({
         )}
       </div>
 
-      {!isMultiSelect ? (
-        <div className={styles.objectMetaRow}>
+      <div className={styles.objectMetaRow}>
+        {isMultiSelect ? (
+          <span className={styles.objectUuid}>{selectedCount} items selected</span>
+        ) : (
           <span className={styles.objectUuid} title={targetId}>
             ID {targetId.slice(0, 13)}
           </span>
-          <div className={styles.objectMetaActions}>
-            {gltfSubnodeInfo ? (
-              <button
-                type="button"
-                className={styles.sectionActionButton}
-                data-testid="gltf-select-root-btn"
-                title={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}
-                onClick={onSelectGltfRoot}
-              >
-                <span>Select Root</span>
-              </button>
-            ) : null}
-            <ToggleInput
-              checked={isVisible}
-              disabled={isLocked}
-              label={isVisible ? 'Visible' : 'Hidden'}
-              onChange={onToggleVisibility}
-            />
-          </div>
+        )}
+        <div className={styles.objectMetaActions}>
+          {!isMultiSelect && gltfSubnodeInfo ? (
+            <button
+              type="button"
+              className={styles.sectionActionButton}
+              data-testid="gltf-select-root-btn"
+              title={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}
+              onClick={onSelectGltfRoot}
+            >
+              <span>Select Root</span>
+            </button>
+          ) : null}
+          <ToggleInput
+            checked={isVisible}
+            mixed={isMultiSelect && isVisibleMixed}
+            disabled={isLocked}
+            label={isVisible ? 'Visible' : 'Hidden'}
+            onChange={onToggleVisibility}
+          />
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

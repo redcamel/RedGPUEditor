@@ -80,6 +80,24 @@ export function usePropertyRevision(targetId: string | null): number {
   return revision;
 }
 
+export function useSelectedPropertiesRevision(selectedIds: string[]): number {
+  const app = useEditorApp();
+  const [revision, setRevision] = useState(0);
+  const key = selectedIds.join('\u0000');
+
+  useEffect(() => {
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    return app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+      if (idSet.has(payload.targetId)) {
+        setRevision((prev) => prev + 1);
+      }
+    });
+  }, [app, key]);
+
+  return revision;
+}
+
 export function useHistoryStatus(): {
   canUndo: boolean;
   canRedo: boolean;

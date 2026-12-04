@@ -7,6 +7,7 @@ import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import type { MixedFieldMap } from '../multiSelectUtils';
 
 const MESH_CULL_MODE_OPTIONS: SelectOption<MeshCullMode>[] = [
   { value: MESH_CULL_MODE.BACK, label: 'Back' },
@@ -16,6 +17,7 @@ const MESH_CULL_MODE_OPTIONS: SelectOption<MeshCullMode>[] = [
 
 interface InspectorMeshRendererSectionProps {
   meshRenderState: MeshRenderStateSnapshot;
+  mixedFields?: MixedFieldMap<MeshRenderStateSnapshot>;
   hasMeshMaterial: boolean;
   isLocked: boolean;
   onUpdateMeshRender: (patch: Partial<MeshRenderStateSnapshot>) => void;
@@ -23,6 +25,7 @@ interface InspectorMeshRendererSectionProps {
 
 export function InspectorMeshRendererSection({
   meshRenderState,
+  mixedFields,
   hasMeshMaterial,
   isLocked,
   onUpdateMeshRender,
@@ -34,6 +37,7 @@ export function InspectorMeshRendererSection({
           <PropertyRow label="Transparent">
             <ToggleInput
               checked={meshRenderState.transparent}
+              mixed={Boolean(mixedFields?.transparent)}
               disabled={isLocked}
               label={meshRenderState.transparent ? 'Enabled' : 'Opaque'}
               onChange={(checked) => onUpdateMeshRender({ transparent: checked })}
@@ -42,6 +46,7 @@ export function InspectorMeshRendererSection({
           <PropertyRow label="Cull Mode">
             <SelectInput
               value={meshRenderState.cullMode}
+              mixed={Boolean(mixedFields?.cullMode)}
               options={MESH_CULL_MODE_OPTIONS}
               disabled={isLocked}
               ariaLabel="Mesh Renderer Cull Mode"
@@ -53,6 +58,7 @@ export function InspectorMeshRendererSection({
       <PropertyRow label="Cast Shadow">
         <ToggleInput
           checked={meshRenderState.castShadow}
+          mixed={Boolean(mixedFields?.castShadow)}
           disabled={isLocked}
           label={meshRenderState.castShadow ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdateMeshRender({ castShadow: checked })}
@@ -61,6 +67,7 @@ export function InspectorMeshRendererSection({
       <PropertyRow label="Receive Shadow">
         <ToggleInput
           checked={meshRenderState.receiveShadow}
+          mixed={Boolean(mixedFields?.receiveShadow)}
           disabled={isLocked}
           label={meshRenderState.receiveShadow ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdateMeshRender({ receiveShadow: checked })}
@@ -69,6 +76,7 @@ export function InspectorMeshRendererSection({
       <PropertyRow label="Frustum Cull">
         <ToggleInput
           checked={meshRenderState.ignoreFrustumCulling}
+          mixed={Boolean(mixedFields?.ignoreFrustumCulling)}
           disabled={isLocked}
           label="Ignore Culling"
           onChange={(checked) => onUpdateMeshRender({ ignoreFrustumCulling: checked })}

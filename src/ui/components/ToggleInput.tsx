@@ -3,6 +3,7 @@ import styles from './ToggleInput.module.css';
 
 export interface ToggleInputProps {
   checked: boolean;
+  mixed?: boolean;
   disabled?: boolean;
   label?: string;
   ariaLabel?: string;
@@ -11,23 +12,26 @@ export interface ToggleInputProps {
 
 export function ToggleInput({
   checked,
+  mixed = false,
   disabled = false,
   label,
   ariaLabel,
   onChange,
 }: ToggleInputProps) {
+  const displayLabel = mixed ? 'Mixed' : label;
   return (
     <label className={disabled ? `${styles.toggleRow} ${styles.toggleDisabled}` : styles.toggleRow}>
       <Switch.Root
         className={styles.switch}
-        checked={checked}
+        checked={mixed ? false : checked}
+        data-mixed={mixed ? 'true' : undefined}
         disabled={disabled}
         aria-label={ariaLabel ?? label}
-        onCheckedChange={onChange}
+        onCheckedChange={(next) => onChange(mixed ? true : next)}
       >
         <Switch.Thumb className={styles.thumb} />
       </Switch.Root>
-      {label ? <span className={styles.label}>{label}</span> : null}
+      {displayLabel ? <span className={styles.label}>{displayLabel}</span> : null}
     </label>
   );
 }

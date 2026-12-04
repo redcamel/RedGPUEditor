@@ -1101,4 +1101,40 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect('textureAssetId' in migrated.nodes[0]).toBe(false);
     expect('physics' in migrated.nodes[0]).toBe(false);
   });
+
+  it('round-trips per-node scaleLocked flag and omits it when false', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const lockedBox = createMockNode('LockedScaleBox');
+    const unlockedBox = createMockNode('UnlockedScaleBox', { x: 2 });
+
+    metaMap.set(lockedBox, { nodeKind: NODE_KIND.BOX, primitiveKind: PRIMITIVE_KIND.BOX });
+    metaMap.set(unlockedBox, { nodeKind: NODE_KIND.BOX, primitiveKind: PRIMITIVE_KIND.BOX });
+
+    const serialized = serializeScene([lockedBox, unlockedBox], {
+      sceneId: 'scale-lock-scene',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getNodeFlags: (node) => ({
+        visible: true,
+        locked: false,
+        scaleLocked: node === lockedBox,
+      }),
+    });
+
+    expect(serialized.nodes[0].scaleLocked).toBe(true);
+    expect('scaleLocked' in serialized.nodes[1]).toBe(false);
+
+    const restoredScaleLocks = new Map<string, boolean>();
+    deserializeScene<MockNode>(JSON.stringify(serialized), {
+      createNode: ({ name, scaleLocked }) => {
+        restoredScaleLocks.set(name, scaleLocked);
+        return createMockNode(name);
+      },
+      attachChild: () => {},
+    });
+
+    expect(restoredScaleLocks.get('LockedScaleBox')).toBe(true);
+    expect(restoredScaleLocks.get('UnlockedScaleBox')).toBe(false);
+  });
 });

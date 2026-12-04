@@ -44,6 +44,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     nodeKind: NodeKind;
     visible: boolean;
     locked: boolean;
+    scaleLocked: boolean;
     transform: TransformSnapshot;
     primitiveKind?: PrimitiveKind;
     colorHex?: string;
@@ -85,6 +86,7 @@ function hydrateNode<TNode>(
     nodeKind: resolvedKind,
     visible: node.visible ?? true,
     locked: node.locked ?? false,
+    scaleLocked: node.scaleLocked ?? false,
     transform: node.transform,
     primitiveKind: geometryAsset?.primitiveKind,
     colorHex: materialAsset?.colorHex ?? node.colorHex,

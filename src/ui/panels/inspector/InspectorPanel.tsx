@@ -16,14 +16,21 @@ import type {
   LakeSnapshot,
   ParticleEmitterSnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
+import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
-  usePropertyRevision,
   useSelectedIds,
+  useSelectedPropertiesRevision,
   useViewportConfig,
 } from '../../hooks/useEditorState';
 import styles from './InspectorPanel.module.css';
+import {
+  aggregateMeshRenderMixed,
+  aggregatePbrMixed,
+  aggregateTransformMixed,
+  computeMixedBoolean,
+} from './multiSelectUtils';
 import { InspectorGltfRootSection } from './sections/InspectorGltfSection';
 import {
   InspectorCameraSection,
@@ -42,7 +49,7 @@ export function InspectorPanel() {
   const app = useEditorApp();
   const selectedIds = useSelectedIds();
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
-  const revision = usePropertyRevision(targetId);
+  const revision = useSelectedPropertiesRevision(selectedIds);
   const assetsRevision = useAssetsRevision();
 
   const textureAssets = useMemo(() => {
@@ -73,12 +80,79 @@ export function InspectorPanel() {
   const isMultiSelect = selectedIds.length > 1;
   const nodeMeta = app.viewport.getNodeMetadata(mesh);
   const isGltfSubnode = !isMultiSelect && isGltfSubnodeMetadata(nodeMeta);
-  const isLocked = !isMultiSelect && app.isNodeEffectivelyLocked(targetId);
-  const isVisible = !isMultiSelect && app.nodeMeta.isVisible(mesh);
-  const isMeshRenderTarget = !isMultiSelect && app.isMeshRenderTarget(targetId);
-  const hasMeshMaterial = isMeshRenderTarget && app.hasMeshMaterial(targetId);
-  const meshRenderState = isMeshRenderTarget ? app.getMeshRenderState(targetId) : null;
-  const pbrState = !isMultiSelect ? app.getPBRMaterialState(targetId) : null;
+
+  // Aggregate multi-select states cleanly
+  let isLocked = app.isNodeEffectivelyLocked(targetId);
+  let isVisible = app.nodeMeta.isVisible(mesh);
+  let isVisibleMixed = false;
+  let transformMixed = undefined;
+  let isMeshRenderTarget = app.isMeshRenderTarget(targetId);
+  let hasMeshMaterial = isMeshRenderTarget && app.hasMeshMaterial(targetId);
+  let meshRenderState: MeshRenderStateSnapshot | null = isMeshRenderTarget
+    ? app.getMeshRenderState(targetId)
+    : null;
+  let meshRenderMixed = undefined;
+  let pbrState: PBRMaterialSnapshot | null = app.getPBRMaterialState(targetId);
+  let pbrMixed = undefined;
+
+  if (isMultiSelect) {
+    const visibleFlags: boolean[] = [];
+    const transforms: TransformSnapshot[] = [];
+    const renderStates: MeshRenderStateSnapshot[] = [];
+    const pbrStates: PBRMaterialSnapshot[] = [];
+    let allLocked = true;
+    let allRenderTargets = true;
+    let anyHasMeshMaterial = false;
+    let allPbrTargets = true;
+
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
+      if (!itemMesh) continue;
+
+      if (!app.isNodeEffectivelyLocked(id)) {
+        allLocked = false;
+      }
+      visibleFlags.push(app.nodeMeta.isVisible(itemMesh));
+
+      const tf = app.getObjectTransform(id);
+      if (tf) transforms.push(tf);
+
+      if (app.isMeshRenderTarget(id)) {
+        const rs = app.getMeshRenderState(id);
+        if (rs) {
+          renderStates.push(rs);
+          if (app.hasMeshMaterial(id)) anyHasMeshMaterial = true;
+        } else {
+          allRenderTargets = false;
+        }
+      } else {
+        allRenderTargets = false;
+      }
+
+      const pbr = app.getPBRMaterialState(id);
+      if (pbr) {
+        pbrStates.push(pbr);
+      } else {
+        allPbrTargets = false;
+      }
+    }
+
+    isLocked = allLocked;
+    const visAgg = computeMixedBoolean(visibleFlags);
+    isVisible = visAgg.value;
+    isVisibleMixed = visAgg.mixed;
+    transformMixed = aggregateTransformMixed(transforms);
+
+    isMeshRenderTarget = allRenderTargets && renderStates.length > 0;
+    hasMeshMaterial = isMeshRenderTarget && anyHasMeshMaterial;
+    meshRenderState = isMeshRenderTarget ? renderStates[0] : null;
+    meshRenderMixed = isMeshRenderTarget ? aggregateMeshRenderMixed(renderStates) : undefined;
+
+    pbrState = allPbrTargets && pbrStates.length > 0 ? pbrStates[0] : null;
+    pbrMixed = pbrState ? aggregatePbrMixed(pbrStates) : undefined;
+  }
+
   const isPbrTarget = Boolean(pbrState);
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
   const lightState = isLightTarget ? app.getLightState(targetId) : null;
@@ -99,14 +173,31 @@ export function InspectorPanel() {
       : null;
   const gltfSubnodeInfo = isGltfSubnode ? app.getGltfSubnodeInspection(targetId) : null;
 
+  const updateVisibility = (visible: boolean) => {
+    if (isLocked) return;
+    if (isMultiSelect) {
+      app.setBatchNodeVisibility(selectedIds, visible);
+    } else {
+      app.setNodeVisibility(targetId, visible);
+    }
+  };
+
   const updateMeshRender = (patch: Partial<MeshRenderStateSnapshot>) => {
     if (isLocked) return;
-    app.setMeshRenderState(targetId, patch);
+    if (isMultiSelect) {
+      app.setBatchMeshRenderState(selectedIds, patch);
+    } else {
+      app.setMeshRenderState(targetId, patch);
+    }
   };
 
   const updatePbr = (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
-    app.setPBRMaterialState(targetId, patch, mergeKey);
+    if (isMultiSelect) {
+      app.setBatchPBRMaterialState(selectedIds, patch, mergeKey);
+    } else {
+      app.setPBRMaterialState(targetId, patch, mergeKey);
+    }
   };
 
   const updateLight = (patch: Partial<LightSnapshot>, mergeKey?: string) => {
@@ -139,10 +230,11 @@ export function InspectorPanel() {
         nodeKind={nodeMeta?.nodeKind}
         isLocked={isLocked}
         isVisible={isVisible}
+        isVisibleMixed={isVisibleMixed}
         isGltfSubnode={isGltfSubnode}
         gltfSubnodeInfo={gltfSubnodeInfo}
         onRename={(name) => app.renameObject(targetId, name)}
-        onToggleVisibility={(visible) => app.setNodeVisibility(targetId, visible)}
+        onToggleVisibility={updateVisibility}
         onSelectBreadcrumb={(nodeId) => app.state.setSelection([nodeId])}
         onSelectGltfRoot={() => app.selectGltfRoot(targetId)}
       />
@@ -151,6 +243,7 @@ export function InspectorPanel() {
         targetId={targetId}
         selectedIds={selectedIds}
         transform={transform}
+        mixedFields={transformMixed}
         isLocked={isLocked}
         isGltfSubnode={isGltfSubnode}
       />
@@ -158,6 +251,7 @@ export function InspectorPanel() {
       {isMeshRenderTarget && meshRenderState ? (
         <InspectorMeshRendererSection
           meshRenderState={meshRenderState}
+          mixedFields={meshRenderMixed}
           hasMeshMaterial={hasMeshMaterial}
           isLocked={isLocked}
           onUpdateMeshRender={updateMeshRender}
@@ -166,8 +260,9 @@ export function InspectorPanel() {
 
       {isPbrTarget && pbrState ? (
         <InspectorMaterialSection
-          targetId={targetId}
+          targetId={isMultiSelect ? 'multi' : targetId}
           pbrState={pbrState}
+          mixedFields={pbrMixed}
           textureAssets={textureAssets}
           isLocked={isLocked}
           onUpdatePbr={updatePbr}

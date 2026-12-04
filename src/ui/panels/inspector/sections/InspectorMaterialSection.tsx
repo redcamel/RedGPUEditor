@@ -9,6 +9,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import type { MixedFieldMap } from '../multiSelectUtils';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
 
 const PBR_PRESET_OPTIONS: SelectOption<string>[] = PBR_PRESETS.map((preset) => ({
@@ -20,6 +21,7 @@ const PBR_PRESET_OPTIONS: SelectOption<string>[] = PBR_PRESETS.map((preset) => (
 interface InspectorMaterialSectionProps {
   targetId: string;
   pbrState: PBRMaterialSnapshot;
+  mixedFields?: MixedFieldMap<PBRMaterialSnapshot>;
   textureAssets: AssetEntry[];
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
@@ -28,6 +30,7 @@ interface InspectorMaterialSectionProps {
 export function InspectorMaterialSection({
   targetId,
   pbrState,
+  mixedFields,
   textureAssets,
   isLocked,
   onUpdatePbr,
@@ -57,6 +60,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Base Color">
         <ColorInput
           value={pbrState.baseColorHex}
+          mixed={Boolean(mixedFields?.baseColorHex)}
           disabled={isLocked}
           mergeKeyPrefix={`mat-base-${targetId}`}
           ariaLabel="Base Color"
@@ -66,6 +70,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Opacity">
         <SliderInput
           value={pbrState.opacity}
+          mixed={Boolean(mixedFields?.opacity)}
           min={0}
           max={1}
           step={0.01}
@@ -78,6 +83,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Metallic">
         <SliderInput
           value={pbrState.metallicFactor}
+          mixed={Boolean(mixedFields?.metallicFactor)}
           min={0}
           max={1}
           step={0.01}
@@ -90,6 +96,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Roughness">
         <SliderInput
           value={pbrState.roughnessFactor}
+          mixed={Boolean(mixedFields?.roughnessFactor)}
           min={0}
           max={1}
           step={0.01}
@@ -102,6 +109,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Emissive">
         <ColorInput
           value={pbrState.emissiveHex}
+          mixed={Boolean(mixedFields?.emissiveHex)}
           disabled={isLocked}
           mergeKeyPrefix={`mat-emissive-${targetId}`}
           ariaLabel="Emissive Color"
@@ -111,6 +119,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Emissive Str">
         <SliderInput
           value={pbrState.emissiveStrength}
+          mixed={Boolean(mixedFields?.emissiveStrength)}
           min={0}
           max={10}
           step={0.1}
@@ -123,6 +132,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Normal Scale">
         <SliderInput
           value={pbrState.normalScale}
+          mixed={Boolean(mixedFields?.normalScale)}
           min={0}
           max={2}
           step={0.05}
@@ -135,6 +145,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="AO Strength">
         <SliderInput
           value={pbrState.occlusionStrength}
+          mixed={Boolean(mixedFields?.occlusionStrength)}
           min={0}
           max={1}
           step={0.01}
@@ -147,6 +158,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="IOR">
         <SliderInput
           value={pbrState.ior}
+          mixed={Boolean(mixedFields?.ior)}
           min={1}
           max={2.5}
           step={0.01}
@@ -160,6 +172,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Double Sided">
         <ToggleInput
           checked={pbrState.doubleSided}
+          mixed={Boolean(mixedFields?.doubleSided)}
           disabled={isLocked}
           label={pbrState.doubleSided ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ doubleSided: checked })}
@@ -168,6 +181,7 @@ export function InspectorMaterialSection({
       <PropertyRow label="Unlit">
         <ToggleInput
           checked={pbrState.unlit}
+          mixed={Boolean(mixedFields?.unlit)}
           disabled={isLocked}
           label={pbrState.unlit ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ unlit: checked })}
@@ -179,6 +193,7 @@ export function InspectorMaterialSection({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.baseColorTextureId}
+            mixed={Boolean(mixedFields?.baseColorTextureId)}
             assets={textureAssets}
             placeholder="None (Drop Texture)"
             disabled={isLocked}
@@ -189,6 +204,7 @@ export function InspectorMaterialSection({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.normalTextureId}
+            mixed={Boolean(mixedFields?.normalTextureId)}
             assets={textureAssets}
             placeholder="None (Normal)"
             disabled={isLocked}
@@ -199,6 +215,7 @@ export function InspectorMaterialSection({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.metallicRoughnessTextureId}
+            mixed={Boolean(mixedFields?.metallicRoughnessTextureId)}
             assets={textureAssets}
             placeholder="None (ORM)"
             disabled={isLocked}
@@ -209,6 +226,7 @@ export function InspectorMaterialSection({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.occlusionTextureId}
+            mixed={Boolean(mixedFields?.occlusionTextureId)}
             assets={textureAssets}
             placeholder="None (AO)"
             disabled={isLocked}
@@ -219,6 +237,7 @@ export function InspectorMaterialSection({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.emissiveTextureId}
+            mixed={Boolean(mixedFields?.emissiveTextureId)}
             assets={textureAssets}
             placeholder="None (Emissive)"
             disabled={isLocked}
@@ -230,6 +249,7 @@ export function InspectorMaterialSection({
       <InspectorPbrExtensionsSection
         targetId={targetId}
         pbrState={pbrState}
+        mixedFields={mixedFields}
         textureAssets={textureAssets}
         isLocked={isLocked}
         onUpdatePbr={onUpdatePbr}

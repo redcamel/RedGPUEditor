@@ -316,6 +316,10 @@ export class EditorApp {
     return this.#sceneGraph.setNodeVisibility(nodeId, visible);
   }
 
+  setBatchNodeVisibility(nodeIds: string[], visible: boolean): boolean {
+    return this.#sceneGraph.setBatchNodeVisibility(nodeIds, visible);
+  }
+
   setNodeLocked(nodeId: string, locked: boolean): boolean {
     return this.#sceneGraph.setNodeLocked(nodeId, locked);
   }
@@ -371,6 +375,14 @@ export class EditorApp {
     return this.#lookDev.setPBRMaterialState(nodeId, patch, mergeKey);
   }
 
+  setBatchPBRMaterialState(
+    nodeIds: string[],
+    patch: Partial<PBRMaterialSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#lookDev.setBatchPBRMaterialState(nodeIds, patch, mergeKey);
+  }
+
   isMeshRenderTarget(nodeId: string): boolean {
     return this.#lookDev.isMeshRenderTarget(nodeId);
   }
@@ -389,6 +401,14 @@ export class EditorApp {
     mergeKey?: string
   ): boolean {
     return this.#lookDev.setMeshRenderState(nodeId, patch, mergeKey);
+  }
+
+  setBatchMeshRenderState(
+    nodeIds: string[],
+    patch: Partial<MeshRenderStateSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#lookDev.setBatchMeshRenderState(nodeIds, patch, mergeKey);
   }
 
   getLightState(nodeId: string): LightSnapshot | null {

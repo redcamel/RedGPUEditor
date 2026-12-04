@@ -52,6 +52,7 @@ export interface TransformGizmoOptions {
   onApplyTransforms: (items: BatchTransformItem[], mergeKey: string) => void;
   onDuplicateForDrag?: () => boolean;
   onDragFeedback?: (active: boolean, clientX: number, clientY: number, label: string) => void;
+  isScaleLocked?: (mesh: RedGPU.Display.Mesh) => boolean;
 }
 
 interface DragTargetSnapshot {
@@ -82,6 +83,7 @@ export class TransformGizmo {
   #onDragFeedback:
     | ((active: boolean, clientX: number, clientY: number, label: string) => void)
     | undefined;
+  #isScaleLocked: ((mesh: RedGPU.Display.Mesh) => boolean) | undefined;
   #dragCloned: boolean = false;
 
   #visuals: GizmoVisuals;
@@ -137,6 +139,7 @@ export class TransformGizmo {
     this.#onApplyTransforms = options.onApplyTransforms;
     this.#onDuplicateForDrag = options.onDuplicateForDrag;
     this.#onDragFeedback = options.onDragFeedback;
+    this.#isScaleLocked = options.isScaleLocked;
 
     this.#visuals = new GizmoVisuals(options.redGPUContext, options.scene);
     this.#hitTester = new GizmoHitTester(this.#hitAxisX, this.#hitAxisY, this.#hitAxisZ);
@@ -733,20 +736,49 @@ export class TransformGizmo {
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
         const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
-        const next: TransformSnapshot = {
-          ...entry.initial,
-          scaleX:
+        const uniformLock = axis !== GIZMO_AXIS.XYZ && Boolean(this.#isScaleLocked?.(entry.mesh));
+        let scaleX = entry.initial.scaleX;
+        let scaleY = entry.initial.scaleY;
+        let scaleZ = entry.initial.scaleZ;
+
+        if (uniformLock) {
+          const initAxis =
+            axis === GIZMO_AXIS.X
+              ? entry.initial.scaleX
+              : axis === GIZMO_AXIS.Y
+                ? entry.initial.scaleY
+                : entry.initial.scaleZ;
+          const nextAxis = clampScale(initAxis + delta);
+          if (Math.abs(initAxis) > 1e-5) {
+            const ratio = nextAxis / initAxis;
+            scaleX = axis === GIZMO_AXIS.X ? nextAxis : clampScale(entry.initial.scaleX * ratio);
+            scaleY = axis === GIZMO_AXIS.Y ? nextAxis : clampScale(entry.initial.scaleY * ratio);
+            scaleZ = axis === GIZMO_AXIS.Z ? nextAxis : clampScale(entry.initial.scaleZ * ratio);
+          } else {
+            scaleX = clampScale(entry.initial.scaleX + delta);
+            scaleY = clampScale(entry.initial.scaleY + delta);
+            scaleZ = clampScale(entry.initial.scaleZ + delta);
+          }
+        } else {
+          scaleX =
             axis === GIZMO_AXIS.X || axis === GIZMO_AXIS.XYZ
               ? clampScale(entry.initial.scaleX + delta)
-              : entry.initial.scaleX,
-          scaleY:
+              : entry.initial.scaleX;
+          scaleY =
             axis === GIZMO_AXIS.Y || axis === GIZMO_AXIS.XYZ
               ? clampScale(entry.initial.scaleY + delta)
-              : entry.initial.scaleY,
-          scaleZ:
+              : entry.initial.scaleY;
+          scaleZ =
             axis === GIZMO_AXIS.Z || axis === GIZMO_AXIS.XYZ
               ? clampScale(entry.initial.scaleZ + delta)
-              : entry.initial.scaleZ,
+              : entry.initial.scaleZ;
+        }
+
+        const next: TransformSnapshot = {
+          ...entry.initial,
+          scaleX,
+          scaleY,
+          scaleZ,
         };
         batchItems.push({
           target: entry.mesh as unknown as TransformSnapshot,

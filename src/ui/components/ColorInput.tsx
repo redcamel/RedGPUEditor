@@ -4,6 +4,7 @@ import styles from './ColorInput.module.css';
 
 export interface ColorInputProps {
   value: string;
+  mixed?: boolean;
   disabled?: boolean;
   mergeKeyPrefix: string;
   ariaLabel?: string;
@@ -12,38 +13,40 @@ export interface ColorInputProps {
 
 export function ColorInput({
   value,
+  mixed = false,
   disabled = false,
   mergeKeyPrefix,
   ariaLabel,
   onChange,
 }: ColorInputProps) {
   const normalized = normalizeHexColor(value, '#ffffff');
-  const [draft, setDraft] = useState(normalized);
+  const displayFallback = mixed ? '—' : normalized;
+  const [draft, setDraft] = useState(displayFallback);
   const [isEditing, setIsEditing] = useState(false);
   const skipBlurRef = useRef(false);
   const sessionKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isEditing) {
-      setDraft(normalized);
+      setDraft(mixed ? '—' : normalized);
     }
-  }, [normalized, isEditing]);
+  }, [normalized, mixed, isEditing]);
 
   const commitHex = () => {
     const resolved = normalizeHexColor(draft, '');
     if (resolved) {
       setDraft(resolved);
-      if (resolved !== normalized) {
+      if (mixed || resolved !== normalized) {
         onChange(resolved);
       }
     } else {
-      setDraft(normalized);
+      setDraft(mixed ? '—' : normalized);
     }
   };
 
   return (
     <div className={disabled ? `${styles.wrap} ${styles.wrapDisabled}` : styles.wrap}>
-      <span className={styles.swatchWrap}>
+      <span className={mixed ? `${styles.swatchWrap} ${styles.swatchMixed}` : styles.swatchWrap}>
         <input
           type="color"
           className={styles.colorPicker}
@@ -69,7 +72,14 @@ export function ColorInput({
         disabled={disabled}
         value={draft}
         aria-label={ariaLabel ? `${ariaLabel} hex` : undefined}
-        onFocus={() => setIsEditing(true)}
+        onFocus={(event) => {
+          setIsEditing(true);
+          if (mixed) {
+            setDraft('');
+          } else {
+            event.currentTarget.select();
+          }
+        }}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
           setIsEditing(false);
@@ -84,7 +94,7 @@ export function ColorInput({
             event.currentTarget.blur();
           } else if (event.key === 'Escape') {
             skipBlurRef.current = true;
-            setDraft(normalized);
+            setDraft(mixed ? '—' : normalized);
             event.currentTarget.blur();
           }
         }}

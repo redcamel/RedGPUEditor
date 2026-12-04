@@ -5,6 +5,7 @@ import styles from './NumberScrubber.module.css';
 export interface NumberScrubberProps {
   label: string;
   value: number;
+  mixed?: boolean;
   step?: number;
   accentColor?: string;
   disabled?: boolean;
@@ -19,12 +20,13 @@ function formatNumber(value: number): string {
 export function NumberScrubber({
   label,
   value,
+  mixed = false,
   step = 0.1,
   accentColor,
   disabled = false,
   onChange,
 }: NumberScrubberProps) {
-  const [text, setText] = useState(() => formatNumber(value));
+  const [text, setText] = useState(() => (mixed ? '—' : formatNumber(value)));
   const [isEditing, setIsEditing] = useState(false);
   const skipNextBlurCommitRef = useRef(false);
   const dragSessionRef = useRef<{
@@ -35,20 +37,20 @@ export function NumberScrubber({
 
   useEffect(() => {
     if (!isEditing) {
-      setText(formatNumber(value));
+      setText(mixed ? '—' : formatNumber(value));
     }
-  }, [value, isEditing]);
+  }, [value, mixed, isEditing]);
 
   const commitText = () => {
     const parsed = parseMathExpression(text);
     if (parsed !== null) {
       const rounded = Math.round(parsed * 1000) / 1000;
       setText(formatNumber(rounded));
-      if (rounded !== value) {
+      if (mixed || rounded !== value) {
         onChange(rounded);
       }
     } else {
-      setText(formatNumber(value));
+      setText(mixed ? '—' : formatNumber(value));
     }
   };
 
@@ -99,7 +101,14 @@ export function NumberScrubber({
         className={styles.input}
         disabled={disabled}
         value={text}
-        onFocus={() => setIsEditing(true)}
+        onFocus={(event) => {
+          setIsEditing(true);
+          if (mixed) {
+            setText('');
+          } else {
+            event.currentTarget.select();
+          }
+        }}
         onChange={(event) => setText(event.target.value)}
         onBlur={() => {
           setIsEditing(false);
@@ -114,7 +123,7 @@ export function NumberScrubber({
             event.currentTarget.blur();
           } else if (event.key === 'Escape') {
             skipNextBlurCommitRef.current = true;
-            setText(formatNumber(value));
+            setText(mixed ? '—' : formatNumber(value));
             event.currentTarget.blur();
           }
         }}

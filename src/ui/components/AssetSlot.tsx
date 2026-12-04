@@ -13,6 +13,7 @@ export function getAssetKindDragMime(kind: AssetKind): string {
 export interface AssetSlotProps {
   acceptKind: AssetKind;
   assetId: string | null;
+  mixed?: boolean;
   assets: AssetEntry[];
   placeholder: string;
   disabled?: boolean;
@@ -28,6 +29,7 @@ function renderKindIcon(kind: AssetKind) {
 export function AssetSlot({
   acceptKind,
   assetId,
+  mixed = false,
   assets,
   placeholder,
   disabled = false,
@@ -100,13 +102,14 @@ export function AssetSlot({
       <SelectInput
         variant="inline"
         disabled={disabled}
+        mixed={mixed}
         value={assetId ?? ''}
         options={selectOptions}
         ariaLabel={placeholder}
         onChange={(next) => onChange(next ? next : null)}
       />
 
-      {assetId ? (
+      {assetId || mixed ? (
         <button
           type="button"
           className={styles.clearButton}

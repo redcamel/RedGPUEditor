@@ -1,25 +1,17 @@
 import { ClipboardPaste, Copy, Link2, RotateCcw, Unlink2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
+import { EDITOR_EVENT } from '../../../../editor/core/EditorEventBus';
 import type { BatchTransformItem } from '../../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { VectorInput } from '../../../components/VectorInput';
 import { useEditorApp } from '../../../EditorAppContext';
+import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
 
-const SCALE_LOCK_STORAGE_KEY = 'redgpu-editor-ui-scale-lock';
 let copiedTransformClipboard: TransformSnapshot | null = null;
-
-function readSavedScaleLock(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(SCALE_LOCK_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 function roundTransformVal(val: number): number {
   const rounded = Math.round(val * 1000) / 1000;
@@ -56,6 +48,7 @@ interface InspectorTransformSectionProps {
   targetId: string;
   selectedIds: string[];
   transform: TransformSnapshot;
+  mixedFields?: MixedFieldMap<TransformSnapshot>;
   isLocked: boolean;
   isGltfSubnode: boolean;
 }
@@ -64,15 +57,35 @@ export function InspectorTransformSection({
   targetId,
   selectedIds,
   transform,
+  mixedFields,
   isLocked,
   isGltfSubnode,
 }: InspectorTransformSectionProps) {
   const app = useEditorApp();
   const isMultiSelect = selectedIds.length > 1;
-  const [scaleLocked, setScaleLocked] = useState<boolean>(() => readSavedScaleLock());
+  const [, setScaleLockTick] = useState(0);
   const [hasCopiedTransform, setHasCopiedTransform] = useState<boolean>(
     () => copiedTransformClipboard !== null
   );
+  const scaleDragStartRef = useRef<{
+    mergeKey: string;
+    snapshots: Map<string, TransformSnapshot>;
+  } | null>(null);
+
+  let scaleLocked = false;
+  if (selectedIds.length > 0) {
+    let lockedCount = 0;
+    let validCount = 0;
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const m = app.idMap.getObject<RedGPU.Display.Mesh>(selectedIds[i]);
+      if (!m) continue;
+      validCount += 1;
+      if (app.nodeMeta.isScaleLocked(m)) {
+        lockedCount += 1;
+      }
+    }
+    scaleLocked = validCount > 0 && lockedCount === validCount;
+  }
 
   const updateTransformField = (
     key: keyof TransformSnapshot,
@@ -91,6 +104,7 @@ export function InspectorTransformSection({
 
     const baseCurrent = app.getObjectTransform(targetId);
     if (!baseCurrent) return;
+    const isScrubbing = Boolean(mergeKey);
     const delta = nextValue - baseCurrent[key];
     const batchItems: BatchTransformItem[] = [];
 
@@ -98,12 +112,15 @@ export function InspectorTransformSection({
       const id = selectedIds[i];
       const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
-      if (!itemMesh || !itemCurrent || app.nodeMeta.isLocked(itemMesh)) continue;
+      if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
       batchItems.push({
         target: itemMesh as unknown as TransformSnapshot,
         targetId: id,
         prev: itemCurrent,
-        next: { ...itemCurrent, [key]: itemCurrent[key] + delta },
+        next: {
+          ...itemCurrent,
+          [key]: isScrubbing ? itemCurrent[key] + delta : nextValue,
+        },
       });
     }
 
@@ -111,16 +128,18 @@ export function InspectorTransformSection({
   };
 
   const toggleScaleLock = () => {
-    setScaleLocked((prev) => {
-      const next = !prev;
-      if (typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem(SCALE_LOCK_STORAGE_KEY, next ? '1' : '0');
-        } catch {
-          // Ignore storage write errors.
-        }
+    const next = !scaleLocked;
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const m = app.idMap.getObject<RedGPU.Display.Mesh>(selectedIds[i]);
+      if (m) {
+        app.nodeMeta.setScaleLocked(m, next);
       }
-      return next;
+    }
+    scaleDragStartRef.current = null;
+    setScaleLockTick((prev) => prev + 1);
+    app.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, {
+      reason: 'rename',
+      targetId,
     });
   };
 
@@ -128,20 +147,42 @@ export function InspectorTransformSection({
     const key: 'scaleX' | 'scaleY' | 'scaleZ' =
       axis === 'x' ? 'scaleX' : axis === 'y' ? 'scaleY' : 'scaleZ';
     if (!scaleLocked) {
+      scaleDragStartRef.current = null;
       updateTransformField(key, nextValue, mergeKey);
       return;
     }
     if (isLocked) return;
 
-    const applyUniform = (current: TransformSnapshot): TransformSnapshot => {
-      const prevAxis = current[key];
-      if (Math.abs(prevAxis) > 1e-5) {
-        const ratio = nextValue / prevAxis;
+    // Capture drag-start baseline once per scrub session to avoid cumulative rounding drift
+    let dragSnapshots: Map<string, TransformSnapshot> | null = null;
+    if (mergeKey) {
+      if (scaleDragStartRef.current?.mergeKey === mergeKey) {
+        dragSnapshots = scaleDragStartRef.current.snapshots;
+      } else {
+        dragSnapshots = new Map<string, TransformSnapshot>();
+        for (let i = 0; i < selectedIds.length; i += 1) {
+          const id = selectedIds[i];
+          const tf = app.getObjectTransform(id);
+          if (tf) dragSnapshots.set(id, tf);
+        }
+        scaleDragStartRef.current = { mergeKey, snapshots: dragSnapshots };
+      }
+    } else {
+      scaleDragStartRef.current = null;
+    }
+
+    const applyUniformFrom = (
+      baseline: TransformSnapshot,
+      current: TransformSnapshot
+    ): TransformSnapshot => {
+      const baseAxis = baseline[key];
+      if (Math.abs(baseAxis) > 1e-5) {
+        const ratio = nextValue / baseAxis;
         return {
           ...current,
-          scaleX: key === 'scaleX' ? nextValue : roundTransformVal(current.scaleX * ratio),
-          scaleY: key === 'scaleY' ? nextValue : roundTransformVal(current.scaleY * ratio),
-          scaleZ: key === 'scaleZ' ? nextValue : roundTransformVal(current.scaleZ * ratio),
+          scaleX: key === 'scaleX' ? nextValue : roundTransformVal(baseline.scaleX * ratio),
+          scaleY: key === 'scaleY' ? nextValue : roundTransformVal(baseline.scaleY * ratio),
+          scaleZ: key === 'scaleZ' ? nextValue : roundTransformVal(baseline.scaleZ * ratio),
         };
       }
       return {
@@ -155,11 +196,18 @@ export function InspectorTransformSection({
     if (!isMultiSelect) {
       const current = app.getObjectTransform(targetId);
       if (!current) return;
-      app.setObjectTransform(targetId, current, applyUniform(current), mergeKey, 'inspector');
+      const baseline = dragSnapshots?.get(targetId) ?? current;
+      app.setObjectTransform(
+        targetId,
+        current,
+        applyUniformFrom(baseline, current),
+        mergeKey,
+        'inspector'
+      );
       return;
     }
 
-    const baseCurrent = app.getObjectTransform(targetId);
+    const baseCurrent = dragSnapshots?.get(targetId) ?? app.getObjectTransform(targetId);
     if (!baseCurrent) return;
     const prevBase = baseCurrent[key];
     const hasRatio = Math.abs(prevBase) > 1e-5;
@@ -172,6 +220,7 @@ export function InspectorTransformSection({
       const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
       if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
+      const itemBaseline = dragSnapshots?.get(id) ?? itemCurrent;
       batchItems.push({
         target: itemMesh as unknown as TransformSnapshot,
         targetId: id,
@@ -179,15 +228,15 @@ export function InspectorTransformSection({
         next: hasRatio
           ? {
               ...itemCurrent,
-              scaleX: roundTransformVal(itemCurrent.scaleX * ratio),
-              scaleY: roundTransformVal(itemCurrent.scaleY * ratio),
-              scaleZ: roundTransformVal(itemCurrent.scaleZ * ratio),
+              scaleX: roundTransformVal(itemBaseline.scaleX * ratio),
+              scaleY: roundTransformVal(itemBaseline.scaleY * ratio),
+              scaleZ: roundTransformVal(itemBaseline.scaleZ * ratio),
             }
           : {
               ...itemCurrent,
-              scaleX: roundTransformVal(itemCurrent.scaleX + delta),
-              scaleY: roundTransformVal(itemCurrent.scaleY + delta),
-              scaleZ: roundTransformVal(itemCurrent.scaleZ + delta),
+              scaleX: roundTransformVal(itemBaseline.scaleX + delta),
+              scaleY: roundTransformVal(itemBaseline.scaleY + delta),
+              scaleZ: roundTransformVal(itemBaseline.scaleZ + delta),
             },
       });
     }
@@ -322,6 +371,9 @@ export function InspectorTransformSection({
           x={transform.x}
           y={transform.y}
           z={transform.z}
+          mixedX={Boolean(mixedFields?.x)}
+          mixedY={Boolean(mixedFields?.y)}
+          mixedZ={Boolean(mixedFields?.z)}
           step={0.1}
           disabled={isLocked}
           onChange={(axis, value, mergeKey) => updateTransformField(axis, value, mergeKey)}
@@ -332,6 +384,9 @@ export function InspectorTransformSection({
           x={transform.rotationX}
           y={transform.rotationY}
           z={transform.rotationZ}
+          mixedX={Boolean(mixedFields?.rotationX)}
+          mixedY={Boolean(mixedFields?.rotationY)}
+          mixedZ={Boolean(mixedFields?.rotationZ)}
           step={1}
           disabled={isLocked}
           onChange={(axis, value, mergeKey) => {
@@ -365,6 +420,9 @@ export function InspectorTransformSection({
           x={transform.scaleX}
           y={transform.scaleY}
           z={transform.scaleZ}
+          mixedX={Boolean(mixedFields?.scaleX)}
+          mixedY={Boolean(mixedFields?.scaleY)}
+          mixedZ={Boolean(mixedFields?.scaleZ)}
           step={0.05}
           disabled={isLocked}
           onChange={updateScaleField}

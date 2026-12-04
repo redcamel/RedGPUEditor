@@ -50,6 +50,15 @@
   transform: translateX(14px);
 }
 
+.switch[data-mixed='true'] {
+  background-color: color-mix(in srgb, var(--ed-accent) 45%, var(--ed-bg-3));
+  border-color: var(--ed-accent);
+}
+
+.switch[data-mixed='true'] .thumb {
+  transform: translateX(7px);
+}
+
 .label {
   color: var(--ed-text-secondary);
   font-size: var(--ed-text-sm);

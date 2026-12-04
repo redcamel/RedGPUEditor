@@ -5,10 +5,12 @@ export interface VisibleNodeLike {
 export interface NodeEditorFlags {
   visible: boolean;
   locked: boolean;
+  scaleLocked?: boolean;
 }
 
 export class SceneNodeMeta {
   #lockedSet: WeakSet<object> = new WeakSet();
+  #scaleLockedSet: WeakSet<object> = new WeakSet();
   #visibleMap: WeakMap<object, boolean> = new WeakMap();
 
   isLocked(node: object): boolean {
@@ -20,6 +22,18 @@ export class SceneNodeMeta {
       this.#lockedSet.add(node);
     } else {
       this.#lockedSet.delete(node);
+    }
+  }
+
+  isScaleLocked(node: object): boolean {
+    return this.#scaleLockedSet.has(node);
+  }
+
+  setScaleLocked(node: object, locked: boolean): void {
+    if (locked) {
+      this.#scaleLockedSet.add(node);
+    } else {
+      this.#scaleLockedSet.delete(node);
     }
   }
 
@@ -42,6 +56,7 @@ export class SceneNodeMeta {
     return {
       visible: this.isVisible(node),
       locked: this.isLocked(node),
+      scaleLocked: this.isScaleLocked(node),
     };
   }
 }

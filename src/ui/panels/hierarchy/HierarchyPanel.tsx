@@ -1,20 +1,13 @@
 import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type * as RedGPU from 'redgpu';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
-import { resolveGltfSubnodeDisplayLabels } from '../../../editor/core/GltfHierarchyUtils';
-import {
-  NODE_KIND,
-  isGltfSubnodeMetadata,
-  type GltfSubnodeRole,
-  type NodeKind,
-} from '../../../editor/core/PrimitiveTypes';
+import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
@@ -26,14 +19,10 @@ import {
   type HierarchyContextMenuActions,
 } from './buildHierarchyContextMenu';
 import { HierarchyHeader } from './HierarchyHeader';
-import {
-  HIERARCHY_FILTER,
-  filterHierarchyTree,
-  flattenHierarchyTree,
-  type HierarchyFilter,
-} from './hierarchyFilterUtils';
+import { HIERARCHY_FILTER, type HierarchyFilter } from './hierarchyFilterUtils';
 import { HierarchyTreeRow } from './HierarchyTreeRow';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
+import { useHierarchyTreeState } from './useHierarchyTreeState';
 import styles from './HierarchyPanel.module.css';
 
 const HIERARCHY_ROW_HEIGHT = 28;
@@ -51,7 +40,6 @@ export function HierarchyPanel() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<HierarchyFilter>(HIERARCHY_FILTER.ALL);
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -67,139 +55,27 @@ export function HierarchyPanel() {
   } | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const treeListRef = useRef<HTMLDivElement | null>(null);
-  const seenGltfRootsRef = useRef<Set<string>>(new Set());
   const skipNextBlurRef = useRef(false);
   const lastSelectionKeyRef = useRef('');
   const pendingScrollIdRef = useRef<string | null>(null);
 
-  const treeEntries = useMemo(() => {
-    void revision;
-    const buildEntries = (
-      nodes: RedGPU.Display.Mesh[],
-      parentId: string | null,
-      ancestorHidden: boolean,
-      ancestorLocked: boolean
-    ): HierarchyTreeEntry[] => {
-      const result: HierarchyTreeEntry[] = [];
-      const gltfIndices: number[] = [];
-      const gltfCandidates: Array<{
-        rawName: string;
-        role?: GltfSubnodeRole;
-        materialName?: string | null;
-        primitiveIndex?: number | null;
-      }> = [];
-
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        const id = app.idMap.register(node);
-        const meta = app.viewport.getNodeMetadata(node);
-        const flags = app.nodeMeta.getFlags(node);
-        const isGltfSubnode = isGltfSubnodeMetadata(meta);
-        const children = app.viewport.getHierarchyChildren(node);
-        if (isGltfSubnode) {
-          const mat = (node as unknown as { material?: { name?: string } }).material;
-          gltfIndices.push(result.length);
-          gltfCandidates.push({
-            rawName: node.name || '',
-            role: meta?.gltfSubnodeRole,
-            materialName:
-              meta?.gltfMaterialName ?? (typeof mat?.name === 'string' ? mat.name : null),
-            primitiveIndex: meta?.gltfPrimitiveIndex ?? null,
-          });
-        }
-        const nextAncestorHidden = ancestorHidden || !flags.visible;
-        const nextAncestorLocked = ancestorLocked || flags.locked;
-        result.push({
-          node,
-          id,
-          parentId,
-          name: node.name || id.slice(0, 8),
-          subLabel: null,
-          nodeKind: meta?.nodeKind ?? NODE_KIND.BOX,
-          isGltfSubnode,
-          gltfSubnodeRole: meta?.gltfSubnodeRole,
-          visible: flags.visible,
-          locked: flags.locked,
-          inheritedHidden: ancestorHidden,
-          inheritedLocked: ancestorLocked,
-          children: buildEntries(children, id, nextAncestorHidden, nextAncestorLocked),
-        });
-      }
-
-      if (gltfCandidates.length > 0) {
-        const resolved = resolveGltfSubnodeDisplayLabels(gltfCandidates);
-        for (let i = 0; i < gltfIndices.length; i += 1) {
-          const entry = result[gltfIndices[i]];
-          entry.name = resolved[i].name;
-          entry.subLabel = resolved[i].subLabel;
-        }
-      }
-      return result;
-    };
-    return buildEntries(app.viewport.getHierarchyChildren(), null, false, false);
-  }, [app, revision]);
-
-  const entryById = useMemo(() => {
-    const map = new Map<string, HierarchyTreeEntry>();
-    const walk = (entries: HierarchyTreeEntry[]) => {
-      for (let i = 0; i < entries.length; i += 1) {
-        const entry = entries[i];
-        map.set(entry.id, entry);
-        if (entry.children.length > 0) {
-          walk(entry.children);
-        }
-      }
-    };
-    walk(treeEntries);
-    return map;
-  }, [treeEntries]);
-
-  useEffect(() => {
-    const newGltfRoots: string[] = [];
-    for (const entry of entryById.values()) {
-      if (
-        !entry.isGltfSubnode &&
-        entry.nodeKind === NODE_KIND.GLTF_MODEL &&
-        entry.children.length > 0 &&
-        !seenGltfRootsRef.current.has(entry.id)
-      ) {
-        seenGltfRootsRef.current.add(entry.id);
-        newGltfRoots.push(entry.id);
-      }
-    }
-    if (newGltfRoots.length > 0) {
-      setCollapsedIds((prev) => {
-        const next = new Set(prev);
-        for (let i = 0; i < newGltfRoots.length; i += 1) {
-          next.add(newGltfRoots[i]);
-        }
-        return next;
-      });
-    }
-  }, [entryById]);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  useEffect(() => {
-    if (normalizedQuery.length > 0 || typeFilter !== HIERARCHY_FILTER.ALL) {
-      setCollapsedIds((prev) => (prev.size === 0 ? prev : new Set()));
-    }
-  }, [normalizedQuery, typeFilter]);
-
-  const filteredTree = useMemo(
-    () => filterHierarchyTree(treeEntries, normalizedQuery, typeFilter),
-    [treeEntries, normalizedQuery, typeFilter]
-  );
-
-  const flattenedRows = useMemo(
-    () => flattenHierarchyTree(filteredTree, collapsedIds),
-    [filteredTree, collapsedIds]
-  );
-
-  const visibleOrderedIds = useMemo(
-    () => flattenedRows.map((row) => row.entry.id),
-    [flattenedRows]
-  );
+  const {
+    entryById,
+    collapsedIds,
+    normalizedQuery,
+    flattenedRows,
+    visibleOrderedIds,
+    expandAll,
+    collapseAll,
+    toggleCollapse,
+    expandNode,
+  } = useHierarchyTreeState({
+    app,
+    revision,
+    selectedIds,
+    searchQuery,
+    typeFilter,
+  });
 
   const virtualRows = useVirtualRows({
     count: flattenedRows.length,
@@ -212,31 +88,8 @@ export function HierarchyPanel() {
     const selectionKey = selectedIds.join('\0');
     if (selectionKey === lastSelectionKeyRef.current) return;
     lastSelectionKeyRef.current = selectionKey;
-
-    if (selectedIds.length === 0) {
-      pendingScrollIdRef.current = null;
-      return;
-    }
-
-    setCollapsedIds((prev) => {
-      let next: Set<string> | null = null;
-      for (let i = 0; i < selectedIds.length; i += 1) {
-        let current = entryById.get(selectedIds[i]);
-        let guard = 0;
-        while (current?.parentId && guard < 128) {
-          if (prev.has(current.parentId)) {
-            if (!next) next = new Set(prev);
-            next.delete(current.parentId);
-          }
-          current = entryById.get(current.parentId);
-          guard += 1;
-        }
-      }
-      return next ?? prev;
-    });
-
     pendingScrollIdRef.current = selectedIds[0] ?? null;
-  }, [selectedIds, entryById]);
+  }, [selectedIds]);
 
   useEffect(() => {
     const targetId = pendingScrollIdRef.current;
@@ -293,24 +146,8 @@ export function HierarchyPanel() {
   const handleAddNode = (kind: NodeKind, parentId: string | null = null) => {
     const createdId = app.addNode(kind, parentId);
     if (createdId && parentId) {
-      setCollapsedIds((prev) => {
-        if (!prev.has(parentId)) return prev;
-        const next = new Set(prev);
-        next.delete(parentId);
-        return next;
-      });
+      expandNode(parentId);
     }
-  };
-
-  const expandAll = () => setCollapsedIds(new Set());
-  const collapseAll = () => {
-    const next = new Set<string>();
-    for (const entry of entryById.values()) {
-      if (entry.children.length > 0) {
-        next.add(entry.id);
-      }
-    }
-    setCollapsedIds(next);
   };
 
   const menuActions: HierarchyContextMenuActions = {
@@ -360,18 +197,6 @@ export function HierarchyPanel() {
   const cancelRename = () => {
     skipNextBlurRef.current = true;
     setEditingId(null);
-  };
-
-  const toggleCollapse = (id: string) => {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
   };
 
   const resolveRowPlacement = (element: HTMLElement, clientY: number): DropPlacement => {

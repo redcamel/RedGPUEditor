@@ -49,6 +49,7 @@ import {
 } from './core/commands/SetTransformCommand';
 import type { EditorControllerContext } from './controllers/EditorControllerContext';
 import { LookDevController } from './controllers/LookDevController';
+import { MaterialAssetController } from './controllers/MaterialAssetController';
 import { SceneGraphController } from './controllers/SceneGraphController';
 import { ScenePersistenceController } from './controllers/ScenePersistenceController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
@@ -77,6 +78,7 @@ export class EditorApp {
 
   #sceneGraph: SceneGraphController;
   #lookDev: LookDevController;
+  #materials: MaterialAssetController;
   #persistence: ScenePersistenceController;
 
   #viewportPrefs: ViewportPrefsSnapshot;
@@ -126,6 +128,7 @@ export class EditorApp {
 
     this.#sceneGraph = new SceneGraphController(controllerCtx);
     this.#lookDev = new LookDevController(controllerCtx);
+    this.#materials = new MaterialAssetController(controllerCtx);
 
     this.#sandbox = new RuntimeSandboxController({
       eventBus: this.#eventBus,
@@ -169,12 +172,12 @@ export class EditorApp {
       stopSandbox: () => this.#sandbox.stop(),
       getSharedMaterialInfo: (id) => {
         const entry = this.#assetRegistry.get(id);
-        const pbr = this.#lookDev.getSharedMaterialPbrState(id);
+        const pbr = this.#materials.getSharedMaterialPbrState(id);
         if (!entry || !pbr) return null;
         return { id: entry.id, name: entry.name, pbr };
       },
       restoreSharedMaterial: (material) => {
-        this.#lookDev.createSharedMaterial(material.name, material.pbr, material.id);
+        this.#materials.createSharedMaterial(material.name, material.pbr, material.id);
       },
     });
 
@@ -372,27 +375,27 @@ export class EditorApp {
   }
 
   listSharedMaterials(): AssetEntry[] {
-    return this.#lookDev.listSharedMaterials();
+    return this.#materials.listSharedMaterials();
   }
 
   createSharedMaterial(name?: string, initialPbr?: PBRMaterialSnapshot): AssetEntry {
-    return this.#lookDev.createSharedMaterial(name, initialPbr);
+    return this.#materials.createSharedMaterial(name, initialPbr);
   }
 
   getNodeSharedMaterialId(nodeId: string): string | null {
-    return this.#lookDev.getNodeSharedMaterialId(nodeId);
+    return this.#materials.getNodeSharedMaterialId(nodeId);
   }
 
   saveNodesMaterialAsShared(nodeIds: string[], name?: string): string | null {
-    return this.#lookDev.saveNodesMaterialAsShared(nodeIds, name);
+    return this.#materials.saveNodesMaterialAsShared(nodeIds, name);
   }
 
   assignSharedMaterial(nodeIds: string[], sharedMaterialId: string | null): boolean {
-    return this.#lookDev.assignSharedMaterial(nodeIds, sharedMaterialId);
+    return this.#materials.assignSharedMaterial(nodeIds, sharedMaterialId);
   }
 
   getPBRMaterialState(nodeId: string): PBRMaterialSnapshot | null {
-    return this.#lookDev.getPBRMaterialState(nodeId);
+    return this.#materials.getPBRMaterialState(nodeId);
   }
 
   setPBRMaterialState(
@@ -400,7 +403,7 @@ export class EditorApp {
     patch: Partial<PBRMaterialSnapshot>,
     mergeKey?: string
   ): boolean {
-    return this.#lookDev.setPBRMaterialState(nodeId, patch, mergeKey);
+    return this.#materials.setPBRMaterialState(nodeId, patch, mergeKey);
   }
 
   setBatchPBRMaterialState(
@@ -408,19 +411,19 @@ export class EditorApp {
     patch: Partial<PBRMaterialSnapshot>,
     mergeKey?: string
   ): boolean {
-    return this.#lookDev.setBatchPBRMaterialState(nodeIds, patch, mergeKey);
+    return this.#materials.setBatchPBRMaterialState(nodeIds, patch, mergeKey);
   }
 
   isMeshRenderTarget(nodeId: string): boolean {
-    return this.#lookDev.isMeshRenderTarget(nodeId);
+    return this.#materials.isMeshRenderTarget(nodeId);
   }
 
   hasMeshMaterial(nodeId: string): boolean {
-    return this.#lookDev.hasMeshMaterial(nodeId);
+    return this.#materials.hasMeshMaterial(nodeId);
   }
 
   getMeshRenderState(nodeId: string): MeshRenderStateSnapshot | null {
-    return this.#lookDev.getMeshRenderState(nodeId);
+    return this.#materials.getMeshRenderState(nodeId);
   }
 
   setMeshRenderState(
@@ -428,7 +431,7 @@ export class EditorApp {
     patch: Partial<MeshRenderStateSnapshot>,
     mergeKey?: string
   ): boolean {
-    return this.#lookDev.setMeshRenderState(nodeId, patch, mergeKey);
+    return this.#materials.setMeshRenderState(nodeId, patch, mergeKey);
   }
 
   setBatchMeshRenderState(
@@ -436,7 +439,7 @@ export class EditorApp {
     patch: Partial<MeshRenderStateSnapshot>,
     mergeKey?: string
   ): boolean {
-    return this.#lookDev.setBatchMeshRenderState(nodeIds, patch, mergeKey);
+    return this.#materials.setBatchMeshRenderState(nodeIds, patch, mergeKey);
   }
 
   getLightState(nodeId: string): LightSnapshot | null {

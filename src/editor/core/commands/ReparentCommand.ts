@@ -53,7 +53,7 @@ export function canReparent(
   return true;
 }
 
-function defaultGetWorldPosition(
+export function defaultGetWorldPosition(
   container: SceneContainerLike<HierarchyNodeLike>
 ): { x: number; y: number; z: number } {
   let x = 0;
@@ -74,7 +74,7 @@ function defaultGetWorldPosition(
   return { x, y, z };
 }
 
-function attachChildAt(
+export function attachChildAt(
   parent: SceneContainerLike<HierarchyNodeLike>,
   node: HierarchyNodeLike,
   index?: number

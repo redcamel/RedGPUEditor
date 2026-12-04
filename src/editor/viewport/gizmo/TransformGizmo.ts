@@ -23,7 +23,7 @@ import {
   intersectRayPlane,
   invertMat4ColMajor,
   multiplyMat3ColMajor,
-  multiplyMat4ColMajor,
+  resolveViewProjectionViewMatrix,
   screenToWorldRay,
   transformDirectionByMat4ColMajor,
   transposeMat3ColMajor,
@@ -366,19 +366,7 @@ export class TransformGizmo {
   }
 
   #resolveProjectionViewMatrix(view: RedGPU.Display.View3D): Float32Array | null {
-    const candidate = view as unknown as {
-      noneJitterProjectionMatrix?: Float32Array;
-      rawCamera?: { viewMatrix?: Float32Array };
-      camera?: { viewMatrix?: Float32Array };
-      noneJitterProjectionViewMatrix?: Float32Array;
-    };
-    const proj = candidate.noneJitterProjectionMatrix;
-    const viewMat = candidate.rawCamera?.viewMatrix ?? candidate.camera?.viewMatrix;
-    if (proj && viewMat && proj.length >= 16 && viewMat.length >= 16) {
-      multiplyMat4ColMajor(proj, viewMat, this.#projViewScratch);
-      return this.#projViewScratch;
-    }
-    return candidate.noneJitterProjectionViewMatrix ?? null;
+    return resolveViewProjectionViewMatrix(view, this.#projViewScratch);
   }
 
   #computeMouseRay(clientX: number, clientY: number): boolean {

@@ -11,7 +11,7 @@ import {
 import {
   intersectRayPlane,
   invertMat4ColMajor,
-  multiplyMat4ColMajor,
+  resolveViewProjectionViewMatrix,
   screenToWorldRay,
 } from './gizmo/GizmoMath';
 import type { EditorCameraController } from './EditorCameraController';
@@ -138,21 +138,7 @@ export class ViewportCameraManager {
 
     const ndcX = ((clientX - region.paneLeft) / region.paneWidth) * 2 - 1;
     const ndcY = 1 - ((clientY - region.paneTop) / region.paneHeight) * 2;
-    const candidate = region.view as unknown as {
-      noneJitterProjectionMatrix?: Float32Array;
-      rawCamera?: { viewMatrix?: Float32Array };
-      camera?: { viewMatrix?: Float32Array };
-      noneJitterProjectionViewMatrix?: Float32Array;
-    };
-    const proj = candidate.noneJitterProjectionMatrix;
-    const viewMat = candidate.rawCamera?.viewMatrix ?? candidate.camera?.viewMatrix;
-    let projView: Float32Array | null = null;
-    if (proj && viewMat && proj.length >= 16 && viewMat.length >= 16) {
-      multiplyMat4ColMajor(proj, viewMat, this.#dropProjView);
-      projView = this.#dropProjView;
-    } else {
-      projView = candidate.noneJitterProjectionViewMatrix ?? null;
-    }
+    const projView = resolveViewProjectionViewMatrix(region.view, this.#dropProjView);
     if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return null;
     if (
       !screenToWorldRay(

@@ -1,5 +1,11 @@
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../core/AssetRegistry';
+import {
+  asHierarchyNode,
+  asSceneContainer,
+  asTransformTarget,
+  getNodeParentContainer,
+} from '../core/redgpuTypeAdapters';
 import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
@@ -91,7 +97,7 @@ export class SceneGraphController {
     if (!scene) return null;
 
     let parentContainer: SceneContainerLike<RedGPU.Display.Mesh> =
-      scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>;
+      asSceneContainer(scene);
     let attachUnderParent = false;
 
     if (parentId) {
@@ -103,7 +109,7 @@ export class SceneGraphController {
       ) {
         return null;
       }
-      parentContainer = parentNode as unknown as SceneContainerLike<RedGPU.Display.Mesh>;
+      parentContainer = asSceneContainer(parentNode);
       attachUnderParent = true;
     }
 
@@ -180,11 +186,10 @@ export class SceneGraphController {
       ) {
         continue;
       }
-      const parent = (obj as unknown as { parent?: SceneContainerLike<HierarchyNodeLike> | null })
-        .parent;
+      const parent = getNodeParentContainer(obj);
       if (!parent) continue;
       candidates.push({
-        node: obj as unknown as HierarchyNodeLike,
+        node: asHierarchyNode(obj),
         nodeId: id,
       });
     }
@@ -193,7 +198,7 @@ export class SceneGraphController {
     if (topLevel.length === 0) return null;
 
     const firstParent = (topLevel[0].node.parent ??
-      (scene as unknown as SceneContainerLike<HierarchyNodeLike>)) as SceneContainerLike<HierarchyNodeLike>;
+      asSceneContainer<HierarchyNodeLike>(scene)) as SceneContainerLike<HierarchyNodeLike>;
     const insertIndex = firstParent.children.indexOf(topLevel[0].node);
 
     const createdGroup = this.#ctx.viewport.createSceneNode(NODE_KIND.GROUP);
@@ -203,12 +208,12 @@ export class SceneGraphController {
       node: entry.node,
       nodeId: entry.nodeId,
       prevParent: (entry.node.parent ??
-        (scene as unknown as SceneContainerLike<HierarchyNodeLike>)) as SceneContainerLike<HierarchyNodeLike>,
+        asSceneContainer<HierarchyNodeLike>(scene)) as SceneContainerLike<HierarchyNodeLike>,
     }));
 
     this.#ctx.history.execute(
       new GroupSelectionCommand({
-        groupNode: createdGroup.node as unknown as HierarchyNodeLike,
+        groupNode: asHierarchyNode(createdGroup.node),
         groupId: createdGroup.id,
         groupParent: firstParent,
         groupInsertIndex: insertIndex >= 0 ? insertIndex : undefined,
@@ -239,7 +244,7 @@ export class SceneGraphController {
       const id = selectedIds[i];
       const obj = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
       if (!obj || this.#ctx.isEffectivelyLocked(obj)) continue;
-      const target = obj as unknown as TransformSnapshot;
+      const target = asTransformTarget(obj);
       const prev = captureTransform(target);
       const next: TransformSnapshot = {
         x: 0,
@@ -372,7 +377,7 @@ export class SceneGraphController {
 
       const parent =
         this.#ctx.viewport.findParentContainer(source) ??
-        (scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+        asSceneContainer(scene);
       const meta = this.#ctx.viewport.getNodeMetadata(source);
       if (meta?.nodeKind === NODE_KIND.GLTF_MODEL && meta.modelAssetId) {
         gltfTargets.push({
@@ -381,7 +386,7 @@ export class SceneGraphController {
           modelAssetId: meta.modelAssetId,
           name: source.name || 'Model',
           visible: this.#ctx.nodeMeta.isVisible(source),
-          initialTransform: captureTransform(source as unknown as TransformSnapshot),
+          initialTransform: captureTransform(asTransformTarget(source)),
           gltfSubnodeOverrides: this.#ctx.viewport.getGltfSubnodeOverrides(source),
         });
         continue;
@@ -391,7 +396,7 @@ export class SceneGraphController {
       if (!cloned) continue;
 
       if (repeatDelta) {
-        const srcTf = captureTransform(source as unknown as TransformSnapshot);
+        const srcTf = captureTransform(asTransformTarget(source));
         this.applyTransformSnapshot(cloned.node, {
           x: srcTf.x + repeatDelta.x,
           y: srcTf.y + repeatDelta.y,
@@ -519,7 +524,7 @@ export class SceneGraphController {
 
     this.#ctx.history.execute(
       new SetTransformCommand({
-        target: mesh as unknown as TransformSnapshot,
+        target: asTransformTarget(mesh),
         targetId: id,
         prev,
         next,
@@ -574,7 +579,7 @@ export class SceneGraphController {
   getObjectTransform(id: string): TransformSnapshot | null {
     const mesh = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
     if (!mesh) return null;
-    return captureTransform(mesh as unknown as TransformSnapshot);
+    return captureTransform(asTransformTarget(mesh));
   }
 
   async instantiateGltfAsset(
@@ -604,7 +609,7 @@ export class SceneGraphController {
 
     this.#ctx.history.execute(
       new AddObjectCommand({
-        parent: scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>,
+        parent: asSceneContainer(scene),
         object: created.node,
         objectId: created.id,
         eventBus: this.#ctx.eventBus,
@@ -635,7 +640,7 @@ export class SceneGraphController {
 
     const parent =
       this.#ctx.viewport.findParentContainer(node) ??
-      (scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+      asSceneContainer(scene);
 
     this.#ctx.history.execute(
       new RemoveObjectCommand({
@@ -680,8 +685,8 @@ export class SceneGraphController {
       : scene;
     if (!nextParentObj) return false;
 
-    const nextParent = nextParentObj as unknown as SceneContainerLike<HierarchyNodeLike>;
-    const hierarchyNode = node as unknown as HierarchyNodeLike;
+    const nextParent = asSceneContainer<HierarchyNodeLike>(nextParentObj);
+    const hierarchyNode = asHierarchyNode(node);
     const prevIndex = prevParent.children.indexOf(node);
 
     if ((prevParent as unknown) === (nextParent as unknown)) {
@@ -695,7 +700,7 @@ export class SceneGraphController {
         new ReparentCommand({
           node: hierarchyNode,
           nodeId,
-          prevParent: prevParent as unknown as SceneContainerLike<HierarchyNodeLike>,
+          prevParent: asSceneContainer<HierarchyNodeLike>(prevParent),
           nextParent,
           nextIndex: adjustedIndex,
           eventBus: this.#ctx.eventBus,
@@ -717,7 +722,7 @@ export class SceneGraphController {
       new ReparentCommand({
         node: hierarchyNode,
         nodeId,
-        prevParent: prevParent as unknown as SceneContainerLike<HierarchyNodeLike>,
+        prevParent: asSceneContainer<HierarchyNodeLike>(prevParent),
         nextParent,
         nextIndex: finalIndex,
         eventBus: this.#ctx.eventBus,
@@ -829,7 +834,7 @@ export class SceneGraphController {
         (target.parent as unknown) === (expectedScene as unknown) ||
         this.#ctx.viewport.findParentContainer(target.parent) !== null
           ? target.parent
-          : (expectedScene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+          : asSceneContainer(expectedScene);
 
       items.push({
         parent: targetParent,
@@ -878,8 +883,8 @@ export class SceneGraphController {
     const prevParent = this.#ctx.viewport.findParentContainer(sourceNode);
     if (!prevParent) return null;
 
-    const hierarchySource = sourceNode as unknown as HierarchyNodeLike;
-    const sceneContainer = scene as unknown as SceneContainerLike<HierarchyNodeLike>;
+    const hierarchySource = asHierarchyNode(sourceNode);
+    const sceneContainer = asSceneContainer<HierarchyNodeLike>(scene);
 
     if (targetId === null) {
       if (!canReparent(hierarchySource, sceneContainer)) return null;
@@ -900,7 +905,7 @@ export class SceneGraphController {
       if (
         !canReparent(
           hierarchySource,
-          targetNode as unknown as SceneContainerLike<HierarchyNodeLike>
+          asSceneContainer<HierarchyNodeLike>(targetNode)
         )
       ) {
         return null;
@@ -913,7 +918,7 @@ export class SceneGraphController {
     if (
       !canReparent(
         hierarchySource,
-        targetParent as unknown as SceneContainerLike<HierarchyNodeLike>
+        asSceneContainer<HierarchyNodeLike>(targetParent)
       )
     ) {
       return null;

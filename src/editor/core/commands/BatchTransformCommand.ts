@@ -1,6 +1,10 @@
 import { EDITOR_EVENT, EditorEventBus } from '../EditorEventBus';
 import type { EditorCommand } from './EditorCommand';
-import { captureTransform, type TransformSnapshot } from './SetTransformCommand';
+import {
+  applyTransform,
+  captureTransform,
+  type TransformSnapshot,
+} from './SetTransformCommand';
 
 export interface BatchTransformItem {
   target: TransformSnapshot;
@@ -14,18 +18,6 @@ export interface BatchTransformCommandParams {
   eventBus: EditorEventBus;
   mergeKey?: string;
   source?: string;
-}
-
-function applyTransform(target: TransformSnapshot, state: TransformSnapshot): void {
-  target.x = state.x;
-  target.y = state.y;
-  target.z = state.z;
-  target.rotationX = state.rotationX;
-  target.rotationY = state.rotationY;
-  target.rotationZ = state.rotationZ;
-  target.scaleX = state.scaleX;
-  target.scaleY = state.scaleY;
-  target.scaleZ = state.scaleZ;
 }
 
 export class BatchTransformCommand implements EditorCommand {

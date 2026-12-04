@@ -20,7 +20,7 @@ function transformVec4ColMajor(
   out[3] = m[3] * x + m[7] * y + m[11] * z + m[15] * w;
 }
 
-export function multiplyMat4ColMajor(
+function multiplyMat4ColMajor(
   a: Float32Array | number[],
   b: Float32Array | number[],
   out: Float32Array
@@ -41,6 +41,30 @@ export function multiplyMat4ColMajor(
     out[o + 2] = a20 * b0 + a21 * b1 + a22 * b2 + a23 * b3;
     out[o + 3] = a30 * b0 + a31 * b1 + a32 * b2 + a33 * b3;
   }
+}
+
+/**
+ * Computes a View3D's column-major Projection * View matrix into `out` without
+ * relying on RedGPU's shared multi-view `noneJitterProjectionViewMatrix` buffer.
+ */
+export function resolveViewProjectionViewMatrix(
+  view: unknown,
+  out: Float32Array
+): Float32Array | null {
+  if (!view || typeof view !== 'object') return null;
+  const candidate = view as {
+    noneJitterProjectionMatrix?: Float32Array;
+    rawCamera?: { viewMatrix?: Float32Array };
+    camera?: { viewMatrix?: Float32Array };
+    noneJitterProjectionViewMatrix?: Float32Array;
+  };
+  const proj = candidate.noneJitterProjectionMatrix;
+  const viewMat = candidate.rawCamera?.viewMatrix ?? candidate.camera?.viewMatrix;
+  if (proj && viewMat && proj.length >= 16 && viewMat.length >= 16) {
+    multiplyMat4ColMajor(proj, viewMat, out);
+    return out;
+  }
+  return candidate.noneJitterProjectionViewMatrix ?? null;
 }
 
 /**

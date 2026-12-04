@@ -1,7 +1,11 @@
 import { EDITOR_EVENT, EditorEventBus } from '../EditorEventBus';
 import type { SceneContainerLike } from './AddObjectCommand';
 import type { EditorCommand } from './EditorCommand';
-import type { HierarchyNodeLike } from './ReparentCommand';
+import {
+  attachChildAt,
+  defaultGetWorldPosition,
+  type HierarchyNodeLike,
+} from './ReparentCommand';
 import { applyTransform, captureTransform, type TransformSnapshot } from './SetTransformCommand';
 
 export interface GroupMemberEntry {
@@ -34,49 +38,6 @@ interface CapturedMemberState {
   prevIndex: number;
   prevTransform: TransformSnapshot;
   nextLocalPosition: { x: number; y: number; z: number };
-}
-
-function defaultGetWorldPosition(
-  container: SceneContainerLike<HierarchyNodeLike>
-): { x: number; y: number; z: number } {
-  let x = 0;
-  let y = 0;
-  let z = 0;
-  let current: SceneContainerLike<HierarchyNodeLike> | null | undefined = container;
-  let guard = 0;
-
-  while (current && guard < 128) {
-    const candidate = current as Partial<HierarchyNodeLike>;
-    if (typeof candidate.x === 'number') x += candidate.x;
-    if (typeof candidate.y === 'number') y += candidate.y;
-    if (typeof candidate.z === 'number') z += candidate.z;
-    current = candidate.parent;
-    guard += 1;
-  }
-
-  return { x, y, z };
-}
-
-function attachChildAt(
-  parent: SceneContainerLike<HierarchyNodeLike>,
-  node: HierarchyNodeLike,
-  index?: number
-): void {
-  if (typeof index === 'number') {
-    const clamped = Math.max(0, Math.min(Math.trunc(index), parent.children.length));
-    if (typeof parent.addChildAt === 'function') {
-      parent.addChildAt(node, clamped);
-      return;
-    }
-    parent.addChild(node);
-    const currentIndex = parent.children.indexOf(node);
-    if (currentIndex !== -1 && currentIndex !== clamped) {
-      parent.children.splice(currentIndex, 1);
-      parent.children.splice(clamped, 0, node);
-    }
-    return;
-  }
-  parent.addChild(node);
 }
 
 /**

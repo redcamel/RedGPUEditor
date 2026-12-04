@@ -170,15 +170,15 @@ export function hexToRgb01(hex: string): [number, number, number] {
   return [r, g, b];
 }
 
-function clampByte(v: number): number {
+function unitFloatToByte(v: number): number {
   const scaled = Math.round(Math.max(0, Math.min(1, v)) * 255);
   return Math.max(0, Math.min(255, scaled));
 }
 
 export function rgb01ToHex(rgb: number[]): string {
-  const r = clampByte(rgb[0] ?? 1).toString(16).padStart(2, '0');
-  const g = clampByte(rgb[1] ?? 1).toString(16).padStart(2, '0');
-  const b = clampByte(rgb[2] ?? 1).toString(16).padStart(2, '0');
+  const r = unitFloatToByte(rgb[0] ?? 1).toString(16).padStart(2, '0');
+  const g = unitFloatToByte(rgb[1] ?? 1).toString(16).padStart(2, '0');
+  const b = unitFloatToByte(rgb[2] ?? 1).toString(16).padStart(2, '0');
   return `#${r}${g}${b}`;
 }
 

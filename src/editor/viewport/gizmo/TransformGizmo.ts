@@ -195,7 +195,7 @@ export class TransformGizmo {
 
   update(): void {
     const targets = this.#getSelectedTargets();
-    if (targets.length === 0) {
+    if (targets.length === 0 || this.#state.gizmoMode === GIZMO_MODE.SELECT) {
       this.#visuals.setRootVisible(false);
       return;
     }
@@ -275,6 +275,12 @@ export class TransformGizmo {
 
     this.#unsubscribers.push(
       this.#eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, () => {
+        if (this.#state.gizmoMode === GIZMO_MODE.SELECT) {
+          this.#endDrag();
+          this.#visuals.setHoveredAxis(GIZMO_AXIS.NONE);
+          this.#visuals.setRootVisible(false);
+          this.#canvas.style.cursor = '';
+        }
         this.#visuals.syncModeVisibility(this.#state.gizmoMode, this.#isDragging, this.#activeAxis);
       })
     );
@@ -475,6 +481,7 @@ export class TransformGizmo {
   }
 
   #hitTestAxis(clientX: number, clientY: number): GizmoAxis {
+    if (this.#state.gizmoMode === GIZMO_MODE.SELECT) return GIZMO_AXIS.NONE;
     const targets = this.#getSelectedTargets();
     if (targets.length === 0) return GIZMO_AXIS.NONE;
     if (!this.#computeMouseRay(clientX, clientY)) return GIZMO_AXIS.NONE;

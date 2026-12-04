@@ -87,6 +87,14 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     },
   });
   deps.keymap.register({
+    id: 'gizmo-select',
+    key: 'q',
+    handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
+      deps.state.setGizmoMode(GIZMO_MODE.SELECT);
+    },
+  });
+  deps.keymap.register({
     id: 'gizmo-translate',
     key: 'w',
     handler: () => {

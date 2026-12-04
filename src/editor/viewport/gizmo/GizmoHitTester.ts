@@ -46,6 +46,7 @@ export class GizmoHitTester {
     cameraPos: Float32Array,
     screenScale: number
   ): GizmoAxis {
+    if (mode === GIZMO_MODE.SELECT) return GIZMO_AXIS.NONE;
     const s = screenScale;
     const px = pivotPos[0];
     const py = pivotPos[1];

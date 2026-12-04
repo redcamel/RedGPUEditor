@@ -6,6 +6,7 @@ import {
 } from './EditorEventBus';
 
 export const GIZMO_MODE = Object.freeze({
+  SELECT: 'select',
   TRANSLATE: 'translate',
   ROTATE: 'rotate',
   SCALE: 'scale',

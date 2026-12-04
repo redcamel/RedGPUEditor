@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Magnet,
   Maximize2,
+  MousePointer2,
   Move,
   RotateCw,
   Scan,
@@ -139,6 +140,19 @@ export function ViewportToolbar() {
 
       <div className={styles.section}>
         <div className={styles.segmentedGroup} role="group" aria-label="Transform Gizmo Mode">
+          <button
+            type="button"
+            className={
+              gizmoMode === GIZMO_MODE.SELECT
+                ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
+                : `${styles.button} ${styles.iconButton}`
+            }
+            onClick={() => app.state.setGizmoMode(GIZMO_MODE.SELECT)}
+            aria-label="Select"
+            title="Select (Q)"
+          >
+            <MousePointer2 size={14} />
+          </button>
           <button
             type="button"
             className={

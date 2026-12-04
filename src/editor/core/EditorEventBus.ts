@@ -26,7 +26,7 @@ export const EDITOR_EVENT = Object.freeze({
 
 export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
 
-export type GizmoMode = 'translate' | 'rotate' | 'scale';
+export type GizmoMode = 'select' | 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'world' | 'local';
 
 export interface EditorEventMap {

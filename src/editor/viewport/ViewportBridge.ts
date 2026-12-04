@@ -29,7 +29,6 @@ import type {
   GltfSubnodeInspectionInfo,
   GltfSubnodeOverride,
   LakeSnapshot,
-  LandscapeSnapshot,
   ParticleEmitterSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
@@ -526,7 +525,6 @@ export class ViewportBridge {
           this.#envSim.applyEnvironmentState(this.#envSim.getEnvironmentState());
           this.#envSim.applyPostEffectState(this.#envSim.getPostEffectState());
           this.#envSim.applyWindState(this.#envSim.getWindState());
-          this.#envSim.applyLandscapeState(this.#envSim.getLandscapeState());
           this.#consoleStore?.push(
             CONSOLE_LEVEL.INFO,
             'WebGPU',
@@ -805,14 +803,6 @@ export class ViewportBridge {
 
   applyWindState(nextState: WindSnapshot): boolean {
     return this.#envSim.applyWindState(nextState);
-  }
-
-  getLandscapeState(): LandscapeSnapshot {
-    return this.#envSim.getLandscapeState();
-  }
-
-  applyLandscapeState(nextState: LandscapeSnapshot): boolean {
-    return this.#envSim.applyLandscapeState(nextState);
   }
 
   getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {

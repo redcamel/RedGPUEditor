@@ -46,13 +46,6 @@ export interface LakeSnapshot {
   interactionEnabled: boolean;
 }
 
-export interface LandscapeSnapshot {
-  enabled: boolean;
-  worldSize: number;
-  heightScale: number;
-  wireframe: boolean;
-}
-
 export interface ShaderUniformEntry {
   name: string;
   kind: ShaderUniformKind;
@@ -237,19 +230,6 @@ export function createDefaultLakeSnapshot(): LakeSnapshot {
 }
 
 export function cloneLakeSnapshot(src: LakeSnapshot): LakeSnapshot {
-  return { ...src };
-}
-
-export function createDefaultLandscapeSnapshot(): LandscapeSnapshot {
-  return {
-    enabled: false,
-    worldSize: 128,
-    heightScale: 12,
-    wireframe: false,
-  };
-}
-
-export function cloneLandscapeSnapshot(src: LandscapeSnapshot): LandscapeSnapshot {
   return { ...src };
 }
 

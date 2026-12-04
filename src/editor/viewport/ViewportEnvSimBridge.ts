@@ -15,15 +15,12 @@ import {
 } from '../core/RenderDiagnosticsTypes';
 import {
   cloneLakeSnapshot,
-  cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   createDefaultLakeSnapshot,
-  createDefaultLandscapeSnapshot,
   createDefaultParticleEmitterSnapshot,
   createDefaultWindSnapshot,
   type LakeSnapshot,
-  type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
@@ -63,8 +60,6 @@ export class ViewportEnvSimBridge {
   #postEffectBridge: ViewportPostEffectBridge = new ViewportPostEffectBridge();
 
   #windState: WindSnapshot = createDefaultWindSnapshot();
-  #landscapeState: LandscapeSnapshot = createDefaultLandscapeSnapshot();
-  #landscape: RedGPU.Landscape.Landscape | null = null;
 
   constructor(deps: ViewportEnvSimDeps) {
     this.#deps = deps;
@@ -397,44 +392,6 @@ export class ViewportEnvSimBridge {
     return true;
   }
 
-  getLandscapeState(): LandscapeSnapshot {
-    return cloneLandscapeSnapshot(this.#landscapeState);
-  }
-
-  applyLandscapeState(nextState: LandscapeSnapshot): boolean {
-    const normalized = cloneLandscapeSnapshot(nextState);
-    const prevWorldSize = this.#landscapeState.worldSize;
-    this.#landscapeState = normalized;
-    const ctx = this.#deps.getRedGPUContext();
-    const scene = this.#deps.getScene();
-    if (!ctx || !scene) return false;
-
-    if (!normalized.enabled) {
-      if (this.#landscape) {
-        scene.landscape = null;
-        this.#landscape.destroy();
-        this.#landscape = null;
-      }
-      return true;
-    }
-
-    if (this.#landscape && prevWorldSize !== normalized.worldSize) {
-      scene.landscape = null;
-      this.#landscape.destroy();
-      this.#landscape = null;
-    }
-
-    if (!this.#landscape) {
-      const worldSize = Math.max(32, normalized.worldSize);
-      this.#landscape = new RedGPU.Landscape.Landscape(ctx, worldSize);
-      scene.landscape = this.#landscape;
-    }
-
-    this.#landscape.heightScale = Math.max(0, normalized.heightScale);
-    this.#landscape.debuggerManager.landscapeWireframe = normalized.wireframe;
-    return true;
-  }
-
   getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return null;
@@ -519,16 +476,7 @@ export class ViewportEnvSimBridge {
     }
     this.#environmentAssetId = null;
     this.#environmentState = createDefaultEnvironmentSnapshot();
-    if (this.#landscape) {
-      const scene = this.#deps.getScene();
-      if (scene) {
-        scene.landscape = null;
-      }
-      this.#landscape.destroy();
-      this.#landscape = null;
-    }
     this.#windState = createDefaultWindSnapshot();
-    this.#landscapeState = createDefaultLandscapeSnapshot();
     this.#postEffectBridge.reset();
     this.#postEffectState = createDefaultPostEffectSnapshot();
     this.#trackedLightNodes.clear();

@@ -23,12 +23,10 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type LakeSnapshot,
-  type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
@@ -287,30 +285,6 @@ export class LookDevController {
         next,
         cloneFn: cloneWindSnapshot,
         applyFn: (state) => this.#ctx.viewport.applyWindState(state),
-        eventBus: this.#ctx.eventBus,
-        mergeKey,
-      })
-    );
-    return true;
-  }
-
-  getLandscapeState(): LandscapeSnapshot {
-    return this.#ctx.viewport.getLandscapeState();
-  }
-
-  setLandscapeState(patch: Partial<LandscapeSnapshot>, mergeKey?: string): boolean {
-    if (!this.#ctx.viewport.scene) return false;
-    const prev = this.#ctx.viewport.getLandscapeState();
-    const next = cloneLandscapeSnapshot({ ...prev, ...patch });
-    this.#ctx.history.execute(
-      new SetSceneSimulationCommand<LandscapeSnapshot>({
-        name: 'SetLandscape',
-        property: 'landscape',
-        sceneId: this.#ctx.state.sceneId,
-        prev,
-        next,
-        cloneFn: cloneLandscapeSnapshot,
-        applyFn: (state) => this.#ctx.viewport.applyLandscapeState(state),
         eventBus: this.#ctx.eventBus,
         mergeKey,
       })

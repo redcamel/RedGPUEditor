@@ -9,9 +9,7 @@ import {
   createDefaultPostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
 import {
-  cloneLandscapeSnapshot,
   cloneWindSnapshot,
-  createDefaultLandscapeSnapshot,
   createDefaultWindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import {
@@ -162,14 +160,6 @@ export function migrateSchema(raw: unknown): SerializedScene {
           ...candidate.wind,
         })
       : createDefaultWindSnapshot();
-
-  result.landscape =
-    candidate.landscape && typeof candidate.landscape === 'object'
-      ? cloneLandscapeSnapshot({
-          ...createDefaultLandscapeSnapshot(),
-          ...candidate.landscape,
-        })
-      : createDefaultLandscapeSnapshot();
 
   return result;
 }

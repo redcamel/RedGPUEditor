@@ -35,7 +35,6 @@ import {
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
   type LakeSnapshot,
-  type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
   type PlaybackState,
   type WindSnapshot,
@@ -601,14 +600,6 @@ export class EditorApp {
 
   setWindState(patch: Partial<WindSnapshot>, mergeKey?: string): boolean {
     return this.#lookDev.setWindState(patch, mergeKey);
-  }
-
-  getLandscapeState(): LandscapeSnapshot {
-    return this.#lookDev.getLandscapeState();
-  }
-
-  setLandscapeState(patch: Partial<LandscapeSnapshot>, mergeKey?: string): boolean {
-    return this.#lookDev.setLandscapeState(patch, mergeKey);
   }
 
   getParticleState(nodeId: string): ParticleEmitterSnapshot | null {

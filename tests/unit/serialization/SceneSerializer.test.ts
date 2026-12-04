@@ -30,10 +30,8 @@ import {
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
-  createDefaultLandscapeSnapshot,
   createDefaultParticleEmitterSnapshot,
   createDefaultWindSnapshot,
-  type LandscapeSnapshot,
   type WindSnapshot,
 } from '../../../src/editor/core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from '../../../src/editor/core/SceneNodeMeta';
@@ -521,7 +519,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(migrated.nodes[0]?.nodeKind).toBe(NODE_KIND.CAMERA);
     expect(migrated.postEffect).toEqual(createDefaultPostEffectSnapshot());
     expect(migrated.wind).toEqual(createDefaultWindSnapshot());
-    expect(migrated.landscape).toEqual(createDefaultLandscapeSnapshot());
     expect(restoredPostEffect).toEqual(createDefaultPostEffectSnapshot());
   });
 
@@ -604,7 +601,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(secondJson).toEqual(firstJson);
   });
 
-  it('migrates v1.2.0 to v1.3.0 with default wind/landscape and preserves full v1.3.0 Round-Trip', () => {
+  it('migrates v1.2.0 to v1.3.0 with default wind and preserves full v1.3.0 Round-Trip', () => {
     expect(SCENE_SCHEMA_VERSION).toBe('1.3.0');
 
     const legacyV120 = JSON.stringify({
@@ -616,23 +613,17 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     });
 
     let migratedWind: WindSnapshot | null = null;
-    let migratedLandscape: LandscapeSnapshot | null = null;
     const migrated = deserializeScene(legacyV120, {
       createNode: () => null,
       attachChild: () => {},
       applyWindState: (wind) => {
         migratedWind = wind;
       },
-      applyLandscapeState: (landscape) => {
-        migratedLandscape = landscape;
-      },
     });
 
     expect(migrated.schemaVersion).toBe('1.3.0');
     expect(migrated.wind).toEqual(createDefaultWindSnapshot());
-    expect(migrated.landscape).toEqual(createDefaultLandscapeSnapshot());
     expect(migratedWind).toEqual(createDefaultWindSnapshot());
-    expect(migratedLandscape).toEqual(createDefaultLandscapeSnapshot());
 
     const idMap = new EditorObjectIdMap();
     const metaMap = new WeakMap<object, EditorNodeMetadata>();
@@ -684,24 +675,16 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       speed: 2.8,
       strength: 1.75,
     };
-    const landscapeState: LandscapeSnapshot = {
-      enabled: true,
-      worldSize: 256,
-      heightScale: 24,
-      wireframe: true,
-    };
 
     const firstJson = serializeScene([shaderBox, particleNode, lakeNode], {
       sceneId: 'runtime-world-v130',
       wind: windState,
-      landscape: landscapeState,
       getNodeId: (node) => idMap.register(node),
       getNodeMetadata: (node) => metaMap.get(node) ?? null,
     });
 
     expect(firstJson.schemaVersion).toBe('1.3.0');
     expect(firstJson.wind).toEqual(windState);
-    expect(firstJson.landscape).toEqual(landscapeState);
     expect(firstJson.nodes[0]?.customShader?.enabled).toBe(true);
     expect(firstJson.nodes[1]?.particle?.particleNum).toBe(1200);
     expect(firstJson.nodes[2]?.lake?.width).toBe(48);
@@ -710,7 +693,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     const restoredIdMap = new EditorObjectIdMap();
     const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
     let restoredWind: WindSnapshot | null = null;
-    let restoredLandscape: LandscapeSnapshot | null = null;
 
     deserializeScene<MockNode>(JSON.stringify(firstJson), {
       createNode: ({
@@ -748,15 +730,11 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       applyWindState: (wind) => {
         restoredWind = wind;
       },
-      applyLandscapeState: (landscape) => {
-        restoredLandscape = landscape;
-      },
     });
 
     const secondJson = serializeScene(restoredRoots, {
       sceneId: firstJson.sceneId,
       wind: restoredWind,
-      landscape: restoredLandscape,
       getNodeId: (node) => restoredIdMap.register(node),
       getNodeMetadata: (node) => restoredMetaMap.get(node) ?? null,
     });

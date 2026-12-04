@@ -24,11 +24,9 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   type GltfSubnodeOverride,
-  type LandscapeSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { NodeEditorFlags } from '../core/SceneNodeMeta';
@@ -51,7 +49,6 @@ export interface SerializeSceneContext {
   environment?: EnvironmentSnapshot | null;
   postEffect?: PostEffectSnapshot | null;
   wind?: WindSnapshot | null;
-  landscape?: LandscapeSnapshot | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getNodeFlags?: (node: object) => NodeEditorFlags;
@@ -292,10 +289,6 @@ export function serializeScene(
 
   if (ctx.wind) {
     sceneResult.wind = cloneWindSnapshot(ctx.wind);
-  }
-
-  if (ctx.landscape) {
-    sceneResult.landscape = cloneLandscapeSnapshot(ctx.landscape);
   }
 
   return sceneResult;

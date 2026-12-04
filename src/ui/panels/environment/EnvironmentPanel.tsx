@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import type { EnvironmentSnapshot } from '../../../editor/core/LookDevTypes';
-import type { LandscapeSnapshot, WindSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
+import type { WindSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
 import { AssetSlot } from '../../components/AssetSlot';
 import { CollapsibleSection } from '../../components/CollapsibleSection';
 import { ColorInput } from '../../components/ColorInput';
@@ -32,21 +32,12 @@ export function EnvironmentPanel() {
     return app.getWindState();
   }, [app, sceneRevision]);
 
-  const landscapeState = useMemo(() => {
-    void sceneRevision;
-    return app.getLandscapeState();
-  }, [app, sceneRevision]);
-
   const updateEnvironment = (patch: Partial<EnvironmentSnapshot>, mergeKey?: string) => {
     app.setEnvironmentState(patch, mergeKey);
   };
 
   const updateWind = (patch: Partial<WindSnapshot>, mergeKey?: string) => {
     app.setWindState(patch, mergeKey);
-  };
-
-  const updateLandscape = (patch: Partial<LandscapeSnapshot>, mergeKey?: string) => {
-    app.setLandscapeState(patch, mergeKey);
   };
 
   const hasIbl = Boolean(app.environmentAssetId);
@@ -219,8 +210,7 @@ export function EnvironmentPanel() {
         </div>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Wind & Landscape" defaultOpen={true}>
-        <div className={styles.subGroupTitle}>Wind</div>
+      <CollapsibleSection title="Wind" defaultOpen={true}>
         <PropertyRow label="Enabled">
           <ToggleInput
             checked={windState.enabled}
@@ -268,42 +258,6 @@ export function EnvironmentPanel() {
             </PropertyRow>
           </>
         ) : null}
-
-        <div className={styles.subGroup}>
-          <div className={styles.subGroupTitle}>Landscape Terrain</div>
-          <PropertyRow label="Terrain">
-            <ToggleInput
-              checked={landscapeState.enabled}
-              label={landscapeState.enabled ? 'Enabled' : 'Disabled'}
-              ariaLabel="Toggle Landscape"
-              onChange={(checked) => updateLandscape({ enabled: checked })}
-            />
-          </PropertyRow>
-          {landscapeState.enabled ? (
-            <>
-              <PropertyRow label="Height Scale">
-                <SliderInput
-                  value={landscapeState.heightScale}
-                  min={1}
-                  max={120}
-                  step={1}
-                  precision={0}
-                  mergeKeyPrefix="env-land-h"
-                  ariaLabel="Landscape Height Scale"
-                  onChange={(val, mk) => updateLandscape({ heightScale: val }, mk)}
-                />
-              </PropertyRow>
-              <PropertyRow label="Wireframe">
-                <ToggleInput
-                  checked={landscapeState.wireframe}
-                  label={landscapeState.wireframe ? 'On' : 'Off'}
-                  ariaLabel="Landscape Wireframe"
-                  onChange={(checked) => updateLandscape({ wireframe: checked })}
-                />
-              </PropertyRow>
-            </>
-          ) : null}
-        </div>
       </CollapsibleSection>
     </div>
   );

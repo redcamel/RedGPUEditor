@@ -23,13 +23,11 @@ import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneLandscapeSnapshot,
   cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type GltfSubnodeOverride,
   type LakeSnapshot,
-  type LandscapeSnapshot,
   type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
@@ -69,7 +67,6 @@ export interface DeserializedNodeFactory<TNode = unknown> {
   applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
   applyPostEffectState?: (postEffect: PostEffectSnapshot) => void;
   applyWindState?: (wind: WindSnapshot) => void;
-  applyLandscapeState?: (landscape: LandscapeSnapshot) => void;
 }
 
 function hydrateNode<TNode>(
@@ -153,9 +150,6 @@ export function deserializeScene<TNode>(
   }
   if (migrated.wind) {
     factory.applyWindState?.(cloneWindSnapshot(migrated.wind));
-  }
-  if (migrated.landscape) {
-    factory.applyLandscapeState?.(cloneLandscapeSnapshot(migrated.landscape));
   }
 
   return migrated;

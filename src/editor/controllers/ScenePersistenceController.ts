@@ -9,7 +9,6 @@ import {
 } from '../core/PrimitiveTypes';
 import { createDefaultPostEffectSnapshot } from '../core/RenderDiagnosticsTypes';
 import {
-  createDefaultLandscapeSnapshot,
   createDefaultWindSnapshot,
   type GltfSubnodeOverride,
 } from '../core/RuntimeSimulationTypes';
@@ -66,7 +65,6 @@ export class ScenePersistenceController {
       environment: this.#ctx.viewport.getEnvironmentState(),
       postEffect: this.#ctx.viewport.getPostEffectState(),
       wind: this.#ctx.viewport.getWindState(),
-      landscape: this.#ctx.viewport.getLandscapeState(),
       getNodeId: (node) => this.#ctx.idMap.register(node),
       getNodeMetadata: (node) => this.#ctx.viewport.getNodeMetadata(node),
       getNodeFlags: (node) => this.#ctx.nodeMeta.getFlags(node),
@@ -208,9 +206,6 @@ export class ScenePersistenceController {
         },
         applyWindState: (wind) => {
           this.#ctx.viewport.applyWindState(wind);
-        },
-        applyLandscapeState: (landscape) => {
-          this.#ctx.viewport.applyLandscapeState(landscape);
         },
       });
 
@@ -395,7 +390,6 @@ export class ScenePersistenceController {
     this.#ctx.viewport.applyEnvironmentState(createDefaultEnvironmentSnapshot());
     this.#ctx.viewport.applyPostEffectState(createDefaultPostEffectSnapshot());
     this.#ctx.viewport.applyWindState(createDefaultWindSnapshot());
-    this.#ctx.viewport.applyLandscapeState(createDefaultLandscapeSnapshot());
 
     const existingChildren = this.#ctx.viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {

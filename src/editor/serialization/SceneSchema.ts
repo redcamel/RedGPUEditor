@@ -17,7 +17,6 @@ import type {
   CustomShaderSnapshot,
   GltfSubnodeOverride,
   LakeSnapshot,
-  LandscapeSnapshot,
   ParticleEmitterSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
@@ -89,7 +88,6 @@ export interface SerializedScene {
   environment?: EnvironmentSnapshot;
   postEffect?: PostEffectSnapshot;
   wind?: WindSnapshot;
-  landscape?: LandscapeSnapshot;
   sharedMaterials?: Record<string, SerializedSharedMaterial>;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];

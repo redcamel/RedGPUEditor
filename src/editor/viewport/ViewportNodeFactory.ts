@@ -80,6 +80,7 @@ export interface CreateSceneNodeOptions {
   visible?: boolean;
   locked?: boolean;
   scaleLocked?: boolean;
+  sharedMaterialId?: string;
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
@@ -194,10 +195,17 @@ export class ViewportNodeFactory {
     }
 
     if (kind === NODE_KIND.PARTICLE_EMITTER) {
+      const ParticleEmitterCtor = (RedGPU.Display as Record<string, unknown>)['ParticleEmitter'] as
+        | (new (context: RedGPU.Context.RedGPUContext) => RedGPU.Display.Mesh)
+        | undefined;
+      if (!ParticleEmitterCtor) {
+        console.warn('[ViewportNodeFactory] RedGPU.Display.ParticleEmitter is not exported by the installed redgpu build.');
+        return null;
+      }
       const particleState = options?.particleState
         ? cloneParticleEmitterSnapshot(options.particleState)
         : createDefaultParticleEmitterSnapshot();
-      const emitter = new RedGPU.Display.ParticleEmitter(ctx);
+      const emitter = new ParticleEmitterCtor(ctx);
       emitter.name = options?.name ?? `ParticleEmitter_${this.#deps.idMap.size + 1}`;
       const id = this.#deps.idMap.register(emitter, options?.id);
       const metadata: EditorNodeMetadata = {
@@ -335,6 +343,7 @@ export class ViewportNodeFactory {
       visible: flags.visible,
       locked: false,
       scaleLocked: flags.scaleLocked,
+      sharedMaterialId: meta?.sharedMaterialId,
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
@@ -494,6 +503,55 @@ export class ViewportNodeFactory {
     meta.colorHex = normalized.baseColorHex;
     this.syncLibraryAssetRefCounts();
     return true;
+  }
+
+  getSharedMaterialId(mesh: RedGPU.Display.Mesh): string | null {
+    return this.#deps.nodeMetaMap.get(mesh)?.sharedMaterialId ?? null;
+  }
+
+  setSharedMaterialBinding(
+    mesh: RedGPU.Display.Mesh,
+    sharedMaterialId: string | null,
+    pbrState: PBRMaterialSnapshot
+  ): boolean {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (!meta || !this.#isPbrEditableMesh(mesh, meta) || isGltfSubnodeMetadata(meta)) return false;
+    if (sharedMaterialId) {
+      const entry = this.#deps.assetRegistry.get(sharedMaterialId);
+      const isValidShared =
+        Boolean(entry) && entry?.kind === ASSET_KIND.MATERIAL && entry.metadata?.shared === true;
+      meta.sharedMaterialId = isValidShared ? sharedMaterialId : undefined;
+    } else {
+      meta.sharedMaterialId = undefined;
+    }
+    return this.applyPBRMaterialState(mesh, pbrState);
+  }
+
+  syncSharedMaterialToScene(
+    sharedMaterialId: string,
+    nextPbrState: PBRMaterialSnapshot
+  ): string[] {
+    const scene = this.#deps.getScene();
+    if (!scene) return [];
+    const affectedIds: string[] = [];
+
+    const walk = (container: { children?: RedGPU.Display.Mesh[] }) => {
+      const children = container.children;
+      if (!Array.isArray(children)) return;
+      for (let i = 0; i < children.length; i += 1) {
+        const node = children[i];
+        const meta = this.#deps.nodeMetaMap.get(node);
+        if (meta?.sharedMaterialId === sharedMaterialId) {
+          this.applyPBRMaterialState(node, nextPbrState);
+          const id = this.#deps.idMap.getId(node);
+          if (id) affectedIds.push(id);
+        }
+        walk(node);
+      }
+    };
+
+    walk(scene as unknown as { children?: RedGPU.Display.Mesh[] });
+    return affectedIds;
   }
 
   isMeshRenderTarget(mesh: RedGPU.Display.Mesh): boolean {
@@ -712,6 +770,9 @@ export class ViewportNodeFactory {
         if (meta?.modelAssetId) {
           counts.set(meta.modelAssetId, (counts.get(meta.modelAssetId) ?? 0) + 1);
         }
+        if (meta?.sharedMaterialId) {
+          counts.set(meta.sharedMaterialId, (counts.get(meta.sharedMaterialId) ?? 0) + 1);
+        }
         if (meta?.pbrState) {
           for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
             const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
@@ -851,6 +912,7 @@ export class ViewportNodeFactory {
       primitiveKind: kind,
       geometryAssetId,
       materialAssetId,
+      ...(options?.sharedMaterialId ? { sharedMaterialId: options.sharedMaterialId } : {}),
       colorHex,
       pbrState,
       customShaderState: options?.customShaderState

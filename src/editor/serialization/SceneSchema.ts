@@ -52,6 +52,12 @@ export interface SerializedAssetTable {
   hdrEnvironments?: Record<string, SerializedExternalAsset>;
 }
 
+export interface SerializedSharedMaterial {
+  id: string;
+  name: string;
+  pbr: PBRMaterialSnapshot;
+}
+
 export interface SerializedNode {
   id: string;
   name: string;
@@ -64,6 +70,7 @@ export interface SerializedNode {
   transform: TransformSnapshot;
   geometryId?: string;
   materialId?: string;
+  sharedMaterialId?: string;
   modelAssetId?: string;
   gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   light?: LightSnapshot;
@@ -83,6 +90,7 @@ export interface SerializedScene {
   postEffect?: PostEffectSnapshot;
   wind?: WindSnapshot;
   landscape?: LandscapeSnapshot;
+  sharedMaterials?: Record<string, SerializedSharedMaterial>;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
 }

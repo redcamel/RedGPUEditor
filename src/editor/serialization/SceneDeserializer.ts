@@ -33,7 +33,11 @@ import {
   type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
-import type { SerializedNode, SerializedScene } from './SceneSchema';
+import type {
+  SerializedNode,
+  SerializedScene,
+  SerializedSharedMaterial,
+} from './SceneSchema';
 import { migrateSchema } from './migrateSchema';
 
 export interface DeserializedNodeFactory<TNode = unknown> {
@@ -49,6 +53,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     primitiveKind?: PrimitiveKind;
     colorHex?: string;
     pbr?: PBRMaterialSnapshot;
+    sharedMaterialId?: string;
     light?: LightSnapshot;
     camera?: CameraSnapshot;
     particle?: ParticleEmitterSnapshot;
@@ -59,6 +64,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): TNode | null;
   attachChild(parent: TNode | null, child: TNode): void;
+  restoreSharedMaterial?: (material: SerializedSharedMaterial) => void;
   applyEnvironment?: (environmentAssetId: string | null) => void;
   applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
   applyPostEffectState?: (postEffect: PostEffectSnapshot) => void;
@@ -90,7 +96,13 @@ function hydrateNode<TNode>(
     transform: node.transform,
     primitiveKind: geometryAsset?.primitiveKind,
     colorHex: materialAsset?.colorHex ?? node.colorHex,
-    pbr: materialAsset?.pbr ? clonePBRMaterialSnapshot(materialAsset.pbr) : undefined,
+    pbr:
+      node.sharedMaterialId && scene.sharedMaterials?.[node.sharedMaterialId]
+        ? clonePBRMaterialSnapshot(scene.sharedMaterials[node.sharedMaterialId].pbr)
+        : materialAsset?.pbr
+          ? clonePBRMaterialSnapshot(materialAsset.pbr)
+          : undefined,
+    sharedMaterialId: node.sharedMaterialId,
     light: node.light ? cloneLightSnapshot(node.light) : undefined,
     camera: node.camera ? cloneCameraSnapshot(node.camera) : undefined,
     particle: node.particle ? cloneParticleEmitterSnapshot(node.particle) : undefined,
@@ -115,6 +127,18 @@ export function deserializeScene<TNode>(
 ): SerializedScene {
   const parsed = typeof rawJson === 'string' ? (JSON.parse(rawJson) as unknown) : rawJson;
   const migrated = migrateSchema(parsed);
+
+  if (migrated.sharedMaterials && factory.restoreSharedMaterial) {
+    const sharedList = Object.values(migrated.sharedMaterials);
+    for (let i = 0; i < sharedList.length; i += 1) {
+      const entry = sharedList[i];
+      factory.restoreSharedMaterial({
+        id: entry.id,
+        name: entry.name,
+        pbr: clonePBRMaterialSnapshot(entry.pbr),
+      });
+    }
+  }
 
   for (let i = 0; i < migrated.nodes.length; i += 1) {
     hydrateNode(migrated.nodes[i], migrated, null, factory);

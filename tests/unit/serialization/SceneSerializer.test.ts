@@ -1137,4 +1137,68 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(restoredScaleLocks.get('LockedScaleBox')).toBe(true);
     expect(restoredScaleLocks.get('UnlockedScaleBox')).toBe(false);
   });
+
+  it('round-trips sharedMaterials table and sharedMaterialId node references', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const boxA = createMockNode('SharedBoxA');
+    const boxB = createMockNode('SharedBoxB', { x: 2 });
+
+    const sharedPbr = createDefaultPBRMaterialSnapshot('#d4af37');
+    sharedPbr.metallicFactor = 1;
+    sharedPbr.roughnessFactor = 0.2;
+
+    metaMap.set(boxA, {
+      nodeKind: NODE_KIND.BOX,
+      primitiveKind: PRIMITIVE_KIND.BOX,
+      sharedMaterialId: 'shared-mat-gold',
+      pbrState: sharedPbr,
+    });
+    metaMap.set(boxB, {
+      nodeKind: NODE_KIND.BOX,
+      primitiveKind: PRIMITIVE_KIND.BOX,
+      sharedMaterialId: 'shared-mat-gold',
+      pbrState: sharedPbr,
+    });
+
+    const unusedPbr = createDefaultPBRMaterialSnapshot('#22cc88');
+    const serialized = serializeScene([boxA, boxB], {
+      sceneId: 'shared-mat-scene',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getSharedMaterial: (id) =>
+        id === 'shared-mat-gold'
+          ? { id, name: 'GoldShared', pbr: sharedPbr }
+          : null,
+      listSharedMaterials: () => [
+        { id: 'shared-mat-gold', name: 'GoldShared', pbr: sharedPbr },
+        { id: 'shared-mat-unused', name: 'UnusedEmerald', pbr: unusedPbr },
+      ],
+    });
+
+    expect(serialized.sharedMaterials?.['shared-mat-gold']?.name).toBe('GoldShared');
+    expect(serialized.sharedMaterials?.['shared-mat-unused']?.name).toBe('UnusedEmerald');
+    expect(serialized.nodes[0].sharedMaterialId).toBe('shared-mat-gold');
+    expect(serialized.nodes[1].sharedMaterialId).toBe('shared-mat-gold');
+
+    const restoredShared: string[] = [];
+    const restoredRefs = new Map<string, string | undefined>();
+    deserializeScene<MockNode>(JSON.stringify(serialized), {
+      restoreSharedMaterial: (mat) => {
+        restoredShared.push(`${mat.id}:${mat.name}:${mat.pbr.baseColorHex}`);
+      },
+      createNode: ({ name, sharedMaterialId }) => {
+        restoredRefs.set(name, sharedMaterialId);
+        return createMockNode(name);
+      },
+      attachChild: () => {},
+    });
+
+    expect(restoredShared).toEqual([
+      'shared-mat-gold:GoldShared:#d4af37',
+      'shared-mat-unused:UnusedEmerald:#22cc88',
+    ]);
+    expect(restoredRefs.get('SharedBoxA')).toBe('shared-mat-gold');
+    expect(restoredRefs.get('SharedBoxB')).toBe('shared-mat-gold');
+  });
 });

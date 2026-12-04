@@ -5,6 +5,8 @@ import styles from './MaterialPreviewSphere.module.css';
 export interface MaterialPreviewSphereProps {
   pbr: PBRMaterialSnapshot;
   mixedFields?: Partial<Record<keyof PBRMaterialSnapshot, boolean>>;
+  materialMixed?: boolean;
+  materialTitle?: string;
 }
 
 const PREVIEW_SIZE = 56;
@@ -14,7 +16,12 @@ function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : v | 0;
 }
 
-export function MaterialPreviewSphere({ pbr, mixedFields }: MaterialPreviewSphereProps) {
+export function MaterialPreviewSphere({
+  pbr,
+  mixedFields,
+  materialMixed = false,
+  materialTitle,
+}: MaterialPreviewSphereProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageDataRef = useRef<ImageData | null>(null);
 
@@ -144,17 +151,22 @@ export function MaterialPreviewSphere({ pbr, mixedFields }: MaterialPreviewSpher
     ctx.putImageData(imageData, 0, 0);
   }, [pbr]);
 
-  const hasAnyMixed = Boolean(
-    mixedFields && Object.values(mixedFields).some((flag) => flag === true)
-  );
-  const hasVisualMixed = Boolean(
-    mixedFields?.baseColorHex ||
-      mixedFields?.metallicFactor ||
-      mixedFields?.roughnessFactor ||
-      mixedFields?.emissiveHex ||
-      mixedFields?.opacity ||
-      mixedFields?.unlit
-  );
+  const hasAnyMixed =
+    materialMixed ||
+    Boolean(mixedFields && Object.values(mixedFields).some((flag) => flag === true));
+  const hasVisualMixed =
+    materialMixed ||
+    Boolean(
+      mixedFields?.baseColorHex ||
+        mixedFields?.metallicFactor ||
+        mixedFields?.roughnessFactor ||
+        mixedFields?.emissiveHex ||
+        mixedFields?.opacity ||
+        mixedFields?.unlit
+    );
+  const resolvedTitle = materialMixed
+    ? 'Multiple Materials'
+    : materialTitle?.trim() || 'PBRMaterial';
 
   const activeTags: string[] = [];
   if (pbr.unlit && !mixedFields?.unlit) activeTags.push('Unlit');
@@ -182,7 +194,7 @@ export function MaterialPreviewSphere({ pbr, mixedFields }: MaterialPreviewSpher
       </div>
       <div className={styles.summary}>
         <div className={styles.titleRow}>
-          <span className={styles.title}>PBRMaterial</span>
+          <span className={styles.title}>{resolvedTitle}</span>
           {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
         </div>
         <div className={styles.meta}>

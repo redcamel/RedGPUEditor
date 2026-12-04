@@ -1,4 +1,4 @@
-import { Image, Package, Search, Sun, Trash2, Upload, X } from 'lucide-react';
+import { Image, Package, Palette, Plus, Search, Sun, Trash2, Upload, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
@@ -11,12 +11,14 @@ const FILTER_MODE = Object.freeze({
   MODELS: 'models',
   TEXTURES: 'textures',
   HDR: 'hdr',
+  MATERIALS: 'materials',
 } as const);
 
 type FilterMode = (typeof FILTER_MODE)[keyof typeof FILTER_MODE];
 
 function isLibraryAsset(entry: AssetEntry): boolean {
   if (entry.metadata?.source === 'imported') return true;
+  if (entry.kind === ASSET_KIND.MATERIAL && entry.metadata?.shared === true) return true;
   return (
     entry.kind === ASSET_KIND.GLTF ||
     entry.kind === ASSET_KIND.TEXTURE ||
@@ -30,12 +32,14 @@ function getKindBadgeLabel(entry: AssetEntry): string {
   if (entry.kind === ASSET_KIND.GLTF) return 'GLTF';
   if (entry.kind === ASSET_KIND.TEXTURE) return 'TEX';
   if (entry.kind === ASSET_KIND.HDR) return 'HDR';
+  if (entry.kind === ASSET_KIND.MATERIAL) return 'MAT';
   return entry.kind.toUpperCase();
 }
 
 function renderFallbackIcon(kind: AssetKind) {
   if (kind === ASSET_KIND.GLTF) return <Package size={24} />;
   if (kind === ASSET_KIND.HDR) return <Sun size={24} />;
+  if (kind === ASSET_KIND.MATERIAL) return <Palette size={24} />;
   return <Image size={24} />;
 }
 
@@ -46,7 +50,10 @@ function getCardTooltip(entry: AssetEntry, badge: string): string {
   if (entry.kind === ASSET_KIND.HDR) {
     return `${entry.name} (${badge}) — Drag to Inspector > Scene Environment > IBL`;
   }
-  return `${entry.name} (${badge}) — Drag to Inspector > Material > Diffuse`;
+  if (entry.kind === ASSET_KIND.MATERIAL) {
+    return `${entry.name} (${badge}) — Double-click to assign to selection or drag to Inspector > Shared Asset`;
+  }
+  return `${entry.name} (${badge}) — Drag to Inspector > Material > Texture Map`;
 }
 
 export function AssetBrowserPanel() {
@@ -70,6 +77,7 @@ export function AssetBrowserPanel() {
       if (filterMode === FILTER_MODE.MODELS && entry.kind !== ASSET_KIND.GLTF) return false;
       if (filterMode === FILTER_MODE.TEXTURES && entry.kind !== ASSET_KIND.TEXTURE) return false;
       if (filterMode === FILTER_MODE.HDR && entry.kind !== ASSET_KIND.HDR) return false;
+      if (filterMode === FILTER_MODE.MATERIALS && entry.kind !== ASSET_KIND.MATERIAL) return false;
       if (normalizedQuery && !entry.name.toLowerCase().includes(normalizedQuery)) {
         return false;
       }
@@ -90,6 +98,11 @@ export function AssetBrowserPanel() {
   const handleActivateAsset = (entry: AssetEntry) => {
     if (entry.kind === ASSET_KIND.GLTF) {
       void app.instantiateGltfAsset(entry.id);
+    } else if (entry.kind === ASSET_KIND.MATERIAL) {
+      const selected = app.state.selectedIds;
+      if (selected.length > 0) {
+        app.assignSharedMaterial(selected, entry.id);
+      }
     }
   };
 
@@ -145,6 +158,20 @@ export function AssetBrowserPanel() {
           <span>Import</span>
         </button>
 
+        <button
+          type="button"
+          className={styles.actionButton}
+          data-testid="new-shared-material-btn"
+          onClick={() => {
+            app.createSharedMaterial();
+            setFilterMode(FILTER_MODE.MATERIALS);
+          }}
+          title="Create new shared PBR Material asset"
+        >
+          <Plus size={14} />
+          <span>Material</span>
+        </button>
+
         <div className={styles.filterGroup}>
           <button
             type="button"
@@ -189,6 +216,17 @@ export function AssetBrowserPanel() {
             onClick={() => setFilterMode(FILTER_MODE.HDR)}
           >
             HDR
+          </button>
+          <button
+            type="button"
+            className={
+              filterMode === FILTER_MODE.MATERIALS
+                ? `${styles.filterChip} ${styles.filterChipActive}`
+                : styles.filterChip
+            }
+            onClick={() => setFilterMode(FILTER_MODE.MATERIALS)}
+          >
+            Materials
           </button>
         </div>
 
@@ -265,6 +303,18 @@ export function AssetBrowserPanel() {
                   <div className={styles.thumbBox}>
                     {thumbUrl ? (
                       <img src={thumbUrl} alt={entry.name} className={styles.thumbImg} />
+                    ) : entry.kind === ASSET_KIND.MATERIAL &&
+                      typeof entry.metadata?.baseColorHex === 'string' ? (
+                      <span
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '50%',
+                          background: `radial-gradient(circle at 32% 30%, #ffffff55 0%, ${entry.metadata.baseColorHex} 45%, #00000088 100%)`,
+                          border: '1px solid var(--ed-border-strong)',
+                          boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
+                        }}
+                      />
                     ) : (
                       renderFallbackIcon(entry.kind)
                     )}

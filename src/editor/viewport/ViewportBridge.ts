@@ -626,6 +626,25 @@ export class ViewportBridge {
     return this.#nodeFactory.applyPBRMaterialState(mesh, nextState);
   }
 
+  getSharedMaterialId(mesh: RedGPU.Display.Mesh): string | null {
+    return this.#nodeFactory.getSharedMaterialId(mesh);
+  }
+
+  setSharedMaterialBinding(
+    mesh: RedGPU.Display.Mesh,
+    sharedMaterialId: string | null,
+    pbrState: PBRMaterialSnapshot
+  ): boolean {
+    return this.#nodeFactory.setSharedMaterialBinding(mesh, sharedMaterialId, pbrState);
+  }
+
+  syncSharedMaterialToScene(
+    sharedMaterialId: string,
+    nextPbrState: PBRMaterialSnapshot
+  ): string[] {
+    return this.#nodeFactory.syncSharedMaterialToScene(sharedMaterialId, nextPbrState);
+  }
+
   isMeshRenderTarget(mesh: RedGPU.Display.Mesh): boolean {
     return this.#nodeFactory.isMeshRenderTarget(mesh);
   }

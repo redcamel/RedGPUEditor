@@ -109,4 +109,23 @@ describe('AssetRegistry', () => {
     expect(destroyUsed).toHaveBeenCalledTimes(1);
     expect(registry.size).toBe(0);
   });
+
+  it('removes a registered entry directly via remove(id) without affecting others', () => {
+    const registry = new AssetRegistry();
+    const sharedId = registry.register(
+      ASSET_KIND.MATERIAL,
+      { baseColorHex: '#ff0000' },
+      { initialRefCount: 0, keepAliveWhenUnused: true, metadata: { shared: true } }
+    );
+    const keepId = registry.register(
+      ASSET_KIND.TEXTURE,
+      { name: 'Tex' },
+      { initialRefCount: 0, keepAliveWhenUnused: true }
+    );
+
+    expect(registry.remove(sharedId)).toBe(true);
+    expect(registry.remove(sharedId)).toBe(false);
+    expect(registry.get(sharedId)).toBeNull();
+    expect(registry.get(keepId)).not.toBeNull();
+  });
 });

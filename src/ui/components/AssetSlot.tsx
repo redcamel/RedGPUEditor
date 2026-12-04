@@ -1,4 +1,4 @@
-import { Image, Package, Sun, X } from 'lucide-react';
+import { Image, Package, Palette, Sun, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../editor/core/AssetRegistry';
 import { SelectInput, type SelectOption } from './SelectInput';
@@ -14,6 +14,7 @@ export interface AssetSlotProps {
   acceptKind: AssetKind;
   assetId: string | null;
   mixed?: boolean;
+  canClear?: boolean;
   assets: AssetEntry[];
   placeholder: string;
   disabled?: boolean;
@@ -23,6 +24,7 @@ export interface AssetSlotProps {
 function renderKindIcon(kind: AssetKind) {
   if (kind === ASSET_KIND.HDR) return <Sun size={13} />;
   if (kind === ASSET_KIND.GLTF) return <Package size={13} />;
+  if (kind === ASSET_KIND.MATERIAL) return <Palette size={13} />;
   return <Image size={13} />;
 }
 
@@ -30,6 +32,7 @@ export function AssetSlot({
   acceptKind,
   assetId,
   mixed = false,
+  canClear,
   assets,
   placeholder,
   disabled = false,
@@ -41,6 +44,12 @@ export function AssetSlot({
   const thumbUrl =
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
+      : null;
+  const materialSwatchHex =
+    activeAsset &&
+    activeAsset.kind === ASSET_KIND.MATERIAL &&
+    typeof activeAsset.metadata?.baseColorHex === 'string'
+      ? activeAsset.metadata.baseColorHex
       : null;
   const acceptedType = getAssetKindDragMime(acceptKind);
   const selectOptions = useMemo<SelectOption<string>[]>(
@@ -94,6 +103,16 @@ export function AssetSlot({
       <span className={styles.thumb}>
         {thumbUrl ? (
           <img src={thumbUrl} alt={activeAsset?.name ?? ''} className={styles.thumbImg} />
+        ) : materialSwatchHex ? (
+          <span
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: '50%',
+              backgroundColor: materialSwatchHex,
+              border: '1px solid var(--ed-border-strong)',
+            }}
+          />
         ) : (
           renderKindIcon(acceptKind)
         )}
@@ -109,7 +128,7 @@ export function AssetSlot({
         onChange={(next) => onChange(next ? next : null)}
       />
 
-      {assetId || mixed ? (
+      {(canClear ?? Boolean(assetId || mixed)) ? (
         <button
           type="button"
           className={styles.clearButton}

@@ -125,6 +125,13 @@ export class AssetRegistry {
     return unused;
   }
 
+  remove(id: string): boolean {
+    const entry = this.#entriesById.get(id);
+    if (!entry) return false;
+    this.#destroyEntry(entry);
+    return true;
+  }
+
   listByKind(kind?: AssetKind): AssetEntry[] {
     const result: AssetEntry[] = [];
     for (const entry of this.#entriesById.values()) {

@@ -57,6 +57,11 @@ export function InspectorPanel() {
     return app.assetRegistry.listByKind(ASSET_KIND.TEXTURE);
   }, [app, assetsRevision]);
 
+  const sharedMaterials = useMemo(() => {
+    void assetsRevision;
+    return app.listSharedMaterials();
+  }, [app, assetsRevision]);
+
   const viewportConfig = useViewportConfig();
 
   if (!targetId) {
@@ -94,21 +99,30 @@ export function InspectorPanel() {
   let meshRenderMixed = undefined;
   let pbrState: PBRMaterialSnapshot | null = app.getPBRMaterialState(targetId);
   let pbrMixed = undefined;
+  let sharedMaterialId: string | null = app.getNodeSharedMaterialId(targetId);
+  let sharedMaterialMixed = false;
+  let anySharedMaterial = Boolean(sharedMaterialId);
+  let anyGltfSubnode = isGltfSubnodeMetadata(nodeMeta);
 
   if (isMultiSelect) {
     const visibleFlags: boolean[] = [];
     const transforms: TransformSnapshot[] = [];
     const renderStates: MeshRenderStateSnapshot[] = [];
     const pbrStates: PBRMaterialSnapshot[] = [];
+    const sharedIds: Array<string | null> = [];
     let allLocked = true;
     let allRenderTargets = true;
     let anyHasMeshMaterial = false;
     let allPbrTargets = true;
+    anyGltfSubnode = false;
 
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
       const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       if (!itemMesh) continue;
+      if (isGltfSubnodeMetadata(app.viewport.getNodeMetadata(itemMesh))) {
+        anyGltfSubnode = true;
+      }
 
       if (!app.isNodeEffectivelyLocked(id)) {
         allLocked = false;
@@ -133,6 +147,7 @@ export function InspectorPanel() {
       const pbr = app.getPBRMaterialState(id);
       if (pbr) {
         pbrStates.push(pbr);
+        sharedIds.push(app.getNodeSharedMaterialId(id));
       } else {
         allPbrTargets = false;
       }
@@ -151,7 +166,24 @@ export function InspectorPanel() {
 
     pbrState = allPbrTargets && pbrStates.length > 0 ? pbrStates[0] : null;
     pbrMixed = pbrState ? aggregatePbrMixed(pbrStates) : undefined;
+    if (sharedIds.length > 0) {
+      const firstShared = sharedIds[0];
+      const allSameSharedAsset =
+        firstShared !== null && sharedIds.every((sid) => sid === firstShared);
+      sharedMaterialId = allSameSharedAsset ? firstShared : null;
+      sharedMaterialMixed = !allSameSharedAsset;
+      anySharedMaterial = sharedIds.some((sid) => sid !== null);
+    } else {
+      sharedMaterialId = null;
+      sharedMaterialMixed = false;
+      anySharedMaterial = false;
+    }
   }
+
+  const sharedMaterialUserCount =
+    sharedMaterialId && !sharedMaterialMixed
+      ? app.assetRegistry.getRefCount(sharedMaterialId)
+      : 0;
 
   const isPbrTarget = Boolean(pbrState);
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
@@ -264,8 +296,22 @@ export function InspectorPanel() {
           pbrState={pbrState}
           mixedFields={pbrMixed}
           textureAssets={textureAssets}
+          sharedMaterials={sharedMaterials}
+          sharedMaterialId={sharedMaterialId}
+          sharedMaterialMixed={sharedMaterialMixed}
+          canClearSharedMaterial={anySharedMaterial}
+          sharedMaterialUserCount={sharedMaterialUserCount}
+          allowSharedMaterial={!anyGltfSubnode}
           isLocked={isLocked}
           onUpdatePbr={updatePbr}
+          onAssignSharedMaterial={(nextSharedId) => {
+            if (isLocked) return;
+            app.assignSharedMaterial(selectedIds, nextSharedId);
+          }}
+          onSaveAsSharedMaterial={() => {
+            if (isLocked) return;
+            app.saveNodesMaterialAsShared(selectedIds);
+          }}
         />
       ) : null}
 

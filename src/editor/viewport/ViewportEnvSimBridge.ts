@@ -449,7 +449,18 @@ export class ViewportEnvSimBridge {
     const normalized = cloneParticleEmitterSnapshot(nextState);
     meta.particleState = normalized;
 
-    const emitter = mesh as unknown as RedGPU.Display.ParticleEmitter;
+    const emitter = mesh as unknown as {
+      particleNum: number;
+      minLife: number;
+      maxLife: number;
+      minStartScale: number;
+      maxStartScale: number;
+      minEndScale: number;
+      maxEndScale: number;
+      minEndY: number;
+      maxEndY: number;
+      useBillboard: boolean;
+    };
     emitter.particleNum = Math.max(1, Math.min(50000, Math.round(normalized.particleNum)));
     emitter.minLife = Math.max(0.05, normalized.minLife);
     emitter.maxLife = Math.max(emitter.minLife, normalized.maxLife);

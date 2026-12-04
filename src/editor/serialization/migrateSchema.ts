@@ -121,6 +121,24 @@ export function migrateSchema(raw: unknown): SerializedScene {
     ),
   };
 
+  if (candidate.sharedMaterials && typeof candidate.sharedMaterials === 'object') {
+    const normalizedShared: NonNullable<SerializedScene['sharedMaterials']> = {};
+    const entries = Object.entries(candidate.sharedMaterials);
+    for (let i = 0; i < entries.length; i += 1) {
+      const [key, item] = entries[i];
+      if (!item || typeof item !== 'object') continue;
+      const id = typeof item.id === 'string' && item.id.length > 0 ? item.id : key;
+      const name = typeof item.name === 'string' && item.name.length > 0 ? item.name : id;
+      const pbr = item.pbr
+        ? clonePBRMaterialSnapshot(item.pbr)
+        : createDefaultPBRMaterialSnapshot();
+      normalizedShared[id] = { id, name, pbr };
+    }
+    if (Object.keys(normalizedShared).length > 0) {
+      result.sharedMaterials = normalizedShared;
+    }
+  }
+
   if (typeof candidate.environmentAssetId === 'string') {
     result.environmentAssetId = candidate.environmentAssetId;
   }

@@ -1,4 +1,5 @@
 import type * as RedGPU from 'redgpu';
+import { ASSET_KIND } from '../core/AssetRegistry';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
 import { createDefaultEnvironmentSnapshot } from '../core/LookDevTypes';
 import {
@@ -19,6 +20,7 @@ import {
   serializeScene,
   type SerializableNodeLike,
 } from '../serialization/SceneSerializer';
+import type { SerializedSharedMaterial } from '../serialization/SceneSchema';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
 import type { EditorControllerContext } from './EditorControllerContext';
 
@@ -28,6 +30,8 @@ export interface ScenePersistenceDeps {
   applyEnvironmentInternal: (assetId: string | null) => boolean;
   applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
   stopSandbox: () => void;
+  getSharedMaterialInfo: (id: string) => SerializedSharedMaterial | null;
+  restoreSharedMaterial: (material: SerializedSharedMaterial) => void;
 }
 
 export class ScenePersistenceController {
@@ -75,6 +79,18 @@ export class ScenePersistenceController {
             typeof entry.metadata?.mimeType === 'string' ? entry.metadata.mimeType : undefined,
         };
       },
+      getSharedMaterial: (id) => this.#deps.getSharedMaterialInfo(id),
+      listSharedMaterials: () => {
+        const entries = this.#ctx.assetRegistry.listByKind(ASSET_KIND.MATERIAL);
+        const list: SerializedSharedMaterial[] = [];
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          if (entry.metadata?.shared !== true) continue;
+          const info = this.#deps.getSharedMaterialInfo(entry.id);
+          if (info) list.push(info);
+        }
+        return list;
+      },
       shouldSkipChild: (node) => this.#ctx.viewport.isGltfInternalSubmesh(node),
       getGltfSubnodeOverrides: (node) => this.#ctx.viewport.getGltfSubnodeOverrides(node),
     });
@@ -103,6 +119,7 @@ export class ScenePersistenceController {
           primitiveKind,
           colorHex,
           pbr,
+          sharedMaterialId,
           light,
           camera,
           particle,
@@ -147,6 +164,7 @@ export class ScenePersistenceController {
             visible,
             locked,
             scaleLocked,
+            sharedMaterialId,
             pbrState: pbr,
             lightState: light,
             cameraState: camera,
@@ -174,6 +192,9 @@ export class ScenePersistenceController {
             this.#ctx.viewport.syncWaterRegistration(child, true);
           }
         },
+        restoreSharedMaterial: (material) => {
+          this.#deps.restoreSharedMaterial(material);
+        },
         applyEnvironment: (environmentAssetId) => {
           if (environmentAssetId) {
             this.#deps.applyEnvironmentInternal(environmentAssetId);
@@ -193,6 +214,7 @@ export class ScenePersistenceController {
         },
       });
 
+      this.#ctx.syncAssetUsage();
       this.#ctx.eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#ctx.state.sceneId });
       this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
       this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
@@ -385,6 +407,15 @@ export class ScenePersistenceController {
       this.#ctx.viewport.releaseMeshAssets(child);
       this.#ctx.unregisterSubtreeIds(child);
     }
+
+    const materialEntries = this.#ctx.assetRegistry.listByKind(ASSET_KIND.MATERIAL);
+    for (let i = 0; i < materialEntries.length; i += 1) {
+      const entry = materialEntries[i];
+      if (entry.metadata?.shared === true) {
+        this.#ctx.assetRegistry.remove(entry.id);
+      }
+    }
+
     this.#ctx.syncAssetUsage();
   }
 

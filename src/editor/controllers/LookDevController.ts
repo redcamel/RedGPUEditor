@@ -1,11 +1,12 @@
 import type * as RedGPU from 'redgpu';
-import { ASSET_KIND } from '../core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '../core/AssetRegistry';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
 import {
   PBR_TEXTURE_CHANNELS,
   cloneEnvironmentSnapshot,
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
+  createDefaultPBRMaterialSnapshot,
   type EnvironmentSnapshot,
   type LightSnapshot,
   type PBRMaterialSnapshot,
@@ -53,6 +54,11 @@ import { SetLightPropertyCommand } from '../core/commands/SetLightPropertyComman
 import { SetMaterialPropertyCommand } from '../core/commands/SetMaterialPropertyCommand';
 import { SetMeshRenderStateCommand } from '../core/commands/SetMeshRenderStateCommand';
 import { SetPostEffectPropertyCommand } from '../core/commands/SetPostEffectPropertyCommand';
+import {
+  AssignSharedMaterialCommand,
+  SetSharedMaterialPropertyCommand,
+  type AssignSharedMaterialItem,
+} from '../core/commands/SharedMaterialCommands';
 import type { EditorControllerContext } from './EditorControllerContext';
 
 export class LookDevController {
@@ -98,6 +104,168 @@ export class LookDevController {
     return true;
   }
 
+  listSharedMaterials(): AssetEntry[] {
+    return this.#ctx.assetRegistry
+      .listByKind(ASSET_KIND.MATERIAL)
+      .filter((entry) => entry.metadata?.shared === true);
+  }
+
+  getSharedMaterialPbrState(sharedMaterialId: string): PBRMaterialSnapshot | null {
+    const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(sharedMaterialId);
+    if (!entry || entry.kind !== ASSET_KIND.MATERIAL || entry.metadata?.shared !== true) {
+      return null;
+    }
+    return clonePBRMaterialSnapshot(entry.resource);
+  }
+
+  createSharedMaterial(
+    name?: string,
+    initialPbr?: PBRMaterialSnapshot,
+    explicitId?: string
+  ): AssetEntry {
+    if (explicitId) {
+      const existing = this.#ctx.assetRegistry.get(explicitId);
+      if (existing && existing.kind === ASSET_KIND.MATERIAL && existing.metadata?.shared === true) {
+        if (initialPbr) {
+          const cloned = clonePBRMaterialSnapshot(initialPbr);
+          existing.resource = cloned as unknown as typeof existing.resource;
+          existing.metadata = { ...existing.metadata, baseColorHex: cloned.baseColorHex };
+        }
+        return existing;
+      }
+    }
+
+    const pbr = initialPbr
+      ? clonePBRMaterialSnapshot(initialPbr)
+      : createDefaultPBRMaterialSnapshot('#5b8def');
+    const existingCount = this.listSharedMaterials().length;
+    const resolvedName = name?.trim() || `Material_${existingCount + 1}`;
+    const id = this.#ctx.assetRegistry.register(ASSET_KIND.MATERIAL, pbr, {
+      id: explicitId,
+      name: resolvedName,
+      initialRefCount: 0,
+      keepAliveWhenUnused: true,
+      metadata: {
+        shared: true,
+        baseColorHex: pbr.baseColorHex,
+      },
+    });
+    const entry = this.#ctx.assetRegistry.get(id);
+    this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+    return (
+      entry ?? {
+        id,
+        kind: ASSET_KIND.MATERIAL,
+        name: resolvedName,
+        resource: pbr as unknown as AssetEntry['resource'],
+        refCount: 0,
+        keepAliveWhenUnused: true,
+        metadata: { shared: true, baseColorHex: pbr.baseColorHex },
+      }
+    );
+  }
+
+  getNodeSharedMaterialId(nodeId: string): string | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getSharedMaterialId(node) : null;
+  }
+
+  saveNodesMaterialAsShared(nodeIds: string[], name?: string): string | null {
+    if (nodeIds.length === 0) return null;
+    let primaryNode: RedGPU.Display.Mesh | null = null;
+    let primaryPbr: PBRMaterialSnapshot | null = null;
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const candidate = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeIds[i]);
+      if (
+        !candidate ||
+        this.#ctx.isEffectivelyLocked(candidate) ||
+        this.#ctx.viewport.isGltfInternalSubmesh(candidate)
+      ) {
+        continue;
+      }
+      const pbr = this.#ctx.viewport.getPBRMaterialState(candidate);
+      if (pbr) {
+        primaryNode = candidate;
+        primaryPbr = pbr;
+        break;
+      }
+    }
+    if (!primaryNode || !primaryPbr) return null;
+
+    const baseName = name?.trim() || `${primaryNode.name || 'Material'}_Mat`;
+    const created = this.createSharedMaterial(baseName, primaryPbr);
+    const assigned = this.assignSharedMaterial(nodeIds, created.id);
+    if (!assigned) {
+      this.#ctx.assetRegistry.remove(created.id);
+      this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+      return null;
+    }
+    return created.id;
+  }
+
+  assignSharedMaterial(nodeIds: string[], sharedMaterialId: string | null): boolean {
+    const sharedPbr = sharedMaterialId ? this.getSharedMaterialPbrState(sharedMaterialId) : null;
+    if (sharedMaterialId && !sharedPbr) return false;
+
+    const items: AssignSharedMaterialItem[] = [];
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const nodeId = nodeIds[i];
+      const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+      if (
+        !node ||
+        this.#ctx.isEffectivelyLocked(node) ||
+        this.#ctx.viewport.isGltfInternalSubmesh(node)
+      ) {
+        continue;
+      }
+      const prevPbr = this.#ctx.viewport.getPBRMaterialState(node);
+      if (!prevPbr) continue;
+      const prevSharedId = this.#ctx.viewport.getSharedMaterialId(node);
+      if (prevSharedId === sharedMaterialId) continue;
+
+      items.push({
+        node,
+        nodeId,
+        prevSharedMaterialId: prevSharedId,
+        prevPbrState: prevPbr,
+        nextSharedMaterialId: sharedMaterialId,
+        nextPbrState: sharedPbr ? clonePBRMaterialSnapshot(sharedPbr) : prevPbr,
+      });
+    }
+
+    if (items.length === 0) return false;
+
+    this.#ctx.history.execute(
+      new AssignSharedMaterialCommand({
+        items,
+        applyBinding: (target, nextSharedId, pbrState) =>
+          this.#ctx.viewport.setSharedMaterialBinding(
+            target as RedGPU.Display.Mesh,
+            nextSharedId,
+            pbrState
+          ),
+        syncAssetUsage: () => this.#ctx.syncAssetUsage(),
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
+  }
+
+  #applySharedMaterialState(sharedMaterialId: string, nextState: PBRMaterialSnapshot): string[] {
+    const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(sharedMaterialId);
+    if (!entry || entry.kind !== ASSET_KIND.MATERIAL || entry.metadata?.shared !== true) {
+      return [];
+    }
+    const cloned = clonePBRMaterialSnapshot(nextState);
+    entry.resource = cloned;
+    entry.metadata = {
+      ...entry.metadata,
+      shared: true,
+      baseColorHex: cloned.baseColorHex,
+    };
+    return this.#ctx.viewport.syncSharedMaterialToScene(sharedMaterialId, cloned);
+  }
+
   getPBRMaterialState(nodeId: string): PBRMaterialSnapshot | null {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return null;
@@ -111,6 +279,39 @@ export class LookDevController {
   ): boolean {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node || this.#ctx.isEffectivelyLocked(node)) return false;
+
+    const sharedId = this.#ctx.viewport.getSharedMaterialId(node);
+    if (sharedId) {
+      const prevShared = this.getSharedMaterialPbrState(sharedId);
+      if (prevShared) {
+        const nextShared = clonePBRMaterialSnapshot({ ...prevShared, ...patch });
+        let hasAssetChange = false;
+        for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+          const channel = PBR_TEXTURE_CHANNELS[i];
+          const texId = nextShared[channel];
+          if (texId !== null) {
+            const entry = this.#ctx.assetRegistry.get(texId);
+            if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
+          }
+          if (prevShared[channel] !== nextShared[channel]) {
+            hasAssetChange = true;
+          }
+        }
+        this.#ctx.history.execute(
+          new SetSharedMaterialPropertyCommand({
+            sharedMaterialId: sharedId,
+            prev: prevShared,
+            next: nextShared,
+            applySharedState: (id, state) => this.#applySharedMaterialState(id, state),
+            syncAssetUsage: () => this.#ctx.syncAssetUsage(),
+            eventBus: this.#ctx.eventBus,
+            mergeKey,
+            emitAssetsChanged: hasAssetChange,
+          })
+        );
+        return true;
+      }
+    }
 
     const prev = this.#ctx.viewport.getPBRMaterialState(node);
     if (!prev) return false;
@@ -158,15 +359,47 @@ export class LookDevController {
       return this.setPBRMaterialState(nodeIds[0], patch, mergeKey);
     }
 
+    // If all unlocked nodes share the exact same shared material, route through single shared command
+    let commonSharedId: string | null | undefined = undefined;
+    let firstUnlockedNodeId: string | null = null;
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeIds[i]);
+      if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
+      if (firstUnlockedNodeId === null) {
+        firstUnlockedNodeId = nodeIds[i];
+      }
+      const sid = this.#ctx.viewport.getSharedMaterialId(node);
+      if (commonSharedId === undefined) {
+        commonSharedId = sid;
+      } else if (commonSharedId !== sid) {
+        commonSharedId = null;
+        break;
+      }
+    }
+    if (commonSharedId && firstUnlockedNodeId) {
+      return this.setPBRMaterialState(firstUnlockedNodeId, patch, mergeKey);
+    }
+
     const items: BatchMaterialPropertyItem[] = [];
-    let hasAssetChange = false;
+    const seenSharedIds = new Set<string>();
+    let hasTextureChange = false;
+    let hasSharedInBatch = false;
 
     for (let i = 0; i < nodeIds.length; i += 1) {
       const nodeId = nodeIds[i];
       const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
       if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
 
-      const prev = this.#ctx.viewport.getPBRMaterialState(node);
+      const sid = this.#ctx.viewport.getSharedMaterialId(node);
+      if (sid) {
+        if (seenSharedIds.has(sid)) continue;
+        seenSharedIds.add(sid);
+        hasSharedInBatch = true;
+      }
+
+      const prev = sid
+        ? (this.getSharedMaterialPbrState(sid) ?? this.#ctx.viewport.getPBRMaterialState(node))
+        : this.#ctx.viewport.getPBRMaterialState(node);
       if (!prev) continue;
 
       const next = clonePBRMaterialSnapshot({ ...prev, ...patch });
@@ -182,7 +415,7 @@ export class LookDevController {
           }
         }
         if (prev[channel] !== next[channel]) {
-          hasAssetChange = true;
+          hasTextureChange = true;
         }
       }
       if (invalidTex) continue;
@@ -195,11 +428,25 @@ export class LookDevController {
     this.#ctx.history.execute(
       new BatchMaterialPropertyCommand({
         items,
-        applyFn: (target, state) =>
-          this.#ctx.viewport.applyPBRMaterialState(target as RedGPU.Display.Mesh, state),
+        applyFn: (target, state) => {
+          const mesh = target as RedGPU.Display.Mesh;
+          const sid = this.#ctx.viewport.getSharedMaterialId(mesh);
+          if (sid) {
+            const affected = this.#applySharedMaterialState(sid, state);
+            if (hasTextureChange) {
+              this.#ctx.syncAssetUsage();
+            }
+            return affected.length > 0;
+          }
+          const applied = this.#ctx.viewport.applyPBRMaterialState(mesh, state);
+          if (applied && hasTextureChange) {
+            this.#ctx.syncAssetUsage();
+          }
+          return applied;
+        },
         eventBus: this.#ctx.eventBus,
         mergeKey,
-        emitAssetsChanged: hasAssetChange,
+        emitAssetsChanged: hasTextureChange || hasSharedInBatch,
       })
     );
     return true;

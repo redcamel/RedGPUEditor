@@ -37,6 +37,7 @@ import {
   type SerializedAssetTable,
   type SerializedNode,
   type SerializedScene,
+  type SerializedSharedMaterial,
 } from './SceneSchema';
 
 export interface SerializableNodeLike extends TransformSnapshot {
@@ -55,6 +56,8 @@ export interface SerializeSceneContext {
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getNodeFlags?: (node: object) => NodeEditorFlags;
   getAssetInfo?: (id: string) => { name: string; mimeType?: string } | null;
+  getSharedMaterial?: (id: string) => SerializedSharedMaterial | null;
+  listSharedMaterials?: () => SerializedSharedMaterial[];
   shouldSkipChild?: (node: object) => boolean;
   getGltfSubnodeOverrides?: (node: object) => Record<string, GltfSubnodeOverride> | undefined;
 }
@@ -79,7 +82,8 @@ function registerTextureAsset(
 function serializeNode(
   node: SerializableNodeLike,
   ctx: SerializeSceneContext,
-  assets: SerializedAssetTable
+  assets: SerializedAssetTable,
+  sharedMaterials: Record<string, SerializedSharedMaterial>
 ): SerializedNode | null {
   if (isEditorInternal(node) || ctx.shouldSkipChild?.(node)) {
     return null;
@@ -117,7 +121,7 @@ function serializeNode(
   const serializedChildren: SerializedNode[] = [];
   if (Array.isArray(node.children)) {
     for (let i = 0; i < node.children.length; i += 1) {
-      const childSerialized = serializeNode(node.children[i], ctx, assets);
+      const childSerialized = serializeNode(node.children[i], ctx, assets, sharedMaterials);
       if (childSerialized) {
         serializedChildren.push(childSerialized);
       }
@@ -160,6 +164,24 @@ function serializeNode(
         name: info?.name ?? node.name ?? meta.modelAssetId,
         ...(info?.mimeType ? { mimeType: info.mimeType } : {}),
       };
+    }
+  }
+  if (meta?.sharedMaterialId) {
+    result.sharedMaterialId = meta.sharedMaterialId;
+    if (!sharedMaterials[meta.sharedMaterialId]) {
+      const sharedInfo = ctx.getSharedMaterial?.(meta.sharedMaterialId);
+      if (sharedInfo) {
+        const clonedPbr = clonePBRMaterialSnapshot(sharedInfo.pbr);
+        sharedMaterials[meta.sharedMaterialId] = {
+          id: sharedInfo.id,
+          name: sharedInfo.name,
+          pbr: clonedPbr,
+        };
+        for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+          const texId = clonedPbr[PBR_TEXTURE_CHANNELS[i]];
+          if (texId) registerTextureAsset(texId, ctx, assets);
+        }
+      }
     }
   }
   if (meta?.pbrState) {
@@ -210,18 +232,39 @@ export function serializeScene(
     geometries: {},
     materials: {},
   };
+  const sharedMaterials: Record<string, SerializedSharedMaterial> = {};
   const nodes: SerializedNode[] = [];
 
   for (let i = 0; i < rootChildren.length; i += 1) {
-    const serialized = serializeNode(rootChildren[i], ctx, assets);
+    const serialized = serializeNode(rootChildren[i], ctx, assets, sharedMaterials);
     if (serialized) {
       nodes.push(serialized);
+    }
+  }
+
+  const allShared = ctx.listSharedMaterials?.();
+  if (allShared) {
+    for (let i = 0; i < allShared.length; i += 1) {
+      const info = allShared[i];
+      if (!sharedMaterials[info.id]) {
+        const clonedPbr = clonePBRMaterialSnapshot(info.pbr);
+        sharedMaterials[info.id] = {
+          id: info.id,
+          name: info.name,
+          pbr: clonedPbr,
+        };
+        for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+          const texId = clonedPbr[PBR_TEXTURE_CHANNELS[c]];
+          if (texId) registerTextureAsset(texId, ctx, assets);
+        }
+      }
     }
   }
 
   const sceneResult: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: ctx.sceneId,
+    ...(Object.keys(sharedMaterials).length > 0 ? { sharedMaterials } : {}),
     assets,
     nodes,
   };

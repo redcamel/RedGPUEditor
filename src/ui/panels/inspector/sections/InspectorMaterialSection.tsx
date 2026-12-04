@@ -1,3 +1,4 @@
+import { Share2, Unlink2 } from 'lucide-react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import type { PBRMaterialSnapshot } from '../../../../editor/core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
@@ -9,6 +10,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import styles from '../InspectorPanel.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
 
@@ -23,8 +25,16 @@ interface InspectorMaterialSectionProps {
   pbrState: PBRMaterialSnapshot;
   mixedFields?: MixedFieldMap<PBRMaterialSnapshot>;
   textureAssets: AssetEntry[];
+  sharedMaterials: AssetEntry[];
+  sharedMaterialId: string | null;
+  sharedMaterialMixed?: boolean;
+  canClearSharedMaterial?: boolean;
+  sharedMaterialUserCount?: number;
+  allowSharedMaterial?: boolean;
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
+  onAssignSharedMaterial: (sharedMaterialId: string | null) => void;
+  onSaveAsSharedMaterial: () => void;
 }
 
 export function InspectorMaterialSection({
@@ -32,12 +42,82 @@ export function InspectorMaterialSection({
   pbrState,
   mixedFields,
   textureAssets,
+  sharedMaterials,
+  sharedMaterialId,
+  sharedMaterialMixed = false,
+  canClearSharedMaterial = Boolean(sharedMaterialId),
+  sharedMaterialUserCount = 0,
+  allowSharedMaterial = true,
   isLocked,
   onUpdatePbr,
+  onAssignSharedMaterial,
+  onSaveAsSharedMaterial,
 }: InspectorMaterialSectionProps) {
+  const isShared = allowSharedMaterial && Boolean(sharedMaterialId) && !sharedMaterialMixed;
+  const sharedMaterialName = isShared
+    ? sharedMaterials.find((entry) => entry.id === sharedMaterialId)?.name
+    : undefined;
+
   return (
-    <CollapsibleSection title="Material (PBR)" defaultOpen={true}>
-      <MaterialPreviewSphere pbr={pbrState} mixedFields={mixedFields} />
+    <CollapsibleSection
+      title="Material (PBR)"
+      defaultOpen={true}
+      badge={
+        isShared ? (
+          <span className={styles.kindBadge} data-testid="shared-material-badge">
+            Shared · {sharedMaterialUserCount}
+          </span>
+        ) : undefined
+      }
+      headerActions={
+        !allowSharedMaterial ? undefined : isShared ? (
+          <button
+            type="button"
+            className={styles.sectionActionButton}
+            data-testid="material-make-unique-btn"
+            title="Unlink from Shared Material (Make Unique)"
+            disabled={isLocked}
+            onClick={() => onAssignSharedMaterial(null)}
+          >
+            <Unlink2 size={13} />
+            <span>Make Unique</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.sectionActionButton}
+            data-testid="material-save-shared-btn"
+            title="Promote to Shared Material Asset in Asset Browser"
+            disabled={isLocked}
+            onClick={onSaveAsSharedMaterial}
+          >
+            <Share2 size={13} />
+            <span>Save as Shared</span>
+          </button>
+        )
+      }
+    >
+      <MaterialPreviewSphere
+        pbr={pbrState}
+        mixedFields={mixedFields}
+        materialMixed={sharedMaterialMixed}
+        materialTitle={sharedMaterialName}
+      />
+
+      {allowSharedMaterial ? (
+        <PropertyRow label="Shared Asset">
+          <AssetSlot
+            acceptKind={ASSET_KIND.MATERIAL}
+            assetId={sharedMaterialId}
+            mixed={sharedMaterialMixed}
+            canClear={canClearSharedMaterial}
+            assets={sharedMaterials}
+            placeholder="Inline (Unique)"
+            disabled={isLocked}
+            onChange={onAssignSharedMaterial}
+          />
+        </PropertyRow>
+      ) : null}
 
       <PropertyRow label="Preset">
         <SelectInput

@@ -168,6 +168,15 @@ export class EditorApp {
       applyTransformSnapshot: (node, transform) =>
         this.#sceneGraph.applyTransformSnapshot(node, transform),
       stopSandbox: () => this.#sandbox.stop(),
+      getSharedMaterialInfo: (id) => {
+        const entry = this.#assetRegistry.get(id);
+        const pbr = this.#lookDev.getSharedMaterialPbrState(id);
+        if (!entry || !pbr) return null;
+        return { id: entry.id, name: entry.name, pbr };
+      },
+      restoreSharedMaterial: (material) => {
+        this.#lookDev.createSharedMaterial(material.name, material.pbr, material.id);
+      },
     });
 
     this.#viewport.setRuntimeFrameHandler((dtSec) => {
@@ -361,6 +370,26 @@ export class EditorApp {
 
   applyEnvironmentAsset(hdrAssetId: string | null): boolean {
     return this.#lookDev.applyEnvironmentAsset(hdrAssetId);
+  }
+
+  listSharedMaterials(): AssetEntry[] {
+    return this.#lookDev.listSharedMaterials();
+  }
+
+  createSharedMaterial(name?: string, initialPbr?: PBRMaterialSnapshot): AssetEntry {
+    return this.#lookDev.createSharedMaterial(name, initialPbr);
+  }
+
+  getNodeSharedMaterialId(nodeId: string): string | null {
+    return this.#lookDev.getNodeSharedMaterialId(nodeId);
+  }
+
+  saveNodesMaterialAsShared(nodeIds: string[], name?: string): string | null {
+    return this.#lookDev.saveNodesMaterialAsShared(nodeIds, name);
+  }
+
+  assignSharedMaterial(nodeIds: string[], sharedMaterialId: string | null): boolean {
+    return this.#lookDev.assignSharedMaterial(nodeIds, sharedMaterialId);
   }
 
   getPBRMaterialState(nodeId: string): PBRMaterialSnapshot | null {

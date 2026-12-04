@@ -77,6 +77,7 @@ export interface EditorNodeMetadata {
   primitiveKind?: PrimitiveKind;
   geometryAssetId?: string;
   materialAssetId?: string;
+  sharedMaterialId?: string;
   modelAssetId?: string;
   gltfRootId?: string;
   gltfNodePath?: string;

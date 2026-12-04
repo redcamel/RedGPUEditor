@@ -73,8 +73,7 @@ export class ViewportBridge {
   #redGPUContext: RedGPU.Context.RedGPUContext | null = null;
   #scene: RedGPU.Display.Scene | null = null;
   #view: RedGPU.Display.View3D | null = null;
-  #controller: RedGPU.Camera.OrbitController | null = null;
-  #cameraFlyController: EditorCameraController | null = null;
+  #controller: EditorCameraController | null = null;
   #transformGizmo: TransformGizmo | null = null;
   #selectionHighlighter: SelectionHighlighter | null = null;
   #canvasAbortController: AbortController | null = null;
@@ -126,6 +125,7 @@ export class ViewportBridge {
       getCanvas: () => this.#canvas,
       getController: () => this.#controller,
       getSelectedTargets: () => this.getSelectedTargets(),
+      isGizmoDragging: () => Boolean(this.#transformGizmo?.isDragging),
       emitViewportConfig: () => this.#emitViewportConfig(),
     });
 
@@ -194,7 +194,7 @@ export class ViewportBridge {
     return this.#view;
   }
 
-  get controller(): RedGPU.Camera.OrbitController | null {
+  get controller(): EditorCameraController | null {
     return this.#controller;
   }
 
@@ -366,15 +366,18 @@ export class ViewportBridge {
           ambientLight.intensityMultiplier = initialEnv.useAmbientLight ? 1 : 0;
           scene.lightManager.ambientLight = ambientLight;
 
-          const controller = new RedGPU.Camera.OrbitController(redGPUContext);
-          controller.distance = 12;
-          controller.tilt = -28;
-          controller.pan = 35;
+          const camera = new RedGPU.Camera.PerspectiveCamera();
+          camera.fieldOfView = 60;
+          camera.nearClipping = 0.1;
+          camera.farClipping = 1000;
 
-          const flyController = new EditorCameraController(controller);
-          flyController.attach(canvas);
+          const controller = new EditorCameraController(camera, {
+            distance: 12,
+            tilt: -28,
+            pan: 35,
+          });
 
-          const view = new RedGPU.Display.View3D(redGPUContext, scene, controller, 'EditorMainView');
+          const view = new RedGPU.Display.View3D(redGPUContext, scene, camera, 'EditorMainView');
           view.grid = this.#cameraManager.showGrid;
           view.axis = this.#cameraManager.showAxis;
           redGPUContext.addView(view);
@@ -383,7 +386,7 @@ export class ViewportBridge {
             redGPUContext,
             scene,
             view,
-            controller,
+            camera,
             canvas,
             state: this.#state,
             eventBus: this.#eventBus,
@@ -398,7 +401,14 @@ export class ViewportBridge {
               }
             },
             isScaleLocked: (mesh) => this.#nodeMeta.isScaleLocked(mesh),
+            resolveViewAtPoint: (clientX, clientY, out) =>
+              this.#cameraManager.resolveViewAtPoint(clientX, clientY, out),
           });
+          controller.setInteractionBlockedChecker(() => gizmo.isDragging);
+          controller.setPointerRegionChecker((clientX, clientY) =>
+            this.#cameraManager.isPointInMainView(clientX, clientY)
+          );
+          controller.attach(canvas);
 
           const highlighter = new SelectionHighlighter(this.#eventBus, () =>
             this.getSelectedTargets().map((t) => t.mesh)
@@ -438,13 +448,16 @@ export class ViewportBridge {
                 event.clientY - this.#pointerDownPos.y
               );
               this.#lastPointerDragDist = dist;
+              if (!this.#cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
               if (gizmo.wasRecentlyDragging() || dist >= 4) return;
               if (
                 event.ctrlKey ||
                 event.metaKey ||
                 event.shiftKey ||
+                event.altKey ||
                 this.#lastPointerDownModifiers.ctrlOrMeta ||
-                this.#lastPointerDownModifiers.shift
+                this.#lastPointerDownModifiers.shift ||
+                this.#lastPointerDownModifiers.alt
               ) {
                 return;
               }
@@ -466,7 +479,7 @@ export class ViewportBridge {
             const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
             const dt = dtMs * 0.001;
             this.#lastFrameTimeMs = timeMs;
-            flyController.update(dt);
+            controller.update(dt);
             this.#envSim.syncLightsFromProxies();
             this.#cameraManager.syncPipCameraFromProxy();
             this.#onRuntimeFrame?.(dt);
@@ -478,7 +491,6 @@ export class ViewportBridge {
 
           this.#scene = scene;
           this.#controller = controller;
-          this.#cameraFlyController = flyController;
           this.#transformGizmo = gizmo;
           this.#selectionHighlighter = highlighter;
           this.#view = view;
@@ -563,9 +575,9 @@ export class ViewportBridge {
       this.#transformGizmo.dispose();
       this.#transformGizmo = null;
     }
-    if (this.#cameraFlyController) {
-      this.#cameraFlyController.detach();
-      this.#cameraFlyController = null;
+    if (this.#controller) {
+      this.#controller.detach();
+      this.#controller = null;
     }
     this.#cameraManager.resetOnUnmount();
     this.#shaderShading.resetOnUnmount();

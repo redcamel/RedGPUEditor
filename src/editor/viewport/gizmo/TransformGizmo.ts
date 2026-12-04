@@ -23,6 +23,7 @@ import {
   intersectRayPlane,
   invertMat4ColMajor,
   multiplyMat3ColMajor,
+  multiplyMat4ColMajor,
   screenToWorldRay,
   transformDirectionByMat4ColMajor,
   transposeMat3ColMajor,
@@ -34,6 +35,7 @@ import {
   type GizmoSnapConfig,
 } from './GizmoTypes';
 import { GizmoVisuals } from './GizmoVisuals';
+import type { ViewportViewRegion } from '../ViewportCameraManager';
 
 export interface GizmoTargetEntry {
   id: string;
@@ -44,7 +46,7 @@ export interface TransformGizmoOptions {
   redGPUContext: RedGPU.Context.RedGPUContext;
   scene: RedGPU.Display.Scene;
   view: RedGPU.Display.View3D;
-  controller: RedGPU.Camera.OrbitController;
+  camera: RedGPU.Camera.PerspectiveCamera;
   canvas: HTMLCanvasElement;
   state: EditorState;
   eventBus: EditorEventBus;
@@ -53,6 +55,7 @@ export interface TransformGizmoOptions {
   onDuplicateForDrag?: () => boolean;
   onDragFeedback?: (active: boolean, clientX: number, clientY: number, label: string) => void;
   isScaleLocked?: (mesh: RedGPU.Display.Mesh) => boolean;
+  resolveViewAtPoint?: (clientX: number, clientY: number, out: ViewportViewRegion) => boolean;
 }
 
 interface DragTargetSnapshot {
@@ -73,7 +76,7 @@ function formatSignedDelta(value: number, digits: number = 2): string {
 export class TransformGizmo {
   #scene: RedGPU.Display.Scene;
   #view: RedGPU.Display.View3D;
-  #controller: RedGPU.Camera.OrbitController;
+  #camera: RedGPU.Camera.PerspectiveCamera;
   #canvas: HTMLCanvasElement;
   #state: EditorState;
   #eventBus: EditorEventBus;
@@ -84,6 +87,9 @@ export class TransformGizmo {
     | ((active: boolean, clientX: number, clientY: number, label: string) => void)
     | undefined;
   #isScaleLocked: ((mesh: RedGPU.Display.Mesh) => boolean) | undefined;
+  #resolveViewAtPoint:
+    | ((clientX: number, clientY: number, out: ViewportViewRegion) => boolean)
+    | undefined;
   #dragCloned: boolean = false;
 
   #visuals: GizmoVisuals;
@@ -97,15 +103,37 @@ export class TransformGizmo {
   #lastDragEndMs: number = -Infinity;
   #dragMergeKey: string = '';
   #dragTargets: DragTargetSnapshot[] = [];
-  #savedSpeedRotation: number = 3;
 
   // Reusable Zero-GC scratch buffers
+  #projViewScratch: Float32Array = new Float32Array(16);
   #invViewProj: Float32Array = new Float32Array(16);
   #rayOrigin: Float32Array = new Float32Array(3);
   #rayDir: Float32Array = new Float32Array(3);
   #pivotPos: Float32Array = new Float32Array(3);
   #dragPivotPos: Float32Array = new Float32Array(3);
   #cameraPos: Float32Array = new Float32Array(3);
+  #rayCameraPos: Float32Array = new Float32Array(3);
+  #hoverViewRegion: ViewportViewRegion = {
+    view: null,
+    paneLeft: 0,
+    paneTop: 0,
+    paneWidth: 0,
+    paneHeight: 0,
+    cameraX: 0,
+    cameraY: 0,
+    cameraZ: 0,
+  };
+  #dragViewRegion: ViewportViewRegion = {
+    view: null,
+    paneLeft: 0,
+    paneTop: 0,
+    paneWidth: 0,
+    paneHeight: 0,
+    cameraX: 0,
+    cameraY: 0,
+    cameraZ: 0,
+  };
+  #hasDragViewRegion: boolean = false;
   #axisDir: Float32Array = new Float32Array(3);
   #planeNormal: Float32Array = new Float32Array(3);
   #startHit: Float32Array = new Float32Array(3);
@@ -131,7 +159,7 @@ export class TransformGizmo {
   constructor(options: TransformGizmoOptions) {
     this.#scene = options.scene;
     this.#view = options.view;
-    this.#controller = options.controller;
+    this.#camera = options.camera;
     this.#canvas = options.canvas;
     this.#state = options.state;
     this.#eventBus = options.eventBus;
@@ -140,6 +168,7 @@ export class TransformGizmo {
     this.#onDuplicateForDrag = options.onDuplicateForDrag;
     this.#onDragFeedback = options.onDragFeedback;
     this.#isScaleLocked = options.isScaleLocked;
+    this.#resolveViewAtPoint = options.resolveViewAtPoint;
 
     this.#visuals = new GizmoVisuals(options.redGPUContext, options.scene);
     this.#hitTester = new GizmoHitTester(this.#hitAxisX, this.#hitAxisY, this.#hitAxisZ);
@@ -202,7 +231,7 @@ export class TransformGizmo {
       }
     }
 
-    const cam = this.#controller.camera;
+    const cam = this.#camera;
     this.#cameraPos[0] = cam.x;
     this.#cameraPos[1] = cam.y;
     this.#cameraPos[2] = cam.z;
@@ -281,7 +310,7 @@ export class TransformGizmo {
     this.#canvas.addEventListener(
       'pointermove',
       (event) => {
-        if (this.#isDragging) return;
+        if (this.#isDragging || event.buttons !== 0) return;
         const hitAxis = this.#hitTestAxis(event.clientX, event.clientY);
         this.#visuals.setHoveredAxis(hitAxis);
         this.#canvas.style.cursor = hitAxis !== GIZMO_AXIS.NONE ? 'grab' : '';
@@ -330,16 +359,55 @@ export class TransformGizmo {
     );
   }
 
+  #resolveProjectionViewMatrix(view: RedGPU.Display.View3D): Float32Array | null {
+    const candidate = view as unknown as {
+      noneJitterProjectionMatrix?: Float32Array;
+      rawCamera?: { viewMatrix?: Float32Array };
+      camera?: { viewMatrix?: Float32Array };
+      noneJitterProjectionViewMatrix?: Float32Array;
+    };
+    const proj = candidate.noneJitterProjectionMatrix;
+    const viewMat = candidate.rawCamera?.viewMatrix ?? candidate.camera?.viewMatrix;
+    if (proj && viewMat && proj.length >= 16 && viewMat.length >= 16) {
+      multiplyMat4ColMajor(proj, viewMat, this.#projViewScratch);
+      return this.#projViewScratch;
+    }
+    return candidate.noneJitterProjectionViewMatrix ?? null;
+  }
+
   #computeMouseRay(clientX: number, clientY: number): boolean {
+    let region: ViewportViewRegion | null = null;
+    if (this.#isDragging && this.#hasDragViewRegion && this.#dragViewRegion.view) {
+      region = this.#dragViewRegion;
+    } else if (this.#resolveViewAtPoint?.(clientX, clientY, this.#hoverViewRegion)) {
+      if (this.#hoverViewRegion.view) {
+        region = this.#hoverViewRegion;
+      }
+    }
+
+    if (region && region.view && region.paneWidth > 0 && region.paneHeight > 0) {
+      const ndcX = ((clientX - region.paneLeft) / region.paneWidth) * 2 - 1;
+      const ndcY = 1 - ((clientY - region.paneTop) / region.paneHeight) * 2;
+      const projView = this.#resolveProjectionViewMatrix(region.view);
+      if (!projView || !invertMat4ColMajor(projView, this.#invViewProj)) return false;
+      this.#rayCameraPos[0] = region.cameraX;
+      this.#rayCameraPos[1] = region.cameraY;
+      this.#rayCameraPos[2] = region.cameraZ;
+      return screenToWorldRay(ndcX, ndcY, this.#invViewProj, this.#rayOrigin, this.#rayDir);
+    }
+
     const rect = this.#canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
 
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
 
-    const projView = this.#view.noneJitterProjectionViewMatrix as Float32Array;
-    if (!invertMat4ColMajor(projView, this.#invViewProj)) return false;
+    const projView = this.#resolveProjectionViewMatrix(this.#view);
+    if (!projView || !invertMat4ColMajor(projView, this.#invViewProj)) return false;
 
+    this.#rayCameraPos[0] = this.#cameraPos[0];
+    this.#rayCameraPos[1] = this.#cameraPos[1];
+    this.#rayCameraPos[2] = this.#cameraPos[2];
     return screenToWorldRay(ndcX, ndcY, this.#invViewProj, this.#rayOrigin, this.#rayDir);
   }
 
@@ -417,7 +485,7 @@ export class TransformGizmo {
       this.#rayOrigin,
       this.#rayDir,
       this.#pivotPos,
-      this.#cameraPos,
+      this.#rayCameraPos,
       this.#currentScreenScale
     );
   }
@@ -567,14 +635,25 @@ export class TransformGizmo {
     }
 
     this.#isDragging = true;
+    if (this.#hoverViewRegion.view) {
+      this.#dragViewRegion.view = this.#hoverViewRegion.view;
+      this.#dragViewRegion.paneLeft = this.#hoverViewRegion.paneLeft;
+      this.#dragViewRegion.paneTop = this.#hoverViewRegion.paneTop;
+      this.#dragViewRegion.paneWidth = this.#hoverViewRegion.paneWidth;
+      this.#dragViewRegion.paneHeight = this.#hoverViewRegion.paneHeight;
+      this.#dragViewRegion.cameraX = this.#hoverViewRegion.cameraX;
+      this.#dragViewRegion.cameraY = this.#hoverViewRegion.cameraY;
+      this.#dragViewRegion.cameraZ = this.#hoverViewRegion.cameraZ;
+      this.#hasDragViewRegion = true;
+    } else {
+      this.#hasDragViewRegion = false;
+    }
     this.#activeAxis = axis;
     this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
     this.#visuals.setHoveredAxis(axis);
     this.#visuals.syncRotateVisualState(mode, true, axis);
     this.#visuals.syncDragGuideLines(true, axis);
 
-    this.#savedSpeedRotation = this.#controller.speedRotation;
-    this.#controller.speedRotation = 0.01;
     this.#canvas.style.cursor = 'grabbing';
   }
 
@@ -802,11 +881,12 @@ export class TransformGizmo {
   #endDrag(): void {
     if (!this.#isDragging) return;
     this.#isDragging = false;
+    this.#hasDragViewRegion = false;
+    this.#dragViewRegion.view = null;
     this.#dragCloned = false;
     this.#lastDragEndMs = performance.now();
     this.#activeAxis = GIZMO_AXIS.NONE;
     this.#dragTargets = [];
-    this.#controller.speedRotation = this.#savedSpeedRotation;
     this.#canvas.style.cursor = '';
     this.#visuals.setHoveredAxis(GIZMO_AXIS.NONE);
     this.#visuals.syncRotateVisualState(this.#state.gizmoMode, false, GIZMO_AXIS.NONE);

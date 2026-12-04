@@ -13,9 +13,27 @@ import {
 import {
   intersectRayPlane,
   invertMat4ColMajor,
+  multiplyMat4ColMajor,
   screenToWorldRay,
 } from './gizmo/GizmoMath';
+import type { EditorCameraController } from './EditorCameraController';
+import {
+  EditorOrthoCameraController,
+  ORTHO_VIEW_AXIS,
+  type OrthoViewAxis,
+} from './EditorOrthoCameraController';
 import type { GizmoTargetEntry } from './gizmo/TransformGizmo';
+
+export interface ViewportViewRegion {
+  view: RedGPU.Display.View3D | null;
+  paneLeft: number;
+  paneTop: number;
+  paneWidth: number;
+  paneHeight: number;
+  cameraX: number;
+  cameraY: number;
+  cameraZ: number;
+}
 
 export interface ViewportCameraManagerDeps {
   idMap: EditorObjectIdMap;
@@ -24,8 +42,9 @@ export interface ViewportCameraManagerDeps {
   getScene: () => RedGPU.Display.Scene | null;
   getView: () => RedGPU.Display.View3D | null;
   getCanvas: () => HTMLCanvasElement | null;
-  getController: () => RedGPU.Camera.OrbitController | null;
+  getController: () => EditorCameraController | null;
   getSelectedTargets: () => GizmoTargetEntry[];
+  isGizmoDragging?: () => boolean;
   emitViewportConfig: () => void;
 }
 
@@ -36,6 +55,7 @@ export class ViewportCameraManager {
   #showAxis: boolean = true;
   #showViewCube: boolean = true;
   #quadAuxViews: RedGPU.Display.View3D[] = [];
+  #quadOrthoControllers: EditorOrthoCameraController[] = [];
   #pipCameraNodeId: string | null = null;
   #pipView: RedGPU.Display.View3D | null = null;
   #pipPerspCamera: RedGPU.Camera.PerspectiveCamera | null = null;
@@ -46,12 +66,23 @@ export class ViewportCameraManager {
   #cameraOrientationListeners: Set<(pan: number, tilt: number) => void> = new Set();
 
   // Reusable Zero-GC ground raycast scratch buffers
+  #dropProjView: Float32Array = new Float32Array(16);
   #dropInvViewProj: Float32Array = new Float32Array(16);
   #dropRayOrigin: Float32Array = new Float32Array(3);
   #dropRayDir: Float32Array = new Float32Array(3);
   #dropHitPoint: Float32Array = new Float32Array(3);
   #dropGroundOrigin: Float32Array = new Float32Array([0, 0, 0]);
   #dropGroundNormal: Float32Array = new Float32Array([0, 1, 0]);
+  #dropViewRegion: ViewportViewRegion = {
+    view: null,
+    paneLeft: 0,
+    paneTop: 0,
+    paneWidth: 0,
+    paneHeight: 0,
+    cameraX: 0,
+    cameraY: 0,
+    cameraZ: 0,
+  };
 
   constructor(deps: ViewportCameraManagerDeps) {
     this.#deps = deps;
@@ -81,16 +112,27 @@ export class ViewportCameraManager {
     clientX: number,
     clientY: number
   ): { x: number; y: number; z: number } | null {
-    const canvas = this.#deps.getCanvas();
-    const view = this.#deps.getView();
-    if (!canvas || !view) return null;
+    if (!this.resolveViewAtPoint(clientX, clientY, this.#dropViewRegion)) return null;
+    const region = this.#dropViewRegion;
+    if (!region.view || region.paneWidth <= 0 || region.paneHeight <= 0) return null;
 
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
-    const projView = view.noneJitterProjectionViewMatrix as Float32Array;
+    const ndcX = ((clientX - region.paneLeft) / region.paneWidth) * 2 - 1;
+    const ndcY = 1 - ((clientY - region.paneTop) / region.paneHeight) * 2;
+    const candidate = region.view as unknown as {
+      noneJitterProjectionMatrix?: Float32Array;
+      rawCamera?: { viewMatrix?: Float32Array };
+      camera?: { viewMatrix?: Float32Array };
+      noneJitterProjectionViewMatrix?: Float32Array;
+    };
+    const proj = candidate.noneJitterProjectionMatrix;
+    const viewMat = candidate.rawCamera?.viewMatrix ?? candidate.camera?.viewMatrix;
+    let projView: Float32Array | null = null;
+    if (proj && viewMat && proj.length >= 16 && viewMat.length >= 16) {
+      multiplyMat4ColMajor(proj, viewMat, this.#dropProjView);
+      projView = this.#dropProjView;
+    } else {
+      projView = candidate.noneJitterProjectionViewMatrix ?? null;
+    }
     if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return null;
     if (
       !screenToWorldRay(
@@ -206,36 +248,58 @@ export class ViewportCameraManager {
           name: string;
           x: string | number;
           y: string | number;
-          pos: [number, number, number];
+          axis: OrthoViewAxis;
         }> = [
-          { name: 'EditorTopView', x: '50%', y: 0, pos: [0, 18, 0.001] },
-          { name: 'EditorFrontView', x: 0, y: '50%', pos: [0, 0, 18] },
-          { name: 'EditorRightView', x: '50%', y: '50%', pos: [18, 0, 0] },
+          { name: 'EditorTopView', x: '50%', y: 0, axis: ORTHO_VIEW_AXIS.TOP },
+          { name: 'EditorFrontView', x: 0, y: '50%', axis: ORTHO_VIEW_AXIS.FRONT },
+          { name: 'EditorRightView', x: '50%', y: '50%', axis: ORTHO_VIEW_AXIS.RIGHT },
         ];
 
         for (let i = 0; i < defs.length; i += 1) {
           const def = defs[i];
+          const auxIndex = i;
           const ortho = new RedGPU.Camera.OrthographicCamera();
           ortho.nearClipping = 0.1;
-          ortho.farClipping = 250;
-          ortho.setPosition(def.pos[0], def.pos[1], def.pos[2]);
-          ortho.lookAt(0, 0, 0);
+          ortho.farClipping = 500;
 
           const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
           auxView.grid = this.#showGrid;
           auxView.axis = this.#showAxis;
           auxView.setPosition(def.x, def.y);
           auxView.setSize('50%', '50%');
+
+          const orthoController = new EditorOrthoCameraController(ortho, {
+            axis: def.axis,
+            halfHeight: 10,
+            cameraOffset: 100,
+            getAspect: () => auxView.aspect || 1,
+            getPaneHeightPx: () => {
+              const canvas = this.#deps.getCanvas();
+              return canvas ? Math.max(1, canvas.getBoundingClientRect().height * 0.5) : 400;
+            },
+            getPaneNormalizedPoint: (clientX, clientY, out) =>
+              this.#computeQuadPaneNormalizedPoint(auxIndex, clientX, clientY, out),
+            canHandlePointer: (clientX, clientY) =>
+              this.#viewportLayout === VIEWPORT_LAYOUT.QUAD &&
+              this.#resolveQuadAuxIndex(clientX, clientY) === auxIndex,
+            isInteractionBlocked: () => Boolean(this.#deps.isGizmoDragging?.()),
+          });
+
           this.#quadAuxViews.push(auxView);
+          this.#quadOrthoControllers.push(orthoController);
         }
       }
 
+      const canvas = this.#deps.getCanvas();
       for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
         const auxView = this.#quadAuxViews[i];
         auxView.grid = this.#showGrid;
         auxView.axis = this.#showAxis;
         if (!ctx.viewList.includes(auxView)) {
           ctx.addView(auxView);
+        }
+        if (canvas && this.#quadOrthoControllers[i]) {
+          this.#quadOrthoControllers[i].attach(canvas);
         }
       }
       this.#syncQuadOrthoBounds();
@@ -259,25 +323,15 @@ export class ViewportCameraManager {
     if (!controller) return;
 
     if (preset === CAMERA_PRESET.TOP) {
-      controller.pan = 0;
-      controller.tilt = -89.9;
-      controller.distance = 16;
+      controller.animateTo({ pan: 0, tilt: -89.9, distance: 16 });
     } else if (preset === CAMERA_PRESET.FRONT) {
-      controller.pan = 0;
-      controller.tilt = 0;
-      controller.distance = 14;
+      controller.animateTo({ pan: 0, tilt: 0, distance: 14 });
     } else if (preset === CAMERA_PRESET.RIGHT) {
-      controller.pan = 90;
-      controller.tilt = 0;
-      controller.distance = 14;
+      controller.animateTo({ pan: 90, tilt: 0, distance: 14 });
     } else if (preset === CAMERA_PRESET.ISOMETRIC) {
-      controller.pan = 45;
-      controller.tilt = -35.264;
-      controller.distance = 15;
+      controller.animateTo({ pan: 45, tilt: -35.264, distance: 15 });
     } else {
-      controller.pan = 35;
-      controller.tilt = -28;
-      controller.distance = 12;
+      controller.animateTo({ pan: 35, tilt: -28, distance: 12 });
     }
   }
 
@@ -292,15 +346,16 @@ export class ViewportCameraManager {
   setCameraOrientation(panDeg: number, tiltDeg: number): void {
     const controller = this.#deps.getController();
     if (!controller) return;
-    controller.pan = panDeg;
-    controller.tilt = Math.max(-89.9, Math.min(89.9, tiltDeg));
+    controller.animateTo({
+      pan: panDeg,
+      tilt: Math.max(-89.9, Math.min(89.9, tiltDeg)),
+    });
   }
 
   orbitCameraByDelta(deltaPanDeg: number, deltaTiltDeg: number): void {
     const controller = this.#deps.getController();
     if (!controller) return;
-    controller.pan = controller.pan + deltaPanDeg;
-    controller.tilt = Math.max(-89.9, Math.min(89.9, controller.tilt + deltaTiltDeg));
+    controller.orbitBy(deltaPanDeg, deltaTiltDeg);
   }
 
   onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
@@ -412,10 +467,17 @@ export class ViewportCameraManager {
 
     const targets = this.#deps.getSelectedTargets();
     if (targets.length === 0) {
-      controller.centerX = 0;
-      controller.centerY = 0;
-      controller.centerZ = 0;
-      controller.distance = 12;
+      controller.animateTo({
+        centerX: 0,
+        centerY: 0,
+        centerZ: 0,
+        distance: 12,
+      });
+      if (this.#viewportLayout === VIEWPORT_LAYOUT.QUAD) {
+        for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
+          this.#quadOrthoControllers[i].reset();
+        }
+      }
       return;
     }
 
@@ -455,16 +517,81 @@ export class ViewportCameraManager {
     const centerZ = (minZ + maxZ) * 0.5;
     const radius = Math.hypot(maxX - centerX, maxY - centerY, maxZ - centerZ);
 
-    controller.centerX = centerX;
-    controller.centerY = centerY;
-    controller.centerZ = centerZ;
-    controller.distance = Math.max(3.5, radius * 3.0);
+    controller.animateTo({
+      centerX,
+      centerY,
+      centerZ,
+      distance: Math.max(3.5, radius * 3.0),
+    });
+    if (this.#viewportLayout === VIEWPORT_LAYOUT.QUAD) {
+      const orthoHalfH = Math.max(2.5, radius * 1.8);
+      for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
+        this.#quadOrthoControllers[i].focusOn(centerX, centerY, centerZ, orthoHalfH);
+      }
+    }
+  }
+
+  isPointInMainView(clientX: number, clientY: number): boolean {
+    if (this.#viewportLayout !== VIEWPORT_LAYOUT.QUAD) return true;
+    return this.#resolveQuadAuxIndex(clientX, clientY) === -1;
+  }
+
+  resolveViewAtPoint(clientX: number, clientY: number, out: ViewportViewRegion): boolean {
+    const canvas = this.#deps.getCanvas();
+    const mainView = this.#deps.getView();
+    if (!canvas || !mainView) return false;
+
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+
+    if (this.#viewportLayout !== VIEWPORT_LAYOUT.QUAD) {
+      const mainCam = mainView.camera as unknown as { x?: number; y?: number; z?: number };
+      out.view = mainView;
+      out.paneLeft = rect.left;
+      out.paneTop = rect.top;
+      out.paneWidth = rect.width;
+      out.paneHeight = rect.height;
+      out.cameraX = mainCam?.x ?? 0;
+      out.cameraY = mainCam?.y ?? 0;
+      out.cameraZ = mainCam?.z ?? 0;
+      return true;
+    }
+
+    const paneW = rect.width * 0.5;
+    const paneH = rect.height * 0.5;
+    const auxIdx = this.#resolveQuadAuxIndex(clientX, clientY);
+    if (auxIdx === -1) {
+      const mainCam = mainView.camera as unknown as { x?: number; y?: number; z?: number };
+      out.view = mainView;
+      out.paneLeft = rect.left;
+      out.paneTop = rect.top;
+      out.paneWidth = paneW;
+      out.paneHeight = paneH;
+      out.cameraX = mainCam?.x ?? 0;
+      out.cameraY = mainCam?.y ?? 0;
+      out.cameraZ = mainCam?.z ?? 0;
+      return true;
+    }
+
+    const auxView = this.#quadAuxViews[auxIdx];
+    if (!auxView) return false;
+    const auxCam = auxView.camera as unknown as { x?: number; y?: number; z?: number };
+    out.view = auxView;
+    out.paneLeft = auxIdx === 1 ? rect.left : rect.left + paneW;
+    out.paneTop = auxIdx === 0 ? rect.top : rect.top + paneH;
+    out.paneWidth = paneW;
+    out.paneHeight = paneH;
+    out.cameraX = auxCam?.x ?? 0;
+    out.cameraY = auxCam?.y ?? 0;
+    out.cameraZ = auxCam?.z ?? 0;
+    return true;
   }
 
   resetOnUnmount(): void {
     this.#detachQuadAuxViews();
     this.#detachPipView();
     this.#quadAuxViews.length = 0;
+    this.#quadOrthoControllers.length = 0;
     this.#pipView = null;
     this.#pipPerspCamera = null;
     this.#pipOrthoCamera = null;
@@ -511,22 +638,50 @@ export class ViewportCameraManager {
     cam.right = halfH * aspect;
   }
 
+  #resolveQuadAuxIndex(clientX: number, clientY: number): number {
+    const canvas = this.#deps.getCanvas();
+    if (!canvas) return -1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return -1;
+    const nx = (clientX - rect.left) / rect.width;
+    const ny = (clientY - rect.top) / rect.height;
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return -1;
+    if (nx < 0.5 && ny < 0.5) return -1; // Top-left: Perspective (main view)
+    if (nx >= 0.5 && ny < 0.5) return 0; // Top-right: Top (Ortho)
+    if (nx < 0.5 && ny >= 0.5) return 1; // Bottom-left: Front (Ortho)
+    return 2; // Bottom-right: Right (Ortho)
+  }
+
+  #computeQuadPaneNormalizedPoint(
+    auxIdx: number,
+    clientX: number,
+    clientY: number,
+    out: Float32Array
+  ): boolean {
+    const canvas = this.#deps.getCanvas();
+    if (!canvas || out.length < 2) return false;
+    const rect = canvas.getBoundingClientRect();
+    const paneW = rect.width * 0.5;
+    const paneH = rect.height * 0.5;
+    if (paneW <= 0 || paneH <= 0) return false;
+
+    const paneLeft = auxIdx === 1 ? rect.left : rect.left + paneW;
+    const paneTop = auxIdx === 0 ? rect.top : rect.top + paneH;
+    out[0] = ((clientX - paneLeft) / paneW) * 2 - 1;
+    out[1] = 1 - ((clientY - paneTop) / paneH) * 2;
+    return true;
+  }
+
   #syncQuadOrthoBounds(): void {
-    for (let i = 0; i < this.#quadAuxViews.length; i += 1) {
-      const auxView = this.#quadAuxViews[i];
-      const cam = auxView.camera;
-      if (cam instanceof RedGPU.Camera.OrthographicCamera) {
-        const aspect = Math.max(0.1, auxView.aspect || 1);
-        const halfH = 10;
-        cam.top = halfH;
-        cam.bottom = -halfH;
-        cam.left = -halfH * aspect;
-        cam.right = halfH * aspect;
-      }
+    for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
+      this.#quadOrthoControllers[i].syncCamera();
     }
   }
 
   #detachQuadAuxViews(): void {
+    for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
+      this.#quadOrthoControllers[i].detach();
+    }
     const ctx = this.#deps.getRedGPUContext();
     if (!ctx) return;
     for (let i = 0; i < this.#quadAuxViews.length; i += 1) {

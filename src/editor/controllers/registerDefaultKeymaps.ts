@@ -90,6 +90,7 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     id: 'gizmo-translate',
     key: 'w',
     handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
       deps.state.setGizmoMode(GIZMO_MODE.TRANSLATE);
     },
   });
@@ -97,6 +98,7 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     id: 'gizmo-rotate',
     key: 'e',
     handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
       deps.state.setGizmoMode(GIZMO_MODE.ROTATE);
     },
   });
@@ -104,6 +106,7 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     id: 'gizmo-scale',
     key: 'r',
     handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
       deps.state.setGizmoMode(GIZMO_MODE.SCALE);
     },
   });
@@ -111,6 +114,7 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     id: 'focus-selection',
     key: 'f',
     handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
       deps.onFocusSelected();
     },
   });

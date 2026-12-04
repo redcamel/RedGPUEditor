@@ -20,6 +20,29 @@ function transformVec4ColMajor(
   out[3] = m[3] * x + m[7] * y + m[11] * z + m[15] * w;
 }
 
+export function multiplyMat4ColMajor(
+  a: Float32Array | number[],
+  b: Float32Array | number[],
+  out: Float32Array
+): void {
+  const a00 = a[0], a10 = a[1], a20 = a[2], a30 = a[3];
+  const a01 = a[4], a11 = a[5], a21 = a[6], a31 = a[7];
+  const a02 = a[8], a12 = a[9], a22 = a[10], a32 = a[11];
+  const a03 = a[12], a13 = a[13], a23 = a[14], a33 = a[15];
+
+  for (let col = 0; col < 4; col += 1) {
+    const o = col * 4;
+    const b0 = b[o];
+    const b1 = b[o + 1];
+    const b2 = b[o + 2];
+    const b3 = b[o + 3];
+    out[o] = a00 * b0 + a01 * b1 + a02 * b2 + a03 * b3;
+    out[o + 1] = a10 * b0 + a11 * b1 + a12 * b2 + a13 * b3;
+    out[o + 2] = a20 * b0 + a21 * b1 + a22 * b2 + a23 * b3;
+    out[o + 3] = a30 * b0 + a31 * b1 + a32 * b2 + a33 * b3;
+  }
+}
+
 /**
  * Unprojects WebGPU NDC coordinates (ndcX/ndcY in [-1, 1], depth z in [0, 1])
  * into a world-space ray using a column-major inverse ViewProjection matrix.

@@ -2,6 +2,7 @@
 :root[data-theme='dark'] {
   /* Dark Studio Surface Palette */
   --ed-bg-0: #0b0d12;
+  --ed-bg-canvas: #131720;
   --ed-bg-1: #1b202b;
   --ed-bg-2: #242b38;
   --ed-bg-3: #2f3849;
@@ -9,6 +10,7 @@
   --ed-shadow-dropdown: 0 8px 24px rgba(0, 0, 0, 0.48);
 
   /* Borders */
+  --ed-border-subtle: rgba(148, 163, 184, 0.12);
   --ed-border: rgba(148, 163, 184, 0.24);
   --ed-border-strong: rgba(148, 163, 184, 0.42);
 
@@ -73,6 +75,7 @@
 :root[data-theme='light'] {
   /* Light Studio Surface Palette */
   --ed-bg-0: #e2e8f0;
+  --ed-bg-canvas: #e8edf4;
   --ed-bg-1: #f8fafc;
   --ed-bg-2: #f1f5f9;
   --ed-bg-3: #e2e8f0;
@@ -80,6 +83,7 @@
   --ed-shadow-dropdown: 0 8px 20px rgba(15, 23, 42, 0.16);
 
   /* Borders */
+  --ed-border-subtle: rgba(15, 23, 42, 0.08);
   --ed-border: rgba(15, 23, 42, 0.12);
   --ed-border-strong: rgba(15, 23, 42, 0.24);
 

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
 import styles from './MaterialPreviewSphere.module.css';
 
@@ -23,6 +23,8 @@ export interface MaterialPreviewSphereProps {
   mixedFields?: Partial<Record<keyof PBRMaterialSnapshot, boolean>>;
   materialMixed?: boolean;
   materialTitle?: string;
+  badge?: ReactNode;
+  actions?: ReactNode;
   onExtensionTagClick?: () => void;
   renderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
   previewRevision?: string | number;
@@ -35,6 +37,8 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   mixedFields,
   materialMixed = false,
   materialTitle,
+  badge,
+  actions,
   onExtensionTagClick,
   renderPreview,
   previewRevision = 0,
@@ -127,7 +131,9 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
       <div className={styles.summary}>
         <div className={styles.titleRow}>
           <span className={styles.title}>{resolvedTitle}</span>
+          {badge}
           {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
+          {actions ? <span className={styles.titleActions}>{actions}</span> : null}
         </div>
         <div className={styles.meta}>
           M {metallicText} · R {roughnessText} · IOR {iorText}

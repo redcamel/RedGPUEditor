@@ -3,7 +3,7 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background-color: var(--ed-bg-1);
+  background-color: var(--ed-bg-canvas);
   color: var(--ed-text-primary);
   overflow-y: auto;
 }

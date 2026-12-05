@@ -7,7 +7,6 @@ import {
 } from '../../../../editor/core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
 import { AssetSlot } from '../../../components/AssetSlot';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { MaterialPreviewSphere } from '../../../components/MaterialPreviewSphere';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -152,50 +151,47 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   const activeMapCount = deps.activeMapCount;
   const activeExtCount = countActivePbrExtensions(pbrState);
 
-  return (
-    <CollapsibleSection
-      title="Material (PBR)"
-      defaultOpen={true}
-      badge={
-        isShared ? (
-          <span className={styles.kindBadge} data-testid="shared-material-badge">
-            Shared · {sharedMaterialUserCount}
-          </span>
-        ) : undefined
-      }
-      headerActions={
-        !allowSharedMaterial ? undefined : isShared ? (
-          <button
-            type="button"
-            className={styles.sectionActionButton}
-            data-testid="material-make-unique-btn"
-            title="Unlink from Shared Material (Make Unique)"
-            disabled={isLocked}
-            onClick={() => onAssignSharedMaterial(null)}
-          >
-            <Unlink2 size={13} />
-            <span>Make Unique</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={styles.sectionActionButton}
-            data-testid="material-save-shared-btn"
-            title="Promote to Shared Material Asset in Asset Browser"
-            disabled={isLocked}
-            onClick={onSaveAsSharedMaterial}
-          >
-            <Share2 size={13} />
-            <span>Save as Shared</span>
-          </button>
-        )
-      }
+  const sharedBadge = isShared ? (
+    <span className={styles.kindBadge} data-testid="shared-material-badge">
+      Shared · {sharedMaterialUserCount}
+    </span>
+  ) : undefined;
+
+  const sharedAction = !allowSharedMaterial ? undefined : isShared ? (
+    <button
+      type="button"
+      className={styles.sectionActionButton}
+      data-testid="material-make-unique-btn"
+      title="Unlink from Shared Material (Make Unique)"
+      disabled={isLocked}
+      onClick={() => onAssignSharedMaterial(null)}
     >
+      <Unlink2 size={13} />
+      <span>Make Unique</span>
+    </button>
+  ) : (
+    <button
+      type="button"
+      className={styles.sectionActionButton}
+      data-testid="material-save-shared-btn"
+      title="Promote to Shared Material Asset in Asset Browser"
+      disabled={isLocked}
+      onClick={onSaveAsSharedMaterial}
+    >
+      <Share2 size={13} />
+      <span>Save as Shared</span>
+    </button>
+  );
+
+  return (
+    <div className={styles.materialWorkspace} data-testid="inspector-material-workspace">
       <MaterialPreviewSphere
         pbr={pbrState}
         mixedFields={mixedFields}
         materialMixed={isTitleMixed}
         materialTitle={resolvedMaterialTitle}
+        badge={sharedBadge}
+        actions={sharedAction}
         onExtensionTagClick={handleJumpToExtensions}
         renderPreview={onRenderPreview}
         previewRevision={`${targetId}:${previewRevision}`}
@@ -320,6 +316,6 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
           />
         </div>
       ) : null}
-    </CollapsibleSection>
+    </div>
   );
 });

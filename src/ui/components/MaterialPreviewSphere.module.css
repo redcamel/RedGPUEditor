@@ -4,7 +4,7 @@
   gap: var(--ed-space-2);
   margin: 0 var(--ed-space-2) var(--ed-space-2);
   padding: var(--ed-space-2);
-  border: 1px solid var(--ed-border);
+  border: 1px solid var(--ed-border-subtle);
   border-radius: var(--ed-radius-md);
   background-color: var(--ed-bg-2);
 }
@@ -57,6 +57,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+.titleActions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .mixedBadge {
@@ -71,9 +80,10 @@
 }
 
 .summary {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -82,6 +92,9 @@
   font-size: var(--ed-text-sm);
   font-weight: 600;
   line-height: var(--ed-leading-snug);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meta {

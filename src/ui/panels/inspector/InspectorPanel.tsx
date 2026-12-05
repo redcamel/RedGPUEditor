@@ -95,6 +95,8 @@ export function InspectorPanel() {
   let meshRenderMixed = undefined;
   let pbrState: PBRMaterialSnapshot | null = app.getPBRMaterialState(targetId);
   let pbrMixed = undefined;
+  let materialName: string | null = app.getMaterialName(targetId);
+  let materialTitleMixed = false;
   let sharedMaterialId: string | null = app.getNodeSharedMaterialId(targetId);
   let sharedMaterialMixed = false;
   let anySharedMaterial = Boolean(sharedMaterialId);
@@ -105,6 +107,7 @@ export function InspectorPanel() {
     const transforms: TransformSnapshot[] = [];
     const renderStates: MeshRenderStateSnapshot[] = [];
     const pbrStates: PBRMaterialSnapshot[] = [];
+    const materialNames: Array<string | null> = [];
     const sharedIds: Array<string | null> = [];
     let allLocked = true;
     let allRenderTargets = true;
@@ -143,6 +146,7 @@ export function InspectorPanel() {
       const pbr = app.getPBRMaterialState(id);
       if (pbr) {
         pbrStates.push(pbr);
+        materialNames.push(app.getMaterialName(id));
         sharedIds.push(app.getNodeSharedMaterialId(id));
       } else {
         allPbrTargets = false;
@@ -173,6 +177,16 @@ export function InspectorPanel() {
       sharedMaterialId = null;
       sharedMaterialMixed = false;
       anySharedMaterial = false;
+    }
+    if (materialNames.length > 0) {
+      const firstName = materialNames[0];
+      const allSameName =
+        firstName !== null && materialNames.every((name) => name === firstName);
+      materialName = allSameName ? firstName : null;
+      materialTitleMixed = !allSameName && !sharedMaterialId;
+    } else {
+      materialName = null;
+      materialTitleMixed = false;
     }
   }
 
@@ -283,6 +297,8 @@ export function InspectorPanel() {
           targetId={isMultiSelect ? 'multi' : targetId}
           pbrState={pbrState}
           mixedFields={pbrMixed}
+          materialName={materialName}
+          materialTitleMixed={materialTitleMixed}
           textureAssets={textureAssets}
           sharedMaterials={sharedMaterials}
           sharedMaterialId={sharedMaterialId}

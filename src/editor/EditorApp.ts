@@ -396,6 +396,10 @@ export class EditorApp {
     return this.#materials.getPBRMaterialState(nodeId);
   }
 
+  getMaterialName(nodeId: string): string | null {
+    return this.#materials.getMaterialName(nodeId);
+  }
+
   setPBRMaterialState(
     nodeId: string,
     patch: Partial<PBRMaterialSnapshot>,

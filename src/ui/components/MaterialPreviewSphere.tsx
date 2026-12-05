@@ -166,7 +166,7 @@ export function MaterialPreviewSphere({
     );
   const resolvedTitle = materialMixed
     ? 'Multiple Materials'
-    : materialTitle?.trim() || 'PBRMaterial';
+    : materialTitle?.trim() || 'Default Material';
 
   const activeTags: string[] = [];
   if (pbr.unlit && !mixedFields?.unlit) activeTags.push('Unlit');

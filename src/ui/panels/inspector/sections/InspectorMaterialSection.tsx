@@ -24,6 +24,8 @@ interface InspectorMaterialSectionProps {
   targetId: string;
   pbrState: PBRMaterialSnapshot;
   mixedFields?: MixedFieldMap<PBRMaterialSnapshot>;
+  materialName?: string | null;
+  materialTitleMixed?: boolean;
   textureAssets: AssetEntry[];
   sharedMaterials: AssetEntry[];
   sharedMaterialId: string | null;
@@ -41,6 +43,8 @@ export function InspectorMaterialSection({
   targetId,
   pbrState,
   mixedFields,
+  materialName,
+  materialTitleMixed,
   textureAssets,
   sharedMaterials,
   sharedMaterialId,
@@ -57,6 +61,8 @@ export function InspectorMaterialSection({
   const sharedMaterialName = isShared
     ? sharedMaterials.find((entry) => entry.id === sharedMaterialId)?.name
     : undefined;
+  const resolvedMaterialTitle = sharedMaterialName || materialName?.trim() || undefined;
+  const isTitleMixed = materialTitleMixed ?? sharedMaterialMixed;
 
   return (
     <CollapsibleSection
@@ -100,8 +106,8 @@ export function InspectorMaterialSection({
       <MaterialPreviewSphere
         pbr={pbrState}
         mixedFields={mixedFields}
-        materialMixed={sharedMaterialMixed}
-        materialTitle={sharedMaterialName}
+        materialMixed={isTitleMixed}
+        materialTitle={resolvedMaterialTitle}
       />
 
       {allowSharedMaterial ? (

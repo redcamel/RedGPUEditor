@@ -28,7 +28,7 @@ export interface MaterialPreviewSphereProps {
   previewRevision?: string | number;
 }
 
-const PREVIEW_SIZE = 56;
+const PREVIEW_SIZE = 64;
 
 export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   pbr,

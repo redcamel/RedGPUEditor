@@ -91,7 +91,7 @@
 .menu {
   z-index: var(--ed-z-dropdown);
   min-width: max(var(--select-menu-min-width, 136px), var(--radix-select-trigger-width));
-  max-height: min(260px, var(--radix-select-content-available-height));
+  max-height: var(--radix-select-content-available-height);
   overflow: hidden;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-md);
@@ -104,7 +104,7 @@
   flex-direction: column;
   gap: 1px;
   padding: 4px;
-  max-height: inherit;
+  max-height: calc(var(--radix-select-content-available-height) - 2px);
   overflow-y: auto;
 }
 
@@ -127,10 +127,10 @@
 .option {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-height: var(--ed-row-height);
-  padding: 0 6px;
+  padding: 2px 6px;
   border: none;
   border-radius: var(--ed-radius-sm);
   background: transparent;
@@ -162,7 +162,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
+  min-width: 14px;
   color: var(--ed-text-secondary);
   flex-shrink: 0;
 }

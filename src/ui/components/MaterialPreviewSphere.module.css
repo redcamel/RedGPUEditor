@@ -11,23 +11,23 @@
 
 .canvasWrap {
   position: relative;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
 }
 
 .canvas {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);
 }
 
 .fallbackWrap {
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);

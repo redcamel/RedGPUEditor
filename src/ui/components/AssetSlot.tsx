@@ -21,11 +21,11 @@ export interface AssetSlotProps {
   onChange: (assetId: string | null) => void;
 }
 
-function renderKindIcon(kind: AssetKind) {
-  if (kind === ASSET_KIND.HDR) return <Sun size={13} />;
-  if (kind === ASSET_KIND.GLTF) return <Package size={13} />;
-  if (kind === ASSET_KIND.MATERIAL) return <Palette size={13} />;
-  return <Image size={13} />;
+function renderKindIcon(kind: AssetKind, size = 13) {
+  if (kind === ASSET_KIND.HDR) return <Sun size={size} />;
+  if (kind === ASSET_KIND.GLTF) return <Package size={size} />;
+  if (kind === ASSET_KIND.MATERIAL) return <Palette size={size} />;
+  return <Image size={size} />;
 }
 
 export function AssetSlot({
@@ -45,19 +45,41 @@ export function AssetSlot({
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
       : null;
-  const materialSwatchHex =
-    activeAsset &&
-    activeAsset.kind === ASSET_KIND.MATERIAL &&
-    typeof activeAsset.metadata?.baseColorHex === 'string'
-      ? activeAsset.metadata.baseColorHex
-      : null;
   const acceptedType = getAssetKindDragMime(acceptKind);
   const selectOptions = useMemo<SelectOption<string>[]>(
     () => [
-      { value: '', label: placeholder },
-      ...assets.map((entry) => ({ value: entry.id, label: entry.name })),
+      {
+        value: '',
+        label: placeholder,
+        icon: <span className={styles.optionThumb}>{renderKindIcon(acceptKind, 15)}</span>,
+      },
+      ...assets.map((entry) => {
+        const entryThumbUrl =
+          typeof entry.metadata?.thumbnailDataUrl === 'string'
+            ? entry.metadata.thumbnailDataUrl
+            : null;
+        return {
+          value: entry.id,
+          label: entry.name,
+          icon: (
+            <span className={styles.optionThumb}>
+              {entryThumbUrl ? (
+                <img
+                  src={entryThumbUrl}
+                  alt=""
+                  width={36}
+                  height={36}
+                  className={styles.optionThumbImg}
+                />
+              ) : (
+                renderKindIcon(entry.kind, 15)
+              )}
+            </span>
+          ),
+        };
+      }),
     ],
-    [assets, placeholder]
+    [acceptKind, assets, placeholder]
   );
 
   const slotClasses = [styles.slot];
@@ -103,16 +125,6 @@ export function AssetSlot({
       <span className={styles.thumb}>
         {thumbUrl ? (
           <img src={thumbUrl} alt={activeAsset?.name ?? ''} className={styles.thumbImg} />
-        ) : materialSwatchHex ? (
-          <span
-            style={{
-              width: 14,
-              height: 14,
-              borderRadius: '50%',
-              backgroundColor: materialSwatchHex,
-              border: '1px solid var(--ed-border-strong)',
-            }}
-          />
         ) : (
           renderKindIcon(acceptKind)
         )}

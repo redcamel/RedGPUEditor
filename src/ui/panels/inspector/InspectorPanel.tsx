@@ -98,6 +98,11 @@ export function InspectorPanel() {
     [app, targetId]
   );
 
+  const handleRenderPresetPreview = useCallback(
+    (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, null),
+    [app]
+  );
+
   if (!targetId) {
     return (
       <div className={styles.panel} data-testid="inspector-panel">
@@ -348,6 +353,7 @@ export function InspectorPanel() {
           onAssignSharedMaterial={handleAssignSharedMaterial}
           onSaveAsSharedMaterial={handleSaveAsSharedMaterial}
           onRenderPreview={handleRenderPreview}
+          onRenderPresetPreview={handleRenderPresetPreview}
           previewRevision={envRevision}
         />
       ) : null}

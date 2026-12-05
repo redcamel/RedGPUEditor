@@ -27,6 +27,7 @@ export interface SelectInputProps<T extends string = string> {
   menuMinWidth?: number;
   align?: 'start' | 'end';
   dataTestId?: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const DEFAULT_MENU_MIN_WIDTH = 136;
@@ -58,6 +59,7 @@ export function SelectInput<T extends string = string>({
   menuMinWidth = DEFAULT_MENU_MIN_WIDTH,
   align = 'start',
   dataTestId,
+  onOpenChange,
 }: SelectInputProps<T>) {
   const selectedOption = useMemo(
     () => options.find((opt) => opt.value === value),
@@ -98,6 +100,7 @@ export function SelectInput<T extends string = string>({
     <Select.Root
       value={hasSelectedOption ? encodeValue(value) : undefined}
       disabled={disabled || options.length === 0}
+      onOpenChange={onOpenChange}
       onValueChange={(nextEncoded) => {
         const nextValue = decodeValue<T>(nextEncoded);
         if (mixed || nextValue !== value) {

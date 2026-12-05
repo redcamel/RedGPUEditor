@@ -33,9 +33,7 @@ function ExtensionGroupCard({
   return (
     <div className={checked ? `${styles.extCard} ${styles.extCardActive}` : styles.extCard}>
       <div className={styles.extCardHeader}>
-        <span className={styles.extCardTitle}>{title}</span>
-        <div className={styles.extCardHeaderRight}>
-          {disabledReason ? <span className={styles.extCardReason}>{disabledReason}</span> : null}
+        <div className={styles.extCardHeaderLead}>
           <ToggleInput
             checked={checked}
             mixed={mixed}
@@ -43,7 +41,9 @@ function ExtensionGroupCard({
             ariaLabel={`Toggle ${title}`}
             onChange={onToggle}
           />
+          <span className={styles.extCardTitle}>{title}</span>
         </div>
+        {disabledReason ? <span className={styles.extCardReason}>{disabledReason}</span> : null}
       </div>
       {checked && children ? <div className={styles.extCardBody}>{children}</div> : null}
     </div>

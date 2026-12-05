@@ -392,11 +392,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
         }
       >
         <div className={styles.extCardHeader}>
-          <span className={styles.extCardTitle}>Tint</span>
-          <div className={styles.extCardHeaderRight}>
-            {deps.unlitReason ? (
-              <span className={styles.extCardReason}>{deps.unlitReason}</span>
-            ) : null}
+          <div className={styles.extCardHeaderLead}>
             <ToggleInput
               checked={pbrState.useTint}
               mixed={Boolean(mixedFields?.useTint)}
@@ -404,7 +400,11 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
               ariaLabel="Toggle Material Tint"
               onChange={(checked) => onUpdatePbr({ useTint: checked })}
             />
+            <span className={styles.extCardTitle}>Tint</span>
           </div>
+          {deps.unlitReason ? (
+            <span className={styles.extCardReason}>{deps.unlitReason}</span>
+          ) : null}
         </div>
         {pbrState.useTint ? (
           <div className={styles.extCardBody}>

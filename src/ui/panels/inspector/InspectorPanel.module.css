@@ -582,7 +582,7 @@
   padding: 2px 0;
 }
 
-.extCardHeaderRight {
+.extCardHeaderLead {
   display: inline-flex;
   align-items: center;
   gap: 8px;

@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { Box, Palette } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import type {
@@ -43,8 +44,43 @@ import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
 import { InspectorLakeSection } from './sections/InspectorSimulationSection';
 import { InspectorTransformSection } from './sections/InspectorTransformSection';
 
+const INSPECTOR_TAB = {
+  OBJECT: 'object',
+  MATERIAL: 'material',
+} as const;
+
+type InspectorTab = (typeof INSPECTOR_TAB)[keyof typeof INSPECTOR_TAB];
+
+const INSPECTOR_TAB_STORAGE_KEY = 'redgpu-editor-ui-inspector-tab';
+
+function loadSavedInspectorTab(): InspectorTab {
+  if (typeof localStorage === 'undefined') return INSPECTOR_TAB.OBJECT;
+  try {
+    const saved = localStorage.getItem(INSPECTOR_TAB_STORAGE_KEY);
+    if (saved === INSPECTOR_TAB.OBJECT || saved === INSPECTOR_TAB.MATERIAL) {
+      return saved;
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return INSPECTOR_TAB.OBJECT;
+}
+
 export function InspectorPanel() {
   const app = useEditorApp();
+  const [activeInspectorTab, setActiveInspectorTabState] = useState<InspectorTab>(() =>
+    loadSavedInspectorTab()
+  );
+  const setActiveInspectorTab = useCallback((nextTab: InspectorTab) => {
+    setActiveInspectorTabState(nextTab);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(INSPECTOR_TAB_STORAGE_KEY, nextTab);
+      } catch {
+        // ignore storage access errors
+      }
+    }
+  }, []);
   const selectedIds = useSelectedIds();
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
   const revision = useSelectedPropertiesRevision(selectedIds);
@@ -292,6 +328,11 @@ export function InspectorPanel() {
     app.setLakeState(targetId, patch, mergeKey);
   };
 
+  const hasMaterialTab = Boolean(isPbrTarget && pbrState);
+  const effectiveInspectorTab: InspectorTab = hasMaterialTab
+    ? activeInspectorTab
+    : INSPECTOR_TAB.OBJECT;
+
   return (
     <div className={styles.panel} data-testid="inspector-panel">
       <InspectorObjectHeader
@@ -311,29 +352,107 @@ export function InspectorPanel() {
         onSelectGltfRoot={() => app.selectGltfRoot(targetId)}
       />
 
-      <InspectorTransformSection
-        targetId={targetId}
-        selectedIds={selectedIds}
-        transform={transform}
-        mixedFields={transformMixed}
-        isLocked={isLocked}
-        isGltfSubnode={isGltfSubnode}
-      />
-
-      {isMeshRenderTarget && meshRenderState ? (
-        <InspectorMeshRendererSection
-          meshRenderState={meshRenderState}
-          mixedFields={meshRenderMixed}
-          hasMeshMaterial={hasMeshMaterial}
-          isLocked={isLocked}
-          scopeBadge={gltfInfo ? 'All Submeshes' : undefined}
-          cullModeOverrideReason={pbrDeps?.cullModeOverrideReason}
-          transparentAutoReason={pbrDeps?.transparentAutoReason}
-          onUpdateMeshRender={updateMeshRender}
-        />
+      {hasMaterialTab ? (
+        <div
+          className={styles.inspectorTabBar}
+          role="tablist"
+          aria-label="Inspector Category Tabs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveInspectorTab === INSPECTOR_TAB.OBJECT}
+            data-testid="inspector-tab-object"
+            className={`${styles.inspectorTab} ${
+              effectiveInspectorTab === INSPECTOR_TAB.OBJECT ? styles.inspectorTabActive : ''
+            }`}
+            onClick={() => setActiveInspectorTab(INSPECTOR_TAB.OBJECT)}
+          >
+            <Box size={13} />
+            <span>Object</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveInspectorTab === INSPECTOR_TAB.MATERIAL}
+            data-testid="inspector-tab-material"
+            className={`${styles.inspectorTab} ${
+              effectiveInspectorTab === INSPECTOR_TAB.MATERIAL ? styles.inspectorTabActive : ''
+            }`}
+            onClick={() => setActiveInspectorTab(INSPECTOR_TAB.MATERIAL)}
+          >
+            <Palette size={13} />
+            <span>Material</span>
+          </button>
+        </div>
       ) : null}
 
-      {isPbrTarget && pbrState ? (
+      {effectiveInspectorTab === INSPECTOR_TAB.OBJECT ? (
+        <>
+          <InspectorTransformSection
+            targetId={targetId}
+            selectedIds={selectedIds}
+            transform={transform}
+            mixedFields={transformMixed}
+            isLocked={isLocked}
+            isGltfSubnode={isGltfSubnode}
+          />
+
+          {isMeshRenderTarget && meshRenderState ? (
+            <InspectorMeshRendererSection
+              meshRenderState={meshRenderState}
+              mixedFields={meshRenderMixed}
+              hasMeshMaterial={hasMeshMaterial}
+              isLocked={isLocked}
+              scopeBadge={gltfInfo ? 'All Submeshes' : undefined}
+              cullModeOverrideReason={pbrDeps?.cullModeOverrideReason}
+              transparentAutoReason={pbrDeps?.transparentAutoReason}
+              onUpdateMeshRender={updateMeshRender}
+            />
+          ) : null}
+
+          {isLightTarget && lightState ? (
+            <InspectorLightSection
+              targetId={targetId}
+              lightState={lightState}
+              isLocked={isLocked}
+              onUpdateLight={updateLight}
+            />
+          ) : null}
+
+          {isCameraTarget && cameraState ? (
+            <InspectorCameraSection
+              targetId={targetId}
+              cameraState={cameraState}
+              isLocked={isLocked}
+              isPipActive={isPipActive}
+              onUpdateCamera={updateCamera}
+              onTogglePip={() => app.setPipCameraNode(isPipActive ? null : targetId)}
+            />
+          ) : null}
+
+          {gltfInfo ? (
+            <InspectorGltfRootSection
+              gltfInfo={gltfInfo}
+              onApplyVariant={(variant) => app.applyGltfVariant(targetId, variant)}
+              onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
+              onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
+              onSelectSubnodes={(nodeIds) => app.state.setSelection(nodeIds)}
+            />
+          ) : null}
+
+          {lakeState ? (
+            <InspectorLakeSection
+              targetId={targetId}
+              lakeState={lakeState}
+              isLocked={isLocked}
+              onUpdateLake={updateLake}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {effectiveInspectorTab === INSPECTOR_TAB.MATERIAL && hasMaterialTab && pbrState ? (
         <InspectorMaterialSection
           targetId={isMultiSelect ? 'multi' : targetId}
           pbrState={pbrState}
@@ -355,45 +474,6 @@ export function InspectorPanel() {
           onRenderPreview={handleRenderPreview}
           onRenderPresetPreview={handleRenderPresetPreview}
           previewRevision={envRevision}
-        />
-      ) : null}
-
-      {isLightTarget && lightState ? (
-        <InspectorLightSection
-          targetId={targetId}
-          lightState={lightState}
-          isLocked={isLocked}
-          onUpdateLight={updateLight}
-        />
-      ) : null}
-
-      {isCameraTarget && cameraState ? (
-        <InspectorCameraSection
-          targetId={targetId}
-          cameraState={cameraState}
-          isLocked={isLocked}
-          isPipActive={isPipActive}
-          onUpdateCamera={updateCamera}
-          onTogglePip={() => app.setPipCameraNode(isPipActive ? null : targetId)}
-        />
-      ) : null}
-
-      {gltfInfo ? (
-        <InspectorGltfRootSection
-          gltfInfo={gltfInfo}
-          onApplyVariant={(variant) => app.applyGltfVariant(targetId, variant)}
-          onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
-          onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
-          onSelectSubnodes={(nodeIds) => app.state.setSelection(nodeIds)}
-        />
-      ) : null}
-
-      {lakeState ? (
-        <InspectorLakeSection
-          targetId={targetId}
-          lakeState={lakeState}
-          isLocked={isLocked}
-          onUpdateLake={updateLake}
         />
       ) : null}
     </div>

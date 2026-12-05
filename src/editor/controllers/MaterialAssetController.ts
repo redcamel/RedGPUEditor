@@ -223,7 +223,7 @@ export class MaterialAssetController {
     this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
   }
 
-  refreshAllSharedMaterialThumbnails(): void {
+  refreshAllSharedMaterialThumbnails(delayMs: number = 120): void {
     if (this.#disposed || !this.#ctx.viewport.isReady) return;
     const sharedList = this.listSharedMaterials();
     if (sharedList.length === 0) return;
@@ -237,6 +237,9 @@ export class MaterialAssetController {
     this.#thumbTimerByAssetId.clear();
 
     void (async () => {
+      if (delayMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+      }
       for (let i = 0; i < sharedList.length; i += 1) {
         if (this.#disposed || this.#batchRefreshToken !== token || !this.#ctx.viewport.isReady) {
           return;
@@ -244,7 +247,19 @@ export class MaterialAssetController {
         const entry = sharedList[i];
         const pbr = this.getSharedMaterialPbrState(entry.id);
         if (!pbr) continue;
-        const dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr);
+        let dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr);
+        if (
+          !dataUrl &&
+          !this.#disposed &&
+          this.#batchRefreshToken === token &&
+          this.#ctx.viewport.isReady
+        ) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 120));
+          if (this.#disposed || this.#batchRefreshToken !== token || !this.#ctx.viewport.isReady) {
+            return;
+          }
+          dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr);
+        }
         if (this.#disposed || this.#batchRefreshToken !== token) {
           return;
         }

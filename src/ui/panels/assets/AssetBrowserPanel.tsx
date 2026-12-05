@@ -310,18 +310,6 @@ export function AssetBrowserPanel() {
                   <div className={styles.thumbBox}>
                     {thumbUrl ? (
                       <img src={thumbUrl} alt={entry.name} className={styles.thumbImg} />
-                    ) : entry.kind === ASSET_KIND.MATERIAL &&
-                      typeof entry.metadata?.baseColorHex === 'string' ? (
-                      <span
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: '50%',
-                          background: `radial-gradient(circle at 32% 30%, #ffffff55 0%, ${entry.metadata.baseColorHex} 45%, #00000088 100%)`,
-                          border: '1px solid var(--ed-border-strong)',
-                          boxShadow: '0 2px 6px rgba(0, 0, 0, 0.35)',
-                        }}
-                      />
                     ) : (
                       renderFallbackIcon(entry.kind)
                     )}

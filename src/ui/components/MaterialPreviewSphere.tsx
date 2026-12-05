@@ -120,15 +120,7 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
             data-testid="material-preview-3d"
           />
         ) : (
-          <div className={styles.fallbackWrap} data-testid="material-preview-fallback">
-            <span
-              className={styles.fallbackSphere}
-              style={{
-                background: `radial-gradient(circle at 32% 30%, #ffffff66 0%, ${pbr.baseColorHex} 45%, #00000099 100%)`,
-                opacity: Math.max(0.25, pbr.opacity),
-              }}
-            />
-          </div>
+          <div className={styles.fallbackWrap} data-testid="material-preview-fallback" />
         )}
         {hasVisualMixed ? <span className={styles.mixedOverlay}>Mixed</span> : null}
       </div>

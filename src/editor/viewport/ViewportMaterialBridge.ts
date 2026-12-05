@@ -2,8 +2,10 @@ import * as RedGPU from 'redgpu';
 import {
   createDefaultPBRMaterialSnapshot,
   hexToRgb01,
+  linearRgb01ToSrgbHex,
   normalizeHexColor,
   rgb01ToHex,
+  srgbHexToLinearRgb01,
   TINT_BLEND_MODE_KEYS,
   type PBRMaterialSnapshot,
   type TintBlendModeKey,
@@ -247,7 +249,7 @@ export function captureLivePBRMaterialState(
         : defaults.attenuationDistance,
     attenuationColorHex:
       Array.isArray(raw.KHR_attenuationColor) && raw.KHR_attenuationColor.length >= 3
-        ? colorFloatArrayToHex(raw.KHR_attenuationColor)
+        ? linearRgb01ToSrgbHex(raw.KHR_attenuationColor)
         : defaults.attenuationColorHex,
     dispersion:
       typeof raw.KHR_dispersion === 'number' && Number.isFinite(raw.KHR_dispersion)
@@ -462,7 +464,7 @@ export function applyPBRStateToMaterial(
     material.KHR_attenuationDistance = state.attenuationDistance;
   }
   if (!prev || state.attenuationColorHex !== prev.attenuationColorHex) {
-    material.KHR_attenuationColor = hexToRgb01(state.attenuationColorHex);
+    material.KHR_attenuationColor = srgbHexToLinearRgb01(state.attenuationColorHex);
   }
   if (
     !prev ||

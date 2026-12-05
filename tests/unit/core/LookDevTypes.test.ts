@@ -10,8 +10,10 @@ import {
   createDefaultPBRMaterialSnapshot,
   hexToRgb01,
   isLightNodeKind,
+  linearRgb01ToSrgbHex,
   normalizeHexColor,
   rgb01ToHex,
+  srgbHexToLinearRgb01,
 } from '../../../src/editor/core/LookDevTypes';
 import { NODE_KIND } from '../../../src/editor/core/PrimitiveTypes';
 
@@ -26,6 +28,14 @@ describe('LookDevTypes utilities & snapshot factories', () => {
     expect(g).toBeCloseTo(128 / 255, 5);
     expect(b).toBeCloseTo(0, 5);
     expect(rgb01ToHex([1, 128 / 255, 0])).toBe('#ff8000');
+
+    const linearOrange = srgbHexToLinearRgb01('#c95e18');
+    expect(linearOrange[0]).toBeCloseTo(0.584, 2);
+    expect(linearOrange[1]).toBeCloseTo(0.112, 2);
+    expect(linearOrange[2]).toBeLessThan(0.015);
+    expect(linearRgb01ToSrgbHex(linearOrange)).toBe('#c95e18');
+    expect(linearRgb01ToSrgbHex(srgbHexToLinearRgb01('#000000'))).toBe('#000000');
+    expect(linearRgb01ToSrgbHex(srgbHexToLinearRgb01('#ffffff'))).toBe('#ffffff');
   });
 
   it('creates isolated default PBR, Light, and Environment snapshots on clone', () => {

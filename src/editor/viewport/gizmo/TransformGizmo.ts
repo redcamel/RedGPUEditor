@@ -15,6 +15,7 @@ import {
   composeRotationMat3FromEulerDeg,
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
+  computeOrbitWorldDelta,
   computeSignedRotationAngleDeg,
   extractBasisAxisFromMat4ColMajor,
   extractEulerDegFromMat3ColMajor,
@@ -62,6 +63,7 @@ interface DragTargetSnapshot {
   initial: TransformSnapshot;
   hasInvParentWorld: boolean;
   invParentWorld: Float32Array;
+  initialWorldPos: Float32Array;
   initialWorldRot: Float32Array;
   hasInvParentRot: boolean;
   invParentRot: Float32Array;
@@ -109,6 +111,7 @@ export class TransformGizmo {
   #rayDir: Float32Array = new Float32Array(3);
   #pivotPos: Float32Array = new Float32Array(3);
   #dragPivotPos: Float32Array = new Float32Array(3);
+  #orbitDeltaScratch: Float32Array = new Float32Array(3);
   #cameraPos: Float32Array = new Float32Array(3);
   #rayCameraPos: Float32Array = new Float32Array(3);
   #hoverViewRegion: ViewportViewRegion = {
@@ -215,7 +218,7 @@ export class TransformGizmo {
     let rx = 0;
     let ry = 0;
     let rz = 0;
-    if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL) {
+    if (this.#usesLocalBasis()) {
       const primary = targets[0].mesh;
       const worldMat = this.#getValidModelMatrix(primary);
       if (worldMat && extractEulerDegFromMat4ColMajor(worldMat, this.#worldEulerScratch)) {
@@ -438,8 +441,15 @@ export class TransformGizmo {
     out[2] = mesh.z;
   }
 
+  #usesLocalBasis(): boolean {
+    return (
+      this.#state.transformSpace === TRANSFORM_SPACE.LOCAL ||
+      this.#state.gizmoMode === GIZMO_MODE.SCALE
+    );
+  }
+
   #resolveCurrentBasis(targets: GizmoTargetEntry[]): void {
-    if (this.#state.transformSpace === TRANSFORM_SPACE.LOCAL && targets.length > 0) {
+    if (this.#usesLocalBasis() && targets.length > 0) {
       const m = targets[0].mesh;
       const worldMat = this.#getValidModelMatrix(m);
       if (
@@ -524,6 +534,8 @@ export class TransformGizmo {
       const hasInvParentWorld = parentMat ? invertMat4ColMajor(parentMat, invParentWorld) : false;
 
       const initial = captureTransform(t.mesh as unknown as TransformSnapshot);
+      const initialWorldPos = new Float32Array(3);
+      this.#readMeshWorldPosition(t.mesh, initialWorldPos);
       const initialWorldRot = new Float32Array(9);
       const invParentRot = new Float32Array(9);
       let hasInvParentRot = false;
@@ -549,6 +561,7 @@ export class TransformGizmo {
         initial,
         hasInvParentWorld,
         invParentWorld,
+        initialWorldPos,
         initialWorldRot,
         hasInvParentRot,
         invParentRot,
@@ -769,6 +782,7 @@ export class TransformGizmo {
       feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(angle, 1)}°`;
       composeAxisAngleMat3Deg(this.#planeNormal, angle, this.#rotDeltaMat3);
 
+      const shouldOrbit = this.#dragTargets.length > 1;
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
         const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
@@ -781,8 +795,41 @@ export class TransformGizmo {
           extractEulerDegFromMat3ColMajor(this.#rotWorldMat3, this.#rotEulerScratch);
         }
 
+        let nextX = entry.initial.x;
+        let nextY = entry.initial.y;
+        let nextZ = entry.initial.z;
+        if (shouldOrbit) {
+          computeOrbitWorldDelta(
+            this.#rotDeltaMat3,
+            entry.initialWorldPos,
+            this.#dragPivotPos,
+            this.#orbitDeltaScratch
+          );
+          let localDx = this.#orbitDeltaScratch[0];
+          let localDy = this.#orbitDeltaScratch[1];
+          let localDz = this.#orbitDeltaScratch[2];
+          if (entry.hasInvParentWorld) {
+            transformDirectionByMat4ColMajor(
+              entry.invParentWorld,
+              localDx,
+              localDy,
+              localDz,
+              this.#localDeltaScratch
+            );
+            localDx = this.#localDeltaScratch[0];
+            localDy = this.#localDeltaScratch[1];
+            localDz = this.#localDeltaScratch[2];
+          }
+          nextX = entry.initial.x + localDx;
+          nextY = entry.initial.y + localDy;
+          nextZ = entry.initial.z + localDz;
+        }
+
         const next: TransformSnapshot = {
           ...entry.initial,
+          x: nextX,
+          y: nextY,
+          z: nextZ,
           rotationX: this.#rotEulerScratch[0],
           rotationY: this.#rotEulerScratch[1],
           rotationZ: this.#rotEulerScratch[2],

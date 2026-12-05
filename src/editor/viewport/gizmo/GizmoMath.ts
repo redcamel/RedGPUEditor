@@ -728,3 +728,27 @@ export function distanceRayToPoint(
   const dz = vz - rayDir[2] * t;
   return Math.hypot(dx, dy, dz);
 }
+
+/**
+ * Computes the world-space translation delta (`R_delta * (initialPos - pivot) - (initialPos - pivot)`)
+ * required to orbit an object around `pivotPos` by a column-major 3x3 rotation matrix `rotDeltaMat3`
+ * without heap allocations (Zero-GC).
+ */
+export function computeOrbitWorldDelta(
+  rotDeltaMat3: Float32Array | number[],
+  initialWorldPos: Float32Array | number[],
+  pivotPos: Float32Array | number[],
+  outWorldDelta: Float32Array
+): void {
+  const relX = initialWorldPos[0] - pivotPos[0];
+  const relY = initialWorldPos[1] - pivotPos[1];
+  const relZ = initialWorldPos[2] - pivotPos[2];
+
+  const rotX = rotDeltaMat3[0] * relX + rotDeltaMat3[3] * relY + rotDeltaMat3[6] * relZ;
+  const rotY = rotDeltaMat3[1] * relX + rotDeltaMat3[4] * relY + rotDeltaMat3[7] * relZ;
+  const rotZ = rotDeltaMat3[2] * relX + rotDeltaMat3[5] * relY + rotDeltaMat3[8] * relZ;
+
+  outWorldDelta[0] = rotX - relX;
+  outWorldDelta[1] = rotY - relY;
+  outWorldDelta[2] = rotZ - relZ;
+}

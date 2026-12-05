@@ -7,6 +7,7 @@ import {
   composeRotationMat3FromEulerDeg,
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
+  computeOrbitWorldDelta,
   computeSignedRotationAngleDeg,
   extractBasisAxisFromMat4ColMajor,
   extractEulerDegFromMat3ColMajor,
@@ -196,5 +197,25 @@ describe('GizmoMath', () => {
     expect(recomposed[0]).toBeCloseTo(localX[0], 4);
     expect(recomposed[1]).toBeCloseTo(localX[1], 4);
     expect(recomposed[2]).toBeCloseTo(localX[2], 4);
+  });
+
+  it('computes right-handed pivot orbit world deltas for multi-select rotation', () => {
+    const rotY90 = new Float32Array(9);
+    composeAxisAngleMat3Deg([0, 1, 0], 90, rotY90);
+
+    const delta = new Float32Array(3);
+    // Point at (3, 1, 0) orbiting around pivot (1, 1, 0) => rel=(2,0,0) -> (0,0,-2) => delta=(-2,0,-2)
+    computeOrbitWorldDelta(rotY90, [3, 1, 0], [1, 1, 0], delta);
+    expect(delta[0]).toBeCloseTo(-2, 5);
+    expect(delta[1]).toBeCloseTo(0, 5);
+    expect(delta[2]).toBeCloseTo(-2, 5);
+
+    // Zero-degree rotation produces exact zero delta
+    const rotZero = new Float32Array(9);
+    composeAxisAngleMat3Deg([0, 1, 0], 0, rotZero);
+    computeOrbitWorldDelta(rotZero, [3, 1, 0], [1, 1, 0], delta);
+    expect(delta[0]).toBeCloseTo(0, 6);
+    expect(delta[1]).toBeCloseTo(0, 6);
+    expect(delta[2]).toBeCloseTo(0, 6);
   });
 });

@@ -86,6 +86,8 @@ export class ViewportBridge {
   #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
   #lastPointerDragDist: number = 0;
   #meshClickedSincePointerDown: boolean = false;
+  #pointerDownSeq: number = 0;
+  #selectedIdsAtPointerDown: Set<string> = new Set();
   #gizmoDragFeedbackListeners: Set<
     (active: boolean, clientX: number, clientY: number, label: string) => void
   > = new Set();
@@ -934,16 +936,23 @@ export class ViewportBridge {
     return targets;
   }
 
+  #isIdMatchingGltfRoot(selectedId: string, rootId: string): boolean {
+    if (selectedId === rootId) return true;
+    const selectedObj = this.#idMap.getObject(selectedId);
+    if (selectedObj) {
+      const meta = this.#nodeMetaMap.get(selectedObj);
+      if (meta?.gltfRootId === rootId) return true;
+    }
+    return false;
+  }
+
   #isGltfRootOrSubnodeSelected(rootId: string): boolean {
     const selectedIds = this.#state.selectedIds;
     for (let i = 0; i < selectedIds.length; i += 1) {
-      const selectedId = selectedIds[i];
-      if (selectedId === rootId) return true;
-      const selectedObj = this.#idMap.getObject(selectedId);
-      if (selectedObj) {
-        const meta = this.#nodeMetaMap.get(selectedObj);
-        if (meta?.gltfRootId === rootId) return true;
-      }
+      if (this.#isIdMatchingGltfRoot(selectedIds[i], rootId)) return true;
+    }
+    for (const prevSelectedId of this.#selectedIdsAtPointerDown) {
+      if (this.#isIdMatchingGltfRoot(prevSelectedId, rootId)) return true;
     }
     return false;
   }
@@ -968,6 +977,12 @@ export class ViewportBridge {
       'pointerdown',
       (event) => {
         if (event.button !== 0) return;
+        this.#pointerDownSeq += 1;
+        this.#selectedIdsAtPointerDown.clear();
+        const currentSelected = this.#state.selectedIds;
+        for (let i = 0; i < currentSelected.length; i += 1) {
+          this.#selectedIdsAtPointerDown.add(currentSelected[i]);
+        }
         this.#lastPointerDownModifiers.ctrlOrMeta = event.ctrlKey || event.metaKey;
         this.#lastPointerDownModifiers.shift = event.shiftKey;
         this.#lastPointerDownModifiers.alt = event.altKey;
@@ -1000,11 +1015,19 @@ export class ViewportBridge {
         ) {
           return;
         }
+        const seq = this.#pointerDownSeq;
+        const waitGpu = () =>
+          redGPUContext.gpuDevice?.queue?.onSubmittedWorkDone?.().catch(() => {}) ??
+          Promise.resolve();
         requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
-              this.#state.clearSelection();
-            }
+          if (canvasEvents.signal.aborted || seq !== this.#pointerDownSeq) return;
+          void waitGpu().then(() => {
+            requestAnimationFrame(() => {
+              if (canvasEvents.signal.aborted || seq !== this.#pointerDownSeq) return;
+              if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
+                this.#state.clearSelection();
+              }
+            });
           });
         });
       },

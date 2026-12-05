@@ -67,6 +67,7 @@ export function InspectorLightSection({
           value={lightState.intensity}
           min={0}
           max={lightState.kind === 'directionalLight' ? 200000 : 10000}
+          hardMax={lightState.kind === 'directionalLight' ? 10000000 : 1000000}
           step={lightState.kind === 'directionalLight' ? 500 : 25}
           precision={0}
           unit={lightState.kind === 'directionalLight' ? 'lx' : 'lm'}
@@ -128,6 +129,7 @@ export function InspectorLightSection({
             value={lightState.radius}
             min={0.5}
             max={100}
+            hardMax={1000}
             step={0.5}
             precision={1}
             unit="m"
@@ -337,6 +339,7 @@ export function InspectorCameraSection({
           value={cameraState.far}
           min={1}
           max={5000}
+          hardMax={100000}
           step={10}
           precision={0}
           disabled={isLocked}

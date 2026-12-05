@@ -1,8 +1,14 @@
-import type { LakeSnapshot } from '../../../../editor/core/RuntimeSimulationTypes';
+import {
+  createDefaultLakeSnapshot,
+  type LakeSnapshot,
+} from '../../../../editor/core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SliderInput } from '../../../components/SliderInput';
+
+const DEFAULT_LAKE = Object.freeze(createDefaultLakeSnapshot());
 
 interface InspectorLakeSectionProps {
   targetId: string;
@@ -19,7 +25,12 @@ export function InspectorLakeSection({
 }: InspectorLakeSectionProps) {
   return (
     <CollapsibleSection title="Water (Lake)" defaultOpen={true}>
-      <PropertyRow label="Shallow Color">
+      <PropertyRow
+        label="Shallow Color"
+        isModified={isHexColorModified(lakeState.baseColorHex, DEFAULT_LAKE.baseColorHex)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLake({ baseColorHex: DEFAULT_LAKE.baseColorHex })}
+      >
         <ColorInput
           value={lakeState.baseColorHex}
           disabled={isLocked}
@@ -28,7 +39,12 @@ export function InspectorLakeSection({
           onChange={(hex, mk) => onUpdateLake({ baseColorHex: hex }, mk)}
         />
       </PropertyRow>
-      <PropertyRow label="Deep Color">
+      <PropertyRow
+        label="Deep Color"
+        isModified={isHexColorModified(lakeState.deepColorHex, DEFAULT_LAKE.deepColorHex)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLake({ deepColorHex: DEFAULT_LAKE.deepColorHex })}
+      >
         <ColorInput
           value={lakeState.deepColorHex}
           disabled={isLocked}
@@ -37,11 +53,17 @@ export function InspectorLakeSection({
           onChange={(hex, mk) => onUpdateLake({ deepColorHex: hex }, mk)}
         />
       </PropertyRow>
-      <PropertyRow label="Wave Amp">
+      <PropertyRow
+        label="Wave Amp"
+        isModified={isNumberModified(lakeState.waveAmplitude, DEFAULT_LAKE.waveAmplitude)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLake({ waveAmplitude: DEFAULT_LAKE.waveAmplitude })}
+      >
         <SliderInput
           value={lakeState.waveAmplitude}
           min={0}
           max={1}
+          hardMax={10}
           step={0.01}
           disabled={isLocked}
           mergeKeyPrefix={`lake-amp-${targetId}`}
@@ -49,11 +71,17 @@ export function InspectorLakeSection({
           onChange={(val, mk) => onUpdateLake({ waveAmplitude: val }, mk)}
         />
       </PropertyRow>
-      <PropertyRow label="Wavelength">
+      <PropertyRow
+        label="Wavelength"
+        isModified={isNumberModified(lakeState.waveWavelength, DEFAULT_LAKE.waveWavelength)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLake({ waveWavelength: DEFAULT_LAKE.waveWavelength })}
+      >
         <SliderInput
           value={lakeState.waveWavelength}
           min={0.5}
           max={30}
+          hardMax={200}
           step={0.5}
           disabled={isLocked}
           mergeKeyPrefix={`lake-len-${targetId}`}
@@ -61,7 +89,12 @@ export function InspectorLakeSection({
           onChange={(val, mk) => onUpdateLake({ waveWavelength: val }, mk)}
         />
       </PropertyRow>
-      <PropertyRow label="Opacity">
+      <PropertyRow
+        label="Opacity"
+        isModified={isNumberModified(lakeState.opacity, DEFAULT_LAKE.opacity)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLake({ opacity: DEFAULT_LAKE.opacity })}
+      >
         <SliderInput
           value={lakeState.opacity}
           min={0.1}
@@ -73,11 +106,17 @@ export function InspectorLakeSection({
           onChange={(val, mk) => onUpdateLake({ opacity: val }, mk)}
         />
       </PropertyRow>
-      <PropertyRow label="Flow Rate">
+      <PropertyRow
+        label="Flow Rate"
+        isModified={isNumberModified(lakeState.flowRateScale, DEFAULT_LAKE.flowRateScale)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLake({ flowRateScale: DEFAULT_LAKE.flowRateScale })}
+      >
         <SliderInput
           value={lakeState.flowRateScale}
           min={0}
           max={0.2}
+          hardMax={5}
           step={0.005}
           precision={3}
           disabled={isLocked}

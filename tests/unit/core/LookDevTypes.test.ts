@@ -9,12 +9,11 @@ import {
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
   hexToRgb01,
-  isLightNodeKind,
   linearRgb01ToSrgbHex,
   normalizeHexColor,
   rgb01ToHex,
 } from '../../../src/editor/core/LookDevTypes';
-import { NODE_KIND } from '../../../src/editor/core/PrimitiveTypes';
+import { NODE_KIND, isLightNodeKind } from '../../../src/editor/core/PrimitiveTypes';
 
 describe('LookDevTypes utilities & snapshot factories', () => {
   it('normalizes and converts hex colors accurately', () => {

@@ -1,4 +1,48 @@
-import type { NodeKind } from './PrimitiveTypes';
+export interface TransformSnapshot {
+  x: number;
+  y: number;
+  z: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+  scaleX: number;
+  scaleY: number;
+  scaleZ: number;
+}
+
+export const MESH_CULL_MODE = Object.freeze({
+  BACK: 'back',
+  FRONT: 'front',
+  NONE: 'none',
+} as const);
+
+export type MeshCullMode = (typeof MESH_CULL_MODE)[keyof typeof MESH_CULL_MODE];
+
+export interface MeshRenderStateSnapshot {
+  transparent: boolean;
+  castShadow: boolean;
+  receiveShadow: boolean;
+  cullMode: MeshCullMode;
+  ignoreFrustumCulling: boolean;
+}
+
+export const DEFAULT_MESH_RENDER_STATE: MeshRenderStateSnapshot = Object.freeze({
+  transparent: false,
+  castShadow: true,
+  receiveShadow: true,
+  cullMode: MESH_CULL_MODE.BACK,
+  ignoreFrustumCulling: false,
+});
+
+export function cloneMeshRenderState(state: MeshRenderStateSnapshot): MeshRenderStateSnapshot {
+  return {
+    transparent: state.transparent,
+    castShadow: state.castShadow,
+    receiveShadow: state.receiveShadow,
+    cullMode: state.cullMode,
+    ignoreFrustumCulling: state.ignoreFrustumCulling,
+  };
+}
 
 export const TONE_MAPPING_MODES = Object.freeze({
   LINEAR: 'linear',
@@ -409,12 +453,4 @@ export function cloneEnvironmentSnapshot(src: EnvironmentSnapshot): EnvironmentS
     ...src,
     useAmbientLight: src.useAmbientLight !== false,
   };
-}
-
-export function isLightNodeKind(kind: NodeKind | null | undefined): kind is LightKind {
-  return (
-    kind === 'directionalLight' ||
-    kind === 'pointLight' ||
-    kind === 'spotLight'
-  );
 }

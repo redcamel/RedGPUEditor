@@ -1,17 +1,8 @@
 import { EDITOR_EVENT, EditorEventBus } from '../EditorEventBus';
+import type { TransformSnapshot } from '../LookDevTypes';
 import type { EditorCommand } from './EditorCommand';
 
-export interface TransformSnapshot {
-  x: number;
-  y: number;
-  z: number;
-  rotationX: number;
-  rotationY: number;
-  rotationZ: number;
-  scaleX: number;
-  scaleY: number;
-  scaleZ: number;
-}
+export type { TransformSnapshot } from '../LookDevTypes';
 
 export interface SetTransformCommandParams {
   target: TransformSnapshot;

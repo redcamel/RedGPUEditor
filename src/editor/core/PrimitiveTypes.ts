@@ -1,4 +1,16 @@
-import type { LightSnapshot, PBRMaterialSnapshot } from './LookDevTypes';
+import type {
+  LightKind,
+  LightSnapshot,
+  MeshRenderStateSnapshot,
+  PBRMaterialSnapshot,
+} from './LookDevTypes';
+export {
+  DEFAULT_MESH_RENDER_STATE,
+  MESH_CULL_MODE,
+  cloneMeshRenderState,
+  type MeshCullMode,
+  type MeshRenderStateSnapshot,
+} from './LookDevTypes';
 import type { CameraSnapshot } from './RenderDiagnosticsTypes';
 import type {
   CustomShaderSnapshot,
@@ -36,38 +48,12 @@ export const GLTF_SUBNODE_ROLE = Object.freeze({
 
 export type GltfSubnodeRole = (typeof GLTF_SUBNODE_ROLE)[keyof typeof GLTF_SUBNODE_ROLE];
 
-export const MESH_CULL_MODE = Object.freeze({
-  BACK: 'back',
-  FRONT: 'front',
-  NONE: 'none',
-} as const);
-
-export type MeshCullMode = (typeof MESH_CULL_MODE)[keyof typeof MESH_CULL_MODE];
-
-export interface MeshRenderStateSnapshot {
-  transparent: boolean;
-  castShadow: boolean;
-  receiveShadow: boolean;
-  cullMode: MeshCullMode;
-  ignoreFrustumCulling: boolean;
-}
-
-export const DEFAULT_MESH_RENDER_STATE: MeshRenderStateSnapshot = Object.freeze({
-  transparent: false,
-  castShadow: true,
-  receiveShadow: true,
-  cullMode: MESH_CULL_MODE.BACK,
-  ignoreFrustumCulling: false,
-});
-
-export function cloneMeshRenderState(state: MeshRenderStateSnapshot): MeshRenderStateSnapshot {
-  return {
-    transparent: state.transparent,
-    castShadow: state.castShadow,
-    receiveShadow: state.receiveShadow,
-    cullMode: state.cullMode,
-    ignoreFrustumCulling: state.ignoreFrustumCulling,
-  };
+export function isLightNodeKind(kind: NodeKind | null | undefined): kind is LightKind {
+  return (
+    kind === 'directionalLight' ||
+    kind === 'pointLight' ||
+    kind === 'spotLight'
+  );
 }
 
 export interface EditorNodeMetadata {

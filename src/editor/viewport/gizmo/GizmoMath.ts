@@ -1,3 +1,10 @@
+import type * as RedGPU from 'redgpu';
+
+export interface GizmoTargetEntry {
+  id: string;
+  mesh: RedGPU.Display.Mesh;
+}
+
 const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 const EPSILON = 1e-6;

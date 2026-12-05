@@ -320,17 +320,14 @@ export function captureLivePBRMaterialState(
   };
 }
 
-export function applyPBRStateToMaterial(
+function applyPbrCoreAndAlphaProps(
   material: RedGPU.Material.PBRMaterial,
   state: PBRMaterialSnapshot,
-  acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
-  embeddedFallback?: EmbeddedPbrTextures,
-  forceTransparent: boolean = false,
-  prevState?: PBRMaterialSnapshot | null
+  prev: PBRMaterialSnapshot | null,
+  forceTransparent: boolean,
+  effectiveVolume: boolean,
+  prevEffectiveVolume: boolean
 ): void {
-  const prev = prevState ?? null;
-  const effectiveVolume = state.useTransmission && state.useVolume;
-  const prevEffectiveVolume = prev ? prev.useTransmission && prev.useVolume : !effectiveVolume;
   const needs2Pass = state.use2PathRender || state.useTransmission || effectiveVolume;
   const prevNeeds2Pass = prev
     ? prev.use2PathRender || prev.useTransmission || prevEffectiveVolume
@@ -424,7 +421,15 @@ export function applyPBRStateToMaterial(
   if (!prev || state.tintBlendMode !== prev.tintBlendMode) {
     material.tintBlendMode = state.tintBlendMode;
   }
+}
 
+function applyPbrKhrExtensionProps(
+  material: RedGPU.Material.PBRMaterial,
+  state: PBRMaterialSnapshot,
+  prev: PBRMaterialSnapshot | null,
+  effectiveVolume: boolean,
+  prevEffectiveVolume: boolean
+): void {
   if (!prev || state.useClearcoat !== prev.useClearcoat) {
     material.useKHR_materials_clearcoat = state.useClearcoat;
   }
@@ -555,7 +560,15 @@ export function applyPBRStateToMaterial(
   if (!prev || state.anisotropyRotation !== prev.anisotropyRotation) {
     material.KHR_anisotropyRotation = state.anisotropyRotation;
   }
+}
 
+function applyPbrTextureChannels(
+  material: RedGPU.Material.PBRMaterial,
+  state: PBRMaterialSnapshot,
+  prev: PBRMaterialSnapshot | null,
+  acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
+  embeddedFallback?: EmbeddedPbrTextures
+): void {
   const asTex = (
     explicit: RedGPU.Resource.BitmapTexture | null,
     fallback: RedGPU.Resource.BitmapTexture | null | undefined
@@ -732,6 +745,29 @@ export function applyPBRStateToMaterial(
       embeddedFallback?.anisotropyTexture
     );
   }
+}
+
+export function applyPBRStateToMaterial(
+  material: RedGPU.Material.PBRMaterial,
+  state: PBRMaterialSnapshot,
+  acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
+  embeddedFallback?: EmbeddedPbrTextures,
+  forceTransparent: boolean = false,
+  prevState?: PBRMaterialSnapshot | null
+): void {
+  const prev = prevState ?? null;
+  const effectiveVolume = state.useTransmission && state.useVolume;
+  const prevEffectiveVolume = prev ? prev.useTransmission && prev.useVolume : !effectiveVolume;
+  applyPbrCoreAndAlphaProps(
+    material,
+    state,
+    prev,
+    forceTransparent,
+    effectiveVolume,
+    prevEffectiveVolume
+  );
+  applyPbrKhrExtensionProps(material, state, prev, effectiveVolume, prevEffectiveVolume);
+  applyPbrTextureChannels(material, state, prev, acquireBitmapTexture, embeddedFallback);
 }
 
 export function captureLiveMeshRenderState(

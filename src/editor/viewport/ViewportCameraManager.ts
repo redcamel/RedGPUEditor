@@ -20,7 +20,7 @@ import {
   ORTHO_VIEW_AXIS,
   type OrthoViewAxis,
 } from './EditorOrthoCameraController';
-import type { GizmoTargetEntry } from './gizmo/TransformGizmo';
+import type { GizmoTargetEntry } from './gizmo/GizmoMath';
 
 export interface ViewportViewRegion {
   view: RedGPU.Display.View3D | null;

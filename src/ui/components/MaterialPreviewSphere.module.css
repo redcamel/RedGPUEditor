@@ -25,6 +25,24 @@
   background-color: var(--ed-bg-0);
 }
 
+.fallbackWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+}
+
+.fallbackSphere {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--ed-border-strong);
+}
+
 .mixedOverlay {
   position: absolute;
   inset: 1px;

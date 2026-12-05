@@ -578,13 +578,6 @@ export class ViewportNodeFactory {
     return this.#gltf.getSubnodeOverrides(rootNode);
   }
 
-  applyGltfSubnodeOverrides(
-    rootNode: object,
-    overrides?: Record<string, GltfSubnodeOverride>
-  ): void {
-    this.#gltf.applySubnodeOverrides(rootNode, overrides);
-  }
-
   applyGltfVariant(mesh: RedGPU.Display.Mesh, variant: string | null): boolean {
     return this.#gltf.applyVariant(mesh, variant);
   }

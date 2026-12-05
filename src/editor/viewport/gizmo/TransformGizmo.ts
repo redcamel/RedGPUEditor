@@ -27,7 +27,10 @@ import {
   screenToWorldRay,
   transformDirectionByMat4ColMajor,
   transposeMat3ColMajor,
+  type GizmoTargetEntry,
 } from './GizmoMath';
+
+export type { GizmoTargetEntry } from './GizmoMath';
 import {
   GIZMO_AXIS,
   GIZMO_SNAP_DEFAULTS,
@@ -36,11 +39,6 @@ import {
 } from './GizmoTypes';
 import { GizmoVisuals } from './GizmoVisuals';
 import type { ViewportViewRegion } from '../ViewportCameraManager';
-
-export interface GizmoTargetEntry {
-  id: string;
-  mesh: RedGPU.Display.Mesh;
-}
 
 export interface TransformGizmoOptions {
   redGPUContext: RedGPU.Context.RedGPUContext;

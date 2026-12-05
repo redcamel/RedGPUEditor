@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
-import {
-  isLightNodeKind,
-  type LightSnapshot,
-  type PBRMaterialSnapshot,
+import type {
+  LightSnapshot,
+  PBRMaterialSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import {
   NODE_KIND,
   isGltfSubnodeMetadata,
+  isLightNodeKind,
   type MeshRenderStateSnapshot,
 } from '../../../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';

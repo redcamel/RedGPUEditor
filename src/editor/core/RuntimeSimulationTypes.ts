@@ -1,6 +1,8 @@
-import type { TransformSnapshot } from './commands/SetTransformCommand';
-import type { PBRMaterialSnapshot } from './LookDevTypes';
-import type { MeshRenderStateSnapshot } from './PrimitiveTypes';
+import type {
+  MeshRenderStateSnapshot,
+  PBRMaterialSnapshot,
+  TransformSnapshot,
+} from './LookDevTypes';
 
 export const PLAYBACK_STATE = Object.freeze({
   EDIT: 'edit',

@@ -437,66 +437,7 @@ export class ViewportBridge {
             this.getSelectedTargets().map((t) => t.mesh)
           );
 
-          const canvasEvents = new AbortController();
-          this.#canvasAbortController = canvasEvents;
-          redGPUContext.gpuDevice?.addEventListener?.(
-            'uncapturederror',
-            (event) => {
-              const errEvent = event as unknown as { error?: { message?: string } };
-              const msg = errEvent.error?.message || 'Unknown WebGPU uncaptured error';
-              this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', msg);
-            },
-            { signal: canvasEvents.signal }
-          );
-          canvas.addEventListener(
-            'pointerdown',
-            (event) => {
-              if (event.button !== 0) return;
-              this.#lastPointerDownModifiers.ctrlOrMeta = event.ctrlKey || event.metaKey;
-              this.#lastPointerDownModifiers.shift = event.shiftKey;
-              this.#lastPointerDownModifiers.alt = event.altKey;
-              this.#pointerDownPos.x = event.clientX;
-              this.#pointerDownPos.y = event.clientY;
-              this.#lastPointerDragDist = 0;
-              this.#meshClickedSincePointerDown = false;
-            },
-            { capture: true, signal: canvasEvents.signal }
-          );
-          canvas.addEventListener(
-            'pointerup',
-            (event) => {
-              if (event.button !== 0) return;
-              const dist = Math.hypot(
-                event.clientX - this.#pointerDownPos.x,
-                event.clientY - this.#pointerDownPos.y
-              );
-              this.#lastPointerDragDist = dist;
-              if (!this.#cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
-              if (gizmo.wasRecentlyDragging() || dist >= 4) return;
-              if (
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                event.altKey ||
-                this.#lastPointerDownModifiers.ctrlOrMeta ||
-                this.#lastPointerDownModifiers.shift ||
-                this.#lastPointerDownModifiers.alt
-              ) {
-                return;
-              }
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                  if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
-                    this.#state.clearSelection();
-                  }
-                });
-              });
-            },
-            { capture: true, signal: canvasEvents.signal }
-          );
-
-          // Marquee Box Selection (bubble phase so TransformGizmo capture takes priority)
-          this.#marquee.bindEvents(canvas, canvasEvents.signal);
+          this.#bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
 
           this.#lastFrameTimeMs = performance.now();
           this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
@@ -742,13 +683,6 @@ export class ViewportBridge {
 
   getGltfSubnodeOverrides(rootNode: object): Record<string, GltfSubnodeOverride> | undefined {
     return this.#nodeFactory.getGltfSubnodeOverrides(rootNode);
-  }
-
-  applyGltfSubnodeOverrides(
-    rootNode: object,
-    overrides?: Record<string, GltfSubnodeOverride>
-  ): void {
-    this.#nodeFactory.applyGltfSubnodeOverrides(rootNode, overrides);
   }
 
   applyGltfVariant(mesh: RedGPU.Display.Mesh, variant: string | null): boolean {
@@ -1007,6 +941,72 @@ export class ViewportBridge {
       }
     }
     return false;
+  }
+
+  #bindCanvasSelectionEvents(
+    canvas: HTMLCanvasElement,
+    redGPUContext: RedGPU.Context.RedGPUContext,
+    gizmo: TransformGizmo
+  ): void {
+    const canvasEvents = new AbortController();
+    this.#canvasAbortController = canvasEvents;
+    redGPUContext.gpuDevice?.addEventListener?.(
+      'uncapturederror',
+      (event) => {
+        const errEvent = event as unknown as { error?: { message?: string } };
+        const msg = errEvent.error?.message || 'Unknown WebGPU uncaptured error';
+        this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', msg);
+      },
+      { signal: canvasEvents.signal }
+    );
+    canvas.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0) return;
+        this.#lastPointerDownModifiers.ctrlOrMeta = event.ctrlKey || event.metaKey;
+        this.#lastPointerDownModifiers.shift = event.shiftKey;
+        this.#lastPointerDownModifiers.alt = event.altKey;
+        this.#pointerDownPos.x = event.clientX;
+        this.#pointerDownPos.y = event.clientY;
+        this.#lastPointerDragDist = 0;
+        this.#meshClickedSincePointerDown = false;
+      },
+      { capture: true, signal: canvasEvents.signal }
+    );
+    canvas.addEventListener(
+      'pointerup',
+      (event) => {
+        if (event.button !== 0) return;
+        const dist = Math.hypot(
+          event.clientX - this.#pointerDownPos.x,
+          event.clientY - this.#pointerDownPos.y
+        );
+        this.#lastPointerDragDist = dist;
+        if (!this.#cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
+        if (gizmo.wasRecentlyDragging() || dist >= 4) return;
+        if (
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey ||
+          this.#lastPointerDownModifiers.ctrlOrMeta ||
+          this.#lastPointerDownModifiers.shift ||
+          this.#lastPointerDownModifiers.alt
+        ) {
+          return;
+        }
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
+              this.#state.clearSelection();
+            }
+          });
+        });
+      },
+      { capture: true, signal: canvasEvents.signal }
+    );
+    // Marquee Box Selection (bubble phase so TransformGizmo capture takes priority)
+    this.#marquee.bindEvents(canvas, canvasEvents.signal);
   }
 
   #bindPickingHandler(

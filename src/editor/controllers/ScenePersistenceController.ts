@@ -40,6 +40,7 @@ export class ScenePersistenceController {
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
   #suppressAutoSave: boolean = false;
+  #pendingAsyncRestores: number = 0;
   #unsubscribers: Array<() => void> = [];
 
   constructor(ctx: EditorControllerContext, deps: ScenePersistenceDeps) {
@@ -101,6 +102,7 @@ export class ScenePersistenceController {
 
     const pendingGltfRestores: Array<() => Promise<void>> = [];
     const pendingShaderRestores: Array<() => Promise<void>> = [];
+    this.#clearAutoSaveTimer();
     this.#suppressAutoSave = true;
     try {
       this.#clearUserScene();
@@ -216,17 +218,25 @@ export class ScenePersistenceController {
     }
 
     if (pendingGltfRestores.length > 0) {
-      void Promise.all(pendingGltfRestores.map((task) => task())).then(() => {
-        if (this.#ctx.viewport.scene === scene) {
-          this.#ctx.viewport.syncLibraryAssetRefCounts();
-          this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
-          this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
-        }
-      });
+      this.#pendingAsyncRestores += 1;
+      void Promise.all(pendingGltfRestores.map((task) => task()))
+        .then(() => {
+          if (this.#ctx.viewport.scene === scene) {
+            this.#ctx.viewport.syncLibraryAssetRefCounts();
+            this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+            this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+          }
+        })
+        .finally(() => {
+          this.#pendingAsyncRestores = Math.max(0, this.#pendingAsyncRestores - 1);
+        });
     }
 
     if (pendingShaderRestores.length > 0) {
-      void Promise.all(pendingShaderRestores.map((task) => task()));
+      this.#pendingAsyncRestores += 1;
+      void Promise.all(pendingShaderRestores.map((task) => task())).finally(() => {
+        this.#pendingAsyncRestores = Math.max(0, this.#pendingAsyncRestores - 1);
+      });
     }
   }
 
@@ -276,7 +286,7 @@ export class ScenePersistenceController {
   }
 
   async saveAutoSnapshot(): Promise<number | null> {
-    if (!this.#ctx.viewport.scene) return null;
+    if (!this.#ctx.viewport.scene || this.#pendingAsyncRestores > 0) return null;
     this.#clearAutoSaveTimer();
     const json = this.exportSceneJson();
     const record = await this.#autoSaveStore.save(json);
@@ -413,7 +423,9 @@ export class ScenePersistenceController {
 
   #bindAutoSaveListeners(): void {
     const schedule = () => {
-      if (this.#suppressAutoSave || !this.#ctx.viewport.scene) return;
+      if (this.#suppressAutoSave || this.#pendingAsyncRestores > 0 || !this.#ctx.viewport.scene) {
+        return;
+      }
       this.#clearAutoSaveTimer();
       this.#autoSaveTimer = setTimeout(() => {
         this.#autoSaveTimer = null;

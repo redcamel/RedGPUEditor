@@ -496,10 +496,7 @@ export class OffscreenPreviewRenderer {
         dst.set(src);
       }
       ctx2d.putImageData(imageData, 0, 0);
-      const url = canvas.toDataURL('image/png');
-  canvas.width = 0;
-  canvas.height = 0;
-  return url;
+      return canvas.toDataURL('image/png');
     } catch {
       return null;
     } finally {

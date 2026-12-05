@@ -407,6 +407,9 @@ export class ViewportNodeFactory {
       Boolean(meta.meshRenderState?.transparent),
       replacedMaterial ? null : prevPbr
     );
+    if (material.dirtyPipeline) {
+      mesh.dirtyPipeline = true;
+    }
 
     meta.pbrState = normalized;
     meta.colorHex = normalized.baseColorHex;

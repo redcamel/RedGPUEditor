@@ -369,6 +369,7 @@ export function clonePBRMaterialSnapshot(
 
 export function countActivePbrExtensions(pbr: PBRMaterialSnapshot): number {
   let count = 0;
+  if (pbr.unlit) count += 1;
   if (pbr.useClearcoat) count += 1;
   if (pbr.useTransmission) count += 1;
   if (pbr.useVolume) count += 1;

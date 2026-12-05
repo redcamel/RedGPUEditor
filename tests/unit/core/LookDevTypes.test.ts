@@ -67,12 +67,13 @@ describe('LookDevTypes utilities & snapshot factories', () => {
 
     const active = clonePBRMaterialSnapshot({
       ...base,
+      unlit: true,
       useClearcoat: true,
       useVolume: true,
       dispersion: 1.5,
       useDiffuseTransmission: true,
     });
-    expect(countActivePbrExtensions(active)).toBe(4);
+    expect(countActivePbrExtensions(active)).toBe(5);
 
     // Partial legacy snapshot missing Phase 8 KHR fields gets safe defaults
     const upgraded = clonePBRMaterialSnapshot({ baseColorHex: '#abcdef', useSheen: true });

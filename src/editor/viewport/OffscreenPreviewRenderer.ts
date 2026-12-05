@@ -410,6 +410,10 @@ export class OffscreenPreviewRenderer {
 
     // Create a fresh Mesh per render so RedGPU binds activeMaterial's globalFragmentSlotIndex
     // in globalVertexSSBO cleanly, then detach shared geometry/material before destroying the mesh.
+    // Preserve live material's dirtyPipeline flag because previewMesh consumes and clears it
+    // before the main viewport mesh has a chance to rebuild its RenderPipeline for the new
+    // fragment BindGroupLayout (e.g. toggling KHR_materials_iridescence / sheen / anisotropy).
+    const wasLiveMaterialDirty = Boolean(liveMat && activeMaterial.dirtyPipeline);
     const previewMesh = new RedGPU.Display.Mesh(ctx, sphereGeometry, activeMaterial);
     scene.addChild(previewMesh);
 
@@ -424,6 +428,9 @@ export class OffscreenPreviewRenderer {
       previewMesh.geometry = null as unknown as RedGPU.Primitive.Sphere;
       previewMesh.material = null as unknown as RedGPU.Material.PBRMaterial;
       previewMesh.destroy();
+      if (wasLiveMaterialDirty) {
+        activeMaterial.dirtyPipeline = true;
+      }
     }
 
     const gpuTexture = renderTarget.gpuTexture;

@@ -72,9 +72,16 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
   const unlitDisabled = isLocked || deps.unlitReason !== null;
   return (
     <div className={styles.extCardList}>
+      <ExtensionGroupCard
+        title="Unlit"
+        checked={pbrState.unlit}
+        mixed={Boolean(mixedFields?.unlit)}
+        disabled={isLocked}
+        onToggle={(checked) => onUpdatePbr({ unlit: checked })}
+      />
       {deps.unlitReason ? (
         <div className={styles.extInfoBanner} data-testid="pbr-unlit-ext-banner">
-          Unlit is enabled — KHR extensions are bypassed in the shader.
+          Unlit is enabled — other KHR extensions are bypassed in the shader.
         </div>
       ) : null}
       <ExtensionGroupCard

@@ -56,6 +56,11 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
 
   return (
     <div className={styles.materialTabPanel} role="tabpanel">
+      {deps.unlitReason ? (
+        <div className={styles.extInfoBanner} data-testid="pbr-unlit-base-banner">
+          Unlit is enabled in Extensions — PBR lighting properties are ignored.
+        </div>
+      ) : null}
       <PropertyRow
         label="Base Color"
         isModified={
@@ -261,20 +266,6 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           disabled={isLocked}
           label={pbrState.doubleSided ? 'Enabled' : 'Disabled'}
           onChange={(checked) => onUpdatePbr({ doubleSided: checked })}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Unlit"
-        isModified={Boolean(mixedFields?.unlit) || pbrState.unlit !== DEFAULT_PBR.unlit}
-        resetDisabled={isLocked}
-        onReset={() => onUpdatePbr({ unlit: DEFAULT_PBR.unlit })}
-      >
-        <ToggleInput
-          checked={pbrState.unlit}
-          mixed={Boolean(mixedFields?.unlit)}
-          disabled={isLocked}
-          label={pbrState.unlit ? 'Enabled' : 'Disabled'}
-          onChange={(checked) => onUpdatePbr({ unlit: checked })}
         />
       </PropertyRow>
 

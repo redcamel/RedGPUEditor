@@ -135,7 +135,7 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
         {activeTags.length > 0 ? (
           <div className={styles.tags}>
             {activeTags.map((tag) =>
-              onExtensionTagClick && tag !== 'Unlit' ? (
+              onExtensionTagClick ? (
                 <button
                   key={tag}
                   type="button"

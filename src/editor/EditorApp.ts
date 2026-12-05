@@ -400,8 +400,12 @@ export class EditorApp {
     return this.#materials.getMaterialName(nodeId);
   }
 
-  renderMaterialPreview(state: PBRMaterialSnapshot): Promise<string | null> {
-    return this.viewport.renderMaterialPreview(state);
+  renderMaterialPreview(
+    state: PBRMaterialSnapshot,
+    nodeId?: string | null
+  ): Promise<string | null> {
+    const sourceNode = nodeId ? this.idMap.getObject(nodeId) ?? null : null;
+    return this.viewport.renderMaterialPreview(state, sourceNode);
   }
 
   setPBRMaterialState(

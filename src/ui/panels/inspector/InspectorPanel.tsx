@@ -19,6 +19,7 @@ import type { TransformSnapshot } from '../../../editor/core/commands/SetTransfo
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
+  useEnvironmentRevision,
   useSelectedIds,
   useSelectedPropertiesRevision,
   useViewportConfig,
@@ -48,6 +49,7 @@ export function InspectorPanel() {
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
   const revision = useSelectedPropertiesRevision(selectedIds);
   const assetsRevision = useAssetsRevision();
+  const envRevision = useEnvironmentRevision();
 
   const textureAssets = useMemo(() => {
     void assetsRevision;
@@ -323,7 +325,8 @@ export function InspectorPanel() {
             if (isLocked) return;
             app.saveNodesMaterialAsShared(selectedIds);
           }}
-          onRenderPreview={(state) => app.renderMaterialPreview(state)}
+          onRenderPreview={(state) => app.renderMaterialPreview(state, targetId)}
+          previewRevision={envRevision}
         />
       ) : null}
 

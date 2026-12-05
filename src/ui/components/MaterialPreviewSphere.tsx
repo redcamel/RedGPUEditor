@@ -9,6 +9,7 @@ export interface MaterialPreviewSphereProps {
   materialTitle?: string;
   onExtensionTagClick?: () => void;
   renderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
+  previewRevision?: string | number;
 }
 
 const PREVIEW_SIZE = 56;
@@ -25,6 +26,7 @@ export function MaterialPreviewSphere({
   materialTitle,
   onExtensionTagClick,
   renderPreview,
+  previewRevision = 0,
 }: MaterialPreviewSphereProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageDataRef = useRef<ImageData | null>(null);
@@ -52,7 +54,7 @@ export function MaterialPreviewSphere({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [pbrKey]);
+  }, [pbrKey, previewRevision]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

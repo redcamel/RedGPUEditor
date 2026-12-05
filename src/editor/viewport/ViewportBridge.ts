@@ -664,18 +664,28 @@ export class ViewportBridge {
     return this.#nodeFactory.getPBRMaterialState(mesh);
   }
 
-  renderMaterialPreview(state: PBRMaterialSnapshot): Promise<string | null> {
+  renderMaterialPreview(
+    state: PBRMaterialSnapshot,
+    sourceNode?: object | null
+  ): Promise<string | null> {
     if (!this.#redGPUContext || !this.#renderer || this.#redGPUContext.destroyed) {
       return Promise.resolve(null);
     }
     if (!this.#offscreenPreview) {
       this.#offscreenPreview = new OffscreenPreviewRenderer(
         () => this.#redGPUContext,
-        () => this.#renderer
+        () => this.#renderer,
+        () => this.#view
       );
     }
-    return this.#offscreenPreview.renderMaterialPreview(state, (assetId) =>
-      this.#nodeFactory.acquireBitmapTexture(assetId)
+    const liveMaterial =
+      sourceNode && 'material' in sourceNode
+        ? (sourceNode as { material?: unknown }).material ?? null
+        : null;
+    return this.#offscreenPreview.renderMaterialPreview(
+      state,
+      (assetId) => this.#nodeFactory.acquireBitmapTexture(assetId),
+      liveMaterial
     );
   }
 

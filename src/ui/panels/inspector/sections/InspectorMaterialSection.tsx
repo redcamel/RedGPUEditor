@@ -70,6 +70,7 @@ interface InspectorMaterialSectionProps {
   onAssignSharedMaterial: (sharedMaterialId: string | null) => void;
   onSaveAsSharedMaterial: () => void;
   onRenderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
+  previewRevision?: string | number;
 }
 
 export function InspectorMaterialSection({
@@ -91,6 +92,7 @@ export function InspectorMaterialSection({
   onAssignSharedMaterial,
   onSaveAsSharedMaterial,
   onRenderPreview,
+  previewRevision = 0,
 }: InspectorMaterialSectionProps) {
   const [activeTab, setActiveTabState] = useState<MaterialTab>(() => loadSavedMaterialTab());
   const setActiveTab = (nextTab: MaterialTab) => {
@@ -160,6 +162,7 @@ export function InspectorMaterialSection({
         materialTitle={resolvedMaterialTitle}
         onExtensionTagClick={() => setActiveTab(MATERIAL_TAB.EXTENSIONS)}
         renderPreview={onRenderPreview}
+        previewRevision={`${targetId}:${previewRevision}`}
       />
 
       {allowSharedMaterial ? (

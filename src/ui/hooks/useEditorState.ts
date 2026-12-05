@@ -160,6 +160,28 @@ export function useSceneRevision(): number {
   return revision;
 }
 
+export function useEnvironmentRevision(): number {
+  const app = useEditorApp();
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    const offScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, () => {
+      setRevision((prev) => prev + 1);
+    });
+    const offProp = app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+      if (payload.property === 'environment' || payload.property === 'environmentAsset') {
+        setRevision((prev) => prev + 1);
+      }
+    });
+    return () => {
+      offScene();
+      offProp();
+    };
+  }, [app]);
+
+  return revision;
+}
+
 export function useConsoleRevision(): number {
   const app = useEditorApp();
   const [revision, setRevision] = useState(0);

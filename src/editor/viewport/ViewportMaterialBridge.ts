@@ -326,7 +326,7 @@ export function applyPBRStateToMaterial(
 
   const effectiveVolume = state.useTransmission && state.useVolume;
   const needs2Pass = state.use2PathRender || state.useTransmission || effectiveVolume;
-  material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], state.opacity];
+  material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], 1];
   material.opacity = state.opacity;
   material.transparent =
     forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2 || effectiveVolume;

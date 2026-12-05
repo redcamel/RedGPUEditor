@@ -1,8 +1,15 @@
-import type { LightSnapshot } from '../../../../editor/core/LookDevTypes';
-import type { CameraSnapshot } from '../../../../editor/core/RenderDiagnosticsTypes';
+import {
+  createDefaultLightSnapshot,
+  type LightSnapshot,
+} from '../../../../editor/core/LookDevTypes';
+import {
+  createDefaultCameraSnapshot,
+  type CameraSnapshot,
+} from '../../../../editor/core/RenderDiagnosticsTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
@@ -12,6 +19,13 @@ const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] 
   { value: 'perspective', label: 'Perspective' },
   { value: 'orthographic', label: 'Orthographic' },
 ];
+
+const DEFAULT_CAMERA = Object.freeze(createDefaultCameraSnapshot());
+const DEFAULT_LIGHTS = Object.freeze({
+  directionalLight: Object.freeze(createDefaultLightSnapshot('directionalLight')),
+  pointLight: Object.freeze(createDefaultLightSnapshot('pointLight')),
+  spotLight: Object.freeze(createDefaultLightSnapshot('spotLight')),
+});
 
 interface InspectorLightSectionProps {
   targetId: string;
@@ -26,9 +40,15 @@ export function InspectorLightSection({
   isLocked,
   onUpdateLight,
 }: InspectorLightSectionProps) {
+  const defaultLight = DEFAULT_LIGHTS[lightState.kind];
   return (
     <CollapsibleSection title="Light" defaultOpen={true}>
-      <PropertyRow label="Color">
+      <PropertyRow
+        label="Color"
+        isModified={isHexColorModified(lightState.colorHex, defaultLight.colorHex)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLight({ colorHex: defaultLight.colorHex })}
+      >
         <ColorInput
           value={lightState.colorHex}
           disabled={isLocked}
@@ -37,7 +57,12 @@ export function InspectorLightSection({
           onChange={(hex, mk) => onUpdateLight({ colorHex: hex }, mk)}
         />
       </PropertyRow>
-      <PropertyRow label={lightState.kind === 'directionalLight' ? 'Lux' : 'Lumen'}>
+      <PropertyRow
+        label={lightState.kind === 'directionalLight' ? 'Lux' : 'Lumen'}
+        isModified={isNumberModified(lightState.intensity, defaultLight.intensity)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLight({ intensity: defaultLight.intensity })}
+      >
         <SliderInput
           value={lightState.intensity}
           min={0}
@@ -53,7 +78,12 @@ export function InspectorLightSection({
       </PropertyRow>
       {lightState.kind === 'directionalLight' ? (
         <>
-          <PropertyRow label="Elevation">
+          <PropertyRow
+            label="Elevation"
+            isModified={isNumberModified(lightState.elevation, defaultLight.elevation)}
+            resetDisabled={isLocked}
+            onReset={() => onUpdateLight({ elevation: defaultLight.elevation })}
+          >
             <SliderInput
               value={lightState.elevation}
               min={-90}
@@ -67,7 +97,12 @@ export function InspectorLightSection({
               onChange={(val, mk) => onUpdateLight({ elevation: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Azimuth">
+          <PropertyRow
+            label="Azimuth"
+            isModified={isNumberModified(lightState.azimuth, defaultLight.azimuth)}
+            resetDisabled={isLocked}
+            onReset={() => onUpdateLight({ azimuth: defaultLight.azimuth })}
+          >
             <SliderInput
               value={lightState.azimuth}
               min={0}
@@ -83,7 +118,12 @@ export function InspectorLightSection({
           </PropertyRow>
         </>
       ) : (
-        <PropertyRow label="Radius">
+        <PropertyRow
+          label="Radius"
+          isModified={isNumberModified(lightState.radius, defaultLight.radius)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateLight({ radius: defaultLight.radius })}
+        >
           <SliderInput
             value={lightState.radius}
             min={0.5}
@@ -100,7 +140,17 @@ export function InspectorLightSection({
       )}
       {lightState.kind === 'spotLight' ? (
         <>
-          <PropertyRow label="Inner Cut">
+          <PropertyRow
+            label="Inner Cut"
+            isModified={isNumberModified(lightState.innerCutoff, defaultLight.innerCutoff)}
+            resetDisabled={isLocked}
+            onReset={() =>
+              onUpdateLight({
+                innerCutoff: defaultLight.innerCutoff,
+                outerCutoff: Math.max(defaultLight.innerCutoff, lightState.outerCutoff),
+              })
+            }
+          >
             <SliderInput
               value={lightState.innerCutoff}
               min={1}
@@ -122,7 +172,16 @@ export function InspectorLightSection({
               }
             />
           </PropertyRow>
-          <PropertyRow label="Outer Cut">
+          <PropertyRow
+            label="Outer Cut"
+            isModified={isNumberModified(lightState.outerCutoff, defaultLight.outerCutoff)}
+            resetDisabled={isLocked}
+            onReset={() =>
+              onUpdateLight({
+                outerCutoff: Math.max(lightState.innerCutoff, defaultLight.outerCutoff),
+              })
+            }
+          >
             <SliderInput
               value={lightState.outerCutoff}
               min={1}
@@ -145,7 +204,12 @@ export function InspectorLightSection({
           </PropertyRow>
         </>
       ) : null}
-      <PropertyRow label="Debug Gizmo">
+      <PropertyRow
+        label="Debug Gizmo"
+        isModified={lightState.enableDebugger !== defaultLight.enableDebugger}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateLight({ enableDebugger: defaultLight.enableDebugger })}
+      >
         <ToggleInput
           checked={lightState.enableDebugger}
           disabled={isLocked}
@@ -177,7 +241,12 @@ export function InspectorCameraSection({
 }: InspectorCameraSectionProps) {
   return (
     <CollapsibleSection title="Camera" defaultOpen={true}>
-      <PropertyRow label="Projection">
+      <PropertyRow
+        label="Projection"
+        isModified={cameraState.projection !== DEFAULT_CAMERA.projection}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateCamera({ projection: DEFAULT_CAMERA.projection })}
+      >
         <SelectInput
           variant="field"
           disabled={isLocked}
@@ -190,7 +259,12 @@ export function InspectorCameraSection({
         />
       </PropertyRow>
       {cameraState.projection === 'perspective' ? (
-        <PropertyRow label="FOV">
+        <PropertyRow
+          label="FOV"
+          isModified={isNumberModified(cameraState.fov, DEFAULT_CAMERA.fov)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateCamera({ fov: DEFAULT_CAMERA.fov })}
+        >
           <SliderInput
             value={cameraState.fov}
             min={15}
@@ -205,7 +279,12 @@ export function InspectorCameraSection({
           />
         </PropertyRow>
       ) : (
-        <PropertyRow label="Ortho Zoom">
+        <PropertyRow
+          label="Ortho Zoom"
+          isModified={isNumberModified(cameraState.orthoZoom, DEFAULT_CAMERA.orthoZoom)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateCamera({ orthoZoom: DEFAULT_CAMERA.orthoZoom })}
+        >
           <SliderInput
             value={cameraState.orthoZoom}
             min={0.1}
@@ -219,7 +298,17 @@ export function InspectorCameraSection({
           />
         </PropertyRow>
       )}
-      <PropertyRow label="Near">
+      <PropertyRow
+        label="Near"
+        isModified={isNumberModified(cameraState.near, DEFAULT_CAMERA.near)}
+        resetDisabled={isLocked}
+        onReset={() =>
+          onUpdateCamera({
+            near: DEFAULT_CAMERA.near,
+            far: Math.max(DEFAULT_CAMERA.near + 0.1, cameraState.far),
+          })
+        }
+      >
         <SliderInput
           value={cameraState.near}
           min={0.01}
@@ -234,7 +323,16 @@ export function InspectorCameraSection({
           }
         />
       </PropertyRow>
-      <PropertyRow label="Far">
+      <PropertyRow
+        label="Far"
+        isModified={isNumberModified(cameraState.far, DEFAULT_CAMERA.far)}
+        resetDisabled={isLocked}
+        onReset={() =>
+          onUpdateCamera({
+            far: Math.max(cameraState.near + 0.1, DEFAULT_CAMERA.far),
+          })
+        }
+      >
         <SliderInput
           value={cameraState.far}
           min={1}

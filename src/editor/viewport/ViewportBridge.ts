@@ -37,6 +37,7 @@ import type { BatchTransformItem } from '../core/commands/BatchTransformCommand'
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { EditorCameraController } from './EditorCameraController';
+import { OffscreenPreviewRenderer } from './OffscreenPreviewRenderer';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { ViewportCameraManager } from './ViewportCameraManager';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
@@ -92,6 +93,7 @@ export class ViewportBridge {
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
   #lastFrameTimeMs: number = 0;
   #renderer: RedGPU.Renderer | null = null;
+  #offscreenPreview: OffscreenPreviewRenderer | null = null;
 
   #resizeRafId: number = 0;
   #pendingWidth: number = 0;
@@ -584,6 +586,10 @@ export class ViewportBridge {
       this.#canvasAbortController = null;
     }
     this.#marquee.cancel();
+    if (this.#offscreenPreview) {
+      this.#offscreenPreview.dispose();
+      this.#offscreenPreview = null;
+    }
     this.#envSim.resetOnUnmount();
     if (this.#scene) {
       const existingChildren = this.getUserSceneChildren();
@@ -656,6 +662,21 @@ export class ViewportBridge {
 
   getPBRMaterialState(mesh: RedGPU.Display.Mesh): PBRMaterialSnapshot | null {
     return this.#nodeFactory.getPBRMaterialState(mesh);
+  }
+
+  renderMaterialPreview(state: PBRMaterialSnapshot): Promise<string | null> {
+    if (!this.#redGPUContext || !this.#renderer || this.#redGPUContext.destroyed) {
+      return Promise.resolve(null);
+    }
+    if (!this.#offscreenPreview) {
+      this.#offscreenPreview = new OffscreenPreviewRenderer(
+        () => this.#redGPUContext,
+        () => this.#renderer
+      );
+    }
+    return this.#offscreenPreview.renderMaterialPreview(state, (assetId) =>
+      this.#nodeFactory.acquireBitmapTexture(assetId)
+    );
   }
 
   applyPBRMaterialState(mesh: RedGPU.Display.Mesh, nextState: PBRMaterialSnapshot): boolean {

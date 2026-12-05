@@ -528,3 +528,88 @@
   flex-direction: column;
   gap: var(--ed-space-1);
 }
+
+.extCardList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.extCard {
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+  background-color: var(--ed-bg-2);
+  overflow: hidden;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.extCardActive {
+  border-color: color-mix(in srgb, var(--ed-accent-secondary) 42%, var(--ed-border));
+  background-color: color-mix(in srgb, var(--ed-accent-secondary) 4%, var(--ed-bg-2));
+}
+
+.extCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  min-height: 28px;
+  padding: 2px var(--ed-space-2);
+}
+
+.extCardTitle {
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+.extCardActive .extCardTitle {
+  color: var(--ed-text-primary);
+}
+
+.extCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-top: 1px solid var(--ed-border);
+  background-color: var(--ed-bg-1);
+}
+
+.extCardSolo {
+  padding: 2px 0;
+}
+
+.extCardHeaderRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.extCardReason {
+  color: var(--ed-text-muted);
+  font-size: var(--ed-text-2xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.extInfoBanner {
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--ed-accent-secondary) 32%, var(--ed-border));
+  border-radius: var(--ed-radius-md);
+  background-color: color-mix(in srgb, var(--ed-accent-secondary) 8%, var(--ed-bg-2));
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-2xs);
+  line-height: 1.35;
+}
+
+.uvPairGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}

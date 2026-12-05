@@ -1,4 +1,5 @@
 .row {
+  position: relative;
   display: grid;
   grid-template-columns: clamp(104px, 36%, 138px) minmax(0, 1fr);
   align-items: center;
@@ -6,6 +7,18 @@
   min-height: var(--ed-row-height);
   padding: 2px var(--ed-space-2);
   transition: background-color 100ms ease;
+}
+
+.rowModified::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background-color: var(--ed-accent-secondary);
 }
 
 .row:hover {
@@ -32,10 +45,28 @@
   user-select: none;
 }
 
+.rowModified .label {
+  color: var(--ed-text-primary);
+}
+
+.labelResettable {
+  cursor: context-menu;
+}
+
 .row:hover .label {
   color: var(--ed-text-primary);
 }
 
 .content {
   min-width: 0;
+}
+
+.disabledReason {
+  margin-top: 2px;
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

@@ -36,6 +36,7 @@ import {
   InspectorLightSection,
 } from './sections/InspectorLightCameraSection';
 import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
+import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
 import { InspectorMeshRendererSection } from './sections/InspectorMeshRendererSection';
 import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
 import { InspectorLakeSection } from './sections/InspectorSimulationSection';
@@ -196,6 +197,9 @@ export function InspectorPanel() {
       : 0;
 
   const isPbrTarget = Boolean(pbrState);
+  const pbrDeps = pbrState
+    ? resolvePbrDependencyState(pbrState, { hasEmbeddedTextures: anyGltfSubnode })
+    : null;
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
   const lightState = isLightTarget ? app.getLightState(targetId) : null;
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
@@ -288,6 +292,8 @@ export function InspectorPanel() {
           hasMeshMaterial={hasMeshMaterial}
           isLocked={isLocked}
           scopeBadge={gltfInfo ? 'All Submeshes' : undefined}
+          cullModeOverrideReason={pbrDeps?.cullModeOverrideReason}
+          transparentAutoReason={pbrDeps?.transparentAutoReason}
           onUpdateMeshRender={updateMeshRender}
         />
       ) : null}
@@ -306,6 +312,7 @@ export function InspectorPanel() {
           canClearSharedMaterial={anySharedMaterial}
           sharedMaterialUserCount={sharedMaterialUserCount}
           allowSharedMaterial={!anyGltfSubnode}
+          hasEmbeddedTextures={anyGltfSubnode}
           isLocked={isLocked}
           onUpdatePbr={updatePbr}
           onAssignSharedMaterial={(nextSharedId) => {
@@ -316,6 +323,7 @@ export function InspectorPanel() {
             if (isLocked) return;
             app.saveNodesMaterialAsShared(selectedIds);
           }}
+          onRenderPreview={(state) => app.renderMaterialPreview(state)}
         />
       ) : null}
 

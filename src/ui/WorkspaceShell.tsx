@@ -55,7 +55,7 @@ import {
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
-const EDITOR_VERSION = '0.0.9';
+const EDITOR_VERSION = '0.0.10';
 
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   hierarchy: ListTree,
@@ -521,7 +521,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey={`redgpu-editor-layout-v${EDITOR_VERSION}`}
+        storageKey="redgpu-editor-layout-v1"
       />
     </div>
   );

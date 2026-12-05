@@ -2,7 +2,11 @@ import * as RedGPU from 'redgpu';
 import {
   createDefaultPBRMaterialSnapshot,
   hexToRgb01,
+  normalizeHexColor,
+  rgb01ToHex,
+  TINT_BLEND_MODE_KEYS,
   type PBRMaterialSnapshot,
+  type TintBlendModeKey,
 } from '../core/LookDevTypes';
 import {
   DEFAULT_MESH_RENDER_STATE,
@@ -70,6 +74,8 @@ export function normalizeCullMode(raw: unknown): MeshCullMode {
   return MESH_CULL_MODE.BACK;
 }
 
+const TINT_BLEND_MODE_SET = new Set<string>(TINT_BLEND_MODE_KEYS);
+
 export function captureLivePBRMaterialState(
   material: RedGPU.Material.PBRMaterial
 ): PBRMaterialSnapshot {
@@ -114,7 +120,34 @@ export function captureLivePBRMaterialState(
     useKHR_materials_anisotropy?: boolean;
     KHR_anisotropyStrength?: number;
     KHR_anisotropyRotation?: number;
+    textureOffset?: number[];
+    textureScale?: number[];
+    alphaBlend?: number;
+    useCutOff?: boolean;
+    cutOff?: number;
+    use2PathRender?: boolean;
+    useVertexColor?: boolean;
+    useTint?: boolean;
+    tint?: { r?: number; g?: number; b?: number; a?: number; hex?: string };
+    tintBlendMode?: string;
   };
+
+  const tintHex =
+    typeof raw.tint?.hex === 'string'
+      ? normalizeHexColor(raw.tint.hex, defaults.tintHex)
+      : typeof raw.tint?.r === 'number' &&
+          typeof raw.tint?.g === 'number' &&
+          typeof raw.tint?.b === 'number'
+        ? rgb01ToHex([raw.tint.r / 255, raw.tint.g / 255, raw.tint.b / 255])
+        : defaults.tintHex;
+  const tintAlpha =
+    typeof raw.tint?.a === 'number' && Number.isFinite(raw.tint.a)
+      ? Math.max(0, Math.min(1, raw.tint.a))
+      : defaults.tintAlpha;
+  const tintBlendMode: TintBlendModeKey =
+    typeof raw.tintBlendMode === 'string' && TINT_BLEND_MODE_SET.has(raw.tintBlendMode)
+      ? (raw.tintBlendMode as TintBlendModeKey)
+      : defaults.tintBlendMode;
 
   const baseColorHex =
     Array.isArray(raw.baseColorFactor) && raw.baseColorFactor.length >= 3
@@ -152,6 +185,39 @@ export function captureLivePBRMaterialState(
         ? raw.useKHR_materials_unlit
         : defaults.unlit,
     ior: typeof raw.KHR_materials_ior === 'number' ? raw.KHR_materials_ior : defaults.ior,
+    textureOffsetU:
+      Array.isArray(raw.textureOffset) && typeof raw.textureOffset[0] === 'number'
+        ? raw.textureOffset[0]
+        : defaults.textureOffsetU,
+    textureOffsetV:
+      Array.isArray(raw.textureOffset) && typeof raw.textureOffset[1] === 'number'
+        ? raw.textureOffset[1]
+        : defaults.textureOffsetV,
+    textureScaleU:
+      Array.isArray(raw.textureScale) && typeof raw.textureScale[0] === 'number'
+        ? raw.textureScale[0]
+        : defaults.textureScaleU,
+    textureScaleV:
+      Array.isArray(raw.textureScale) && typeof raw.textureScale[1] === 'number'
+        ? raw.textureScale[1]
+        : defaults.textureScaleV,
+    alphaBlend:
+      typeof raw.alphaBlend === 'number' && Number.isFinite(raw.alphaBlend)
+        ? Math.max(0, Math.min(2, Math.round(raw.alphaBlend)))
+        : defaults.alphaBlend,
+    useCutOff: typeof raw.useCutOff === 'boolean' ? raw.useCutOff : defaults.useCutOff,
+    cutOff:
+      typeof raw.cutOff === 'number' && Number.isFinite(raw.cutOff)
+        ? Math.max(0, Math.min(1, raw.cutOff))
+        : defaults.cutOff,
+    use2PathRender:
+      typeof raw.use2PathRender === 'boolean' ? raw.use2PathRender : defaults.use2PathRender,
+    useVertexColor:
+      typeof raw.useVertexColor === 'boolean' ? raw.useVertexColor : defaults.useVertexColor,
+    useTint: typeof raw.useTint === 'boolean' ? raw.useTint : defaults.useTint,
+    tintHex,
+    tintAlpha,
+    tintBlendMode,
     useClearcoat: Boolean(raw.useKHR_materials_clearcoat),
     clearcoatFactor:
       typeof raw.KHR_clearcoatFactor === 'number'
@@ -258,9 +324,12 @@ export function applyPBRStateToMaterial(
   const sheenRgb = hexToRgb01(state.sheenColorHex);
   const specularRgb = hexToRgb01(state.specularColorHex);
 
+  const effectiveVolume = state.useTransmission && state.useVolume;
+  const needs2Pass = state.use2PathRender || state.useTransmission || effectiveVolume;
   material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], state.opacity];
   material.opacity = state.opacity;
-  material.transparent = forceTransparent || state.opacity < 0.999;
+  material.transparent =
+    forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2 || effectiveVolume;
   material.metallicFactor = state.metallicFactor;
   material.roughnessFactor = state.roughnessFactor;
   material.emissiveFactor = emissiveRgb;
@@ -271,23 +340,45 @@ export function applyPBRStateToMaterial(
   material.useKHR_materials_unlit = state.unlit;
   material.KHR_materials_ior = state.ior;
 
+  material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
+  material.textureScale = [state.textureScaleU, state.textureScaleV];
+  material.alphaBlend = state.alphaBlend;
+  material.useCutOff = state.useCutOff;
+  material.cutOff = state.cutOff;
+  material.use2PathRender = needs2Pass;
+  material.useVertexColor = state.useVertexColor;
+  material.dirtyPipeline = true;
+  material.useTint = state.useTint;
+  if (material.tint) {
+    const tintRgb = hexToRgb01(state.tintHex);
+    material.tint.setColorByRGBA(
+      Math.round(tintRgb[0] * 255),
+      Math.round(tintRgb[1] * 255),
+      Math.round(tintRgb[2] * 255),
+      state.tintAlpha
+    );
+  }
+  material.tintBlendMode = state.tintBlendMode;
+
   material.useKHR_materials_clearcoat = state.useClearcoat;
-  material.KHR_clearcoatFactor = state.clearcoatFactor;
+  material.KHR_clearcoatFactor = state.useClearcoat ? state.clearcoatFactor : 0;
   material.KHR_clearcoatRoughnessFactor = state.clearcoatRoughnessFactor;
   material.KHR_clearcoatNormalScale = state.clearcoatNormalScale;
 
   material.useKHR_materials_transmission = state.useTransmission;
-  material.KHR_transmissionFactor = state.transmissionFactor;
+  material.KHR_transmissionFactor = state.useTransmission ? state.transmissionFactor : 0;
 
-  material.useKHR_materials_volume = state.useVolume;
-  material.KHR_thicknessFactor = state.thicknessFactor;
+  material.useKHR_materials_volume = effectiveVolume;
+  material.KHR_thicknessFactor = effectiveVolume ? state.thicknessFactor : 0;
   material.KHR_attenuationDistance = state.attenuationDistance;
   material.KHR_attenuationColor = attenuationRgb;
 
-  material.KHR_dispersion = state.dispersion;
+  material.KHR_dispersion = effectiveVolume ? state.dispersion : 0;
 
   material.useKHR_materials_diffuse_transmission = state.useDiffuseTransmission;
-  material.KHR_diffuseTransmissionFactor = state.diffuseTransmissionFactor;
+  material.KHR_diffuseTransmissionFactor = state.useDiffuseTransmission
+    ? state.diffuseTransmissionFactor
+    : 0;
   material.KHR_diffuseTransmissionColorFactor = diffTransRgb;
 
   material.useKHR_materials_sheen = state.useSheen;
@@ -295,7 +386,7 @@ export function applyPBRStateToMaterial(
   material.KHR_sheenRoughnessFactor = state.sheenRoughnessFactor;
 
   material.useKHR_materials_iridescence = state.useIridescence;
-  material.KHR_iridescenceFactor = state.iridescenceFactor;
+  material.KHR_iridescenceFactor = state.useIridescence ? state.iridescenceFactor : 0;
   material.KHR_iridescenceIor = state.iridescenceIor;
   material.KHR_iridescenceThicknessMinimum = state.iridescenceThicknessMin;
   material.KHR_iridescenceThicknessMaximum = Math.max(
@@ -308,7 +399,7 @@ export function applyPBRStateToMaterial(
   material.KHR_specularColorFactor = specularRgb;
 
   material.useKHR_materials_anisotropy = state.useAnisotropy;
-  material.KHR_anisotropyStrength = state.anisotropyStrength;
+  material.KHR_anisotropyStrength = state.useAnisotropy ? state.anisotropyStrength : 0;
   material.KHR_anisotropyRotation = state.anisotropyRotation;
 
   const baseColorTex = acquireBitmapTexture(state.baseColorTextureId);

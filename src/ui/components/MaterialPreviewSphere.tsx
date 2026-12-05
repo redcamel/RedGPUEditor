@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { hexToRgb01, type PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
 import styles from './MaterialPreviewSphere.module.css';
 
@@ -8,6 +8,7 @@ export interface MaterialPreviewSphereProps {
   materialMixed?: boolean;
   materialTitle?: string;
   onExtensionTagClick?: () => void;
+  renderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
 }
 
 const PREVIEW_SIZE = 56;
@@ -23,9 +24,35 @@ export function MaterialPreviewSphere({
   materialMixed = false,
   materialTitle,
   onExtensionTagClick,
+  renderPreview,
 }: MaterialPreviewSphereProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageDataRef = useRef<ImageData | null>(null);
+  const renderPreviewRef = useRef(renderPreview);
+  renderPreviewRef.current = renderPreview;
+  const [gpuPreviewUrl, setGpuPreviewUrl] = useState<string | null>(null);
+  const pbrKey = JSON.stringify(pbr);
+
+  useEffect(() => {
+    if (!renderPreviewRef.current) {
+      setGpuPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const fn = renderPreviewRef.current;
+      if (!fn) return;
+      void fn(pbr).then((dataUrl) => {
+        if (!cancelled && dataUrl) {
+          setGpuPreviewUrl(dataUrl);
+        }
+      });
+    }, 80);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [pbrKey]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -151,7 +178,7 @@ export function MaterialPreviewSphere({
     }
 
     ctx.putImageData(imageData, 0, 0);
-  }, [pbr]);
+  }, [pbr, gpuPreviewUrl]);
 
   const hasAnyMixed =
     materialMixed ||
@@ -186,12 +213,23 @@ export function MaterialPreviewSphere({
   return (
     <div className={styles.card}>
       <div className={styles.canvasWrap}>
-        <canvas
-          ref={canvasRef}
-          width={PREVIEW_SIZE}
-          height={PREVIEW_SIZE}
-          className={styles.canvas}
-        />
+        {gpuPreviewUrl ? (
+          <img
+            src={gpuPreviewUrl}
+            alt={resolvedTitle}
+            width={PREVIEW_SIZE}
+            height={PREVIEW_SIZE}
+            className={styles.canvas}
+            data-testid="material-preview-3d"
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            width={PREVIEW_SIZE}
+            height={PREVIEW_SIZE}
+            className={styles.canvas}
+          />
+        )}
         {hasVisualMixed ? <span className={styles.mixedOverlay}>Mixed</span> : null}
       </div>
       <div className={styles.summary}>

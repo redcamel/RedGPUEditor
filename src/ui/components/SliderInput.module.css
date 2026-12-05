@@ -65,7 +65,8 @@
 .numberWrap {
   display: inline-flex;
   align-items: center;
-  width: 58px;
+  width: 74px;
+  flex-shrink: 0;
   height: 100%;
   padding: 0 5px;
   border: 1px solid var(--ed-border);

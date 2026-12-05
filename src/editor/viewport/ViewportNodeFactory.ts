@@ -155,6 +155,10 @@ export class ViewportNodeFactory {
     this.#textureCache.evict(assetIds);
   }
 
+  acquireBitmapTexture(assetId: string | null): RedGPU.Resource.BitmapTexture | null {
+    return this.#textureCache.acquire(assetId);
+  }
+
   abortActiveLoads(): void {
     this.#gltf.abortActiveLoads();
   }

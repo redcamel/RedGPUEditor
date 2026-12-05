@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import type { EditorApp } from '../../../editor/EditorApp';
+import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { resolveGltfSubnodeDisplayLabels } from '../../../editor/core/GltfHierarchyUtils';
 import {
   NODE_KIND,
@@ -44,11 +45,28 @@ export function useHierarchyTreeState({
   typeFilter,
 }: UseHierarchyTreeStateParams): UseHierarchyTreeStateResult {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  const [materialTick, setMaterialTick] = useState(0);
   const seenGltfRootsRef = useRef<Set<string>>(new Set());
   const lastSelectionKeyRef = useRef('');
 
+  useEffect(() => {
+    const offAssets = app.eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, () => {
+      setMaterialTick((prev) => prev + 1);
+    });
+    const offProperty = app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ property }) => {
+      if (property === 'material' || property === 'sharedMaterial') {
+        setMaterialTick((prev) => prev + 1);
+      }
+    });
+    return () => {
+      offAssets();
+      offProperty();
+    };
+  }, [app]);
+
   const treeEntries = useMemo(() => {
     void revision;
+    void materialTick;
     const buildEntries = (
       nodes: RedGPU.Display.Mesh[],
       parentId: string | null,
@@ -84,13 +102,22 @@ export function useHierarchyTreeState({
         }
         const nextAncestorHidden = ancestorHidden || !flags.visible;
         const nextAncestorLocked = ancestorLocked || flags.locked;
+        const nodeKind = meta?.nodeKind ?? NODE_KIND.BOX;
+        let subLabel: string | null = null;
+        if (!isGltfSubnode && nodeKind !== NODE_KIND.GLTF_MODEL) {
+          const sharedMatId = app.getNodeSharedMaterialId(id);
+          const sharedMatName = sharedMatId
+            ? app.assetRegistry.get(sharedMatId)?.name?.trim()
+            : undefined;
+          subLabel = sharedMatName || app.getMaterialName(id);
+        }
         result.push({
           node,
           id,
           parentId,
           name: node.name || id.slice(0, 8),
-          subLabel: null,
-          nodeKind: meta?.nodeKind ?? NODE_KIND.BOX,
+          subLabel,
+          nodeKind,
           isGltfSubnode,
           gltfSubnodeRole: meta?.gltfSubnodeRole,
           visible: flags.visible,
@@ -112,7 +139,7 @@ export function useHierarchyTreeState({
       return result;
     };
     return buildEntries(app.viewport.getHierarchyChildren(), null, false, false);
-  }, [app, revision]);
+  }, [app, revision, materialTick]);
 
   const entryById = useMemo(() => {
     const map = new Map<string, HierarchyTreeEntry>();

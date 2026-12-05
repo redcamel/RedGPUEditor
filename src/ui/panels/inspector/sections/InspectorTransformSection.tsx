@@ -6,6 +6,7 @@ import type { BatchTransformItem } from '../../../../editor/core/commands/BatchT
 import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { PropertyRow } from '../../../components/PropertyRow';
+import { isVec3Modified } from '../../../components/propertyResetUtils';
 import { VectorInput } from '../../../components/VectorInput';
 import { useEditorApp } from '../../../EditorAppContext';
 import type { MixedFieldMap } from '../multiSelectUtils';
@@ -324,6 +325,99 @@ export function InspectorTransformSection({
     }
   };
 
+  const resetTransformGroup = (group: 'position' | 'rotation' | 'scale') => {
+    if (isLocked) return;
+
+    const buildNext = (current: TransformSnapshot, fallback: TransformSnapshot): TransformSnapshot => {
+      if (group === 'position') {
+        return { ...current, x: fallback.x, y: fallback.y, z: fallback.z };
+      }
+      if (group === 'rotation') {
+        return {
+          ...current,
+          rotationX: fallback.rotationX,
+          rotationY: fallback.rotationY,
+          rotationZ: fallback.rotationZ,
+        };
+      }
+      return {
+        ...current,
+        scaleX: fallback.scaleX,
+        scaleY: fallback.scaleY,
+        scaleZ: fallback.scaleZ,
+      };
+    };
+
+    if (!isMultiSelect) {
+      const current = app.getObjectTransform(targetId);
+      const resetTarget = isGltfSubnode
+        ? (app.getInitialGltfSubnodeTransform(targetId) ?? IDENTITY_TRANSFORM)
+        : IDENTITY_TRANSFORM;
+      if (!current) return;
+      const next = buildNext(current, resetTarget);
+      if (matchesTransform(current, next)) return;
+      app.setObjectTransform(targetId, current, next, undefined, 'inspector');
+      return;
+    }
+
+    const batchItems: BatchTransformItem[] = [];
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const id = selectedIds[i];
+      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
+      const itemCurrent = app.getObjectTransform(id);
+      const itemTarget = app.isGltfSubnode(id)
+        ? (app.getInitialGltfSubnodeTransform(id) ?? IDENTITY_TRANSFORM)
+        : IDENTITY_TRANSFORM;
+      if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
+      const next = buildNext(itemCurrent, itemTarget);
+      if (matchesTransform(itemCurrent, next)) continue;
+      batchItems.push({
+        target: itemMesh as unknown as TransformSnapshot,
+        targetId: id,
+        prev: itemCurrent,
+        next,
+      });
+    }
+
+    if (batchItems.length > 0) {
+      app.applyBatchTransform(batchItems, undefined, 'inspector');
+    }
+  };
+
+  const defaultTransform = isGltfSubnode
+    ? (app.getInitialGltfSubnodeTransform(targetId) ?? IDENTITY_TRANSFORM)
+    : IDENTITY_TRANSFORM;
+  const isPositionModified =
+    Boolean(mixedFields?.x || mixedFields?.y || mixedFields?.z) ||
+    isVec3Modified(
+      transform.x,
+      transform.y,
+      transform.z,
+      defaultTransform.x,
+      defaultTransform.y,
+      defaultTransform.z
+    );
+  const isRotationModified =
+    Boolean(mixedFields?.rotationX || mixedFields?.rotationY || mixedFields?.rotationZ) ||
+    isVec3Modified(
+      transform.rotationX,
+      transform.rotationY,
+      transform.rotationZ,
+      defaultTransform.rotationX,
+      defaultTransform.rotationY,
+      defaultTransform.rotationZ
+    );
+  const isScaleModified =
+    Boolean(mixedFields?.scaleX || mixedFields?.scaleY || mixedFields?.scaleZ) ||
+    isVec3Modified(
+      transform.scaleX,
+      transform.scaleY,
+      transform.scaleZ,
+      defaultTransform.scaleX,
+      defaultTransform.scaleY,
+      defaultTransform.scaleZ
+    );
+
   return (
     <CollapsibleSection
       title="Transform"
@@ -366,7 +460,12 @@ export function InspectorTransformSection({
         </>
       }
     >
-      <PropertyRow label="Position">
+      <PropertyRow
+        label="Position"
+        isModified={isPositionModified}
+        resetDisabled={isLocked}
+        onReset={() => resetTransformGroup('position')}
+      >
         <VectorInput
           x={transform.x}
           y={transform.y}
@@ -379,7 +478,12 @@ export function InspectorTransformSection({
           onChange={(axis, value, mergeKey) => updateTransformField(axis, value, mergeKey)}
         />
       </PropertyRow>
-      <PropertyRow label="Rotation">
+      <PropertyRow
+        label="Rotation"
+        isModified={isRotationModified}
+        resetDisabled={isLocked}
+        onReset={() => resetTransformGroup('rotation')}
+      >
         <VectorInput
           x={transform.rotationX}
           y={transform.rotationY}
@@ -397,6 +501,9 @@ export function InspectorTransformSection({
       </PropertyRow>
       <PropertyRow
         label="Scale"
+        isModified={isScaleModified}
+        resetDisabled={isLocked}
+        onReset={() => resetTransformGroup('scale')}
         labelAction={
           <button
             type="button"

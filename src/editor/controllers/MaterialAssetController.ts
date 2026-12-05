@@ -25,9 +25,17 @@ import type { EditorControllerContext } from './EditorControllerContext';
 
 export class MaterialAssetController {
   #ctx: EditorControllerContext;
+  #thumbTimerByAssetId: Map<string, ReturnType<typeof setTimeout>> = new Map();
 
   constructor(ctx: EditorControllerContext) {
     this.#ctx = ctx;
+  }
+
+  dispose(): void {
+    for (const timer of this.#thumbTimerByAssetId.values()) {
+      clearTimeout(timer);
+    }
+    this.#thumbTimerByAssetId.clear();
   }
 
   listSharedMaterials(): AssetEntry[] {
@@ -78,6 +86,7 @@ export class MaterialAssetController {
     });
     const entry = this.#ctx.assetRegistry.get(id);
     this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+    this.#scheduleSharedMaterialThumbnail(id, pbr);
     return (
       entry ?? {
         id,
@@ -189,7 +198,29 @@ export class MaterialAssetController {
       shared: true,
       baseColorHex: cloned.baseColorHex,
     };
+    this.#scheduleSharedMaterialThumbnail(sharedMaterialId, cloned);
     return this.#ctx.viewport.syncSharedMaterialToScene(sharedMaterialId, cloned);
+  }
+
+  #scheduleSharedMaterialThumbnail(assetId: string, pbr: PBRMaterialSnapshot): void {
+    const prevTimer = this.#thumbTimerByAssetId.get(assetId);
+    if (prevTimer !== undefined) {
+      clearTimeout(prevTimer);
+    }
+    const timer = setTimeout(() => {
+      this.#thumbTimerByAssetId.delete(assetId);
+      void this.#ctx.viewport.renderMaterialPreview(pbr).then((dataUrl) => {
+        if (!dataUrl) return;
+        const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(assetId);
+        if (!entry || entry.kind !== ASSET_KIND.MATERIAL) return;
+        entry.metadata = {
+          ...entry.metadata,
+          thumbnailUrl: dataUrl,
+        };
+        this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+      });
+    }, 120);
+    this.#thumbTimerByAssetId.set(assetId, timer);
   }
 
   getPBRMaterialState(nodeId: string): PBRMaterialSnapshot | null {

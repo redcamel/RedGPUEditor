@@ -352,6 +352,19 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     pbrState.metallicRoughnessTextureId = 'tex-orm';
     pbrState.occlusionTextureId = 'tex-ao';
     pbrState.emissiveTextureId = 'tex-emissive';
+    pbrState.textureOffsetU = 0.25;
+    pbrState.textureOffsetV = -0.5;
+    pbrState.textureScaleU = 3;
+    pbrState.textureScaleV = 2;
+    pbrState.alphaBlend = 1;
+    pbrState.useCutOff = true;
+    pbrState.cutOff = 0.35;
+    pbrState.use2PathRender = true;
+    pbrState.useVertexColor = true;
+    pbrState.useTint = true;
+    pbrState.tintHex = '#33aa88';
+    pbrState.tintAlpha = 0.7;
+    pbrState.tintBlendMode = 'OVERLAY';
 
     const lightState = createDefaultLightSnapshot('directionalLight', '#ffe4b5');
     lightState.intensity = 85000;
@@ -401,6 +414,17 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(firstJson.assets.materials['mat-box']?.pbr?.useVolume).toBe(true);
     expect(firstJson.assets.materials['mat-box']?.pbr?.dispersion).toBe(1.25);
     expect(firstJson.assets.materials['mat-box']?.pbr?.iridescenceThicknessMax).toBe(550);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.textureOffsetU).toBe(0.25);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.textureScaleU).toBe(3);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.useCutOff).toBe(true);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.cutOff).toBe(0.35);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.alphaBlend).toBe(1);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.use2PathRender).toBe(true);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.useVertexColor).toBe(true);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.useTint).toBe(true);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.tintHex).toBe('#33aa88');
+    expect(firstJson.assets.materials['mat-box']?.pbr?.tintAlpha).toBe(0.7);
+    expect(firstJson.assets.materials['mat-box']?.pbr?.tintBlendMode).toBe('OVERLAY');
     expect(firstJson.nodes[0].meshRenderState?.castShadow).toBe(false);
     expect(firstJson.nodes[1].light?.intensity).toBe(85000);
     expect(firstJson.environment?.useSkyAtmosphere).toBe(true);

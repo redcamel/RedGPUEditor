@@ -400,6 +400,10 @@ export class EditorApp {
     return this.#materials.getMaterialName(nodeId);
   }
 
+  renderMaterialPreview(state: PBRMaterialSnapshot): Promise<string | null> {
+    return this.viewport.renderMaterialPreview(state);
+  }
+
   setPBRMaterialState(
     nodeId: string,
     patch: Partial<PBRMaterialSnapshot>,
@@ -728,6 +732,7 @@ export class EditorApp {
 
   dispose(): void {
     this.#persistence.dispose();
+    this.#materials.dispose();
     for (let i = 0; i < this.#eventUnsubscribers.length; i += 1) {
       this.#eventUnsubscribers[i]();
     }

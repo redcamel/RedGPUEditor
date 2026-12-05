@@ -53,6 +53,34 @@ export const PBR_TEXTURE_CHANNELS: PBRTextureChannel[] = [
   'anisotropyTextureId',
 ];
 
+export const TINT_BLEND_MODE_KEYS = [
+  'NORMAL',
+  'MULTIPLY',
+  'LIGHTEN',
+  'SCREEN',
+  'LINEAR_DODGE',
+  'SUBTRACT',
+  'DARKEN',
+  'OVERLAY',
+  'COLOR_DODGE',
+  'COLOR_BURN',
+  'HARD_LIGHT',
+  'SOFT_LIGHT',
+  'DIFFERENCE',
+  'EXCLUSION',
+  'DIVIDE',
+  'VIVID_LIGHT',
+  'LINEAR_BURN',
+  'PIN_LIGHT',
+  'SATURATION',
+  'HUE',
+  'LUMINOSITY',
+  'COLOR',
+  'NEGATION',
+] as const;
+
+export type TintBlendModeKey = (typeof TINT_BLEND_MODE_KEYS)[number];
+
 export interface PBRMaterialSnapshot {
   baseColorHex: string;
   opacity: number;
@@ -65,6 +93,19 @@ export interface PBRMaterialSnapshot {
   doubleSided: boolean;
   unlit: boolean;
   ior: number;
+  textureOffsetU: number;
+  textureOffsetV: number;
+  textureScaleU: number;
+  textureScaleV: number;
+  alphaBlend: number;
+  useCutOff: boolean;
+  cutOff: number;
+  use2PathRender: boolean;
+  useVertexColor: boolean;
+  useTint: boolean;
+  tintHex: string;
+  tintAlpha: number;
+  tintBlendMode: TintBlendModeKey;
   useClearcoat: boolean;
   clearcoatFactor: number;
   clearcoatRoughnessFactor: number;
@@ -197,6 +238,19 @@ export function createDefaultPBRMaterialSnapshot(
     doubleSided: false,
     unlit: false,
     ior: 1.5,
+    textureOffsetU: 0,
+    textureOffsetV: 0,
+    textureScaleU: 1,
+    textureScaleV: 1,
+    alphaBlend: 0,
+    useCutOff: false,
+    cutOff: 0.5,
+    use2PathRender: false,
+    useVertexColor: false,
+    useTint: false,
+    tintHex: '#ff0000',
+    tintAlpha: 1,
+    tintBlendMode: 'MULTIPLY',
     useClearcoat: false,
     clearcoatFactor: 0.5,
     clearcoatRoughnessFactor: 0.1,

@@ -56,26 +56,32 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   }
   const pbrVersion = pbrVersionRef.current;
   const [gpuPreviewUrl, setGpuPreviewUrl] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const nextReqIdRef = useRef(0);
+  const appliedReqIdRef = useRef(0);
 
   useEffect(() => {
-    if (!renderPreviewRef.current) {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const fn = renderPreviewRef.current;
+    if (!fn) {
       setGpuPreviewUrl(null);
       return;
     }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      const fn = renderPreviewRef.current;
-      if (!fn) return;
-      void fn(pbr).then((dataUrl) => {
-        if (!cancelled && dataUrl) {
-          setGpuPreviewUrl(dataUrl);
-        }
-      });
-    }, 80);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    const reqId = nextReqIdRef.current + 1;
+    nextReqIdRef.current = reqId;
+    void fn(pbr).then((dataUrl) => {
+      if (!mountedRef.current || !dataUrl || reqId < appliedReqIdRef.current) {
+        return;
+      }
+      appliedReqIdRef.current = reqId;
+      setGpuPreviewUrl(dataUrl);
+    });
   }, [pbrVersion, previewRevision]);
 
   useEffect(() => {

@@ -43,6 +43,13 @@ function renderFallbackIcon(kind: AssetKind) {
   return <Image size={24} />;
 }
 
+function getTypeAccentClass(kind: AssetKind): string {
+  if (kind === ASSET_KIND.MATERIAL) return styles.typeAccentMaterial;
+  if (kind === ASSET_KIND.TEXTURE) return styles.typeAccentTexture;
+  if (kind === ASSET_KIND.HDR) return styles.typeAccentHdr;
+  return styles.typeAccentGltf;
+}
+
 function getCardTooltip(entry: AssetEntry, badge: string): string {
   if (entry.kind === ASSET_KIND.GLTF) {
     return `${entry.name} (${badge}) — Double-click or drag to Viewport`;
@@ -319,16 +326,19 @@ export function AssetBrowserPanel() {
                       renderFallbackIcon(entry.kind)
                     )}
                   </div>
-                  <div className={styles.cardTitle}>{entry.name}</div>
-                  <div className={styles.cardMeta}>
-                    <span className={styles.typeBadge}>{badge}</span>
-                    <span
-                      className={
-                        entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused
-                      }
-                    >
-                      {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
-                    </span>
+                  <div className={`${styles.typeAccentBar} ${getTypeAccentClass(entry.kind)}`} />
+                  <div className={styles.cardBody}>
+                    <div className={styles.cardTitle}>{entry.name}</div>
+                    <div className={styles.cardMeta}>
+                      <span className={styles.typeBadge}>{badge}</span>
+                      <span
+                        className={
+                          entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused
+                        }
+                      >
+                        {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               );

@@ -848,10 +848,35 @@ export class EditorApp {
   }
 
   #bindViewportPrefsPersistence(): void {
+    let envThumbTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleEnvThumbRefresh = () => {
+      if (envThumbTimer !== null) {
+        clearTimeout(envThumbTimer);
+      }
+      envThumbTimer = setTimeout(() => {
+        envThumbTimer = null;
+        this.#materials.refreshAllSharedMaterialThumbnails();
+      }, 150);
+    };
+
     this.#eventUnsubscribers.push(
+      () => {
+        if (envThumbTimer !== null) {
+          clearTimeout(envThumbTimer);
+          envThumbTimer = null;
+        }
+      },
       this.#eventBus.on(EDITOR_EVENT.SCENE_CHANGED, ({ sceneId }) => {
         if (sceneId === 'editor-scene-1' && this.#viewport.isReady) {
           this.#applySavedViewportPrefs();
+        }
+        if (this.#viewport.isReady) {
+          this.#materials.refreshAllSharedMaterialThumbnails();
+        }
+      }),
+      this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ property }) => {
+        if (property === 'environment' || property === 'environmentAsset') {
+          scheduleEnvThumbRefresh();
         }
       }),
       this.#eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, ({ mode }) => {

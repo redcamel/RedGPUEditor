@@ -26,12 +26,16 @@ import type { EditorControllerContext } from './EditorControllerContext';
 export class MaterialAssetController {
   #ctx: EditorControllerContext;
   #thumbTimerByAssetId: Map<string, ReturnType<typeof setTimeout>> = new Map();
+  #batchRefreshToken: number = 0;
+  #disposed: boolean = false;
 
   constructor(ctx: EditorControllerContext) {
     this.#ctx = ctx;
   }
 
   dispose(): void {
+    this.#disposed = true;
+    this.#batchRefreshToken += 1;
     for (const timer of this.#thumbTimerByAssetId.values()) {
       clearTimeout(timer);
     }
@@ -64,6 +68,7 @@ export class MaterialAssetController {
           const cloned = clonePBRMaterialSnapshot(initialPbr);
           existing.resource = cloned as unknown as typeof existing.resource;
           existing.metadata = { ...existing.metadata, baseColorHex: cloned.baseColorHex };
+          this.#scheduleSharedMaterialThumbnail(existing.id, cloned);
         }
         return existing;
       }
@@ -210,12 +215,44 @@ export class MaterialAssetController {
     }
     const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(sharedMaterialId);
     if (!entry || entry.kind !== ASSET_KIND.MATERIAL) return;
-    if (entry.metadata?.thumbnailUrl === dataUrl) return;
+    if (entry.metadata?.thumbnailDataUrl === dataUrl) return;
     entry.metadata = {
       ...entry.metadata,
-      thumbnailUrl: dataUrl,
+      thumbnailDataUrl: dataUrl,
     };
     this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+  }
+
+  refreshAllSharedMaterialThumbnails(): void {
+    if (this.#disposed || !this.#ctx.viewport.isReady) return;
+    const sharedList = this.listSharedMaterials();
+    if (sharedList.length === 0) return;
+
+    const token = this.#batchRefreshToken + 1;
+    this.#batchRefreshToken = token;
+
+    for (const timer of this.#thumbTimerByAssetId.values()) {
+      clearTimeout(timer);
+    }
+    this.#thumbTimerByAssetId.clear();
+
+    void (async () => {
+      for (let i = 0; i < sharedList.length; i += 1) {
+        if (this.#disposed || this.#batchRefreshToken !== token || !this.#ctx.viewport.isReady) {
+          return;
+        }
+        const entry = sharedList[i];
+        const pbr = this.getSharedMaterialPbrState(entry.id);
+        if (!pbr) continue;
+        const dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr);
+        if (this.#disposed || this.#batchRefreshToken !== token) {
+          return;
+        }
+        if (dataUrl) {
+          this.applySharedMaterialThumbnail(entry.id, dataUrl);
+        }
+      }
+    })();
   }
 
   #scheduleSharedMaterialThumbnail(assetId: string, pbr: PBRMaterialSnapshot): void {

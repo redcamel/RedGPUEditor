@@ -199,6 +199,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           mixed={Boolean(mixedFields?.emissiveStrength)}
           min={0}
           max={10}
+          hardMax={1000}
           step={0.1}
           disabled={isLocked || deps.emissiveStrengthReason !== null}
           mergeKeyPrefix={`mat-emissive-str-${targetId}`}
@@ -221,6 +222,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           mixed={Boolean(mixedFields?.normalScale)}
           min={0}
           max={2}
+          hardMax={10}
           step={0.05}
           disabled={isLocked || deps.normalScaleReason !== null}
           mergeKeyPrefix={`mat-normal-scale-${targetId}`}

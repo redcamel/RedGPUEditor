@@ -8,6 +8,8 @@ export interface SliderInputProps {
   mixed?: boolean;
   min: number;
   max: number;
+  hardMin?: number;
+  hardMax?: number;
   step?: number;
   precision?: number;
   unit?: string;
@@ -23,11 +25,35 @@ function roundToPrecision(value: number, precision: number): number {
   return Number.isFinite(rounded) ? rounded : 0;
 }
 
+export function resolveHardBounds(
+  min: number,
+  max: number,
+  hardMin?: number,
+  hardMax?: number
+): { min: number; max: number } {
+  return {
+    min: hardMin !== undefined && Number.isFinite(hardMin) ? Math.min(hardMin, min) : min,
+    max: hardMax !== undefined && Number.isFinite(hardMax) ? Math.max(hardMax, max) : max,
+  };
+}
+
+export function clampSliderInputValue(
+  raw: number,
+  min: number,
+  max: number,
+  precision: number
+): number {
+  const clamped = Math.max(min, Math.min(max, Number.isFinite(raw) ? raw : min));
+  return roundToPrecision(clamped, precision);
+}
+
 export function SliderInput({
   value,
   mixed = false,
   min,
   max,
+  hardMin,
+  hardMax,
   step = 0.01,
   precision = 2,
   unit,
@@ -49,14 +75,19 @@ export function SliderInput({
     }
   }, [value, mixed, precision, isEditing]);
 
+  const effectiveHardMin =
+    hardMin !== undefined && Number.isFinite(hardMin) ? Math.min(hardMin, min) : min;
+  const effectiveHardMax =
+    hardMax !== undefined && Number.isFinite(hardMax) ? Math.max(hardMax, max) : max;
+
   const clampSlider = (raw: number): number => {
-    return roundToPrecision(Math.max(min, Math.min(max, raw)), precision);
+    return clampSliderInputValue(raw, min, max, precision);
   };
 
   const commitText = () => {
     const parsed = parseMathExpression(text);
     if (parsed !== null) {
-      const rounded = clampSlider(parsed);
+      const rounded = clampSliderInputValue(parsed, effectiveHardMin, effectiveHardMax, precision);
       setText(String(rounded));
       if (mixed || rounded !== value) {
         onChange(rounded);

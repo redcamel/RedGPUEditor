@@ -1,6 +1,10 @@
 import { Share2, Unlink2 } from 'lucide-react';
+import { useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
-import type { PBRMaterialSnapshot } from '../../../../editor/core/LookDevTypes';
+import {
+  countActivePbrExtensions,
+  type PBRMaterialSnapshot,
+} from '../../../../editor/core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
@@ -19,6 +23,14 @@ const PBR_PRESET_OPTIONS: SelectOption<string>[] = PBR_PRESETS.map((preset) => (
   label: preset.label,
   group: preset.group,
 }));
+
+const MATERIAL_TAB = {
+  BASE: 'base',
+  MAPS: 'maps',
+  EXTENSIONS: 'extensions',
+} as const;
+
+type MaterialTab = (typeof MATERIAL_TAB)[keyof typeof MATERIAL_TAB];
 
 interface InspectorMaterialSectionProps {
   targetId: string;
@@ -57,12 +69,20 @@ export function InspectorMaterialSection({
   onAssignSharedMaterial,
   onSaveAsSharedMaterial,
 }: InspectorMaterialSectionProps) {
+  const [activeTab, setActiveTab] = useState<MaterialTab>(MATERIAL_TAB.BASE);
   const isShared = allowSharedMaterial && Boolean(sharedMaterialId) && !sharedMaterialMixed;
   const sharedMaterialName = isShared
     ? sharedMaterials.find((entry) => entry.id === sharedMaterialId)?.name
     : undefined;
   const resolvedMaterialTitle = sharedMaterialName || materialName?.trim() || undefined;
   const isTitleMixed = materialTitleMixed ?? sharedMaterialMixed;
+  const activeMapCount =
+    (pbrState.baseColorTextureId ? 1 : 0) +
+    (pbrState.normalTextureId ? 1 : 0) +
+    (pbrState.metallicRoughnessTextureId ? 1 : 0) +
+    (pbrState.occlusionTextureId ? 1 : 0) +
+    (pbrState.emissiveTextureId ? 1 : 0);
+  const activeExtCount = countActivePbrExtensions(pbrState);
 
   return (
     <CollapsibleSection
@@ -108,6 +128,7 @@ export function InspectorMaterialSection({
         mixedFields={mixedFields}
         materialMixed={isTitleMixed}
         materialTitle={resolvedMaterialTitle}
+        onExtensionTagClick={() => setActiveTab(MATERIAL_TAB.EXTENSIONS)}
       />
 
       {allowSharedMaterial ? (
@@ -143,8 +164,59 @@ export function InspectorMaterialSection({
         />
       </PropertyRow>
 
-      <PropertyRow label="Base Color">
-        <ColorInput
+      <div className={styles.materialTabBar} role="tablist" aria-label="Material Property Groups">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === MATERIAL_TAB.BASE}
+          data-testid="material-tab-base"
+          className={`${styles.materialTab} ${
+            activeTab === MATERIAL_TAB.BASE ? styles.materialTabActive : ''
+          }`}
+          onClick={() => setActiveTab(MATERIAL_TAB.BASE)}
+        >
+          <span>Base</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === MATERIAL_TAB.MAPS}
+          data-testid="material-tab-maps"
+          className={`${styles.materialTab} ${
+            activeTab === MATERIAL_TAB.MAPS ? styles.materialTabActive : ''
+          }`}
+          onClick={() => setActiveTab(MATERIAL_TAB.MAPS)}
+        >
+          <span>Maps</span>
+          {activeMapCount > 0 ? (
+            <span className={`${styles.materialTabCount} ${styles.materialTabCountActive}`}>
+              {activeMapCount}
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === MATERIAL_TAB.EXTENSIONS}
+          data-testid="material-tab-extensions"
+          className={`${styles.materialTab} ${
+            activeTab === MATERIAL_TAB.EXTENSIONS ? styles.materialTabActive : ''
+          }`}
+          onClick={() => setActiveTab(MATERIAL_TAB.EXTENSIONS)}
+        >
+          <span>Extensions</span>
+          {activeExtCount > 0 ? (
+            <span className={`${styles.materialTabCount} ${styles.materialTabCountActive}`}>
+              {activeExtCount}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      {activeTab === MATERIAL_TAB.BASE ? (
+        <div className={styles.materialTabPanel} role="tabpanel">
+          <PropertyRow label="Base Color">
+            <ColorInput
           value={pbrState.baseColorHex}
           mixed={Boolean(mixedFields?.baseColorHex)}
           disabled={isLocked}
@@ -273,73 +345,81 @@ export function InspectorMaterialSection({
           onChange={(checked) => onUpdatePbr({ unlit: checked })}
         />
       </PropertyRow>
+        </div>
+      ) : null}
 
-      <CollapsibleSection title="Texture Maps" defaultOpen={true} compact={true}>
-        <PropertyRow label="Base Color">
-          <AssetSlot
-            acceptKind={ASSET_KIND.TEXTURE}
-            assetId={pbrState.baseColorTextureId}
-            mixed={Boolean(mixedFields?.baseColorTextureId)}
-            assets={textureAssets}
-            placeholder="None (Drop Texture)"
-            disabled={isLocked}
-            onChange={(assetId) => onUpdatePbr({ baseColorTextureId: assetId })}
-          />
-        </PropertyRow>
-        <PropertyRow label="Normal">
-          <AssetSlot
-            acceptKind={ASSET_KIND.TEXTURE}
-            assetId={pbrState.normalTextureId}
-            mixed={Boolean(mixedFields?.normalTextureId)}
-            assets={textureAssets}
-            placeholder="None (Normal)"
-            disabled={isLocked}
-            onChange={(assetId) => onUpdatePbr({ normalTextureId: assetId })}
-          />
-        </PropertyRow>
-        <PropertyRow label="Metal / Rough">
-          <AssetSlot
-            acceptKind={ASSET_KIND.TEXTURE}
-            assetId={pbrState.metallicRoughnessTextureId}
-            mixed={Boolean(mixedFields?.metallicRoughnessTextureId)}
-            assets={textureAssets}
-            placeholder="None (ORM)"
-            disabled={isLocked}
-            onChange={(assetId) => onUpdatePbr({ metallicRoughnessTextureId: assetId })}
-          />
-        </PropertyRow>
-        <PropertyRow label="Occlusion">
-          <AssetSlot
-            acceptKind={ASSET_KIND.TEXTURE}
-            assetId={pbrState.occlusionTextureId}
-            mixed={Boolean(mixedFields?.occlusionTextureId)}
-            assets={textureAssets}
-            placeholder="None (AO)"
-            disabled={isLocked}
-            onChange={(assetId) => onUpdatePbr({ occlusionTextureId: assetId })}
-          />
-        </PropertyRow>
-        <PropertyRow label="Emissive">
-          <AssetSlot
-            acceptKind={ASSET_KIND.TEXTURE}
-            assetId={pbrState.emissiveTextureId}
-            mixed={Boolean(mixedFields?.emissiveTextureId)}
-            assets={textureAssets}
-            placeholder="None (Emissive)"
-            disabled={isLocked}
-            onChange={(assetId) => onUpdatePbr({ emissiveTextureId: assetId })}
-          />
-        </PropertyRow>
-      </CollapsibleSection>
+      {activeTab === MATERIAL_TAB.MAPS ? (
+        <div className={styles.materialTabPanel} role="tabpanel">
+          <PropertyRow label="Base Color">
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.baseColorTextureId}
+              mixed={Boolean(mixedFields?.baseColorTextureId)}
+              assets={textureAssets}
+              placeholder="None (Drop Texture)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ baseColorTextureId: assetId })}
+            />
+          </PropertyRow>
+          <PropertyRow label="Normal">
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.normalTextureId}
+              mixed={Boolean(mixedFields?.normalTextureId)}
+              assets={textureAssets}
+              placeholder="None (Normal)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ normalTextureId: assetId })}
+            />
+          </PropertyRow>
+          <PropertyRow label="Metal / Rough">
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.metallicRoughnessTextureId}
+              mixed={Boolean(mixedFields?.metallicRoughnessTextureId)}
+              assets={textureAssets}
+              placeholder="None (ORM)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ metallicRoughnessTextureId: assetId })}
+            />
+          </PropertyRow>
+          <PropertyRow label="Occlusion">
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.occlusionTextureId}
+              mixed={Boolean(mixedFields?.occlusionTextureId)}
+              assets={textureAssets}
+              placeholder="None (AO)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ occlusionTextureId: assetId })}
+            />
+          </PropertyRow>
+          <PropertyRow label="Emissive">
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.emissiveTextureId}
+              mixed={Boolean(mixedFields?.emissiveTextureId)}
+              assets={textureAssets}
+              placeholder="None (Emissive)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ emissiveTextureId: assetId })}
+            />
+          </PropertyRow>
+        </div>
+      ) : null}
 
-      <InspectorPbrExtensionsSection
-        targetId={targetId}
-        pbrState={pbrState}
-        mixedFields={mixedFields}
-        textureAssets={textureAssets}
-        isLocked={isLocked}
-        onUpdatePbr={onUpdatePbr}
-      />
+      {activeTab === MATERIAL_TAB.EXTENSIONS ? (
+        <div className={styles.materialTabPanel} role="tabpanel">
+          <InspectorPbrExtensionsSection
+            targetId={targetId}
+            pbrState={pbrState}
+            mixedFields={mixedFields}
+            textureAssets={textureAssets}
+            isLocked={isLocked}
+            onUpdatePbr={onUpdatePbr}
+          />
+        </div>
+      ) : null}
     </CollapsibleSection>
   );
 }

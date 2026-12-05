@@ -1,16 +1,11 @@
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
-import {
-  countActivePbrExtensions,
-  type PBRMaterialSnapshot,
-} from '../../../../editor/core/LookDevTypes';
+import type { PBRMaterialSnapshot } from '../../../../editor/core/LookDevTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import type { MixedFieldMap } from '../multiSelectUtils';
-import styles from '../InspectorPanel.module.css';
 
 interface InspectorPbrExtensionsSectionProps {
   targetId: string;
@@ -29,21 +24,8 @@ export function InspectorPbrExtensionsSection({
   isLocked,
   onUpdatePbr,
 }: InspectorPbrExtensionsSectionProps) {
-  const activeExtCount = countActivePbrExtensions(pbrState);
-  const hasActiveExtensions = activeExtCount > 0;
-
   return (
-    <CollapsibleSection
-      title="PBR Extensions (KHR)"
-      badge={
-        hasActiveExtensions ? (
-          <span className={styles.kindBadge}>{activeExtCount} active</span>
-        ) : undefined
-      }
-      defaultOpen={true}
-      storageKey="redgpu-editor-ui-pbr-khr-open"
-      compact={true}
-    >
+    <>
       <PropertyRow label="Clearcoat">
         <ToggleInput
           checked={pbrState.useClearcoat}
@@ -559,6 +541,6 @@ export function InspectorPbrExtensionsSection({
           </PropertyRow>
         </>
       ) : null}
-    </CollapsibleSection>
+    </>
   );
 }

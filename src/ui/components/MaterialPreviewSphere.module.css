@@ -103,3 +103,13 @@
   font-weight: 600;
   line-height: var(--ed-leading-tight);
 }
+
+.tagButton {
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.tagButton:hover {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-bg-2);
+}

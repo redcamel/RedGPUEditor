@@ -7,6 +7,7 @@ export interface MaterialPreviewSphereProps {
   mixedFields?: Partial<Record<keyof PBRMaterialSnapshot, boolean>>;
   materialMixed?: boolean;
   materialTitle?: string;
+  onExtensionTagClick?: () => void;
 }
 
 const PREVIEW_SIZE = 56;
@@ -21,6 +22,7 @@ export function MaterialPreviewSphere({
   mixedFields,
   materialMixed = false,
   materialTitle,
+  onExtensionTagClick,
 }: MaterialPreviewSphereProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageDataRef = useRef<ImageData | null>(null);
@@ -202,11 +204,23 @@ export function MaterialPreviewSphere({
         </div>
         {activeTags.length > 0 ? (
           <div className={styles.tags}>
-            {activeTags.map((tag) => (
-              <span key={tag} className={styles.tag}>
-                {tag}
-              </span>
-            ))}
+            {activeTags.map((tag) =>
+              onExtensionTagClick && tag !== 'Unlit' ? (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`${styles.tag} ${styles.tagButton}`}
+                  title={`Jump to Extensions (${tag})`}
+                  onClick={onExtensionTagClick}
+                >
+                  {tag}
+                </button>
+              ) : (
+                <span key={tag} className={styles.tag}>
+                  {tag}
+                </span>
+              )
+            )}
           </div>
         ) : null}
       </div>

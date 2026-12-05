@@ -89,6 +89,23 @@ describe('LookDevTypes utilities & snapshot factories', () => {
     expect(upgraded.textureOffsetV).toBe(0);
     expect(upgraded.textureScaleU).toBe(1);
     expect(upgraded.textureScaleV).toBe(1);
+    expect(upgraded.samplerOverrides).toBeUndefined();
+
+    const withOverride = clonePBRMaterialSnapshot({
+      ...base,
+      samplerOverrides: {
+        normal: {
+          addressModeU: 'repeat',
+          addressModeV: 'repeat',
+          filter: 'linear',
+          mipmapFilter: 'linear',
+          maxAnisotropy: 8,
+        },
+      },
+    });
+    const clonedOverride = clonePBRMaterialSnapshot(withOverride);
+    expect(clonedOverride.samplerOverrides?.normal?.maxAnisotropy).toBe(8);
+    expect(clonedOverride.samplerOverrides?.normal).not.toBe(withOverride.samplerOverrides?.normal);
     expect(upgraded.alphaBlend).toBe(0);
     expect(upgraded.useCutOff).toBe(false);
     expect(upgraded.cutOff).toBe(0.5);

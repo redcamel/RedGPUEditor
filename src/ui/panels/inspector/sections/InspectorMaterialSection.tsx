@@ -185,51 +185,55 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
 
   return (
     <div className={styles.materialWorkspace} data-testid="inspector-material-workspace">
-      <MaterialPreviewSphere
-        pbr={pbrState}
-        mixedFields={mixedFields}
-        materialMixed={isTitleMixed}
-        materialTitle={resolvedMaterialTitle}
-        badge={sharedBadge}
-        actions={sharedAction}
-        onExtensionTagClick={handleJumpToExtensions}
-        renderPreview={onRenderPreview}
-        previewRevision={`${targetId}:${previewRevision}`}
-      />
-
-      {allowSharedMaterial ? (
-        <PropertyRow label="Shared Asset">
-          <AssetSlot
-            acceptKind={ASSET_KIND.MATERIAL}
-            assetId={sharedMaterialId}
-            mixed={sharedMaterialMixed}
-            canClear={canClearSharedMaterial}
-            assets={sharedMaterials}
-            placeholder="Inline (Unique)"
-            disabled={isLocked}
-            onChange={onAssignSharedMaterial}
-          />
-        </PropertyRow>
-      ) : null}
-
-      <PropertyRow label="Preset">
-        <SelectInput
-          value=""
-          placeholder="Apply Preset..."
-          ariaLabel="Material PBR Preset"
-          title="Apply PBR Material Preset"
-          disabled={isLocked}
-          options={presetOptions}
-          dataTestId="pbr-preset-select"
-          onOpenChange={handlePresetOpenChange}
-          onChange={(presetId) => {
-            const patch = buildPbrPresetPatch(presetId);
-            if (patch) {
-              onUpdatePbr(patch);
-            }
-          }}
+      <div className={styles.materialSummaryCard}>
+        <MaterialPreviewSphere
+          pbr={pbrState}
+          mixedFields={mixedFields}
+          materialMixed={isTitleMixed}
+          materialTitle={resolvedMaterialTitle}
+          badge={sharedBadge}
+          actions={sharedAction}
+          onExtensionTagClick={handleJumpToExtensions}
+          renderPreview={onRenderPreview}
+          previewRevision={`${targetId}:${previewRevision}`}
         />
-      </PropertyRow>
+
+        <div className={styles.materialSummaryRows}>
+          {allowSharedMaterial ? (
+            <PropertyRow label="Shared Asset">
+              <AssetSlot
+                acceptKind={ASSET_KIND.MATERIAL}
+                assetId={sharedMaterialId}
+                mixed={sharedMaterialMixed}
+                canClear={canClearSharedMaterial}
+                assets={sharedMaterials}
+                placeholder="Inline (Unique)"
+                disabled={isLocked}
+                onChange={onAssignSharedMaterial}
+              />
+            </PropertyRow>
+          ) : null}
+
+          <PropertyRow label="Preset">
+            <SelectInput
+              value=""
+              placeholder="Apply Preset..."
+              ariaLabel="Material PBR Preset"
+              title="Apply PBR Material Preset"
+              disabled={isLocked}
+              options={presetOptions}
+              dataTestId="pbr-preset-select"
+              onOpenChange={handlePresetOpenChange}
+              onChange={(presetId) => {
+                const patch = buildPbrPresetPatch(presetId);
+                if (patch) {
+                  onUpdatePbr(patch);
+                }
+              }}
+            />
+          </PropertyRow>
+        </div>
+      </div>
 
       <div className={styles.materialTabBar} role="tablist" aria-label="Material Property Groups">
         <button

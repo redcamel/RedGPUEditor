@@ -1,6 +1,10 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
-import type { PBRMaterialSnapshot } from '../../../../editor/core/LookDevTypes';
+import {
+  PBR_SAMPLER_CHANNEL,
+  type PBRMaterialSnapshot,
+  type PbrSamplerChannel,
+} from '../../../../editor/core/LookDevTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
@@ -9,6 +13,7 @@ import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
+import { ChannelSamplerButton, ChannelSamplerDrawer } from './ChannelSamplerControls';
 import type { PbrDependencyState } from './pbrDependencyRules';
 
 interface ExtensionGroupCardProps {
@@ -70,6 +75,12 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
   onUpdatePbr,
 }: InspectorPbrExtensionsSectionProps) {
   const unlitDisabled = isLocked || deps.unlitReason !== null;
+  const [expandedSamplerChannel, setExpandedSamplerChannel] = useState<PbrSamplerChannel | null>(
+    null
+  );
+  const toggleSamplerChannel = (channel: PbrSamplerChannel) => {
+    setExpandedSamplerChannel((prev) => (prev === channel ? null : channel));
+  };
   return (
     <div className={styles.extCardList}>
       <ExtensionGroupCard
@@ -548,27 +559,69 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             />
           </PropertyRow>
           <PropertyRow label="Spec Map">
-            <AssetSlot
-              acceptKind={ASSET_KIND.TEXTURE}
-              assetId={pbrState.specularTextureId}
-              mixed={Boolean(mixedFields?.specularTextureId)}
-              assets={textureAssets}
-              placeholder="None (Specular)"
-              disabled={unlitDisabled}
-              onChange={(assetId) => onUpdatePbr({ specularTextureId: assetId })}
-            />
+            <div className={styles.mapSlotRow}>
+              <div className={styles.mapSlotGrow}>
+                <AssetSlot
+                  acceptKind={ASSET_KIND.TEXTURE}
+                  assetId={pbrState.specularTextureId}
+                  mixed={Boolean(mixedFields?.specularTextureId)}
+                  assets={textureAssets}
+                  placeholder="None (Specular)"
+                  disabled={unlitDisabled}
+                  onChange={(assetId) => onUpdatePbr({ specularTextureId: assetId })}
+                />
+              </div>
+              <ChannelSamplerButton
+                channel={PBR_SAMPLER_CHANNEL.SPECULAR}
+                label="Specular"
+                isCustom={Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.SPECULAR])}
+                isOpen={expandedSamplerChannel === PBR_SAMPLER_CHANNEL.SPECULAR}
+                disabled={unlitDisabled}
+                onToggle={() => toggleSamplerChannel(PBR_SAMPLER_CHANNEL.SPECULAR)}
+              />
+            </div>
           </PropertyRow>
+          {expandedSamplerChannel === PBR_SAMPLER_CHANNEL.SPECULAR ? (
+            <ChannelSamplerDrawer
+              channel={PBR_SAMPLER_CHANNEL.SPECULAR}
+              label="Specular"
+              pbrState={pbrState}
+              disabled={unlitDisabled}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
           <PropertyRow label="Spec Col Map">
-            <AssetSlot
-              acceptKind={ASSET_KIND.TEXTURE}
-              assetId={pbrState.specularColorTextureId}
-              mixed={Boolean(mixedFields?.specularColorTextureId)}
-              assets={textureAssets}
-              placeholder="None (Specular Color)"
-              disabled={unlitDisabled}
-              onChange={(assetId) => onUpdatePbr({ specularColorTextureId: assetId })}
-            />
+            <div className={styles.mapSlotRow}>
+              <div className={styles.mapSlotGrow}>
+                <AssetSlot
+                  acceptKind={ASSET_KIND.TEXTURE}
+                  assetId={pbrState.specularColorTextureId}
+                  mixed={Boolean(mixedFields?.specularColorTextureId)}
+                  assets={textureAssets}
+                  placeholder="None (Specular Color)"
+                  disabled={unlitDisabled}
+                  onChange={(assetId) => onUpdatePbr({ specularColorTextureId: assetId })}
+                />
+              </div>
+              <ChannelSamplerButton
+                channel={PBR_SAMPLER_CHANNEL.SPECULAR_COLOR}
+                label="Specular Color"
+                isCustom={Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.SPECULAR_COLOR])}
+                isOpen={expandedSamplerChannel === PBR_SAMPLER_CHANNEL.SPECULAR_COLOR}
+                disabled={unlitDisabled}
+                onToggle={() => toggleSamplerChannel(PBR_SAMPLER_CHANNEL.SPECULAR_COLOR)}
+              />
+            </div>
           </PropertyRow>
+          {expandedSamplerChannel === PBR_SAMPLER_CHANNEL.SPECULAR_COLOR ? (
+            <ChannelSamplerDrawer
+              channel={PBR_SAMPLER_CHANNEL.SPECULAR_COLOR}
+              label="Specular Color"
+              pbrState={pbrState}
+              disabled={unlitDisabled}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
       </ExtensionGroupCard>
 
       <ExtensionGroupCard

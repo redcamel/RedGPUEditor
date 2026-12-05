@@ -125,6 +125,52 @@ export const TINT_BLEND_MODE_KEYS = [
 
 export type TintBlendModeKey = (typeof TINT_BLEND_MODE_KEYS)[number];
 
+export const SAMPLER_ADDRESS_MODE = Object.freeze({
+  CLAMP_TO_EDGE: 'clamp-to-edge',
+  REPEAT: 'repeat',
+  MIRROR_REPEAT: 'mirror-repeat',
+} as const);
+
+export type SamplerAddressMode =
+  (typeof SAMPLER_ADDRESS_MODE)[keyof typeof SAMPLER_ADDRESS_MODE];
+
+export const SAMPLER_FILTER_MODE = Object.freeze({
+  LINEAR: 'linear',
+  NEAREST: 'nearest',
+} as const);
+
+export type SamplerFilterMode =
+  (typeof SAMPLER_FILTER_MODE)[keyof typeof SAMPLER_FILTER_MODE];
+
+export const PBR_SAMPLER_CHANNEL = Object.freeze({
+  BASE_COLOR: 'baseColor',
+  NORMAL: 'normal',
+  EMISSIVE: 'emissive',
+  SPECULAR: 'specular',
+  SPECULAR_COLOR: 'specularColor',
+} as const);
+
+export type PbrSamplerChannel =
+  (typeof PBR_SAMPLER_CHANNEL)[keyof typeof PBR_SAMPLER_CHANNEL];
+
+export interface TextureSamplerConfig {
+  addressModeU: SamplerAddressMode;
+  addressModeV: SamplerAddressMode;
+  filter: SamplerFilterMode;
+  mipmapFilter: SamplerFilterMode;
+  maxAnisotropy: number;
+}
+
+export const DEFAULT_TEXTURE_SAMPLER_CONFIG: TextureSamplerConfig = Object.freeze({
+  addressModeU: SAMPLER_ADDRESS_MODE.CLAMP_TO_EDGE,
+  addressModeV: SAMPLER_ADDRESS_MODE.CLAMP_TO_EDGE,
+  filter: SAMPLER_FILTER_MODE.LINEAR,
+  mipmapFilter: SAMPLER_FILTER_MODE.LINEAR,
+  maxAnisotropy: 1,
+});
+
+export type PbrSamplerOverrides = Partial<Record<PbrSamplerChannel, TextureSamplerConfig>>;
+
 export interface PBRMaterialSnapshot {
   baseColorHex: string;
   opacity: number;
@@ -141,6 +187,7 @@ export interface PBRMaterialSnapshot {
   textureOffsetV: number;
   textureScaleU: number;
   textureScaleV: number;
+  samplerOverrides?: PbrSamplerOverrides;
   alphaBlend: number;
   useCutOff: boolean;
   cutOff: number;
@@ -358,12 +405,40 @@ export function createDefaultPBRMaterialSnapshot(
   };
 }
 
+function cloneTextureSamplerConfig(src: TextureSamplerConfig): TextureSamplerConfig {
+  return {
+    addressModeU: src.addressModeU,
+    addressModeV: src.addressModeV,
+    filter: src.filter,
+    mipmapFilter: src.mipmapFilter,
+    maxAnisotropy: src.maxAnisotropy,
+  };
+}
+
 export function clonePBRMaterialSnapshot(
   src: Partial<PBRMaterialSnapshot>
 ): PBRMaterialSnapshot {
+  let clonedOverrides: PbrSamplerOverrides | undefined;
+  if (src.samplerOverrides) {
+    const next: PbrSamplerOverrides = {};
+    let count = 0;
+    const keys = Object.keys(src.samplerOverrides) as PbrSamplerChannel[];
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      const cfg = src.samplerOverrides[k];
+      if (cfg) {
+        next[k] = cloneTextureSamplerConfig(cfg);
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      clonedOverrides = next;
+    }
+  }
   return {
     ...createDefaultPBRMaterialSnapshot(src.baseColorHex),
     ...src,
+    ...(clonedOverrides ? { samplerOverrides: clonedOverrides } : { samplerOverrides: undefined }),
   };
 }
 

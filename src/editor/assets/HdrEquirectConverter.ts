@@ -149,7 +149,10 @@ export function renderHdrPreviewDataUrl(
   }
 
   ctx.putImageData(imgData, 0, 0);
-  return canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
+  canvas.width = 0;
+  canvas.height = 0;
+  return url;
 }
 
 function getCubeDirection(faceIndex: number, u: number, v: number, out: [number, number, number]): void {
@@ -228,5 +231,7 @@ export function convertHdrToCubeFaceUrls(
     urls.push(canvas.toDataURL('image/png'));
   }
 
+  canvas.width = 0;
+  canvas.height = 0;
   return urls as [string, string, string, string, string, string];
 }

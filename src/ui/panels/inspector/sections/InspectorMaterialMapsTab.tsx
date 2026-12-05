@@ -1,8 +1,10 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   createDefaultPBRMaterialSnapshot,
+  PBR_SAMPLER_CHANNEL,
   type PBRMaterialSnapshot,
+  type PbrSamplerChannel,
 } from '../../../../editor/core/LookDevTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { NumberScrubber } from '../../../components/NumberScrubber';
@@ -10,6 +12,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import styles from '../InspectorPanel.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
+import { ChannelSamplerButton, ChannelSamplerDrawer } from './ChannelSamplerControls';
 import type { PbrDependencyState } from './pbrDependencyRules';
 
 const DEFAULT_PBR = Object.freeze(createDefaultPBRMaterialSnapshot('#ffffff'));
@@ -33,6 +36,14 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
   isLocked,
   onUpdatePbr,
 }: InspectorMaterialMapsTabProps) {
+  const [expandedSamplerChannel, setExpandedSamplerChannel] = useState<PbrSamplerChannel | null>(
+    null
+  );
+
+  const toggleChannel = (channel: PbrSamplerChannel) => {
+    setExpandedSamplerChannel((prev) => (prev === channel ? null : channel));
+  };
+
   const isUvModified =
     isNumberModified(pbrState.textureOffsetU, DEFAULT_PBR.textureOffsetU) ||
     isNumberModified(pbrState.textureOffsetV, DEFAULT_PBR.textureOffsetV) ||
@@ -41,6 +52,178 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
 
   return (
     <div className={styles.materialTabPanel} role="tabpanel">
+      <div className={styles.extCard}>
+        <div className={styles.extCardHeader}>
+          <span className={styles.extCardTitle}>Texture Maps</span>
+        </div>
+        <div className={styles.extCardBody}>
+          <PropertyRow
+            label="Base Color"
+            isModified={
+              Boolean(mixedFields?.baseColorTextureId) ||
+              pbrState.baseColorTextureId !== null ||
+              Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.BASE_COLOR])
+            }
+            resetDisabled={isLocked}
+            onReset={() => onUpdatePbr({ baseColorTextureId: null })}
+          >
+            <div className={styles.mapSlotRow}>
+              <div className={styles.mapSlotGrow}>
+                <AssetSlot
+                  acceptKind={ASSET_KIND.TEXTURE}
+                  assetId={pbrState.baseColorTextureId}
+                  mixed={Boolean(mixedFields?.baseColorTextureId)}
+                  assets={textureAssets}
+                  placeholder="None (Drop Texture)"
+                  disabled={isLocked}
+                  onChange={(assetId) => onUpdatePbr({ baseColorTextureId: assetId })}
+                />
+              </div>
+              <ChannelSamplerButton
+                channel={PBR_SAMPLER_CHANNEL.BASE_COLOR}
+                label="Base Color"
+                isCustom={Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.BASE_COLOR])}
+                isOpen={expandedSamplerChannel === PBR_SAMPLER_CHANNEL.BASE_COLOR}
+                disabled={isLocked}
+                onToggle={() => toggleChannel(PBR_SAMPLER_CHANNEL.BASE_COLOR)}
+              />
+            </div>
+          </PropertyRow>
+          {expandedSamplerChannel === PBR_SAMPLER_CHANNEL.BASE_COLOR ? (
+            <ChannelSamplerDrawer
+              channel={PBR_SAMPLER_CHANNEL.BASE_COLOR}
+              label="Base Color"
+              pbrState={pbrState}
+              disabled={isLocked}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
+
+          <PropertyRow
+            label="Normal"
+            isModified={
+              Boolean(mixedFields?.normalTextureId) ||
+              pbrState.normalTextureId !== null ||
+              Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.NORMAL])
+            }
+            resetDisabled={isLocked}
+            onReset={() => onUpdatePbr({ normalTextureId: null })}
+          >
+            <div className={styles.mapSlotRow}>
+              <div className={styles.mapSlotGrow}>
+                <AssetSlot
+                  acceptKind={ASSET_KIND.TEXTURE}
+                  assetId={pbrState.normalTextureId}
+                  mixed={Boolean(mixedFields?.normalTextureId)}
+                  assets={textureAssets}
+                  placeholder="None (Normal)"
+                  disabled={isLocked}
+                  onChange={(assetId) => onUpdatePbr({ normalTextureId: assetId })}
+                />
+              </div>
+              <ChannelSamplerButton
+                channel={PBR_SAMPLER_CHANNEL.NORMAL}
+                label="Normal"
+                isCustom={Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.NORMAL])}
+                isOpen={expandedSamplerChannel === PBR_SAMPLER_CHANNEL.NORMAL}
+                disabled={isLocked}
+                onToggle={() => toggleChannel(PBR_SAMPLER_CHANNEL.NORMAL)}
+              />
+            </div>
+          </PropertyRow>
+          {expandedSamplerChannel === PBR_SAMPLER_CHANNEL.NORMAL ? (
+            <ChannelSamplerDrawer
+              channel={PBR_SAMPLER_CHANNEL.NORMAL}
+              label="Normal"
+              pbrState={pbrState}
+              disabled={isLocked}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
+
+          <PropertyRow
+            label="Metal / Rough"
+            isModified={
+              Boolean(mixedFields?.metallicRoughnessTextureId) ||
+              pbrState.metallicRoughnessTextureId !== null
+            }
+            resetDisabled={isLocked}
+            onReset={() => onUpdatePbr({ metallicRoughnessTextureId: null })}
+          >
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.metallicRoughnessTextureId}
+              mixed={Boolean(mixedFields?.metallicRoughnessTextureId)}
+              assets={textureAssets}
+              placeholder="None (ORM)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ metallicRoughnessTextureId: assetId })}
+            />
+          </PropertyRow>
+
+          <PropertyRow
+            label="Occlusion"
+            isModified={
+              Boolean(mixedFields?.occlusionTextureId) || pbrState.occlusionTextureId !== null
+            }
+            resetDisabled={isLocked}
+            onReset={() => onUpdatePbr({ occlusionTextureId: null })}
+          >
+            <AssetSlot
+              acceptKind={ASSET_KIND.TEXTURE}
+              assetId={pbrState.occlusionTextureId}
+              mixed={Boolean(mixedFields?.occlusionTextureId)}
+              assets={textureAssets}
+              placeholder="None (AO)"
+              disabled={isLocked}
+              onChange={(assetId) => onUpdatePbr({ occlusionTextureId: assetId })}
+            />
+          </PropertyRow>
+
+          <PropertyRow
+            label="Emissive"
+            isModified={
+              Boolean(mixedFields?.emissiveTextureId) ||
+              pbrState.emissiveTextureId !== null ||
+              Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.EMISSIVE])
+            }
+            resetDisabled={isLocked}
+            onReset={() => onUpdatePbr({ emissiveTextureId: null })}
+          >
+            <div className={styles.mapSlotRow}>
+              <div className={styles.mapSlotGrow}>
+                <AssetSlot
+                  acceptKind={ASSET_KIND.TEXTURE}
+                  assetId={pbrState.emissiveTextureId}
+                  mixed={Boolean(mixedFields?.emissiveTextureId)}
+                  assets={textureAssets}
+                  placeholder="None (Emissive)"
+                  disabled={isLocked}
+                  onChange={(assetId) => onUpdatePbr({ emissiveTextureId: assetId })}
+                />
+              </div>
+              <ChannelSamplerButton
+                channel={PBR_SAMPLER_CHANNEL.EMISSIVE}
+                label="Emissive"
+                isCustom={Boolean(pbrState.samplerOverrides?.[PBR_SAMPLER_CHANNEL.EMISSIVE])}
+                isOpen={expandedSamplerChannel === PBR_SAMPLER_CHANNEL.EMISSIVE}
+                disabled={isLocked}
+                onToggle={() => toggleChannel(PBR_SAMPLER_CHANNEL.EMISSIVE)}
+              />
+            </div>
+          </PropertyRow>
+          {expandedSamplerChannel === PBR_SAMPLER_CHANNEL.EMISSIVE ? (
+            <ChannelSamplerDrawer
+              channel={PBR_SAMPLER_CHANNEL.EMISSIVE}
+              label="Emissive"
+              pbrState={pbrState}
+              disabled={isLocked}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
+        </div>
+      </div>
+
       <div className={isUvModified ? `${styles.extCard} ${styles.extCardActive}` : styles.extCard}>
         <div className={styles.extCardHeader}>
           <span className={styles.extCardTitle}>UV Transform</span>
@@ -143,96 +326,6 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
           </PropertyRow>
         </div>
       </div>
-
-      <PropertyRow
-        label="Base Color"
-        isModified={
-          Boolean(mixedFields?.baseColorTextureId) || pbrState.baseColorTextureId !== null
-        }
-        resetDisabled={isLocked}
-        onReset={() => onUpdatePbr({ baseColorTextureId: null })}
-      >
-        <AssetSlot
-          acceptKind={ASSET_KIND.TEXTURE}
-          assetId={pbrState.baseColorTextureId}
-          mixed={Boolean(mixedFields?.baseColorTextureId)}
-          assets={textureAssets}
-          placeholder="None (Drop Texture)"
-          disabled={isLocked}
-          onChange={(assetId) => onUpdatePbr({ baseColorTextureId: assetId })}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Normal"
-        isModified={Boolean(mixedFields?.normalTextureId) || pbrState.normalTextureId !== null}
-        resetDisabled={isLocked}
-        onReset={() => onUpdatePbr({ normalTextureId: null })}
-      >
-        <AssetSlot
-          acceptKind={ASSET_KIND.TEXTURE}
-          assetId={pbrState.normalTextureId}
-          mixed={Boolean(mixedFields?.normalTextureId)}
-          assets={textureAssets}
-          placeholder="None (Normal)"
-          disabled={isLocked}
-          onChange={(assetId) => onUpdatePbr({ normalTextureId: assetId })}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Metal / Rough"
-        isModified={
-          Boolean(mixedFields?.metallicRoughnessTextureId) ||
-          pbrState.metallicRoughnessTextureId !== null
-        }
-        resetDisabled={isLocked}
-        onReset={() => onUpdatePbr({ metallicRoughnessTextureId: null })}
-      >
-        <AssetSlot
-          acceptKind={ASSET_KIND.TEXTURE}
-          assetId={pbrState.metallicRoughnessTextureId}
-          mixed={Boolean(mixedFields?.metallicRoughnessTextureId)}
-          assets={textureAssets}
-          placeholder="None (ORM)"
-          disabled={isLocked}
-          onChange={(assetId) => onUpdatePbr({ metallicRoughnessTextureId: assetId })}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Occlusion"
-        isModified={
-          Boolean(mixedFields?.occlusionTextureId) || pbrState.occlusionTextureId !== null
-        }
-        resetDisabled={isLocked}
-        onReset={() => onUpdatePbr({ occlusionTextureId: null })}
-      >
-        <AssetSlot
-          acceptKind={ASSET_KIND.TEXTURE}
-          assetId={pbrState.occlusionTextureId}
-          mixed={Boolean(mixedFields?.occlusionTextureId)}
-          assets={textureAssets}
-          placeholder="None (AO)"
-          disabled={isLocked}
-          onChange={(assetId) => onUpdatePbr({ occlusionTextureId: assetId })}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Emissive"
-        isModified={
-          Boolean(mixedFields?.emissiveTextureId) || pbrState.emissiveTextureId !== null
-        }
-        resetDisabled={isLocked}
-        onReset={() => onUpdatePbr({ emissiveTextureId: null })}
-      >
-        <AssetSlot
-          acceptKind={ASSET_KIND.TEXTURE}
-          assetId={pbrState.emissiveTextureId}
-          mixed={Boolean(mixedFields?.emissiveTextureId)}
-          assets={textureAssets}
-          placeholder="None (Emissive)"
-          disabled={isLocked}
-          onChange={(assetId) => onUpdatePbr({ emissiveTextureId: assetId })}
-        />
-      </PropertyRow>
     </div>
   );
 });

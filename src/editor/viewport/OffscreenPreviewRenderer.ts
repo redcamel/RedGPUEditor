@@ -80,6 +80,8 @@ function createStudioSoftboxFaceUrls(): [string, string, string, string, string,
   paintSoftbox(18, 12, 28, 12, '#eef4ff');
   const nz = canvas.toDataURL('image/png');
 
+  canvas.width = 0;
+  canvas.height = 0;
   return [px, nx, py, ny, pz, nz];
 }
 
@@ -99,7 +101,10 @@ function createStudioCheckerBackdropUrl(): string {
       ctx.fillRect(x * step, y * step, step, step);
     }
   }
-  return canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
+  canvas.width = 0;
+  canvas.height = 0;
+  return url;
 }
 
 interface PreviewRenderJob {
@@ -121,6 +126,7 @@ export class OffscreenPreviewRenderer {
   #studioIbl: RedGPU.Resource.IBL | null = null;
   #backdropTexture: RedGPU.Resource.BitmapTexture | null = null;
   #backdropMaterial: RedGPU.Material.PBRMaterial | null = null;
+  #backdropMesh: RedGPU.Display.Mesh | null = null;
   #studioAssetsReady: boolean = false;
   #readbackBuffer: GPUBuffer | null = null;
   #canvas: HTMLCanvasElement | null = null;
@@ -156,6 +162,10 @@ export class OffscreenPreviewRenderer {
   dispose(): void {
     this.#queue.dispose();
     this.#releaseGpuResources();
+    if (this.#canvas) {
+      this.#canvas.width = 0;
+      this.#canvas.height = 0;
+    }
     this.#canvas = null;
     this.#ctx2d = null;
     this.#imageData = null;
@@ -164,6 +174,17 @@ export class OffscreenPreviewRenderer {
   #releaseGpuResources(): void {
     if (this.#view) {
       this.#view.ibl = null as unknown as RedGPU.Resource.IBL;
+    }
+    if (this.#backdropMesh) {
+      try {
+        this.#scene?.removeChild(this.#backdropMesh);
+        this.#backdropMesh.geometry = null as unknown as RedGPU.Primitive.Plane;
+        this.#backdropMesh.material = null as unknown as RedGPU.Material.PBRMaterial;
+        this.#backdropMesh.destroy();
+      } catch {
+        // ignore teardown errors
+      }
+      this.#backdropMesh = null;
     }
     try {
       this.#renderTarget?.destroy();
@@ -316,6 +337,7 @@ export class OffscreenPreviewRenderer {
     this.#studioIbl = studioIbl;
     this.#backdropTexture = backdropTexture;
     this.#backdropMaterial = backdropMaterial;
+    this.#backdropMesh = backdropMesh;
     this.#readbackBuffer = readbackBuffer;
     return true;
   }
@@ -474,7 +496,10 @@ export class OffscreenPreviewRenderer {
         dst.set(src);
       }
       ctx2d.putImageData(imageData, 0, 0);
-      return canvas.toDataURL('image/png');
+      const url = canvas.toDataURL('image/png');
+  canvas.width = 0;
+  canvas.height = 0;
+  return url;
     } catch {
       return null;
     } finally {

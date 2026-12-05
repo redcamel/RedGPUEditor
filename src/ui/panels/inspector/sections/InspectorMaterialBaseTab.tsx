@@ -61,8 +61,13 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           Unlit is enabled in Extensions — PBR lighting properties are ignored.
         </div>
       ) : null}
-      <PropertyRow
-        label="Base Color"
+      <div className={styles.extCard}>
+        <div className={styles.extCardHeader}>
+          <span className={styles.extCardTitle}>Surface</span>
+        </div>
+        <div className={styles.extCardBody}>
+          <PropertyRow
+            label="Base Color"
         isModified={
           Boolean(mixedFields?.baseColorHex) ||
           isHexColorModified(pbrState.baseColorHex, DEFAULT_PBR.baseColorHex)
@@ -270,6 +275,8 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           onChange={(checked) => onUpdatePbr({ doubleSided: checked })}
         />
       </PropertyRow>
+        </div>
+      </div>
 
       <div className={styles.extCard}>
         <div className={styles.extCardHeader}>

@@ -52,7 +52,10 @@ async function generateTextureThumbnail(buffer: ArrayBuffer, mimeType: string, n
     const offsetX = Math.round((THUMB_SIZE - drawW) / 2);
     const offsetY = Math.round((THUMB_SIZE - drawH) / 2);
     ctx.drawImage(bitmap, offsetX, offsetY, drawW, drawH);
-    return canvas.toDataURL('image/png');
+    const dataUrl = canvas.toDataURL('image/png');
+    canvas.width = 0;
+    canvas.height = 0;
+    return dataUrl;
   } catch {
     return encodeSvgBadge('TEX', '#5b8af0', name);
   } finally {

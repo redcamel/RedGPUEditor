@@ -18,6 +18,7 @@ import {
   type MeshRenderStateSnapshot,
 } from '../core/PrimitiveTypes';
 import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
+import { applyPbrSamplerProps, readPbrSamplerState } from './ViewportSamplerBridge';
 
 let scratchColorRgb: RedGPU.Color.ColorRGB | null = null;
 
@@ -170,6 +171,8 @@ export function captureLivePBRMaterialState(
         ? Math.max(0, Math.min(1, raw.baseColorFactor[3]))
         : defaults.opacity;
 
+  const samplerOverrides = readPbrSamplerState(material);
+
   return {
     ...defaults,
     baseColorHex,
@@ -211,6 +214,7 @@ export function captureLivePBRMaterialState(
       Array.isArray(raw.textureScale) && typeof raw.textureScale[1] === 'number'
         ? raw.textureScale[1]
         : defaults.textureScaleV,
+    ...(samplerOverrides ? { samplerOverrides } : {}),
     alphaBlend:
       typeof raw.alphaBlend === 'number' && Number.isFinite(raw.alphaBlend)
         ? Math.max(0, Math.min(2, Math.round(raw.alphaBlend)))
@@ -768,6 +772,7 @@ export function applyPBRStateToMaterial(
   );
   applyPbrKhrExtensionProps(material, state, prev, effectiveVolume, prevEffectiveVolume);
   applyPbrTextureChannels(material, state, prev, acquireBitmapTexture, embeddedFallback);
+  applyPbrSamplerProps(material, state, prev);
 }
 
 export function captureLiveMeshRenderState(

@@ -34,7 +34,7 @@ function encodeSvgBadge(label: string, accentHex: string, sublabel: string): str
 
 async function generateTextureThumbnail(buffer: ArrayBuffer, mimeType: string, name: string): Promise<string> {
   if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') {
-    return encodeSvgBadge('TEX', '#38bdf8', name);
+    return encodeSvgBadge('TEX', '#5b8af0', name);
   }
   let bitmap: ImageBitmap | null = null;
   try {
@@ -44,7 +44,7 @@ async function generateTextureThumbnail(buffer: ArrayBuffer, mimeType: string, n
     canvas.width = THUMB_SIZE;
     canvas.height = THUMB_SIZE;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return encodeSvgBadge('TEX', '#38bdf8', name);
+    if (!ctx) return encodeSvgBadge('TEX', '#5b8af0', name);
 
     const scale = Math.min(THUMB_SIZE / bitmap.width, THUMB_SIZE / bitmap.height);
     const drawW = Math.max(1, Math.round(bitmap.width * scale));
@@ -54,7 +54,7 @@ async function generateTextureThumbnail(buffer: ArrayBuffer, mimeType: string, n
     ctx.drawImage(bitmap, offsetX, offsetY, drawW, drawH);
     return canvas.toDataURL('image/png');
   } catch {
-    return encodeSvgBadge('TEX', '#38bdf8', name);
+    return encodeSvgBadge('TEX', '#5b8af0', name);
   } finally {
     bitmap?.close();
   }

@@ -32,15 +32,12 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneParticleEmitterSnapshot,
   createDefaultLakeSnapshot,
-  createDefaultParticleEmitterSnapshot,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
   type GltfSubnodeOverride,
   type LakeSnapshot,
-  type ParticleEmitterSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
@@ -71,7 +68,6 @@ export interface CreateSceneNodeOptions {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
-  particleState?: ParticleEmitterSnapshot;
   lakeState?: LakeSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
@@ -91,7 +87,6 @@ export interface ViewportNodeFactoryDeps {
   getUserSceneChildren: (container?: { children: RedGPU.Display.Mesh[] }) => RedGPU.Display.Mesh[];
   findParentContainer: (target: object) => SceneContainerLike<RedGPU.Display.Mesh> | null;
   applyShadingToSubtree: (root: object, mode: ShadingMode) => void;
-  applyParticleState: (mesh: RedGPU.Display.Mesh, state: ParticleEmitterSnapshot) => boolean;
   applyLakeState: (mesh: RedGPU.Display.Mesh, state: LakeSnapshot) => boolean;
   registerLightBinding: (mesh: RedGPU.Display.Mesh, binding: LightBinding) => void;
   applyLightBindingState: (
@@ -191,31 +186,6 @@ export class ViewportNodeFactory {
       return { node: primitive.mesh, id: primitive.id, metadata: primitive.metadata };
     }
 
-    if (kind === NODE_KIND.PARTICLE_EMITTER) {
-      const ParticleEmitterCtor = (RedGPU.Display as Record<string, unknown>)['ParticleEmitter'] as
-        | (new (context: RedGPU.Context.RedGPUContext) => RedGPU.Display.Mesh)
-        | undefined;
-      if (!ParticleEmitterCtor) {
-        console.warn('[ViewportNodeFactory] RedGPU.Display.ParticleEmitter is not exported by the installed redgpu build.');
-        return null;
-      }
-      const particleState = options?.particleState
-        ? cloneParticleEmitterSnapshot(options.particleState)
-        : createDefaultParticleEmitterSnapshot();
-      const emitter = new ParticleEmitterCtor(ctx);
-      emitter.name = options?.name ?? `ParticleEmitter_${this.#deps.idMap.size + 1}`;
-      const id = this.#deps.idMap.register(emitter, options?.id);
-      const metadata: EditorNodeMetadata = {
-        nodeKind: NODE_KIND.PARTICLE_EMITTER,
-        particleState,
-      };
-      this.#deps.nodeMetaMap.set(emitter, metadata);
-      this.#deps.applyParticleState(emitter, particleState);
-      this.#attachClickPicking(emitter, id);
-      this.#applyInitialFlags(emitter, options);
-      return { node: emitter, id, metadata };
-    }
-
     if (kind === NODE_KIND.WATER_LAKE) {
       const lakeState = options?.lakeState
         ? cloneLakeSnapshot(options.lakeState)
@@ -253,7 +223,7 @@ export class ViewportNodeFactory {
     } else {
       proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.36, 0.24, 0.48);
       defaultName = 'Camera';
-      defaultColor = '#38bdf8';
+      defaultColor = '#5b8af0';
     }
 
     const colorHex = options?.colorHex ?? defaultColor;
@@ -344,9 +314,6 @@ export class ViewportNodeFactory {
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
-      particleState: meta?.particleState
-        ? cloneParticleEmitterSnapshot(meta.particleState)
-        : undefined,
       lakeState: meta?.lakeState ? cloneLakeSnapshot(meta.lakeState) : undefined,
       customShaderState: meta?.customShaderState
         ? cloneCustomShaderSnapshot(meta.customShaderState)
@@ -701,7 +668,7 @@ export class ViewportNodeFactory {
     } else if (kind === PRIMITIVE_KIND.PLANE) {
       geometry = new RedGPU.Primitive.Plane(ctx, 2, 2);
       defaultName = 'Plane';
-      defaultColor = '#38bdf8';
+      defaultColor = '#5b8af0';
     } else {
       geometry = new RedGPU.Primitive.Box(ctx, 1, 1, 1);
       defaultName = 'Box';

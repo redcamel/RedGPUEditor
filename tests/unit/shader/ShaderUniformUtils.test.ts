@@ -55,7 +55,7 @@ describe('ShaderUniformUtils', () => {
 
   it('converts between float RGBA arrays and hex strings', () => {
     expect(colorFloatArrayToHex([1, 0.5, 0, 1])).toBe('#ff8000');
-    expect(colorFloatArrayToHex(0)).toBe('#38bdf8');
+    expect(colorFloatArrayToHex(0)).toBe('#5b8af0');
     expect(hexToColorFloatRgba('#f80')).toEqual([1, 0x88 / 255, 0, 1]);
     expect(hexToColorFloatRgba('#336699')).toEqual([0x33 / 255, 0x66 / 255, 0x99 / 255, 1]);
     expect(hexToColorFloatRgba('invalid')).toEqual([1, 1, 1, 1]);

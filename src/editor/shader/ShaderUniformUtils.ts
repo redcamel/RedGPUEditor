@@ -77,7 +77,7 @@ export function formatWgslCompilationMessages(
 
 export function colorFloatArrayToHex(rgbOrRgba: number[] | number): string {
   if (!Array.isArray(rgbOrRgba) || rgbOrRgba.length < 3) {
-    return '#38bdf8';
+    return '#5b8af0';
   }
   return rgb01ToHex(rgbOrRgba);
 }

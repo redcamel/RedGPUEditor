@@ -51,7 +51,7 @@ function collectAllLayoutViewIds(layout: RedDokiaZoneLayoutSchema): string[] {
 }
 
 describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
-  const dummyTopBar = { logoText: 'REDGPU', title: 'Editor v0.0.8' };
+  const dummyTopBar = { logoText: 'REDGPU', title: 'Editor v0.0.9' };
   const dummyStatusBar = { left: () => null, right: () => null };
 
   it('registers all 8 core views without duplicates across every layout preset', () => {

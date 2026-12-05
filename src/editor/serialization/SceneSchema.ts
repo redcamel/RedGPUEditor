@@ -17,7 +17,6 @@ import type {
   CustomShaderSnapshot,
   GltfSubnodeOverride,
   LakeSnapshot,
-  ParticleEmitterSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 
@@ -74,7 +73,6 @@ export interface SerializedNode {
   gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   light?: LightSnapshot;
   camera?: CameraSnapshot;
-  particle?: ParticleEmitterSnapshot;
   lake?: LakeSnapshot;
   customShader?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;

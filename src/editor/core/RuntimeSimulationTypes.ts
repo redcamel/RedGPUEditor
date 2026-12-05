@@ -19,19 +19,6 @@ export interface WindSnapshot {
   strength: number;
 }
 
-export interface ParticleEmitterSnapshot {
-  particleNum: number;
-  minLife: number;
-  maxLife: number;
-  minStartScale: number;
-  maxStartScale: number;
-  minEndScale: number;
-  maxEndScale: number;
-  minEndY: number;
-  maxEndY: number;
-  useBillboard: boolean;
-}
-
 export interface LakeSnapshot {
   width: number;
   height: number;
@@ -189,27 +176,6 @@ export function createDefaultWindSnapshot(): WindSnapshot {
 }
 
 export function cloneWindSnapshot(src: WindSnapshot): WindSnapshot {
-  return { ...src };
-}
-
-export function createDefaultParticleEmitterSnapshot(): ParticleEmitterSnapshot {
-  return {
-    particleNum: 500,
-    minLife: 1.0,
-    maxLife: 2.5,
-    minStartScale: 0.1,
-    maxStartScale: 0.25,
-    minEndScale: 0.02,
-    maxEndScale: 0.08,
-    minEndY: 2.0,
-    maxEndY: 4.5,
-    useBillboard: true,
-  };
-}
-
-export function cloneParticleEmitterSnapshot(
-  src: ParticleEmitterSnapshot
-): ParticleEmitterSnapshot {
   return { ...src };
 }
 

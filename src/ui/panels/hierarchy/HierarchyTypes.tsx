@@ -7,7 +7,6 @@ import {
   Layers,
   Lightbulb,
   Package,
-  Sparkles,
   Square,
   Sun,
   Video,
@@ -57,7 +56,6 @@ export function renderHierarchyNodeIcon(entry: HierarchyTreeEntry) {
     return <Lightbulb size={14} className={styles.nodeIcon} />;
   }
   if (kind === NODE_KIND.CAMERA) return <Video size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.PARTICLE_EMITTER) return <Sparkles size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.WATER_LAKE) return <Waves size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.GLTF_MODEL) return <Package size={14} className={styles.gltfRootIcon} />;
   return <Box size={14} className={styles.nodeIcon} />;

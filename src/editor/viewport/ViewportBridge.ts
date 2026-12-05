@@ -29,7 +29,6 @@ import type {
   GltfSubnodeInspectionInfo,
   GltfSubnodeOverride,
   LakeSnapshot,
-  ParticleEmitterSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from '../core/SceneNodeMeta';
@@ -167,7 +166,6 @@ export class ViewportBridge {
       getUserSceneChildren: (container) => this.getUserSceneChildren(container),
       findParentContainer: (target) => this.findParentContainer(target),
       applyShadingToSubtree: (root, mode) => this.#shaderShading.applyShadingToSubtree(root, mode),
-      applyParticleState: (mesh, pState) => this.#envSim.applyParticleState(mesh, pState),
       applyLakeState: (mesh, lState) => this.#envSim.applyLakeState(mesh, lState),
       registerLightBinding: (mesh, binding) => this.#envSim.registerLightBinding(mesh, binding),
       applyLightBindingState: (mesh, binding, lState) =>
@@ -803,14 +801,6 @@ export class ViewportBridge {
 
   applyWindState(nextState: WindSnapshot): boolean {
     return this.#envSim.applyWindState(nextState);
-  }
-
-  getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
-    return this.#envSim.getParticleState(mesh);
-  }
-
-  applyParticleState(mesh: RedGPU.Display.Mesh, nextState: ParticleEmitterSnapshot): boolean {
-    return this.#envSim.applyParticleState(mesh, nextState);
   }
 
   getLakeState(mesh: RedGPU.Display.Mesh): LakeSnapshot | null {

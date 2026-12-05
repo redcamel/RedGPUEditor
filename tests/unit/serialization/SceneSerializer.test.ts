@@ -30,7 +30,6 @@ import {
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
-  createDefaultParticleEmitterSnapshot,
   createDefaultWindSnapshot,
   type WindSnapshot,
 } from '../../../src/editor/core/RuntimeSimulationTypes';
@@ -628,21 +627,14 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     const idMap = new EditorObjectIdMap();
     const metaMap = new WeakMap<object, EditorNodeMetadata>();
     const shaderBox = createMockNode('ShaderBox', { y: 3 });
-    const particleNode = createMockNode('Sparks', { y: 0.5 });
     const lakeNode = createMockNode('EmeraldLake', { y: -0.2 });
 
     idMap.register(shaderBox, 'shader-box-1');
-    idMap.register(particleNode, 'particle-1');
     idMap.register(lakeNode, 'lake-1');
 
     const customShaderState = {
       ...createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE),
       enabled: true,
-    };
-    const particleState = {
-      ...createDefaultParticleEmitterSnapshot(),
-      particleNum: 1200,
-      useBillboard: false,
     };
     const lakeState = {
       ...createDefaultLakeSnapshot(),
@@ -657,12 +649,8 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       primitiveKind: PRIMITIVE_KIND.BOX,
       geometryAssetId: 'geo-box',
       materialAssetId: 'mat-box',
-      colorHex: '#38bdf8',
+      colorHex: '#5b8af0',
       customShaderState,
-    });
-    metaMap.set(particleNode, {
-      nodeKind: NODE_KIND.PARTICLE_EMITTER,
-      particleState,
     });
     metaMap.set(lakeNode, {
       nodeKind: NODE_KIND.WATER_LAKE,
@@ -676,7 +664,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       strength: 1.75,
     };
 
-    const firstJson = serializeScene([shaderBox, particleNode, lakeNode], {
+    const firstJson = serializeScene([shaderBox, lakeNode], {
       sceneId: 'runtime-world-v130',
       wind: windState,
       getNodeId: (node) => idMap.register(node),
@@ -686,8 +674,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(firstJson.schemaVersion).toBe('1.3.0');
     expect(firstJson.wind).toEqual(windState);
     expect(firstJson.nodes[0]?.customShader?.enabled).toBe(true);
-    expect(firstJson.nodes[1]?.particle?.particleNum).toBe(1200);
-    expect(firstJson.nodes[2]?.lake?.width).toBe(48);
+    expect(firstJson.nodes[1]?.lake?.width).toBe(48);
 
     const restoredRoots: MockNode[] = [];
     const restoredIdMap = new EditorObjectIdMap();
@@ -702,7 +689,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
         transform,
         primitiveKind,
         colorHex,
-        particle,
         lake,
         customShader,
       }) => {
@@ -718,7 +704,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
               }
             : {}),
           ...(colorHex ? { colorHex } : {}),
-          ...(particle ? { particleState: particle } : {}),
           ...(lake ? { lakeState: lake } : {}),
           ...(customShader ? { customShaderState: customShader } : {}),
         });

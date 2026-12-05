@@ -5,11 +5,11 @@ import {
   SetSceneSimulationCommand,
 } from '../../../../src/editor/core/commands/RuntimePropertyCommands';
 import {
-  cloneParticleEmitterSnapshot,
+  cloneLakeSnapshot,
   cloneWindSnapshot,
-  createDefaultParticleEmitterSnapshot,
+  createDefaultLakeSnapshot,
   createDefaultWindSnapshot,
-  type ParticleEmitterSnapshot,
+  type LakeSnapshot,
   type WindSnapshot,
 } from '../../../../src/editor/core/RuntimeSimulationTypes';
 
@@ -19,71 +19,71 @@ describe('RuntimePropertyCommands', () => {
     const events: Array<{ targetId: string; property: string; source?: string }> = [];
     eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => events.push(payload));
 
-    const node = { id: 'emitter-1' };
-    let currentState = createDefaultParticleEmitterSnapshot();
-    const applyFn = vi.fn((_target: object, state: ParticleEmitterSnapshot) => {
-      currentState = cloneParticleEmitterSnapshot(state);
+    const node = { id: 'lake-1' };
+    let currentState = createDefaultLakeSnapshot();
+    const applyFn = vi.fn((_target: object, state: LakeSnapshot) => {
+      currentState = cloneLakeSnapshot(state);
     });
 
-    const prev = cloneParticleEmitterSnapshot(currentState);
-    const mid = { ...prev, particleNum: 800, maxEndY: 6.5 };
-    const finalState = { ...mid, particleNum: 2000, useBillboard: false };
+    const prev = cloneLakeSnapshot(currentState);
+    const mid = { ...prev, waveAmplitude: 0.15, opacity: 0.75 };
+    const finalState = { ...mid, waveAmplitude: 0.25, interactionEnabled: false };
 
-    const cmd1 = new SetNodeComponentCommand<ParticleEmitterSnapshot>({
-      name: 'Set Particle Count',
-      property: 'particle',
+    const cmd1 = new SetNodeComponentCommand<LakeSnapshot>({
+      name: 'Set Lake Wave',
+      property: 'lake',
       node,
-      nodeId: 'emitter-1',
+      nodeId: 'lake-1',
       prev,
       next: mid,
-      cloneFn: cloneParticleEmitterSnapshot,
+      cloneFn: cloneLakeSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'particle:emitter-1:count',
+      mergeKey: 'lake:lake-1:wave',
     });
 
-    const cmd2 = new SetNodeComponentCommand<ParticleEmitterSnapshot>({
-      name: 'Set Particle Count',
-      property: 'particle',
+    const cmd2 = new SetNodeComponentCommand<LakeSnapshot>({
+      name: 'Set Lake Wave',
+      property: 'lake',
       node,
-      nodeId: 'emitter-1',
+      nodeId: 'lake-1',
       prev: mid,
       next: finalState,
-      cloneFn: cloneParticleEmitterSnapshot,
+      cloneFn: cloneLakeSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'particle:emitter-1:count',
+      mergeKey: 'lake:lake-1:wave',
     });
 
-    const otherPropertyCmd = new SetNodeComponentCommand<ParticleEmitterSnapshot>({
-      name: 'Set Particle Life',
-      property: 'particleOther',
+    const otherPropertyCmd = new SetNodeComponentCommand<LakeSnapshot>({
+      name: 'Set Lake Other',
+      property: 'lakeOther',
       node,
-      nodeId: 'emitter-1',
+      nodeId: 'lake-1',
       prev: mid,
       next: finalState,
-      cloneFn: cloneParticleEmitterSnapshot,
+      cloneFn: cloneLakeSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'particle:emitter-1:count',
+      mergeKey: 'lake:lake-1:wave',
     });
 
     cmd1.execute();
-    expect(currentState.particleNum).toBe(800);
+    expect(currentState.waveAmplitude).toBe(0.15);
     expect(cmd1.canMerge(cmd2)).toBe(true);
     expect(cmd1.canMerge(otherPropertyCmd)).toBe(false);
 
     cmd1.merge(cmd2);
     cmd1.execute();
-    expect(currentState.particleNum).toBe(2000);
-    expect(currentState.useBillboard).toBe(false);
+    expect(currentState.waveAmplitude).toBe(0.25);
+    expect(currentState.interactionEnabled).toBe(false);
 
     cmd1.undo();
     expect(currentState).toEqual(prev);
-    expect(events[0]).toEqual({ targetId: 'emitter-1', property: 'particle', source: 'inspector' });
+    expect(events[0]).toEqual({ targetId: 'lake-1', property: 'lake', source: 'inspector' });
     expect(events[events.length - 1]).toEqual({
-      targetId: 'emitter-1',
-      property: 'particle',
+      targetId: 'lake-1',
+      property: 'lake',
       source: 'history',
     });
   });

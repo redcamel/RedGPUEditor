@@ -15,13 +15,10 @@ import {
 } from '../core/RenderDiagnosticsTypes';
 import {
   cloneLakeSnapshot,
-  cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   createDefaultLakeSnapshot,
-  createDefaultParticleEmitterSnapshot,
   createDefaultWindSnapshot,
   type LakeSnapshot,
-  type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ViewportPostEffectBridge } from './ViewportPostEffectBridge';
@@ -389,45 +386,6 @@ export class ViewportEnvSimBridge {
     wm.directionAngle = normalized.directionAngle;
     wm.speed = Math.max(0, normalized.speed);
     wm.strength = Math.max(0, normalized.strength);
-    return true;
-  }
-
-  getParticleState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return null;
-    return meta.particleState
-      ? cloneParticleEmitterSnapshot(meta.particleState)
-      : createDefaultParticleEmitterSnapshot();
-  }
-
-  applyParticleState(mesh: RedGPU.Display.Mesh, nextState: ParticleEmitterSnapshot): boolean {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.PARTICLE_EMITTER) return false;
-    const normalized = cloneParticleEmitterSnapshot(nextState);
-    meta.particleState = normalized;
-
-    const emitter = mesh as unknown as {
-      particleNum: number;
-      minLife: number;
-      maxLife: number;
-      minStartScale: number;
-      maxStartScale: number;
-      minEndScale: number;
-      maxEndScale: number;
-      minEndY: number;
-      maxEndY: number;
-      useBillboard: boolean;
-    };
-    emitter.particleNum = Math.max(1, Math.min(50000, Math.round(normalized.particleNum)));
-    emitter.minLife = Math.max(0.05, normalized.minLife);
-    emitter.maxLife = Math.max(emitter.minLife, normalized.maxLife);
-    emitter.minStartScale = Math.max(0.01, normalized.minStartScale);
-    emitter.maxStartScale = Math.max(emitter.minStartScale, normalized.maxStartScale);
-    emitter.minEndScale = Math.max(0, normalized.minEndScale);
-    emitter.maxEndScale = Math.max(emitter.minEndScale, normalized.maxEndScale);
-    emitter.minEndY = normalized.minEndY;
-    emitter.maxEndY = Math.max(normalized.minEndY, normalized.maxEndY);
-    emitter.useBillboard = normalized.useBillboard;
     return true;
   }
 

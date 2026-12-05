@@ -14,7 +14,6 @@ import {
 import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
 import type {
   LakeSnapshot,
-  ParticleEmitterSnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
 import { useEditorApp } from '../../EditorAppContext';
@@ -39,10 +38,7 @@ import {
 import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
 import { InspectorMeshRendererSection } from './sections/InspectorMeshRendererSection';
 import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
-import {
-  InspectorLakeSection,
-  InspectorParticleSection,
-} from './sections/InspectorSimulationSection';
+import { InspectorLakeSection } from './sections/InspectorSimulationSection';
 import { InspectorTransformSection } from './sections/InspectorTransformSection';
 
 export function InspectorPanel() {
@@ -191,10 +187,6 @@ export function InspectorPanel() {
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
   const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
   const isPipActive = isCameraTarget && viewportConfig.pipCameraNodeId === targetId;
-  const particleState =
-    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.PARTICLE_EMITTER
-      ? app.getParticleState(targetId)
-      : null;
   const lakeState =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.WATER_LAKE
       ? app.getLakeState(targetId)
@@ -240,11 +232,6 @@ export function InspectorPanel() {
   const updateCamera = (patch: Partial<CameraSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setCameraState(targetId, patch, mergeKey);
-  };
-
-  const updateParticle = (patch: Partial<ParticleEmitterSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setParticleState(targetId, patch, mergeKey);
   };
 
   const updateLake = (patch: Partial<LakeSnapshot>, mergeKey?: string) => {
@@ -341,15 +328,6 @@ export function InspectorPanel() {
           onApplyVariant={(variant) => app.applyGltfVariant(targetId, variant)}
           onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
           onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
-        />
-      ) : null}
-
-      {particleState ? (
-        <InspectorParticleSection
-          targetId={targetId}
-          particleState={particleState}
-          isLocked={isLocked}
-          onUpdateParticle={updateParticle}
         />
       ) : null}
 

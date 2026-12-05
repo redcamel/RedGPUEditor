@@ -23,12 +23,10 @@ import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type GltfSubnodeOverride,
   type LakeSnapshot,
-  type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type {
@@ -54,7 +52,6 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     sharedMaterialId?: string;
     light?: LightSnapshot;
     camera?: CameraSnapshot;
-    particle?: ParticleEmitterSnapshot;
     lake?: LakeSnapshot;
     customShader?: CustomShaderSnapshot;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
@@ -102,7 +99,6 @@ function hydrateNode<TNode>(
     sharedMaterialId: node.sharedMaterialId,
     light: node.light ? cloneLightSnapshot(node.light) : undefined,
     camera: node.camera ? cloneCameraSnapshot(node.camera) : undefined,
-    particle: node.particle ? cloneParticleEmitterSnapshot(node.particle) : undefined,
     lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
     customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,
     meshRenderState: node.meshRenderState ? { ...node.meshRenderState } : undefined,

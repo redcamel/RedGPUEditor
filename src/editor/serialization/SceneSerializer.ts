@@ -24,7 +24,6 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   type GltfSubnodeOverride,
   type WindSnapshot,
@@ -194,9 +193,6 @@ function serializeNode(
   }
   if (meta?.cameraState) {
     result.camera = cloneCameraSnapshot(meta.cameraState);
-  }
-  if (meta?.particleState) {
-    result.particle = cloneParticleEmitterSnapshot(meta.particleState);
   }
   if (meta?.lakeState) {
     result.lake = cloneLakeSnapshot(meta.lakeState);

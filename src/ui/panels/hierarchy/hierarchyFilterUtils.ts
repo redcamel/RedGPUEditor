@@ -32,8 +32,7 @@ function matchesHierarchyTypeFilter(
       entry.nodeKind === NODE_KIND.SPHERE ||
       entry.nodeKind === NODE_KIND.PLANE ||
       entry.nodeKind === NODE_KIND.GLTF_MODEL ||
-      entry.nodeKind === NODE_KIND.WATER_LAKE ||
-      entry.nodeKind === NODE_KIND.PARTICLE_EMITTER
+      entry.nodeKind === NODE_KIND.WATER_LAKE
     );
   }
   if (filter === HIERARCHY_FILTER.LIGHT) {

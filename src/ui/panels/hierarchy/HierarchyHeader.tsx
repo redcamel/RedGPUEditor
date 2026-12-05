@@ -7,7 +7,6 @@ import {
   Lightbulb,
   Plus,
   Search,
-  Sparkles,
   Square,
   Sun,
   Trash2,
@@ -170,15 +169,6 @@ export function HierarchyHeader({
             >
               <Video size={14} />
               <span>Camera</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.createMenuItem}
-              onClick={() => handleAdd(NODE_KIND.PARTICLE_EMITTER)}
-            >
-              <Sparkles size={14} />
-              <span>Particle Emitter</span>
             </button>
             <button
               type="button"

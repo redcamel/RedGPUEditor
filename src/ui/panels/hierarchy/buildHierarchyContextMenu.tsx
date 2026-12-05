@@ -14,7 +14,6 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Sparkles,
   Square,
   Sun,
   Trash2,
@@ -97,12 +96,6 @@ export function buildCreateSubmenuEntries(
       label: 'Camera',
       icon: <Video size={14} />,
       onSelect: () => onAddNode(NODE_KIND.CAMERA, parentId),
-    },
-    {
-      id: 'create-particle',
-      label: 'Particle Emitter',
-      icon: <Sparkles size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.PARTICLE_EMITTER, parentId),
     },
     {
       id: 'create-water',

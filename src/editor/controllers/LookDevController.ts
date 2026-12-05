@@ -23,11 +23,9 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
-  cloneParticleEmitterSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type LakeSnapshot,
-  type ParticleEmitterSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
@@ -290,28 +288,6 @@ export class LookDevController {
       })
     );
     return true;
-  }
-
-  getParticleState(nodeId: string): ParticleEmitterSnapshot | null {
-    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    return node ? this.#ctx.viewport.getParticleState(node) : null;
-  }
-
-  setParticleState(
-    nodeId: string,
-    patch: Partial<ParticleEmitterSnapshot>,
-    mergeKey?: string
-  ): boolean {
-    return this.#executeNodeComponentEdit(
-      nodeId,
-      'SetParticleEmitter',
-      'particle',
-      (n) => this.#ctx.viewport.getParticleState(n),
-      (n, s) => this.#ctx.viewport.applyParticleState(n, s),
-      cloneParticleEmitterSnapshot,
-      patch,
-      mergeKey
-    );
   }
 
   getLakeState(nodeId: string): LakeSnapshot | null {

@@ -55,7 +55,7 @@ import {
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
-const EDITOR_VERSION = '0.0.8';
+const EDITOR_VERSION = '0.0.9';
 
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   hierarchy: ListTree,
@@ -386,16 +386,9 @@ export function WorkspaceShell() {
                 },
               },
               {
-                id: 'create-particle',
-                label: 'Particle Emitter',
-                dividerBefore: true,
-                action: () => {
-                  app.addNode(NODE_KIND.PARTICLE_EMITTER);
-                },
-              },
-              {
                 id: 'create-water',
                 label: 'Water (Lake)',
+                dividerBefore: true,
                 action: () => {
                   app.addNode(NODE_KIND.WATER_LAKE);
                 },

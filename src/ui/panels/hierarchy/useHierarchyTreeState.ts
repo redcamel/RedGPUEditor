@@ -54,7 +54,7 @@ export function useHierarchyTreeState({
       setMaterialTick((prev) => prev + 1);
     });
     const offProperty = app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ property }) => {
-      if (property === 'material' || property === 'sharedMaterial') {
+      if (property === 'sharedMaterial') {
         setMaterialTick((prev) => prev + 1);
       }
     });

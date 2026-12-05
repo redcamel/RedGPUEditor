@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import {
@@ -62,6 +62,41 @@ export function InspectorPanel() {
   }, [app, assetsRevision]);
 
   const viewportConfig = useViewportConfig();
+  const isLockedRef = useRef(false);
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
+
+  const updatePbr = useCallback(
+    (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => {
+      if (isLockedRef.current) return;
+      const ids = selectedIdsRef.current;
+      if (ids.length === 0) return;
+      if (ids.length > 1) {
+        app.setBatchPBRMaterialState(ids, patch, mergeKey);
+      } else {
+        app.setPBRMaterialState(ids[0], patch, mergeKey);
+      }
+    },
+    [app]
+  );
+
+  const handleAssignSharedMaterial = useCallback(
+    (nextSharedId: string | null) => {
+      if (isLockedRef.current) return;
+      app.assignSharedMaterial(selectedIdsRef.current, nextSharedId);
+    },
+    [app]
+  );
+
+  const handleSaveAsSharedMaterial = useCallback(() => {
+    if (isLockedRef.current) return;
+    app.saveNodesMaterialAsShared(selectedIdsRef.current);
+  }, [app]);
+
+  const handleRenderPreview = useCallback(
+    (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, targetId),
+    [app, targetId]
+  );
 
   if (!targetId) {
     return (
@@ -87,6 +122,7 @@ export function InspectorPanel() {
 
   // Aggregate multi-select states cleanly
   let isLocked = app.isNodeEffectivelyLocked(targetId);
+  isLockedRef.current = isLocked;
   let isVisible = app.nodeMeta.isVisible(mesh);
   let isVisibleMixed = false;
   let transformMixed = undefined;
@@ -157,6 +193,7 @@ export function InspectorPanel() {
     }
 
     isLocked = allLocked;
+    isLockedRef.current = isLocked;
     const visAgg = computeMixedBoolean(visibleFlags);
     isVisible = visAgg.value;
     isVisibleMixed = visAgg.mixed;
@@ -235,15 +272,6 @@ export function InspectorPanel() {
     }
   };
 
-  const updatePbr = (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    if (isMultiSelect) {
-      app.setBatchPBRMaterialState(selectedIds, patch, mergeKey);
-    } else {
-      app.setPBRMaterialState(targetId, patch, mergeKey);
-    }
-  };
-
   const updateLight = (patch: Partial<LightSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setLightState(targetId, patch, mergeKey);
@@ -317,15 +345,9 @@ export function InspectorPanel() {
           hasEmbeddedTextures={anyGltfSubnode}
           isLocked={isLocked}
           onUpdatePbr={updatePbr}
-          onAssignSharedMaterial={(nextSharedId) => {
-            if (isLocked) return;
-            app.assignSharedMaterial(selectedIds, nextSharedId);
-          }}
-          onSaveAsSharedMaterial={() => {
-            if (isLocked) return;
-            app.saveNodesMaterialAsShared(selectedIds);
-          }}
-          onRenderPreview={(state) => app.renderMaterialPreview(state, targetId)}
+          onAssignSharedMaterial={handleAssignSharedMaterial}
+          onSaveAsSharedMaterial={handleSaveAsSharedMaterial}
+          onRenderPreview={handleRenderPreview}
           previewRevision={envRevision}
         />
       ) : null}

@@ -1,5 +1,5 @@
 import { Share2, Unlink2 } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   countActivePbrExtensions,
@@ -73,7 +73,7 @@ interface InspectorMaterialSectionProps {
   previewRevision?: string | number;
 }
 
-export function InspectorMaterialSection({
+export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   targetId,
   pbrState,
   mixedFields,
@@ -95,7 +95,7 @@ export function InspectorMaterialSection({
   previewRevision = 0,
 }: InspectorMaterialSectionProps) {
   const [activeTab, setActiveTabState] = useState<MaterialTab>(() => loadSavedMaterialTab());
-  const setActiveTab = (nextTab: MaterialTab) => {
+  const setActiveTab = useCallback((nextTab: MaterialTab) => {
     setActiveTabState(nextTab);
     if (typeof localStorage !== 'undefined') {
       try {
@@ -104,7 +104,10 @@ export function InspectorMaterialSection({
         // ignore storage access errors
       }
     }
-  };
+  }, []);
+  const handleJumpToExtensions = useCallback(() => {
+    setActiveTab(MATERIAL_TAB.EXTENSIONS);
+  }, [setActiveTab]);
 
   const isShared = allowSharedMaterial && Boolean(sharedMaterialId) && !sharedMaterialMixed;
   const sharedMaterialName = isShared
@@ -160,7 +163,7 @@ export function InspectorMaterialSection({
         mixedFields={mixedFields}
         materialMixed={isTitleMixed}
         materialTitle={resolvedMaterialTitle}
-        onExtensionTagClick={() => setActiveTab(MATERIAL_TAB.EXTENSIONS)}
+        onExtensionTagClick={handleJumpToExtensions}
         renderPreview={onRenderPreview}
         previewRevision={`${targetId}:${previewRevision}`}
       />
@@ -285,4 +288,4 @@ export function InspectorMaterialSection({
       ) : null}
     </CollapsibleSection>
   );
-}
+});

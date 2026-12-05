@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   createDefaultPBRMaterialSnapshot,
@@ -23,7 +24,7 @@ interface InspectorMaterialMapsTabProps {
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
 }
 
-export function InspectorMaterialMapsTab({
+export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
   targetId,
   pbrState,
   mixedFields,
@@ -234,4 +235,4 @@ export function InspectorMaterialMapsTab({
       </PropertyRow>
     </div>
   );
-}
+});

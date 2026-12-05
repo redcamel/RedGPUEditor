@@ -121,6 +121,7 @@ export class OffscreenPreviewRenderer {
   #studioIbl: RedGPU.Resource.IBL | null = null;
   #backdropTexture: RedGPU.Resource.BitmapTexture | null = null;
   #backdropMaterial: RedGPU.Material.PBRMaterial | null = null;
+  #studioAssetsReady: boolean = false;
   #readbackBuffer: GPUBuffer | null = null;
   #canvas: HTMLCanvasElement | null = null;
   #ctx2d: CanvasRenderingContext2D | null = null;
@@ -202,6 +203,7 @@ export class OffscreenPreviewRenderer {
     this.#studioIbl = null;
     this.#backdropMaterial = null;
     this.#backdropTexture = null;
+    this.#studioAssetsReady = false;
     this.#view = null;
     this.#boundContext = null;
   }
@@ -319,6 +321,7 @@ export class OffscreenPreviewRenderer {
   }
 
   async #waitForStudioAssetsReady(): Promise<void> {
+    if (this.#studioAssetsReady) return;
     const start = performance.now();
     while (!this.#queue.isDisposed) {
       const iblReady = Boolean(
@@ -327,6 +330,7 @@ export class OffscreenPreviewRenderer {
       );
       const backdropReady = Boolean(this.#backdropTexture?.gpuTexture);
       if (iblReady && backdropReady) {
+        this.#studioAssetsReady = true;
         return;
       }
       if (performance.now() - start >= STUDIO_ASSET_WAIT_MAX_MS) {
@@ -376,7 +380,9 @@ export class OffscreenPreviewRenderer {
       return null;
     }
 
-    await this.#waitForStudioAssetsReady();
+    if (!this.#studioAssetsReady) {
+      await this.#waitForStudioAssetsReady();
+    }
     if (this.#queue.isDisposed || ctx.destroyed) {
       return null;
     }

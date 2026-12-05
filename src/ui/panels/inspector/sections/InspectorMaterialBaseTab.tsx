@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   createDefaultPBRMaterialSnapshot,
   TINT_BLEND_MODE_KEYS,
@@ -43,7 +44,7 @@ interface InspectorMaterialBaseTabProps {
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
 }
 
-export function InspectorMaterialBaseTab({
+export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
   targetId,
   pbrState,
   mixedFields,
@@ -476,4 +477,4 @@ export function InspectorMaterialBaseTab({
       </div>
     </div>
   );
-}
+});

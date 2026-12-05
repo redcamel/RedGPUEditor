@@ -376,14 +376,19 @@ export class ViewportNodeFactory {
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (!meta || !this.#isPbrEditableMesh(mesh, meta)) return false;
 
-    const normalized = clonePBRMaterialSnapshot(nextState);
+    const prevPbr = meta.pbrState ?? null;
+    const normalized = Object.isFrozen(nextState)
+      ? nextState
+      : Object.freeze(clonePBRMaterialSnapshot(nextState));
     let material: RedGPU.Material.PBRMaterial;
+    let replacedMaterial = false;
     if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
       material = mesh.material;
     } else {
       const prevMaterial = mesh.material as unknown as { destroy?: () => void } | undefined;
       material = new RedGPU.Material.PBRMaterial(ctx);
       mesh.material = material;
+      replacedMaterial = true;
       if (
         prevMaterial &&
         prevMaterial !== (material as unknown) &&
@@ -399,12 +404,26 @@ export class ViewportNodeFactory {
       normalized,
       (assetId) => this.#textureCache.acquire(assetId),
       embeddedFallback,
-      Boolean(meta.meshRenderState?.transparent)
+      Boolean(meta.meshRenderState?.transparent),
+      replacedMaterial ? null : prevPbr
     );
 
     meta.pbrState = normalized;
     meta.colorHex = normalized.baseColorHex;
-    this.syncLibraryAssetRefCounts();
+
+    let textureChanged = replacedMaterial || !prevPbr;
+    if (!textureChanged && prevPbr) {
+      for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+        const channel = PBR_TEXTURE_CHANNELS[i];
+        if (prevPbr[channel] !== normalized[channel]) {
+          textureChanged = true;
+          break;
+        }
+      }
+    }
+    if (textureChanged) {
+      this.syncLibraryAssetRefCounts();
+    }
     return true;
   }
 

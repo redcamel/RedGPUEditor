@@ -315,41 +315,99 @@ export function applyPBRStateToMaterial(
   state: PBRMaterialSnapshot,
   acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
   embeddedFallback?: EmbeddedPbrTextures,
-  forceTransparent: boolean = false
+  forceTransparent: boolean = false,
+  prevState?: PBRMaterialSnapshot | null
 ): void {
-  const baseRgb = hexToRgb01(state.baseColorHex);
-  const emissiveRgb = hexToRgb01(state.emissiveHex);
-  const attenuationRgb = hexToRgb01(state.attenuationColorHex);
-  const diffTransRgb = hexToRgb01(state.diffuseTransmissionColorHex);
-  const sheenRgb = hexToRgb01(state.sheenColorHex);
-  const specularRgb = hexToRgb01(state.specularColorHex);
-
+  const prev = prevState ?? null;
   const effectiveVolume = state.useTransmission && state.useVolume;
+  const prevEffectiveVolume = prev ? prev.useTransmission && prev.useVolume : !effectiveVolume;
   const needs2Pass = state.use2PathRender || state.useTransmission || effectiveVolume;
-  material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], 1];
-  material.opacity = state.opacity;
-  material.transparent =
-    forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2 || effectiveVolume;
-  material.metallicFactor = state.metallicFactor;
-  material.roughnessFactor = state.roughnessFactor;
-  material.emissiveFactor = emissiveRgb;
-  (material as unknown as { emissiveStrength: number }).emissiveStrength = state.emissiveStrength;
-  material.normalScale = state.normalScale;
-  material.occlusionStrength = state.occlusionStrength;
-  material.doubleSided = state.doubleSided;
-  material.useKHR_materials_unlit = state.unlit;
-  material.KHR_materials_ior = state.ior;
+  const prevNeeds2Pass = prev
+    ? prev.use2PathRender || prev.useTransmission || prevEffectiveVolume
+    : !needs2Pass;
 
-  material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
-  material.textureScale = [state.textureScaleU, state.textureScaleV];
-  material.alphaBlend = state.alphaBlend;
-  material.useCutOff = state.useCutOff;
-  material.cutOff = state.cutOff;
-  material.use2PathRender = needs2Pass;
-  material.useVertexColor = state.useVertexColor;
-  material.dirtyPipeline = true;
-  material.useTint = state.useTint;
-  if (material.tint) {
+  if (!prev || state.baseColorHex !== prev.baseColorHex) {
+    const baseRgb = hexToRgb01(state.baseColorHex);
+    material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], 1];
+  }
+  if (!prev || state.opacity !== prev.opacity) {
+    material.opacity = state.opacity;
+  }
+
+  const nextTransparent =
+    forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2 || effectiveVolume;
+  const prevTransparent = prev
+    ? forceTransparent || prev.opacity < 0.999 || prev.alphaBlend === 2 || prevEffectiveVolume
+    : !nextTransparent;
+  if (!prev || nextTransparent !== prevTransparent) {
+    material.transparent = nextTransparent;
+  }
+
+  if (!prev || state.metallicFactor !== prev.metallicFactor) {
+    material.metallicFactor = state.metallicFactor;
+  }
+  if (!prev || state.roughnessFactor !== prev.roughnessFactor) {
+    material.roughnessFactor = state.roughnessFactor;
+  }
+  if (!prev || state.emissiveHex !== prev.emissiveHex) {
+    material.emissiveFactor = hexToRgb01(state.emissiveHex);
+  }
+  if (!prev || state.emissiveStrength !== prev.emissiveStrength) {
+    (material as unknown as { emissiveStrength: number }).emissiveStrength = state.emissiveStrength;
+  }
+  if (!prev || state.normalScale !== prev.normalScale) {
+    material.normalScale = state.normalScale;
+  }
+  if (!prev || state.occlusionStrength !== prev.occlusionStrength) {
+    material.occlusionStrength = state.occlusionStrength;
+  }
+  if (!prev || state.doubleSided !== prev.doubleSided) {
+    material.doubleSided = state.doubleSided;
+  }
+  if (!prev || state.unlit !== prev.unlit) {
+    material.useKHR_materials_unlit = state.unlit;
+  }
+  if (!prev || state.ior !== prev.ior) {
+    material.KHR_materials_ior = state.ior;
+  }
+
+  if (
+    !prev ||
+    state.textureOffsetU !== prev.textureOffsetU ||
+    state.textureOffsetV !== prev.textureOffsetV
+  ) {
+    material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
+  }
+  if (
+    !prev ||
+    state.textureScaleU !== prev.textureScaleU ||
+    state.textureScaleV !== prev.textureScaleV
+  ) {
+    material.textureScale = [state.textureScaleU, state.textureScaleV];
+  }
+  if (!prev || state.alphaBlend !== prev.alphaBlend) {
+    material.alphaBlend = state.alphaBlend;
+  }
+  if (!prev || state.useCutOff !== prev.useCutOff) {
+    material.useCutOff = state.useCutOff;
+  }
+  if (!prev || state.cutOff !== prev.cutOff) {
+    material.cutOff = state.cutOff;
+  }
+  if (!prev || needs2Pass !== prevNeeds2Pass) {
+    material.use2PathRender = needs2Pass;
+    material.dirtyPipeline = true;
+  }
+  if (!prev || state.useVertexColor !== prev.useVertexColor) {
+    material.useVertexColor = state.useVertexColor;
+  }
+  if (!prev || state.useTint !== prev.useTint) {
+    material.useTint = state.useTint;
+  }
+  if (
+    material.tint &&
+    (!prev || state.tintHex !== prev.tintHex || state.tintAlpha !== prev.tintAlpha)
+  ) {
     const tintRgb = hexToRgb01(state.tintHex);
     material.tint.setColorByRGBA(
       Math.round(tintRgb[0] * 255),
@@ -358,131 +416,314 @@ export function applyPBRStateToMaterial(
       state.tintAlpha
     );
   }
-  material.tintBlendMode = state.tintBlendMode;
+  if (!prev || state.tintBlendMode !== prev.tintBlendMode) {
+    material.tintBlendMode = state.tintBlendMode;
+  }
 
-  material.useKHR_materials_clearcoat = state.useClearcoat;
-  material.KHR_clearcoatFactor = state.useClearcoat ? state.clearcoatFactor : 0;
-  material.KHR_clearcoatRoughnessFactor = state.clearcoatRoughnessFactor;
-  material.KHR_clearcoatNormalScale = state.clearcoatNormalScale;
+  if (!prev || state.useClearcoat !== prev.useClearcoat) {
+    material.useKHR_materials_clearcoat = state.useClearcoat;
+  }
+  if (
+    !prev ||
+    state.useClearcoat !== prev.useClearcoat ||
+    state.clearcoatFactor !== prev.clearcoatFactor
+  ) {
+    material.KHR_clearcoatFactor = state.useClearcoat ? state.clearcoatFactor : 0;
+  }
+  if (!prev || state.clearcoatRoughnessFactor !== prev.clearcoatRoughnessFactor) {
+    material.KHR_clearcoatRoughnessFactor = state.clearcoatRoughnessFactor;
+  }
+  if (!prev || state.clearcoatNormalScale !== prev.clearcoatNormalScale) {
+    material.KHR_clearcoatNormalScale = state.clearcoatNormalScale;
+  }
 
-  material.useKHR_materials_transmission = state.useTransmission;
-  material.KHR_transmissionFactor = state.useTransmission ? state.transmissionFactor : 0;
+  if (!prev || state.useTransmission !== prev.useTransmission) {
+    material.useKHR_materials_transmission = state.useTransmission;
+  }
+  if (
+    !prev ||
+    state.useTransmission !== prev.useTransmission ||
+    state.transmissionFactor !== prev.transmissionFactor
+  ) {
+    material.KHR_transmissionFactor = state.useTransmission ? state.transmissionFactor : 0;
+  }
 
-  material.useKHR_materials_volume = effectiveVolume;
-  material.KHR_thicknessFactor = effectiveVolume ? state.thicknessFactor : 0;
-  material.KHR_attenuationDistance = state.attenuationDistance;
-  material.KHR_attenuationColor = attenuationRgb;
+  if (!prev || effectiveVolume !== prevEffectiveVolume) {
+    material.useKHR_materials_volume = effectiveVolume;
+  }
+  if (
+    !prev ||
+    effectiveVolume !== prevEffectiveVolume ||
+    state.thicknessFactor !== prev.thicknessFactor
+  ) {
+    material.KHR_thicknessFactor = effectiveVolume ? state.thicknessFactor : 0;
+  }
+  if (!prev || state.attenuationDistance !== prev.attenuationDistance) {
+    material.KHR_attenuationDistance = state.attenuationDistance;
+  }
+  if (!prev || state.attenuationColorHex !== prev.attenuationColorHex) {
+    material.KHR_attenuationColor = hexToRgb01(state.attenuationColorHex);
+  }
+  if (
+    !prev ||
+    effectiveVolume !== prevEffectiveVolume ||
+    state.dispersion !== prev.dispersion
+  ) {
+    material.KHR_dispersion = effectiveVolume ? state.dispersion : 0;
+  }
 
-  material.KHR_dispersion = effectiveVolume ? state.dispersion : 0;
+  if (!prev || state.useDiffuseTransmission !== prev.useDiffuseTransmission) {
+    material.useKHR_materials_diffuse_transmission = state.useDiffuseTransmission;
+  }
+  if (
+    !prev ||
+    state.useDiffuseTransmission !== prev.useDiffuseTransmission ||
+    state.diffuseTransmissionFactor !== prev.diffuseTransmissionFactor
+  ) {
+    material.KHR_diffuseTransmissionFactor = state.useDiffuseTransmission
+      ? state.diffuseTransmissionFactor
+      : 0;
+  }
+  if (!prev || state.diffuseTransmissionColorHex !== prev.diffuseTransmissionColorHex) {
+    material.KHR_diffuseTransmissionColorFactor = hexToRgb01(state.diffuseTransmissionColorHex);
+  }
 
-  material.useKHR_materials_diffuse_transmission = state.useDiffuseTransmission;
-  material.KHR_diffuseTransmissionFactor = state.useDiffuseTransmission
-    ? state.diffuseTransmissionFactor
-    : 0;
-  material.KHR_diffuseTransmissionColorFactor = diffTransRgb;
+  if (!prev || state.useSheen !== prev.useSheen) {
+    material.useKHR_materials_sheen = state.useSheen;
+  }
+  if (!prev || state.sheenColorHex !== prev.sheenColorHex) {
+    material.KHR_sheenColorFactor = hexToRgb01(state.sheenColorHex);
+  }
+  if (!prev || state.sheenRoughnessFactor !== prev.sheenRoughnessFactor) {
+    material.KHR_sheenRoughnessFactor = state.sheenRoughnessFactor;
+  }
 
-  material.useKHR_materials_sheen = state.useSheen;
-  material.KHR_sheenColorFactor = sheenRgb;
-  material.KHR_sheenRoughnessFactor = state.sheenRoughnessFactor;
+  if (!prev || state.useIridescence !== prev.useIridescence) {
+    material.useKHR_materials_iridescence = state.useIridescence;
+  }
+  if (
+    !prev ||
+    state.useIridescence !== prev.useIridescence ||
+    state.iridescenceFactor !== prev.iridescenceFactor
+  ) {
+    material.KHR_iridescenceFactor = state.useIridescence ? state.iridescenceFactor : 0;
+  }
+  if (!prev || state.iridescenceIor !== prev.iridescenceIor) {
+    material.KHR_iridescenceIor = state.iridescenceIor;
+  }
+  if (!prev || state.iridescenceThicknessMin !== prev.iridescenceThicknessMin) {
+    material.KHR_iridescenceThicknessMinimum = state.iridescenceThicknessMin;
+  }
+  if (
+    !prev ||
+    state.iridescenceThicknessMin !== prev.iridescenceThicknessMin ||
+    state.iridescenceThicknessMax !== prev.iridescenceThicknessMax
+  ) {
+    material.KHR_iridescenceThicknessMaximum = Math.max(
+      state.iridescenceThicknessMin,
+      state.iridescenceThicknessMax
+    );
+  }
 
-  material.useKHR_materials_iridescence = state.useIridescence;
-  material.KHR_iridescenceFactor = state.useIridescence ? state.iridescenceFactor : 0;
-  material.KHR_iridescenceIor = state.iridescenceIor;
-  material.KHR_iridescenceThicknessMinimum = state.iridescenceThicknessMin;
-  material.KHR_iridescenceThicknessMaximum = Math.max(
-    state.iridescenceThicknessMin,
-    state.iridescenceThicknessMax
-  );
+  if (!prev || state.useSpecular !== prev.useSpecular) {
+    material.useKHR_materials_specular = state.useSpecular;
+  }
+  if (!prev || state.specularFactor !== prev.specularFactor) {
+    material.KHR_specularFactor = state.specularFactor;
+  }
+  if (!prev || state.specularColorHex !== prev.specularColorHex) {
+    material.KHR_specularColorFactor = hexToRgb01(state.specularColorHex);
+  }
 
-  material.useKHR_materials_specular = state.useSpecular;
-  material.KHR_specularFactor = state.specularFactor;
-  material.KHR_specularColorFactor = specularRgb;
-
-  material.useKHR_materials_anisotropy = state.useAnisotropy;
-  material.KHR_anisotropyStrength = state.useAnisotropy ? state.anisotropyStrength : 0;
-  material.KHR_anisotropyRotation = state.anisotropyRotation;
-
-  const baseColorTex = acquireBitmapTexture(state.baseColorTextureId);
-  const normalTex = acquireBitmapTexture(state.normalTextureId);
-  const mrTex = acquireBitmapTexture(state.metallicRoughnessTextureId);
-  const aoTex = acquireBitmapTexture(state.occlusionTextureId);
-  const emissiveTex = acquireBitmapTexture(state.emissiveTextureId);
-
-  const clearcoatTex = acquireBitmapTexture(state.clearcoatTextureId);
-  const clearcoatRoughTex = acquireBitmapTexture(state.clearcoatRoughnessTextureId);
-  const clearcoatNormalTex = acquireBitmapTexture(state.clearcoatNormalTextureId);
-  const transmissionTex = acquireBitmapTexture(state.transmissionTextureId);
-  const thicknessTex = acquireBitmapTexture(state.thicknessTextureId);
-  const diffTransTex = acquireBitmapTexture(state.diffuseTransmissionTextureId);
-  const diffTransColorTex = acquireBitmapTexture(state.diffuseTransmissionColorTextureId);
-  const sheenColorTex = acquireBitmapTexture(state.sheenColorTextureId);
-  const sheenRoughTex = acquireBitmapTexture(state.sheenRoughnessTextureId);
-  const iridTex = acquireBitmapTexture(state.iridescenceTextureId);
-  const iridThickTex = acquireBitmapTexture(state.iridescenceThicknessTextureId);
-  const specTex = acquireBitmapTexture(state.specularTextureId);
-  const specColorTex = acquireBitmapTexture(state.specularColorTextureId);
-  const anisoTex = acquireBitmapTexture(state.anisotropyTextureId);
+  if (!prev || state.useAnisotropy !== prev.useAnisotropy) {
+    material.useKHR_materials_anisotropy = state.useAnisotropy;
+  }
+  if (
+    !prev ||
+    state.useAnisotropy !== prev.useAnisotropy ||
+    state.anisotropyStrength !== prev.anisotropyStrength
+  ) {
+    material.KHR_anisotropyStrength = state.useAnisotropy ? state.anisotropyStrength : 0;
+  }
+  if (!prev || state.anisotropyRotation !== prev.anisotropyRotation) {
+    material.KHR_anisotropyRotation = state.anisotropyRotation;
+  }
 
   const asTex = (
     explicit: RedGPU.Resource.BitmapTexture | null,
     fallback: RedGPU.Resource.BitmapTexture | null | undefined
   ) => (explicit ?? fallback ?? null) as unknown as RedGPU.Resource.BitmapTexture;
 
-  const resolvedNormal = asTex(normalTex, embeddedFallback?.normalTexture);
-  material.baseColorTexture = asTex(baseColorTex, embeddedFallback?.baseColorTexture);
-  material.normalTexture = resolvedNormal;
-  material.useNormalTexture = Boolean(resolvedNormal);
-  material.metallicRoughnessTexture = asTex(mrTex, embeddedFallback?.metallicRoughnessTexture);
-  material.occlusionTexture = asTex(aoTex, embeddedFallback?.occlusionTexture);
-  material.emissiveTexture = asTex(emissiveTex, embeddedFallback?.emissiveTexture);
+  if (!prev || state.baseColorTextureId !== prev.baseColorTextureId) {
+    material.baseColorTexture = asTex(
+      acquireBitmapTexture(state.baseColorTextureId),
+      embeddedFallback?.baseColorTexture
+    );
+  }
+  if (!prev || state.normalTextureId !== prev.normalTextureId) {
+    const resolvedNormal = asTex(
+      acquireBitmapTexture(state.normalTextureId),
+      embeddedFallback?.normalTexture
+    );
+    material.normalTexture = resolvedNormal;
+    material.useNormalTexture = Boolean(resolvedNormal);
+  }
 
-  material.KHR_clearcoatTexture = asTex(clearcoatTex, embeddedFallback?.clearcoatTexture);
-  material.KHR_clearcoatRoughnessTexture = asTex(
-    clearcoatRoughTex,
-    embeddedFallback?.clearcoatRoughnessTexture
-  );
-  material.KHR_clearcoatNormalTexture = asTex(
-    clearcoatNormalTex,
-    embeddedFallback?.clearcoatNormalTexture
-  );
-  material.KHR_transmissionTexture = asTex(transmissionTex, embeddedFallback?.transmissionTexture);
-  material.KHR_thicknessTexture = asTex(thicknessTex, embeddedFallback?.thicknessTexture);
-  material.KHR_diffuseTransmissionTexture = asTex(
-    diffTransTex,
-    embeddedFallback?.diffuseTransmissionTexture
-  );
-  material.KHR_diffuseTransmissionColorTexture = asTex(
-    diffTransColorTex,
-    embeddedFallback?.diffuseTransmissionColorTexture
-  );
-  material.KHR_sheenColorTexture = asTex(sheenColorTex, embeddedFallback?.sheenColorTexture);
-  material.KHR_sheenRoughnessTexture = asTex(
-    sheenRoughTex,
-    embeddedFallback?.sheenRoughnessTexture
-  );
-  material.KHR_iridescenceTexture = asTex(iridTex, embeddedFallback?.iridescenceTexture);
-  material.KHR_iridescenceThicknessTexture = asTex(
-    iridThickTex,
-    embeddedFallback?.iridescenceThicknessTexture
-  );
-  material.KHR_specularTexture = asTex(specTex, embeddedFallback?.specularTexture);
-  material.KHR_specularColorTexture = asTex(specColorTex, embeddedFallback?.specularColorTexture);
-  material.KHR_anisotropyTexture = asTex(anisoTex, embeddedFallback?.anisotropyTexture);
+  const mrChanged = !prev || state.metallicRoughnessTextureId !== prev.metallicRoughnessTextureId;
+  const aoChanged = !prev || state.occlusionTextureId !== prev.occlusionTextureId;
+  if (mrChanged || aoChanged) {
+    const mrTex = mrChanged ? acquireBitmapTexture(state.metallicRoughnessTextureId) : null;
+    const aoTex = aoChanged ? acquireBitmapTexture(state.occlusionTextureId) : null;
+    if (mrChanged) {
+      material.metallicRoughnessTexture = asTex(mrTex, embeddedFallback?.metallicRoughnessTexture);
+    }
+    if (aoChanged) {
+      material.occlusionTexture = asTex(aoTex, embeddedFallback?.occlusionTexture);
+    }
+    if (material.metallicRoughnessTexture || material.occlusionTexture) {
+      void material.setupPackORMTexture().catch(() => {});
+    }
+  }
 
-  if (mrTex || aoTex) {
-    void material.setupPackORMTexture().catch(() => {});
+  if (!prev || state.emissiveTextureId !== prev.emissiveTextureId) {
+    material.emissiveTexture = asTex(
+      acquireBitmapTexture(state.emissiveTextureId),
+      embeddedFallback?.emissiveTexture
+    );
   }
-  if (clearcoatTex || clearcoatRoughTex || transmissionTex || thicknessTex) {
-    void material.setupPackedKHR_clearcoatTexture_transmission().catch(() => {});
+
+  const ccChanged = !prev || state.clearcoatTextureId !== prev.clearcoatTextureId;
+  const ccRoughChanged =
+    !prev || state.clearcoatRoughnessTextureId !== prev.clearcoatRoughnessTextureId;
+  const transChanged = !prev || state.transmissionTextureId !== prev.transmissionTextureId;
+  const thickChanged = !prev || state.thicknessTextureId !== prev.thicknessTextureId;
+  if (ccChanged || ccRoughChanged || transChanged || thickChanged) {
+    const ccTex = ccChanged ? acquireBitmapTexture(state.clearcoatTextureId) : null;
+    const ccRoughTex = ccRoughChanged
+      ? acquireBitmapTexture(state.clearcoatRoughnessTextureId)
+      : null;
+    const transTex = transChanged ? acquireBitmapTexture(state.transmissionTextureId) : null;
+    const thickTex = thickChanged ? acquireBitmapTexture(state.thicknessTextureId) : null;
+    if (ccChanged) {
+      material.KHR_clearcoatTexture = asTex(ccTex, embeddedFallback?.clearcoatTexture);
+    }
+    if (ccRoughChanged) {
+      material.KHR_clearcoatRoughnessTexture = asTex(
+        ccRoughTex,
+        embeddedFallback?.clearcoatRoughnessTexture
+      );
+    }
+    if (transChanged) {
+      material.KHR_transmissionTexture = asTex(transTex, embeddedFallback?.transmissionTexture);
+    }
+    if (thickChanged) {
+      material.KHR_thicknessTexture = asTex(thickTex, embeddedFallback?.thicknessTexture);
+    }
+    if (
+      material.KHR_clearcoatTexture ||
+      material.KHR_clearcoatRoughnessTexture ||
+      material.KHR_transmissionTexture ||
+      material.KHR_thicknessTexture
+    ) {
+      void material.setupPackedKHR_clearcoatTexture_transmission().catch(() => {});
+    }
   }
-  if (diffTransTex || diffTransColorTex) {
-    void material.setupPackedKHR_diffuse_transmission().catch(() => {});
+
+  if (!prev || state.clearcoatNormalTextureId !== prev.clearcoatNormalTextureId) {
+    material.KHR_clearcoatNormalTexture = asTex(
+      acquireBitmapTexture(state.clearcoatNormalTextureId),
+      embeddedFallback?.clearcoatNormalTexture
+    );
   }
-  if (sheenColorTex || sheenRoughTex) {
-    void material.setupPackedKHR_sheen().catch(() => {});
+
+  const dtChanged =
+    !prev || state.diffuseTransmissionTextureId !== prev.diffuseTransmissionTextureId;
+  const dtColorChanged =
+    !prev || state.diffuseTransmissionColorTextureId !== prev.diffuseTransmissionColorTextureId;
+  if (dtChanged || dtColorChanged) {
+    const dtTex = dtChanged ? acquireBitmapTexture(state.diffuseTransmissionTextureId) : null;
+    const dtColorTex = dtColorChanged
+      ? acquireBitmapTexture(state.diffuseTransmissionColorTextureId)
+      : null;
+    if (dtChanged) {
+      material.KHR_diffuseTransmissionTexture = asTex(
+        dtTex,
+        embeddedFallback?.diffuseTransmissionTexture
+      );
+    }
+    if (dtColorChanged) {
+      material.KHR_diffuseTransmissionColorTexture = asTex(
+        dtColorTex,
+        embeddedFallback?.diffuseTransmissionColorTexture
+      );
+    }
+    if (material.KHR_diffuseTransmissionTexture || material.KHR_diffuseTransmissionColorTexture) {
+      void material.setupPackedKHR_diffuse_transmission().catch(() => {});
+    }
   }
-  if (iridTex || iridThickTex) {
-    void material.setupPackedKHR_iridescence().catch(() => {});
+
+  const sheenColorChanged = !prev || state.sheenColorTextureId !== prev.sheenColorTextureId;
+  const sheenRoughChanged = !prev || state.sheenRoughnessTextureId !== prev.sheenRoughnessTextureId;
+  if (sheenColorChanged || sheenRoughChanged) {
+    const sheenColorTex = sheenColorChanged
+      ? acquireBitmapTexture(state.sheenColorTextureId)
+      : null;
+    const sheenRoughTex = sheenRoughChanged
+      ? acquireBitmapTexture(state.sheenRoughnessTextureId)
+      : null;
+    if (sheenColorChanged) {
+      material.KHR_sheenColorTexture = asTex(sheenColorTex, embeddedFallback?.sheenColorTexture);
+    }
+    if (sheenRoughChanged) {
+      material.KHR_sheenRoughnessTexture = asTex(
+        sheenRoughTex,
+        embeddedFallback?.sheenRoughnessTexture
+      );
+    }
+    if (material.KHR_sheenColorTexture || material.KHR_sheenRoughnessTexture) {
+      void material.setupPackedKHR_sheen().catch(() => {});
+    }
+  }
+
+  const iridChanged = !prev || state.iridescenceTextureId !== prev.iridescenceTextureId;
+  const iridThickChanged =
+    !prev || state.iridescenceThicknessTextureId !== prev.iridescenceThicknessTextureId;
+  if (iridChanged || iridThickChanged) {
+    const iridTex = iridChanged ? acquireBitmapTexture(state.iridescenceTextureId) : null;
+    const iridThickTex = iridThickChanged
+      ? acquireBitmapTexture(state.iridescenceThicknessTextureId)
+      : null;
+    if (iridChanged) {
+      material.KHR_iridescenceTexture = asTex(iridTex, embeddedFallback?.iridescenceTexture);
+    }
+    if (iridThickChanged) {
+      material.KHR_iridescenceThicknessTexture = asTex(
+        iridThickTex,
+        embeddedFallback?.iridescenceThicknessTexture
+      );
+    }
+    if (material.KHR_iridescenceTexture || material.KHR_iridescenceThicknessTexture) {
+      void material.setupPackedKHR_iridescence().catch(() => {});
+    }
+  }
+
+  if (!prev || state.specularTextureId !== prev.specularTextureId) {
+    material.KHR_specularTexture = asTex(
+      acquireBitmapTexture(state.specularTextureId),
+      embeddedFallback?.specularTexture
+    );
+  }
+  if (!prev || state.specularColorTextureId !== prev.specularColorTextureId) {
+    material.KHR_specularColorTexture = asTex(
+      acquireBitmapTexture(state.specularColorTextureId),
+      embeddedFallback?.specularColorTexture
+    );
+  }
+  if (!prev || state.anisotropyTextureId !== prev.anisotropyTextureId) {
+    material.KHR_anisotropyTexture = asTex(
+      acquireBitmapTexture(state.anisotropyTextureId),
+      embeddedFallback?.anisotropyTexture
+    );
   }
 }
 

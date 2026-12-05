@@ -100,8 +100,12 @@ export class SetSharedMaterialPropertyCommand implements EditorCommand {
 
   constructor(params: SetSharedMaterialPropertyCommandParams) {
     this.#sharedMaterialId = params.sharedMaterialId;
-    this.#prev = clonePBRMaterialSnapshot(params.prev);
-    this.#next = clonePBRMaterialSnapshot(params.next);
+    this.#prev = Object.isFrozen(params.prev)
+      ? params.prev
+      : Object.freeze(clonePBRMaterialSnapshot(params.prev));
+    this.#next = Object.isFrozen(params.next)
+      ? params.next
+      : Object.freeze(clonePBRMaterialSnapshot(params.next));
     this.#applySharedState = params.applySharedState;
     this.#syncAssetUsage = params.syncAssetUsage;
     this.#eventBus = params.eventBus;
@@ -110,10 +114,7 @@ export class SetSharedMaterialPropertyCommand implements EditorCommand {
   }
 
   execute(): void {
-    const affectedIds = this.#applySharedState(
-      this.#sharedMaterialId,
-      clonePBRMaterialSnapshot(this.#next)
-    );
+    const affectedIds = this.#applySharedState(this.#sharedMaterialId, this.#next);
     if (this.#emitAssetsChanged) {
       this.#syncAssetUsage?.();
     }
@@ -121,10 +122,7 @@ export class SetSharedMaterialPropertyCommand implements EditorCommand {
   }
 
   undo(): void {
-    const affectedIds = this.#applySharedState(
-      this.#sharedMaterialId,
-      clonePBRMaterialSnapshot(this.#prev)
-    );
+    const affectedIds = this.#applySharedState(this.#sharedMaterialId, this.#prev);
     if (this.#emitAssetsChanged) {
       this.#syncAssetUsage?.();
     }
@@ -140,7 +138,7 @@ export class SetSharedMaterialPropertyCommand implements EditorCommand {
 
   merge(next: EditorCommand): void {
     if (!(next instanceof SetSharedMaterialPropertyCommand)) return;
-    this.#next = clonePBRMaterialSnapshot(next.#next);
+    this.#next = next.#next;
     this.#emitAssetsChanged = this.#emitAssetsChanged || next.#emitAssetsChanged;
   }
 
@@ -152,6 +150,8 @@ export class SetSharedMaterialPropertyCommand implements EditorCommand {
         source,
       });
     }
-    this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+    if (this.#emitAssetsChanged) {
+      this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+    }
   }
 }

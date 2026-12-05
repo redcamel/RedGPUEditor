@@ -202,6 +202,22 @@ export class MaterialAssetController {
     return this.#ctx.viewport.syncSharedMaterialToScene(sharedMaterialId, cloned);
   }
 
+  applySharedMaterialThumbnail(sharedMaterialId: string, dataUrl: string): void {
+    const prevTimer = this.#thumbTimerByAssetId.get(sharedMaterialId);
+    if (prevTimer !== undefined) {
+      clearTimeout(prevTimer);
+      this.#thumbTimerByAssetId.delete(sharedMaterialId);
+    }
+    const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(sharedMaterialId);
+    if (!entry || entry.kind !== ASSET_KIND.MATERIAL) return;
+    if (entry.metadata?.thumbnailUrl === dataUrl) return;
+    entry.metadata = {
+      ...entry.metadata,
+      thumbnailUrl: dataUrl,
+    };
+    this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+  }
+
   #scheduleSharedMaterialThumbnail(assetId: string, pbr: PBRMaterialSnapshot): void {
     const prevTimer = this.#thumbTimerByAssetId.get(assetId);
     if (prevTimer !== undefined) {
@@ -210,16 +226,13 @@ export class MaterialAssetController {
     const timer = setTimeout(() => {
       this.#thumbTimerByAssetId.delete(assetId);
       void this.#ctx.viewport.renderMaterialPreview(pbr).then((dataUrl) => {
-        if (!dataUrl) return;
-        const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(assetId);
-        if (!entry || entry.kind !== ASSET_KIND.MATERIAL) return;
-        entry.metadata = {
-          ...entry.metadata,
-          thumbnailUrl: dataUrl,
-        };
-        this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+        if (dataUrl) {
+          this.applySharedMaterialThumbnail(assetId, dataUrl);
+        } else {
+          this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
+        }
       });
-    }, 120);
+    }, 180);
     this.#thumbTimerByAssetId.set(assetId, timer);
   }
 

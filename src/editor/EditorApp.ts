@@ -405,7 +405,13 @@ export class EditorApp {
     nodeId?: string | null
   ): Promise<string | null> {
     const sourceNode = nodeId ? this.idMap.getObject(nodeId) ?? null : null;
-    return this.viewport.renderMaterialPreview(state, sourceNode);
+    const sharedId = nodeId ? this.#materials.getNodeSharedMaterialId(nodeId) : null;
+    return this.viewport.renderMaterialPreview(state, sourceNode).then((dataUrl) => {
+      if (dataUrl && sharedId) {
+        this.#materials.applySharedMaterialThumbnail(sharedId, dataUrl);
+      }
+      return dataUrl;
+    });
   }
 
   setPBRMaterialState(

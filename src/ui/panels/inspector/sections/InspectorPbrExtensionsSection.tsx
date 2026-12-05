@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import type { PBRMaterialSnapshot } from '../../../../editor/core/LookDevTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
@@ -60,7 +60,7 @@ interface InspectorPbrExtensionsSectionProps {
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
 }
 
-export function InspectorPbrExtensionsSection({
+export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtensionsSection({
   targetId,
   pbrState,
   mixedFields,
@@ -606,4 +606,4 @@ export function InspectorPbrExtensionsSection({
       </ExtensionGroupCard>
     </div>
   );
-}
+});

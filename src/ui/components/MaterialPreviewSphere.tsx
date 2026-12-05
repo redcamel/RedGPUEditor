@@ -1,6 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { hexToRgb01, type PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
 import styles from './MaterialPreviewSphere.module.css';
+
+function arePbrSnapshotsEqual(
+  a: PBRMaterialSnapshot | null,
+  b: PBRMaterialSnapshot
+): boolean {
+  if (a === b) return true;
+  if (!a) return false;
+  for (const key in b) {
+    if (
+      a[key as keyof PBRMaterialSnapshot] !== b[key as keyof PBRMaterialSnapshot]
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export interface MaterialPreviewSphereProps {
   pbr: PBRMaterialSnapshot;
@@ -19,7 +35,7 @@ function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : v | 0;
 }
 
-export function MaterialPreviewSphere({
+export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   pbr,
   mixedFields,
   materialMixed = false,
@@ -32,8 +48,14 @@ export function MaterialPreviewSphere({
   const imageDataRef = useRef<ImageData | null>(null);
   const renderPreviewRef = useRef(renderPreview);
   renderPreviewRef.current = renderPreview;
+  const lastPbrRef = useRef<PBRMaterialSnapshot | null>(null);
+  const pbrVersionRef = useRef(0);
+  if (!arePbrSnapshotsEqual(lastPbrRef.current, pbr)) {
+    lastPbrRef.current = pbr;
+    pbrVersionRef.current += 1;
+  }
+  const pbrVersion = pbrVersionRef.current;
   const [gpuPreviewUrl, setGpuPreviewUrl] = useState<string | null>(null);
-  const pbrKey = JSON.stringify(pbr);
 
   useEffect(() => {
     if (!renderPreviewRef.current) {
@@ -54,7 +76,7 @@ export function MaterialPreviewSphere({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [pbrKey, previewRevision]);
+  }, [pbrVersion, previewRevision]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -266,4 +288,4 @@ export function MaterialPreviewSphere({
       </div>
     </div>
   );
-}
+});

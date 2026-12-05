@@ -30,8 +30,12 @@ export class SetMaterialPropertyCommand implements EditorCommand {
   constructor(params: SetMaterialPropertyCommandParams) {
     this.#node = params.node;
     this.#nodeId = params.nodeId;
-    this.#prev = clonePBRMaterialSnapshot(params.prev);
-    this.#next = clonePBRMaterialSnapshot(params.next);
+    this.#prev = Object.isFrozen(params.prev)
+      ? params.prev
+      : Object.freeze(clonePBRMaterialSnapshot(params.prev));
+    this.#next = Object.isFrozen(params.next)
+      ? params.next
+      : Object.freeze(clonePBRMaterialSnapshot(params.next));
     this.#applyFn = params.applyFn;
     this.#eventBus = params.eventBus;
     this.mergeKey = params.mergeKey;
@@ -43,7 +47,7 @@ export class SetMaterialPropertyCommand implements EditorCommand {
   }
 
   get nextState(): PBRMaterialSnapshot {
-    return clonePBRMaterialSnapshot(this.#next);
+    return this.#next;
   }
 
   get hasAssetChange(): boolean {
@@ -51,12 +55,12 @@ export class SetMaterialPropertyCommand implements EditorCommand {
   }
 
   execute(): void {
-    this.#applyFn(this.#node, clonePBRMaterialSnapshot(this.#next));
+    this.#applyFn(this.#node, this.#next);
     this.#emit('inspector');
   }
 
   undo(): void {
-    this.#applyFn(this.#node, clonePBRMaterialSnapshot(this.#prev));
+    this.#applyFn(this.#node, this.#prev);
     this.#emit('history');
   }
 

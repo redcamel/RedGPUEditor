@@ -273,6 +273,7 @@ export function InspectorPanel() {
           mixedFields={meshRenderMixed}
           hasMeshMaterial={hasMeshMaterial}
           isLocked={isLocked}
+          scopeBadge={gltfInfo ? 'All Submeshes' : undefined}
           onUpdateMeshRender={updateMeshRender}
         />
       ) : null}
@@ -328,6 +329,7 @@ export function InspectorPanel() {
           onApplyVariant={(variant) => app.applyGltfVariant(targetId, variant)}
           onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
           onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
+          onSelectSubnodes={(nodeIds) => app.state.setSelection(nodeIds)}
         />
       ) : null}
 

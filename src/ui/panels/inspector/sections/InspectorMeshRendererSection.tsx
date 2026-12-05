@@ -8,6 +8,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import type { MixedFieldMap } from '../multiSelectUtils';
+import styles from '../InspectorPanel.module.css';
 
 const MESH_CULL_MODE_OPTIONS: SelectOption<MeshCullMode>[] = [
   { value: MESH_CULL_MODE.BACK, label: 'Back' },
@@ -20,6 +21,7 @@ interface InspectorMeshRendererSectionProps {
   mixedFields?: MixedFieldMap<MeshRenderStateSnapshot>;
   hasMeshMaterial: boolean;
   isLocked: boolean;
+  scopeBadge?: string;
   onUpdateMeshRender: (patch: Partial<MeshRenderStateSnapshot>) => void;
 }
 
@@ -28,10 +30,17 @@ export function InspectorMeshRendererSection({
   mixedFields,
   hasMeshMaterial,
   isLocked,
+  scopeBadge,
   onUpdateMeshRender,
 }: InspectorMeshRendererSectionProps) {
   return (
-    <CollapsibleSection title="Mesh Renderer" defaultOpen={true}>
+    <CollapsibleSection
+      title="Mesh Renderer"
+      defaultOpen={true}
+      headerActions={
+        scopeBadge ? <span className={styles.sectionScopeBadge}>{scopeBadge}</span> : undefined
+      }
+    >
       {hasMeshMaterial ? (
         <>
           <PropertyRow label="Transparent">

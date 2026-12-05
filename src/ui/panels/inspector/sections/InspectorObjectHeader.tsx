@@ -4,6 +4,30 @@ import type { GltfSubnodeInspectionInfo } from '../../../../editor/core/RuntimeS
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from '../InspectorPanel.module.css';
 
+const NODE_KIND_LABELS: Record<NodeKind, string> = {
+  [NODE_KIND.BOX]: 'Box',
+  [NODE_KIND.SPHERE]: 'Sphere',
+  [NODE_KIND.PLANE]: 'Plane',
+  [NODE_KIND.GROUP]: 'Group',
+  [NODE_KIND.POINT_LIGHT]: 'Point Light',
+  [NODE_KIND.SPOT_LIGHT]: 'Spot Light',
+  [NODE_KIND.DIRECTIONAL_LIGHT]: 'Directional Light',
+  [NODE_KIND.CAMERA]: 'Camera',
+  [NODE_KIND.GLTF_MODEL]: 'GLTF Model',
+  [NODE_KIND.WATER_LAKE]: 'Water Lake',
+};
+
+export function formatNodeKindLabel(
+  nodeKind: NodeKind | undefined,
+  gltfSubnodeRole?: string
+): string {
+  if (gltfSubnodeRole) {
+    const cap = gltfSubnodeRole.charAt(0).toUpperCase() + gltfSubnodeRole.slice(1);
+    return `GLTF ${cap}`;
+  }
+  return NODE_KIND_LABELS[nodeKind ?? NODE_KIND.BOX] ?? 'Object';
+}
+
 interface InspectorObjectHeaderProps {
   targetId: string;
   selectedCount: number;
@@ -51,8 +75,8 @@ export function InspectorObjectHeader({
   const objectBadge = isLocked ? (
     <span className={styles.lockedBadge}>Locked</span>
   ) : !isMultiSelect ? (
-    <span className={styles.kindBadge}>
-      {gltfSubnodeInfo ? `gltf ${gltfSubnodeInfo.role}` : (nodeKind ?? NODE_KIND.BOX)}
+    <span className={styles.kindBadge} data-testid="inspector-kind-badge">
+      {formatNodeKindLabel(nodeKind, gltfSubnodeInfo?.role)}
     </span>
   ) : null;
 

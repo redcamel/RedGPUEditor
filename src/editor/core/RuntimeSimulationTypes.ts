@@ -52,6 +52,7 @@ export interface GltfSubmeshInfo {
   name: string;
   triangleCount: number;
   materialName: string;
+  primitiveIndex?: number | null;
   nodeId?: string;
   nodePath?: string;
 }
@@ -82,6 +83,7 @@ export interface GltfMaterialInfo {
   baseColorHex: string;
   metallic: number;
   roughness: number;
+  submeshNodeIds: string[];
 }
 
 export interface GltfAnimationInfo {
@@ -90,6 +92,8 @@ export interface GltfAnimationInfo {
 }
 
 export interface GltfInspectionInfo {
+  totalTriangles: number;
+  boundsSize: [number, number, number] | null;
   submeshes: GltfSubmeshInfo[];
   materials: GltfMaterialInfo[];
   variants: string[];

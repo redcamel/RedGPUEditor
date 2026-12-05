@@ -175,19 +175,136 @@
 }
 
 .inlineMiniBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--ed-border-strong);
+  padding: 0 7px;
+  border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-1);
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-xs);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-2xs);
+  font-weight: 500;
   cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.inlineMiniBtn:hover {
+  border-color: var(--ed-border-strong);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
 }
 
 .inlineMiniBtnActive {
-  border-color: var(--ed-status-ok);
-  color: var(--ed-status-ok);
+  border-color: color-mix(in srgb, var(--ed-accent-secondary) 55%, transparent);
+  background-color: var(--ed-drop-bg);
+  color: var(--ed-text-primary);
+}
+
+.sectionScopeBadge {
+  padding: 1px 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.gltfSummaryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 var(--ed-space-2) var(--ed-space-1);
+  padding: 5px 8px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.gltfSummaryMetric {
+  color: var(--ed-text-primary);
+  font-weight: 500;
+}
+
+.gltfSummaryDim {
+  color: var(--ed-text-muted);
+}
+
+.gltfMatRowMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.gltfSwatch {
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.gltfMatName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ed-text-xs);
+  color: var(--ed-text-primary);
+}
+
+.gltfMatMeta {
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gltfSubmeshName {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ed-text-xs);
+  color: var(--ed-text-primary);
+}
+
+.gltfSubmeshRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gltfMatTag {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-secondary);
+  font-family: var(--ed-font-mono);
+  font-size: 10px;
 }
 
 .sectionActionButton {

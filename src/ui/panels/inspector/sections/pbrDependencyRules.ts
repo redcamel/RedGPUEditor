@@ -1,6 +1,9 @@
-import type {
-  EmbeddedPbrTextureLabels,
-  PBRMaterialSnapshot,
+import {
+  PBR_TEXTURE_CHANNELS,
+  isClearedTextureId,
+  isExternalTextureAssetId,
+  type EmbeddedPbrTextureLabels,
+  type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
 import { isHexColorModified } from '../../../components/propertyResetUtils';
 
@@ -23,6 +26,14 @@ export interface PbrDependencyOptions {
   embeddedTextures?: EmbeddedPbrTextureLabels;
 }
 
+function hasChannelMap(
+  assetId: string | null,
+  embeddedLabel: string | undefined
+): boolean {
+  if (isClearedTextureId(assetId)) return false;
+  return isExternalTextureAssetId(assetId) || Boolean(embeddedLabel);
+}
+
 export function resolvePbrDependencyState(
   pbr: PBRMaterialSnapshot,
   options?: PbrDependencyOptions
@@ -30,15 +41,17 @@ export function resolvePbrDependencyState(
   const embedded = options?.embeddedTextures;
   const unlitReason = pbr.unlit ? 'Ignored while Unlit' : null;
 
-  const hasBaseColorMap = Boolean(pbr.baseColorTextureId || embedded?.baseColorTextureId);
-  const hasNormalMap = Boolean(pbr.normalTextureId || embedded?.normalTextureId);
-  const hasMetallicRoughnessMap = Boolean(
-    pbr.metallicRoughnessTextureId || embedded?.metallicRoughnessTextureId
+  const hasBaseColorMap = hasChannelMap(pbr.baseColorTextureId, embedded?.baseColorTextureId);
+  const hasNormalMap = hasChannelMap(pbr.normalTextureId, embedded?.normalTextureId);
+  const hasMetallicRoughnessMap = hasChannelMap(
+    pbr.metallicRoughnessTextureId,
+    embedded?.metallicRoughnessTextureId
   );
-  const hasOcclusionMap = Boolean(pbr.occlusionTextureId || embedded?.occlusionTextureId);
-  const hasEmissiveMap = Boolean(pbr.emissiveTextureId || embedded?.emissiveTextureId);
-  const hasCoatNormalMap = Boolean(
-    pbr.clearcoatNormalTextureId || embedded?.clearcoatNormalTextureId
+  const hasOcclusionMap = hasChannelMap(pbr.occlusionTextureId, embedded?.occlusionTextureId);
+  const hasEmissiveMap = hasChannelMap(pbr.emissiveTextureId, embedded?.emissiveTextureId);
+  const hasCoatNormalMap = hasChannelMap(
+    pbr.clearcoatNormalTextureId,
+    embedded?.clearcoatNormalTextureId
   );
 
   const activeMapCount =
@@ -48,7 +61,16 @@ export function resolvePbrDependencyState(
     (hasOcclusionMap ? 1 : 0) +
     (hasEmissiveMap ? 1 : 0);
 
-  const hasAnyEmbeddedMap = Boolean(embedded && Object.keys(embedded).length > 0);
+  let hasAnyActiveMap = activeMapCount > 0;
+  if (!hasAnyActiveMap) {
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const ch = PBR_TEXTURE_CHANNELS[i];
+      if (hasChannelMap(pbr[ch], embedded?.[ch])) {
+        hasAnyActiveMap = true;
+        break;
+      }
+    }
+  }
 
   const normalScaleReason = unlitReason ?? (!hasNormalMap ? 'Requires Normal Map' : null);
   const aoStrengthReason = unlitReason ?? (!hasOcclusionMap ? 'Requires Occlusion Map' : null);
@@ -84,8 +106,7 @@ export function resolvePbrDependencyState(
   const transparentAutoReason =
     transparentReasons.length > 0 ? `Required by ${transparentReasons.join(' · ')}` : null;
 
-  const uvTransformHint =
-    activeMapCount === 0 && !hasAnyEmbeddedMap ? 'No texture map assigned' : null;
+  const uvTransformHint = !hasAnyActiveMap ? 'No texture map assigned' : null;
 
   return {
     unlitReason,

@@ -77,6 +77,16 @@ export type PBRTextureChannel =
 
 export type EmbeddedPbrTextureLabels = Partial<Record<PBRTextureChannel, string>>;
 
+export const PBR_TEXTURE_NONE = '__none__' as const;
+
+export function isClearedTextureId(assetId: string | null | undefined): boolean {
+  return assetId === PBR_TEXTURE_NONE;
+}
+
+export function isExternalTextureAssetId(assetId: string | null | undefined): assetId is string {
+  return Boolean(assetId) && assetId !== PBR_TEXTURE_NONE;
+}
+
 export const PBR_TEXTURE_CHANNELS: PBRTextureChannel[] = [
   'baseColorTextureId',
   'normalTextureId',

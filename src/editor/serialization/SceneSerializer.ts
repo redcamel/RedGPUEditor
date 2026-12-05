@@ -4,6 +4,7 @@ import {
   cloneEnvironmentSnapshot,
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
+  isExternalTextureAssetId,
   type EnvironmentSnapshot,
 } from '../core/LookDevTypes';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
@@ -175,7 +176,7 @@ function serializeNode(
         };
         for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
           const texId = clonedPbr[PBR_TEXTURE_CHANNELS[i]];
-          if (texId) registerTextureAsset(texId, ctx, assets);
+          if (isExternalTextureAssetId(texId)) registerTextureAsset(texId, ctx, assets);
         }
       }
     }
@@ -183,7 +184,7 @@ function serializeNode(
   if (meta?.pbrState) {
     for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
       const channelTexId = meta.pbrState[PBR_TEXTURE_CHANNELS[i]];
-      if (channelTexId) {
+      if (isExternalTextureAssetId(channelTexId)) {
         registerTextureAsset(channelTexId, ctx, assets);
       }
     }
@@ -248,7 +249,7 @@ export function serializeScene(
         };
         for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
           const texId = clonedPbr[PBR_TEXTURE_CHANNELS[c]];
-          if (texId) registerTextureAsset(texId, ctx, assets);
+          if (isExternalTextureAssetId(texId)) registerTextureAsset(texId, ctx, assets);
         }
       }
     }

@@ -1,4 +1,5 @@
 import * as RedGPU from 'redgpu';
+import { isExternalTextureAssetId } from '../core/LookDevTypes';
 
 export interface ViewportTextureCacheDeps {
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
@@ -30,7 +31,7 @@ export class ViewportTextureCache {
 
   acquire(assetId: string | null): RedGPU.Resource.BitmapTexture | null {
     const ctx = this.#deps.getRedGPUContext();
-    if (!assetId || !ctx) return null;
+    if (!isExternalTextureAssetId(assetId) || !ctx) return null;
     const existing = this.#cache.get(assetId);
     if (existing) return existing;
     const resolved = this.#sourceResolver?.(assetId);

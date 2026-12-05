@@ -1,4 +1,10 @@
-import type { PBRMaterialSnapshot } from './LookDevTypes';
+import {
+  PBR_TEXTURE_CHANNELS,
+  PBR_TEXTURE_NONE,
+  clonePBRMaterialSnapshot,
+  type EmbeddedPbrTextureLabels,
+  type PBRMaterialSnapshot,
+} from './LookDevTypes';
 
 export interface PbrPresetDefinition {
   id: string;
@@ -6,39 +12,6 @@ export interface PbrPresetDefinition {
   group: 'Dielectric' | 'Metal' | 'Glass' | 'Coated & Fabric';
   values: Partial<PBRMaterialSnapshot>;
 }
-
-const BASE_PBR_RESET: Partial<PBRMaterialSnapshot> = {
-  opacity: 1,
-  metallicFactor: 0,
-  roughnessFactor: 0.5,
-  emissiveHex: '#000000',
-  emissiveStrength: 1,
-  unlit: false,
-  ior: 1.5,
-  useClearcoat: false,
-  clearcoatFactor: 0,
-  clearcoatRoughnessFactor: 0,
-  useTransmission: false,
-  transmissionFactor: 0,
-  useVolume: false,
-  thicknessFactor: 0,
-  attenuationDistance: 1000000,
-  attenuationColorHex: '#ffffff',
-  dispersion: 0,
-  useDiffuseTransmission: false,
-  diffuseTransmissionFactor: 0,
-  useSheen: false,
-  sheenColorHex: '#000000',
-  sheenRoughnessFactor: 0,
-  useIridescence: false,
-  iridescenceFactor: 0,
-  useSpecular: false,
-  specularFactor: 1,
-  specularColorHex: '#ffffff',
-  useAnisotropy: false,
-  anisotropyStrength: 0,
-  anisotropyRotation: 0,
-};
 
 export const PBR_PRESETS: PbrPresetDefinition[] = [
   {
@@ -118,6 +91,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
       useTransmission: true,
       transmissionFactor: 0.98,
       useVolume: true,
+      use2PathRender: true,
       thicknessFactor: 0.6,
       attenuationDistance: 4.0,
       attenuationColorHex: '#eaf6ff',
@@ -135,6 +109,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
       useTransmission: true,
       transmissionFactor: 0.9,
       useVolume: true,
+      use2PathRender: true,
       thicknessFactor: 0.8,
       attenuationDistance: 2.5,
       attenuationColorHex: '#e2e8f0',
@@ -168,11 +143,29 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
   },
 ];
 
-export function buildPbrPresetPatch(presetId: string): Partial<PBRMaterialSnapshot> | null {
+export interface BuildPbrPresetOptions {
+  embeddedTextures?: EmbeddedPbrTextureLabels;
+  clearAllEmbedded?: boolean;
+}
+
+export function buildPbrPresetPatch(
+  presetId: string,
+  options?: BuildPbrPresetOptions
+): PBRMaterialSnapshot | null {
   const preset = PBR_PRESETS.find((item) => item.id === presetId);
   if (!preset) return null;
-  return {
-    ...BASE_PBR_RESET,
-    ...preset.values,
-  };
+  const snapshot = clonePBRMaterialSnapshot(preset.values);
+  if (options?.clearAllEmbedded) {
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      snapshot[PBR_TEXTURE_CHANNELS[i]] = PBR_TEXTURE_NONE;
+    }
+  } else if (options?.embeddedTextures) {
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const ch = PBR_TEXTURE_CHANNELS[i];
+      if (options.embeddedTextures[ch]) {
+        snapshot[ch] = PBR_TEXTURE_NONE;
+      }
+    }
+  }
+  return snapshot;
 }

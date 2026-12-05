@@ -5,6 +5,7 @@ import {
   PBR_TEXTURE_CHANNELS,
   clonePBRMaterialSnapshot,
   createDefaultPBRMaterialSnapshot,
+  isExternalTextureAssetId,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
@@ -321,7 +322,7 @@ export class MaterialAssetController {
         for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
           const channel = PBR_TEXTURE_CHANNELS[i];
           const texId = nextShared[channel];
-          if (texId !== null) {
+          if (isExternalTextureAssetId(texId)) {
             const entry = this.#ctx.assetRegistry.get(texId);
             if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
           }
@@ -351,7 +352,7 @@ export class MaterialAssetController {
     const next = clonePBRMaterialSnapshot({ ...prev, ...patch });
     for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
       const texId = next[PBR_TEXTURE_CHANNELS[i]];
-      if (texId !== null) {
+      if (isExternalTextureAssetId(texId)) {
         const entry = this.#ctx.assetRegistry.get(texId);
         if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
       }
@@ -438,7 +439,7 @@ export class MaterialAssetController {
       for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
         const channel = PBR_TEXTURE_CHANNELS[c];
         const texId = next[channel];
-        if (texId !== null) {
+        if (isExternalTextureAssetId(texId)) {
           const entry = this.#ctx.assetRegistry.get(texId);
           if (!entry || entry.kind !== ASSET_KIND.TEXTURE) {
             invalidTex = true;

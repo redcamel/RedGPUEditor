@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('redgpu', () => ({}));
 
-import { createDefaultPBRMaterialSnapshot } from '../../../src/editor/core/LookDevTypes';
+import {
+  PBR_TEXTURE_NONE,
+  createDefaultPBRMaterialSnapshot,
+} from '../../../src/editor/core/LookDevTypes';
 import {
   buildEmbeddedPbrTextureLabels,
   type EmbeddedPbrTextures,
@@ -110,5 +113,24 @@ describe('resolvePbrDependencyState with per-channel embeddedTextures', () => {
 
     expect(deps.activeMapCount).toBe(0);
     expect(deps.uvTransformHint).toBeNull();
+  });
+
+  it('treats PBR_TEXTURE_NONE as explicitly cleared even when embedded textures exist', () => {
+    const pbr = createDefaultPBRMaterialSnapshot('#ffffff');
+    pbr.baseColorTextureId = PBR_TEXTURE_NONE;
+    pbr.normalTextureId = PBR_TEXTURE_NONE;
+    pbr.thicknessTextureId = PBR_TEXTURE_NONE;
+
+    const deps = resolvePbrDependencyState(pbr, {
+      embeddedTextures: {
+        baseColorTextureId: 'Embedded (GLB · 1024×1024)',
+        normalTextureId: 'Embedded (GLB · 1024×1024)',
+        thicknessTextureId: 'Embedded (GLB · 2048×1024)',
+      },
+    });
+
+    expect(deps.activeMapCount).toBe(0);
+    expect(deps.normalScaleReason).toBe('Requires Normal Map');
+    expect(deps.uvTransformHint).toBe('No texture map assigned');
   });
 });

@@ -98,7 +98,7 @@ export function SelectInput<T extends string = string>({
 
   return (
     <Select.Root
-      value={hasSelectedOption ? encodeValue(value) : undefined}
+      value={hasSelectedOption ? encodeValue(value) : ''}
       disabled={disabled || options.length === 0}
       onOpenChange={onOpenChange}
       onValueChange={(nextEncoded) => {

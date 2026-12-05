@@ -1,6 +1,11 @@
 import { Image, Package, Palette, Sun, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../editor/core/AssetRegistry';
+import {
+  PBR_TEXTURE_NONE,
+  isClearedTextureId,
+  isExternalTextureAssetId,
+} from '../../editor/core/LookDevTypes';
 import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './AssetSlot.module.css';
 
@@ -42,8 +47,12 @@ export function AssetSlot({
 }: AssetSlotProps) {
   const [isDragOver, setIsDragOver] = useState(false);
 
-  const activeAsset = assetId ? assets.find((entry) => entry.id === assetId) ?? null : null;
-  const isShowingEmbedded = !assetId && !mixed && Boolean(embeddedLabel);
+  const isCleared = isClearedTextureId(assetId);
+  const hasExternalAsset = isExternalTextureAssetId(assetId);
+  const activeAsset = hasExternalAsset
+    ? assets.find((entry) => entry.id === assetId) ?? null
+    : null;
+  const isShowingEmbedded = !hasExternalAsset && !isCleared && !mixed && Boolean(embeddedLabel);
   const thumbUrl =
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
@@ -51,17 +60,30 @@ export function AssetSlot({
   const acceptedType = getAssetKindDragMime(acceptKind);
   const selectOptions = useMemo<SelectOption<string>[]>(
     () => [
-      {
-        value: '',
-        label: embeddedLabel ?? placeholder,
-        icon: (
-          <span
-            className={`${styles.optionThumb}${embeddedLabel ? ` ${styles.thumbEmbedded}` : ''}`}
-          >
-            {embeddedLabel ? <Package size={15} /> : renderKindIcon(acceptKind, 15)}
-          </span>
-        ),
-      },
+      ...(embeddedLabel
+        ? [
+            {
+              value: '',
+              label: embeddedLabel,
+              icon: (
+                <span className={`${styles.optionThumb} ${styles.thumbEmbedded}`}>
+                  <Package size={15} />
+                </span>
+              ),
+            },
+            {
+              value: PBR_TEXTURE_NONE,
+              label: placeholder,
+              icon: <span className={styles.optionThumb}>{renderKindIcon(acceptKind, 15)}</span>,
+            },
+          ]
+        : [
+            {
+              value: '',
+              label: placeholder,
+              icon: <span className={styles.optionThumb}>{renderKindIcon(acceptKind, 15)}</span>,
+            },
+          ]),
       ...assets.map((entry) => {
         const entryThumbUrl =
           typeof entry.metadata?.thumbnailDataUrl === 'string'
@@ -145,22 +167,20 @@ export function AssetSlot({
         variant="inline"
         disabled={disabled}
         mixed={mixed}
-        value={assetId ?? ''}
+        value={embeddedLabel ? (assetId ?? '') : isCleared ? '' : (assetId ?? '')}
         options={selectOptions}
         ariaLabel={placeholder}
         onChange={(next) => onChange(next ? next : null)}
       />
 
-      {(canClear ?? Boolean(assetId || mixed)) ? (
+      {(canClear ?? Boolean(hasExternalAsset || isShowingEmbedded || mixed)) ? (
         <button
           type="button"
           className={styles.clearButton}
           disabled={disabled}
-          title={embeddedLabel ? 'Revert to embedded GLB texture' : 'Clear asset'}
-          aria-label={
-            embeddedLabel ? `Revert ${placeholder} to embedded GLB texture` : `Clear ${placeholder}`
-          }
-          onClick={() => onChange(null)}
+          title={embeddedLabel ? 'Clear texture (None)' : 'Clear asset'}
+          aria-label={`Clear ${placeholder}`}
+          onClick={() => onChange(embeddedLabel ? PBR_TEXTURE_NONE : null)}
         >
           <X size={13} />
         </button>

@@ -1,6 +1,7 @@
 import * as RedGPU from 'redgpu';
 import {
   createDefaultPBRMaterialSnapshot,
+  isClearedTextureId,
   linearRgb01ToSrgbHex,
   normalizeHexColor,
   rgb01ToHex,
@@ -636,22 +637,22 @@ function applyPbrTextureChannels(
   acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
   embeddedFallback?: EmbeddedPbrTextures
 ): void {
-  const asTex = (
-    explicit: RedGPU.Resource.BitmapTexture | null,
+  const resolveTex = (
+    assetId: string | null,
     fallback: RedGPU.Resource.BitmapTexture | null | undefined
-  ) => (explicit ?? fallback ?? null) as unknown as RedGPU.Resource.BitmapTexture;
+  ) =>
+    (isClearedTextureId(assetId)
+      ? null
+      : (acquireBitmapTexture(assetId) ?? fallback ?? null)) as unknown as RedGPU.Resource.BitmapTexture;
 
   if (!prev || state.baseColorTextureId !== prev.baseColorTextureId) {
-    material.baseColorTexture = asTex(
-      acquireBitmapTexture(state.baseColorTextureId),
+    material.baseColorTexture = resolveTex(
+      state.baseColorTextureId,
       embeddedFallback?.baseColorTexture
     );
   }
   if (!prev || state.normalTextureId !== prev.normalTextureId) {
-    const resolvedNormal = asTex(
-      acquireBitmapTexture(state.normalTextureId),
-      embeddedFallback?.normalTexture
-    );
+    const resolvedNormal = resolveTex(state.normalTextureId, embeddedFallback?.normalTexture);
     material.normalTexture = resolvedNormal;
     material.useNormalTexture = Boolean(resolvedNormal);
   }
@@ -659,13 +660,17 @@ function applyPbrTextureChannels(
   const mrChanged = !prev || state.metallicRoughnessTextureId !== prev.metallicRoughnessTextureId;
   const aoChanged = !prev || state.occlusionTextureId !== prev.occlusionTextureId;
   if (mrChanged || aoChanged) {
-    const mrTex = mrChanged ? acquireBitmapTexture(state.metallicRoughnessTextureId) : null;
-    const aoTex = aoChanged ? acquireBitmapTexture(state.occlusionTextureId) : null;
     if (mrChanged) {
-      material.metallicRoughnessTexture = asTex(mrTex, embeddedFallback?.metallicRoughnessTexture);
+      material.metallicRoughnessTexture = resolveTex(
+        state.metallicRoughnessTextureId,
+        embeddedFallback?.metallicRoughnessTexture
+      );
     }
     if (aoChanged) {
-      material.occlusionTexture = asTex(aoTex, embeddedFallback?.occlusionTexture);
+      material.occlusionTexture = resolveTex(
+        state.occlusionTextureId,
+        embeddedFallback?.occlusionTexture
+      );
     }
     if (material.metallicRoughnessTexture || material.occlusionTexture) {
       void material.setupPackORMTexture().catch(() => {});
@@ -673,8 +678,8 @@ function applyPbrTextureChannels(
   }
 
   if (!prev || state.emissiveTextureId !== prev.emissiveTextureId) {
-    material.emissiveTexture = asTex(
-      acquireBitmapTexture(state.emissiveTextureId),
+    material.emissiveTexture = resolveTex(
+      state.emissiveTextureId,
       embeddedFallback?.emissiveTexture
     );
   }
@@ -685,26 +690,29 @@ function applyPbrTextureChannels(
   const transChanged = !prev || state.transmissionTextureId !== prev.transmissionTextureId;
   const thickChanged = !prev || state.thicknessTextureId !== prev.thicknessTextureId;
   if (ccChanged || ccRoughChanged || transChanged || thickChanged) {
-    const ccTex = ccChanged ? acquireBitmapTexture(state.clearcoatTextureId) : null;
-    const ccRoughTex = ccRoughChanged
-      ? acquireBitmapTexture(state.clearcoatRoughnessTextureId)
-      : null;
-    const transTex = transChanged ? acquireBitmapTexture(state.transmissionTextureId) : null;
-    const thickTex = thickChanged ? acquireBitmapTexture(state.thicknessTextureId) : null;
     if (ccChanged) {
-      material.KHR_clearcoatTexture = asTex(ccTex, embeddedFallback?.clearcoatTexture);
+      material.KHR_clearcoatTexture = resolveTex(
+        state.clearcoatTextureId,
+        embeddedFallback?.clearcoatTexture
+      );
     }
     if (ccRoughChanged) {
-      material.KHR_clearcoatRoughnessTexture = asTex(
-        ccRoughTex,
+      material.KHR_clearcoatRoughnessTexture = resolveTex(
+        state.clearcoatRoughnessTextureId,
         embeddedFallback?.clearcoatRoughnessTexture
       );
     }
     if (transChanged) {
-      material.KHR_transmissionTexture = asTex(transTex, embeddedFallback?.transmissionTexture);
+      material.KHR_transmissionTexture = resolveTex(
+        state.transmissionTextureId,
+        embeddedFallback?.transmissionTexture
+      );
     }
     if (thickChanged) {
-      material.KHR_thicknessTexture = asTex(thickTex, embeddedFallback?.thicknessTexture);
+      material.KHR_thicknessTexture = resolveTex(
+        state.thicknessTextureId,
+        embeddedFallback?.thicknessTexture
+      );
     }
     if (
       material.KHR_clearcoatTexture ||
@@ -717,8 +725,8 @@ function applyPbrTextureChannels(
   }
 
   if (!prev || state.clearcoatNormalTextureId !== prev.clearcoatNormalTextureId) {
-    material.KHR_clearcoatNormalTexture = asTex(
-      acquireBitmapTexture(state.clearcoatNormalTextureId),
+    material.KHR_clearcoatNormalTexture = resolveTex(
+      state.clearcoatNormalTextureId,
       embeddedFallback?.clearcoatNormalTexture
     );
   }
@@ -728,19 +736,15 @@ function applyPbrTextureChannels(
   const dtColorChanged =
     !prev || state.diffuseTransmissionColorTextureId !== prev.diffuseTransmissionColorTextureId;
   if (dtChanged || dtColorChanged) {
-    const dtTex = dtChanged ? acquireBitmapTexture(state.diffuseTransmissionTextureId) : null;
-    const dtColorTex = dtColorChanged
-      ? acquireBitmapTexture(state.diffuseTransmissionColorTextureId)
-      : null;
     if (dtChanged) {
-      material.KHR_diffuseTransmissionTexture = asTex(
-        dtTex,
+      material.KHR_diffuseTransmissionTexture = resolveTex(
+        state.diffuseTransmissionTextureId,
         embeddedFallback?.diffuseTransmissionTexture
       );
     }
     if (dtColorChanged) {
-      material.KHR_diffuseTransmissionColorTexture = asTex(
-        dtColorTex,
+      material.KHR_diffuseTransmissionColorTexture = resolveTex(
+        state.diffuseTransmissionColorTextureId,
         embeddedFallback?.diffuseTransmissionColorTexture
       );
     }
@@ -752,18 +756,15 @@ function applyPbrTextureChannels(
   const sheenColorChanged = !prev || state.sheenColorTextureId !== prev.sheenColorTextureId;
   const sheenRoughChanged = !prev || state.sheenRoughnessTextureId !== prev.sheenRoughnessTextureId;
   if (sheenColorChanged || sheenRoughChanged) {
-    const sheenColorTex = sheenColorChanged
-      ? acquireBitmapTexture(state.sheenColorTextureId)
-      : null;
-    const sheenRoughTex = sheenRoughChanged
-      ? acquireBitmapTexture(state.sheenRoughnessTextureId)
-      : null;
     if (sheenColorChanged) {
-      material.KHR_sheenColorTexture = asTex(sheenColorTex, embeddedFallback?.sheenColorTexture);
+      material.KHR_sheenColorTexture = resolveTex(
+        state.sheenColorTextureId,
+        embeddedFallback?.sheenColorTexture
+      );
     }
     if (sheenRoughChanged) {
-      material.KHR_sheenRoughnessTexture = asTex(
-        sheenRoughTex,
+      material.KHR_sheenRoughnessTexture = resolveTex(
+        state.sheenRoughnessTextureId,
         embeddedFallback?.sheenRoughnessTexture
       );
     }
@@ -776,16 +777,15 @@ function applyPbrTextureChannels(
   const iridThickChanged =
     !prev || state.iridescenceThicknessTextureId !== prev.iridescenceThicknessTextureId;
   if (iridChanged || iridThickChanged) {
-    const iridTex = iridChanged ? acquireBitmapTexture(state.iridescenceTextureId) : null;
-    const iridThickTex = iridThickChanged
-      ? acquireBitmapTexture(state.iridescenceThicknessTextureId)
-      : null;
     if (iridChanged) {
-      material.KHR_iridescenceTexture = asTex(iridTex, embeddedFallback?.iridescenceTexture);
+      material.KHR_iridescenceTexture = resolveTex(
+        state.iridescenceTextureId,
+        embeddedFallback?.iridescenceTexture
+      );
     }
     if (iridThickChanged) {
-      material.KHR_iridescenceThicknessTexture = asTex(
-        iridThickTex,
+      material.KHR_iridescenceThicknessTexture = resolveTex(
+        state.iridescenceThicknessTextureId,
         embeddedFallback?.iridescenceThicknessTexture
       );
     }
@@ -795,20 +795,20 @@ function applyPbrTextureChannels(
   }
 
   if (!prev || state.specularTextureId !== prev.specularTextureId) {
-    material.KHR_specularTexture = asTex(
-      acquireBitmapTexture(state.specularTextureId),
+    material.KHR_specularTexture = resolveTex(
+      state.specularTextureId,
       embeddedFallback?.specularTexture
     );
   }
   if (!prev || state.specularColorTextureId !== prev.specularColorTextureId) {
-    material.KHR_specularColorTexture = asTex(
-      acquireBitmapTexture(state.specularColorTextureId),
+    material.KHR_specularColorTexture = resolveTex(
+      state.specularColorTextureId,
       embeddedFallback?.specularColorTexture
     );
   }
   if (!prev || state.anisotropyTextureId !== prev.anisotropyTextureId) {
-    material.KHR_anisotropyTexture = asTex(
-      acquireBitmapTexture(state.anisotropyTextureId),
+    material.KHR_anisotropyTexture = resolveTex(
+      state.anisotropyTextureId,
       embeddedFallback?.anisotropyTexture
     );
   }

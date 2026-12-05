@@ -7,6 +7,7 @@ import {
   clonePBRMaterialSnapshot,
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
+  isExternalTextureAssetId,
   type EmbeddedPbrTextureLabels,
   type LightSnapshot,
   type PBRMaterialSnapshot,
@@ -612,7 +613,7 @@ export class ViewportNodeFactory {
         if (meta?.pbrState) {
           for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
             const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
-            if (texId) {
+            if (isExternalTextureAssetId(texId)) {
               counts.set(texId, (counts.get(texId) ?? 0) + 1);
             }
           }

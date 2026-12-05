@@ -226,7 +226,10 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
               dataTestId="pbr-preset-select"
               onOpenChange={handlePresetOpenChange}
               onChange={(presetId) => {
-                const patch = buildPbrPresetPatch(presetId);
+                const patch = buildPbrPresetPatch(presetId, {
+                  embeddedTextures,
+                  clearAllEmbedded: targetId === 'multi' && !allowSharedMaterial,
+                });
                 if (patch) {
                   onUpdatePbr(patch);
                 }

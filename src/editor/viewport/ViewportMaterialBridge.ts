@@ -1,11 +1,9 @@
 import * as RedGPU from 'redgpu';
 import {
   createDefaultPBRMaterialSnapshot,
-  hexToRgb01,
   linearRgb01ToSrgbHex,
   normalizeHexColor,
   rgb01ToHex,
-  srgbHexToLinearRgb01,
   TINT_BLEND_MODE_KEYS,
   type PBRMaterialSnapshot,
   type TintBlendModeKey,
@@ -20,7 +18,17 @@ import {
   type MeshRenderStateSnapshot,
 } from '../core/PrimitiveTypes';
 import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
-import { colorFloatArrayToHex } from '../shader/ShaderUniformUtils';
+
+let scratchColorRgb: RedGPU.Color.ColorRGB | null = null;
+
+function hexToRedGPULinear3(hex: string, fallback: string = '#ffffff'): [number, number, number] {
+  if (!scratchColorRgb) {
+    scratchColorRgb = new RedGPU.Color.ColorRGB();
+  }
+  scratchColorRgb.setColorByHEX(normalizeHexColor(hex, fallback));
+  const lin = scratchColorRgb.rgbNormalLinear;
+  return [lin[0], lin[1], lin[2]];
+}
 
 export interface EmbeddedPbrTextures {
   baseColorTexture: RedGPU.Resource.BitmapTexture | null;
@@ -153,7 +161,7 @@ export function captureLivePBRMaterialState(
 
   const baseColorHex =
     Array.isArray(raw.baseColorFactor) && raw.baseColorFactor.length >= 3
-      ? colorFloatArrayToHex(raw.baseColorFactor)
+      ? linearRgb01ToSrgbHex(raw.baseColorFactor)
       : defaults.baseColorHex;
   const opacity =
     typeof raw.opacity === 'number' && Number.isFinite(raw.opacity)
@@ -172,7 +180,7 @@ export function captureLivePBRMaterialState(
       typeof raw.roughnessFactor === 'number' ? raw.roughnessFactor : defaults.roughnessFactor,
     emissiveHex:
       Array.isArray(raw.emissiveFactor) && raw.emissiveFactor.length >= 3
-        ? colorFloatArrayToHex(raw.emissiveFactor)
+        ? linearRgb01ToSrgbHex(raw.emissiveFactor)
         : defaults.emissiveHex,
     emissiveStrength:
       typeof raw.emissiveStrength === 'number' ? raw.emissiveStrength : defaults.emissiveStrength,
@@ -263,12 +271,12 @@ export function captureLivePBRMaterialState(
     diffuseTransmissionColorHex:
       Array.isArray(raw.KHR_diffuseTransmissionColorFactor) &&
       raw.KHR_diffuseTransmissionColorFactor.length >= 3
-        ? colorFloatArrayToHex(raw.KHR_diffuseTransmissionColorFactor)
+        ? linearRgb01ToSrgbHex(raw.KHR_diffuseTransmissionColorFactor)
         : defaults.diffuseTransmissionColorHex,
     useSheen: Boolean(raw.useKHR_materials_sheen),
     sheenColorHex:
       Array.isArray(raw.KHR_sheenColorFactor) && raw.KHR_sheenColorFactor.length >= 3
-        ? colorFloatArrayToHex(raw.KHR_sheenColorFactor)
+        ? linearRgb01ToSrgbHex(raw.KHR_sheenColorFactor)
         : defaults.sheenColorHex,
     sheenRoughnessFactor:
       typeof raw.KHR_sheenRoughnessFactor === 'number'
@@ -298,7 +306,7 @@ export function captureLivePBRMaterialState(
         : defaults.specularFactor,
     specularColorHex:
       Array.isArray(raw.KHR_specularColorFactor) && raw.KHR_specularColorFactor.length >= 3
-        ? colorFloatArrayToHex(raw.KHR_specularColorFactor)
+        ? linearRgb01ToSrgbHex(raw.KHR_specularColorFactor)
         : defaults.specularColorHex,
     useAnisotropy: Boolean(raw.useKHR_materials_anisotropy),
     anisotropyStrength:
@@ -329,7 +337,7 @@ export function applyPBRStateToMaterial(
     : !needs2Pass;
 
   if (!prev || state.baseColorHex !== prev.baseColorHex) {
-    const baseRgb = hexToRgb01(state.baseColorHex);
+    const baseRgb = hexToRedGPULinear3(state.baseColorHex);
     material.baseColorFactor = [baseRgb[0], baseRgb[1], baseRgb[2], 1];
   }
   if (!prev || state.opacity !== prev.opacity) {
@@ -352,7 +360,7 @@ export function applyPBRStateToMaterial(
     material.roughnessFactor = state.roughnessFactor;
   }
   if (!prev || state.emissiveHex !== prev.emissiveHex) {
-    material.emissiveFactor = hexToRgb01(state.emissiveHex);
+    material.emissiveFactor = hexToRedGPULinear3(state.emissiveHex, '#000000');
   }
   if (!prev || state.emissiveStrength !== prev.emissiveStrength) {
     (material as unknown as { emissiveStrength: number }).emissiveStrength = state.emissiveStrength;
@@ -410,13 +418,8 @@ export function applyPBRStateToMaterial(
     material.tint &&
     (!prev || state.tintHex !== prev.tintHex || state.tintAlpha !== prev.tintAlpha)
   ) {
-    const tintRgb = hexToRgb01(state.tintHex);
-    material.tint.setColorByRGBA(
-      Math.round(tintRgb[0] * 255),
-      Math.round(tintRgb[1] * 255),
-      Math.round(tintRgb[2] * 255),
-      state.tintAlpha
-    );
+    material.tint.setColorByHEX(normalizeHexColor(state.tintHex, '#ff0000'));
+    material.tint.a = state.tintAlpha;
   }
   if (!prev || state.tintBlendMode !== prev.tintBlendMode) {
     material.tintBlendMode = state.tintBlendMode;
@@ -464,7 +467,7 @@ export function applyPBRStateToMaterial(
     material.KHR_attenuationDistance = state.attenuationDistance;
   }
   if (!prev || state.attenuationColorHex !== prev.attenuationColorHex) {
-    material.KHR_attenuationColor = srgbHexToLinearRgb01(state.attenuationColorHex);
+    material.KHR_attenuationColor = hexToRedGPULinear3(state.attenuationColorHex);
   }
   if (
     !prev ||
@@ -487,14 +490,16 @@ export function applyPBRStateToMaterial(
       : 0;
   }
   if (!prev || state.diffuseTransmissionColorHex !== prev.diffuseTransmissionColorHex) {
-    material.KHR_diffuseTransmissionColorFactor = hexToRgb01(state.diffuseTransmissionColorHex);
+    material.KHR_diffuseTransmissionColorFactor = hexToRedGPULinear3(
+      state.diffuseTransmissionColorHex
+    );
   }
 
   if (!prev || state.useSheen !== prev.useSheen) {
     material.useKHR_materials_sheen = state.useSheen;
   }
   if (!prev || state.sheenColorHex !== prev.sheenColorHex) {
-    material.KHR_sheenColorFactor = hexToRgb01(state.sheenColorHex);
+    material.KHR_sheenColorFactor = hexToRedGPULinear3(state.sheenColorHex, '#000000');
   }
   if (!prev || state.sheenRoughnessFactor !== prev.sheenRoughnessFactor) {
     material.KHR_sheenRoughnessFactor = state.sheenRoughnessFactor;
@@ -534,7 +539,7 @@ export function applyPBRStateToMaterial(
     material.KHR_specularFactor = state.specularFactor;
   }
   if (!prev || state.specularColorHex !== prev.specularColorHex) {
-    material.KHR_specularColorFactor = hexToRgb01(state.specularColorHex);
+    material.KHR_specularColorFactor = hexToRedGPULinear3(state.specularColorHex);
   }
 
   if (!prev || state.useAnisotropy !== prev.useAnisotropy) {

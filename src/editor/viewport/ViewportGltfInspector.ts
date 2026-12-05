@@ -1,5 +1,6 @@
 import type * as RedGPU from 'redgpu';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
+import { linearRgb01ToSrgbHex } from '../core/LookDevTypes';
 import {
   isGltfSubnodeMetadata,
   type EditorNodeMetadata,
@@ -9,7 +10,6 @@ import type {
   GltfSubnodeBreadcrumbItem,
   GltfSubnodeInspectionInfo,
 } from '../core/RuntimeSimulationTypes';
-import { colorFloatArrayToHex } from '../shader/ShaderUniformUtils';
 import { resolveNodeWorldBounds } from './ViewportMarqueeSelector';
 
 const gltfBoundsScratch = new Float32Array(6);
@@ -92,7 +92,7 @@ export function inspectGltfRoot(
   const materials = parsedMats.map((mat, index) => ({
     index,
     name: mat.name || `Material_${index + 1}`,
-    baseColorHex: colorFloatArrayToHex(mat.baseColorFactor ?? [1, 1, 1, 1]),
+    baseColorHex: linearRgb01ToSrgbHex(mat.baseColorFactor ?? [1, 1, 1, 1]),
     metallic: mat.metallicFactor ?? 1,
     roughness: mat.roughnessFactor ?? 1,
     submeshNodeIds: materialNodeIds[index],

@@ -223,19 +223,9 @@ export function rgb01ToHex(rgb: number[]): string {
   return `#${r}${g}${b}`;
 }
 
-function srgbChannelToLinear(c: number): number {
-  const clamped = Math.max(0, Math.min(1, c));
-  return clamped <= 0.04045 ? clamped / 12.92 : Math.pow((clamped + 0.055) / 1.055, 2.4);
-}
-
 function linearChannelToSrgb(c: number): number {
   const clamped = Math.max(0, Math.min(1, c));
   return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
-}
-
-export function srgbHexToLinearRgb01(hex: string): [number, number, number] {
-  const [r, g, b] = hexToRgb01(hex);
-  return [srgbChannelToLinear(r), srgbChannelToLinear(g), srgbChannelToLinear(b)];
 }
 
 export function linearRgb01ToSrgbHex(rgb: number[]): string {

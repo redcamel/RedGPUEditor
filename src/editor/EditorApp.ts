@@ -8,6 +8,7 @@ import { EditorState } from './core/EditorState';
 import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
 import type {
+  EmbeddedPbrTextureLabels,
   EnvironmentSnapshot,
   LightSnapshot,
   PBRMaterialSnapshot,
@@ -662,6 +663,11 @@ export class EditorApp {
   getGltfSubnodeInspection(nodeId: string): GltfSubnodeInspectionInfo | null {
     const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     return node ? this.#viewport.getGltfSubnodeInspection(node) : null;
+  }
+
+  getEmbeddedPbrTextureLabels(nodeId: string): EmbeddedPbrTextureLabels {
+    const node = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#viewport.getEmbeddedPbrTextureLabels(node) : {};
   }
 
   getInitialGltfSubnodeTransform(nodeId: string): TransformSnapshot | null {

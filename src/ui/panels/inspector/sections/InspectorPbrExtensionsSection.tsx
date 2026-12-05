@@ -3,6 +3,7 @@ import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegist
 import {
   createDefaultPBRMaterialSnapshot,
   PBR_SAMPLER_CHANNEL,
+  type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
   type PbrSamplerChannel,
 } from '../../../../editor/core/LookDevTypes';
@@ -62,6 +63,7 @@ interface InspectorPbrExtensionsSectionProps {
   targetId: string;
   pbrState: PBRMaterialSnapshot;
   mixedFields?: MixedFieldMap<PBRMaterialSnapshot>;
+  embeddedTextures?: EmbeddedPbrTextureLabels;
   deps: PbrDependencyState;
   textureAssets: AssetEntry[];
   isLocked: boolean;
@@ -72,6 +74,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
   targetId,
   pbrState,
   mixedFields,
+  embeddedTextures,
   deps,
   textureAssets,
   isLocked,
@@ -176,6 +179,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.clearcoatTextureId}
+              embeddedLabel={embeddedTextures?.clearcoatTextureId}
               mixed={Boolean(mixedFields?.clearcoatTextureId)}
               assets={textureAssets}
               placeholder="None (Clearcoat)"
@@ -187,6 +191,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.clearcoatRoughnessTextureId}
+              embeddedLabel={embeddedTextures?.clearcoatRoughnessTextureId}
               mixed={Boolean(mixedFields?.clearcoatRoughnessTextureId)}
               assets={textureAssets}
               placeholder="None (Clearcoat Rough)"
@@ -198,6 +203,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.clearcoatNormalTextureId}
+              embeddedLabel={embeddedTextures?.clearcoatNormalTextureId}
               mixed={Boolean(mixedFields?.clearcoatNormalTextureId)}
               assets={textureAssets}
               placeholder="None (Clearcoat Normal)"
@@ -244,6 +250,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.transmissionTextureId}
+              embeddedLabel={embeddedTextures?.transmissionTextureId}
               mixed={Boolean(mixedFields?.transmissionTextureId)}
               assets={textureAssets}
               placeholder="None (Transmission)"
@@ -315,6 +322,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.diffuseTransmissionTextureId}
+              embeddedLabel={embeddedTextures?.diffuseTransmissionTextureId}
               mixed={Boolean(mixedFields?.diffuseTransmissionTextureId)}
               assets={textureAssets}
               placeholder="None (Diffuse Trans)"
@@ -326,6 +334,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.diffuseTransmissionColorTextureId}
+              embeddedLabel={embeddedTextures?.diffuseTransmissionColorTextureId}
               mixed={Boolean(mixedFields?.diffuseTransmissionColorTextureId)}
               assets={textureAssets}
               placeholder="None (Diff Trans Color)"
@@ -422,6 +431,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.thicknessTextureId}
+              embeddedLabel={embeddedTextures?.thicknessTextureId}
               mixed={Boolean(mixedFields?.thicknessTextureId)}
               assets={textureAssets}
               placeholder="None (Thickness)"
@@ -518,6 +528,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.sheenColorTextureId}
+              embeddedLabel={embeddedTextures?.sheenColorTextureId}
               mixed={Boolean(mixedFields?.sheenColorTextureId)}
               assets={textureAssets}
               placeholder="None (Sheen Color)"
@@ -529,6 +540,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.sheenRoughnessTextureId}
+              embeddedLabel={embeddedTextures?.sheenRoughnessTextureId}
               mixed={Boolean(mixedFields?.sheenRoughnessTextureId)}
               assets={textureAssets}
               placeholder="None (Sheen Rough)"
@@ -667,6 +679,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.iridescenceTextureId}
+              embeddedLabel={embeddedTextures?.iridescenceTextureId}
               mixed={Boolean(mixedFields?.iridescenceTextureId)}
               assets={textureAssets}
               placeholder="None (Iridescence)"
@@ -678,6 +691,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.iridescenceThicknessTextureId}
+              embeddedLabel={embeddedTextures?.iridescenceThicknessTextureId}
               mixed={Boolean(mixedFields?.iridescenceThicknessTextureId)}
               assets={textureAssets}
               placeholder="None (Irid Thickness)"
@@ -737,6 +751,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
                 <AssetSlot
                   acceptKind={ASSET_KIND.TEXTURE}
                   assetId={pbrState.specularTextureId}
+                  embeddedLabel={embeddedTextures?.specularTextureId}
                   mixed={Boolean(mixedFields?.specularTextureId)}
                   assets={textureAssets}
                   placeholder="None (Specular)"
@@ -769,6 +784,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
                 <AssetSlot
                   acceptKind={ASSET_KIND.TEXTURE}
                   assetId={pbrState.specularColorTextureId}
+                  embeddedLabel={embeddedTextures?.specularColorTextureId}
                   mixed={Boolean(mixedFields?.specularColorTextureId)}
                   assets={textureAssets}
                   placeholder="None (Specular Color)"
@@ -849,6 +865,7 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.anisotropyTextureId}
+              embeddedLabel={embeddedTextures?.anisotropyTextureId}
               mixed={Boolean(mixedFields?.anisotropyTextureId)}
               assets={textureAssets}
               placeholder="None (Anisotropy)"

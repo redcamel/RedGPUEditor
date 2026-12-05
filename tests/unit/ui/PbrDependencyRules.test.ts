@@ -44,9 +44,13 @@ describe('resolvePbrDependencyState (Phase 3-B 10-rule matrix)', () => {
     expect(deps.transparentAutoReason).toBe('Required by Opacity < 1 · Alpha Blend · Volume');
     expect(deps.uvTransformHint).toBeNull();
 
-    // glTF embedded texture fallback avoids false-positive map locks
+    // glTF embedded texture fallback unlocks matching channels accurately
     const gltfDeps = resolvePbrDependencyState(createDefaultPBRMaterialSnapshot('#ffffff'), {
-      hasEmbeddedTextures: true,
+      embeddedTextures: {
+        normalTextureId: 'Embedded (GLB · 1024×1024)',
+        occlusionTextureId: 'Embedded (GLB · 1024×1024)',
+        clearcoatNormalTextureId: 'Embedded (GLB · 512×512)',
+      },
     });
     expect(gltfDeps.normalScaleReason).toBeNull();
     expect(gltfDeps.aoStrengthReason).toBeNull();

@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   countActivePbrExtensions,
+  type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
@@ -58,7 +59,7 @@ interface InspectorMaterialSectionProps {
   canClearSharedMaterial?: boolean;
   sharedMaterialUserCount?: number;
   allowSharedMaterial?: boolean;
-  hasEmbeddedTextures?: boolean;
+  embeddedTextures?: EmbeddedPbrTextureLabels;
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
   onAssignSharedMaterial: (sharedMaterialId: string | null) => void;
@@ -81,7 +82,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   canClearSharedMaterial = Boolean(sharedMaterialId),
   sharedMaterialUserCount = 0,
   allowSharedMaterial = true,
-  hasEmbeddedTextures = false,
+  embeddedTextures,
   isLocked,
   onUpdatePbr,
   onAssignSharedMaterial,
@@ -147,7 +148,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     : undefined;
   const resolvedMaterialTitle = sharedMaterialName || materialName?.trim() || undefined;
   const isTitleMixed = materialTitleMixed ?? sharedMaterialMixed;
-  const deps = resolvePbrDependencyState(pbrState, { hasEmbeddedTextures });
+  const deps = resolvePbrDependencyState(pbrState, { embeddedTextures });
   const activeMapCount = deps.activeMapCount;
   const activeExtCount = countActivePbrExtensions(pbrState);
 
@@ -300,6 +301,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
           targetId={targetId}
           pbrState={pbrState}
           mixedFields={mixedFields}
+          embeddedTextures={embeddedTextures}
           deps={deps}
           textureAssets={textureAssets}
           isLocked={isLocked}
@@ -313,6 +315,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
             targetId={targetId}
             pbrState={pbrState}
             mixedFields={mixedFields}
+            embeddedTextures={embeddedTextures}
             deps={deps}
             textureAssets={textureAssets}
             isLocked={isLocked}

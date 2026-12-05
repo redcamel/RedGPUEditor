@@ -75,6 +75,8 @@ export type PBRTextureChannel =
   | 'specularColorTextureId'
   | 'anisotropyTextureId';
 
+export type EmbeddedPbrTextureLabels = Partial<Record<PBRTextureChannel, string>>;
+
 export const PBR_TEXTURE_CHANNELS: PBRTextureChannel[] = [
   'baseColorTextureId',
   'normalTextureId',

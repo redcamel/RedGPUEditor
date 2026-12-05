@@ -7,6 +7,7 @@ import {
   clonePBRMaterialSnapshot,
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
+  type EmbeddedPbrTextureLabels,
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
@@ -51,6 +52,7 @@ import {
 import {
   applyPBRStateToMaterial,
   applyRenderStateToSingleMesh,
+  buildEmbeddedPbrTextureLabels,
   captureLiveMeshRenderState,
   captureLivePBRMaterialState,
   normalizeCullMode,
@@ -569,6 +571,10 @@ export class ViewportNodeFactory {
 
   getGltfSubnodeInspection(mesh: RedGPU.Display.Mesh): GltfSubnodeInspectionInfo | null {
     return this.#gltf.getSubnodeInspection(mesh);
+  }
+
+  getEmbeddedPbrTextureLabels(mesh: RedGPU.Display.Mesh): EmbeddedPbrTextureLabels {
+    return buildEmbeddedPbrTextureLabels(this.#gltf.getEmbeddedTextures(mesh));
   }
 
   getInitialGltfSubnodeTransform(node: object): TransformSnapshot | null {

@@ -3,6 +3,7 @@ import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegist
 import {
   createDefaultPBRMaterialSnapshot,
   PBR_SAMPLER_CHANNEL,
+  type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
   type PbrSamplerChannel,
 } from '../../../../editor/core/LookDevTypes';
@@ -21,6 +22,7 @@ interface InspectorMaterialMapsTabProps {
   targetId: string;
   pbrState: PBRMaterialSnapshot;
   mixedFields?: MixedFieldMap<PBRMaterialSnapshot>;
+  embeddedTextures?: EmbeddedPbrTextureLabels;
   deps: PbrDependencyState;
   textureAssets: AssetEntry[];
   isLocked: boolean;
@@ -31,6 +33,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
   targetId,
   pbrState,
   mixedFields,
+  embeddedTextures,
   deps,
   textureAssets,
   isLocked,
@@ -72,6 +75,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
                 <AssetSlot
                   acceptKind={ASSET_KIND.TEXTURE}
                   assetId={pbrState.baseColorTextureId}
+                  embeddedLabel={embeddedTextures?.baseColorTextureId}
                   mixed={Boolean(mixedFields?.baseColorTextureId)}
                   assets={textureAssets}
                   placeholder="None (Drop Texture)"
@@ -114,6 +118,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
                 <AssetSlot
                   acceptKind={ASSET_KIND.TEXTURE}
                   assetId={pbrState.normalTextureId}
+                  embeddedLabel={embeddedTextures?.normalTextureId}
                   mixed={Boolean(mixedFields?.normalTextureId)}
                   assets={textureAssets}
                   placeholder="None (Normal)"
@@ -153,6 +158,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.metallicRoughnessTextureId}
+              embeddedLabel={embeddedTextures?.metallicRoughnessTextureId}
               mixed={Boolean(mixedFields?.metallicRoughnessTextureId)}
               assets={textureAssets}
               placeholder="None (ORM)"
@@ -172,6 +178,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.occlusionTextureId}
+              embeddedLabel={embeddedTextures?.occlusionTextureId}
               mixed={Boolean(mixedFields?.occlusionTextureId)}
               assets={textureAssets}
               placeholder="None (AO)"
@@ -195,6 +202,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
                 <AssetSlot
                   acceptKind={ASSET_KIND.TEXTURE}
                   assetId={pbrState.emissiveTextureId}
+                  embeddedLabel={embeddedTextures?.emissiveTextureId}
                   mixed={Boolean(mixedFields?.emissiveTextureId)}
                   assets={textureAssets}
                   placeholder="None (Emissive)"

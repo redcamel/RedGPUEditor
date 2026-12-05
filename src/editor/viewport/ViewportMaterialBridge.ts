@@ -5,7 +5,9 @@ import {
   normalizeHexColor,
   rgb01ToHex,
   TINT_BLEND_MODE_KEYS,
+  type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
+  type PBRTextureChannel,
   type TintBlendModeKey,
 } from '../core/LookDevTypes';
 import {
@@ -77,6 +79,67 @@ export function captureEmbeddedPbrTextures(
     specularColorTexture: mat.KHR_specularColorTexture ?? null,
     anisotropyTexture: mat.KHR_anisotropyTexture ?? null,
   };
+}
+
+const EMBEDDED_TEXTURE_CHANNEL_PAIRS: Array<[keyof EmbeddedPbrTextures, PBRTextureChannel]> = [
+  ['baseColorTexture', 'baseColorTextureId'],
+  ['normalTexture', 'normalTextureId'],
+  ['metallicRoughnessTexture', 'metallicRoughnessTextureId'],
+  ['occlusionTexture', 'occlusionTextureId'],
+  ['emissiveTexture', 'emissiveTextureId'],
+  ['clearcoatTexture', 'clearcoatTextureId'],
+  ['clearcoatRoughnessTexture', 'clearcoatRoughnessTextureId'],
+  ['clearcoatNormalTexture', 'clearcoatNormalTextureId'],
+  ['transmissionTexture', 'transmissionTextureId'],
+  ['thicknessTexture', 'thicknessTextureId'],
+  ['diffuseTransmissionTexture', 'diffuseTransmissionTextureId'],
+  ['diffuseTransmissionColorTexture', 'diffuseTransmissionColorTextureId'],
+  ['sheenColorTexture', 'sheenColorTextureId'],
+  ['sheenRoughnessTexture', 'sheenRoughnessTextureId'],
+  ['iridescenceTexture', 'iridescenceTextureId'],
+  ['iridescenceThicknessTexture', 'iridescenceThicknessTextureId'],
+  ['specularTexture', 'specularTextureId'],
+  ['specularColorTexture', 'specularColorTextureId'],
+  ['anisotropyTexture', 'anisotropyTextureId'],
+];
+
+function formatEmbeddedTextureLabel(tex: RedGPU.Resource.BitmapTexture): string {
+  const raw = tex as unknown as {
+    width?: number;
+    height?: number;
+    gpuTexture?: { width?: number; height?: number } | null;
+  };
+  const width =
+    typeof raw.width === 'number' && raw.width > 0
+      ? raw.width
+      : typeof raw.gpuTexture?.width === 'number' && raw.gpuTexture.width > 0
+        ? raw.gpuTexture.width
+        : 0;
+  const height =
+    typeof raw.height === 'number' && raw.height > 0
+      ? raw.height
+      : typeof raw.gpuTexture?.height === 'number' && raw.gpuTexture.height > 0
+        ? raw.gpuTexture.height
+        : 0;
+  if (width > 0 && height > 0) {
+    return `Embedded (GLB · ${width}×${height})`;
+  }
+  return 'Embedded (GLB)';
+}
+
+export function buildEmbeddedPbrTextureLabels(
+  embedded: EmbeddedPbrTextures | undefined
+): EmbeddedPbrTextureLabels {
+  const labels: EmbeddedPbrTextureLabels = {};
+  if (!embedded) return labels;
+  for (let i = 0; i < EMBEDDED_TEXTURE_CHANNEL_PAIRS.length; i += 1) {
+    const [propKey, channelKey] = EMBEDDED_TEXTURE_CHANNEL_PAIRS[i];
+    const tex = embedded[propKey];
+    if (tex) {
+      labels[channelKey] = formatEmbeddedTextureLabel(tex);
+    }
+  }
+  return labels;
 }
 
 export function normalizeCullMode(raw: unknown): MeshCullMode {

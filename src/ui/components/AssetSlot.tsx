@@ -13,6 +13,7 @@ export function getAssetKindDragMime(kind: AssetKind): string {
 export interface AssetSlotProps {
   acceptKind: AssetKind;
   assetId: string | null;
+  embeddedLabel?: string;
   mixed?: boolean;
   canClear?: boolean;
   assets: AssetEntry[];
@@ -31,6 +32,7 @@ function renderKindIcon(kind: AssetKind, size = 13) {
 export function AssetSlot({
   acceptKind,
   assetId,
+  embeddedLabel,
   mixed = false,
   canClear,
   assets,
@@ -41,6 +43,7 @@ export function AssetSlot({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const activeAsset = assetId ? assets.find((entry) => entry.id === assetId) ?? null : null;
+  const isShowingEmbedded = !assetId && !mixed && Boolean(embeddedLabel);
   const thumbUrl =
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
@@ -50,8 +53,14 @@ export function AssetSlot({
     () => [
       {
         value: '',
-        label: placeholder,
-        icon: <span className={styles.optionThumb}>{renderKindIcon(acceptKind, 15)}</span>,
+        label: embeddedLabel ?? placeholder,
+        icon: (
+          <span
+            className={`${styles.optionThumb}${embeddedLabel ? ` ${styles.thumbEmbedded}` : ''}`}
+          >
+            {embeddedLabel ? <Package size={15} /> : renderKindIcon(acceptKind, 15)}
+          </span>
+        ),
       },
       ...assets.map((entry) => {
         const entryThumbUrl =
@@ -79,7 +88,7 @@ export function AssetSlot({
         };
       }),
     ],
-    [acceptKind, assets, placeholder]
+    [acceptKind, assets, embeddedLabel, placeholder]
   );
 
   const slotClasses = [styles.slot];
@@ -122,9 +131,11 @@ export function AssetSlot({
         }
       }}
     >
-      <span className={styles.thumb}>
+      <span className={`${styles.thumb}${isShowingEmbedded ? ` ${styles.thumbEmbedded}` : ''}`}>
         {thumbUrl ? (
           <img src={thumbUrl} alt={activeAsset?.name ?? ''} className={styles.thumbImg} />
+        ) : isShowingEmbedded ? (
+          <Package size={13} />
         ) : (
           renderKindIcon(acceptKind)
         )}
@@ -145,8 +156,10 @@ export function AssetSlot({
           type="button"
           className={styles.clearButton}
           disabled={disabled}
-          title="Clear asset"
-          aria-label={`Clear ${placeholder}`}
+          title={embeddedLabel ? 'Revert to embedded GLB texture' : 'Clear asset'}
+          aria-label={
+            embeddedLabel ? `Revert ${placeholder} to embedded GLB texture` : `Clear ${placeholder}`
+          }
           onClick={() => onChange(null)}
         >
           <X size={13} />

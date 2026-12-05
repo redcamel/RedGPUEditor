@@ -33,6 +33,10 @@
   flex-shrink: 0;
 }
 
+.thumbEmbedded {
+  color: var(--ed-accent-secondary);
+}
+
 .thumbImg {
   width: 100%;
   height: 100%;

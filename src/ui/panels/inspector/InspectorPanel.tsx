@@ -2,9 +2,11 @@ import { Box, Palette } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
-import type {
-  LightSnapshot,
-  PBRMaterialSnapshot,
+import {
+  PBR_TEXTURE_CHANNELS,
+  type EmbeddedPbrTextureLabels,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import {
   NODE_KIND,
@@ -181,12 +183,14 @@ export function InspectorPanel() {
   let sharedMaterialMixed = false;
   let anySharedMaterial = Boolean(sharedMaterialId);
   let anyGltfSubnode = isGltfSubnodeMetadata(nodeMeta);
+  let embeddedTextures: EmbeddedPbrTextureLabels = app.getEmbeddedPbrTextureLabels(targetId);
 
   if (isMultiSelect) {
     const visibleFlags: boolean[] = [];
     const transforms: TransformSnapshot[] = [];
     const renderStates: MeshRenderStateSnapshot[] = [];
     const pbrStates: PBRMaterialSnapshot[] = [];
+    const embeddedMaps: EmbeddedPbrTextureLabels[] = [];
     const materialNames: Array<string | null> = [];
     const sharedIds: Array<string | null> = [];
     let allLocked = true;
@@ -194,6 +198,7 @@ export function InspectorPanel() {
     let anyHasMeshMaterial = false;
     let allPbrTargets = true;
     anyGltfSubnode = false;
+    embeddedTextures = {};
 
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
@@ -226,6 +231,7 @@ export function InspectorPanel() {
       const pbr = app.getPBRMaterialState(id);
       if (pbr) {
         pbrStates.push(pbr);
+        embeddedMaps.push(app.getEmbeddedPbrTextureLabels(id));
         materialNames.push(app.getMaterialName(id));
         sharedIds.push(app.getNodeSharedMaterialId(id));
       } else {
@@ -247,6 +253,30 @@ export function InspectorPanel() {
 
     pbrState = allPbrTargets && pbrStates.length > 0 ? pbrStates[0] : null;
     pbrMixed = pbrState ? aggregatePbrMixed(pbrStates) : undefined;
+    if (pbrState && embeddedMaps.length > 0) {
+      for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+        const ch = PBR_TEXTURE_CHANNELS[c];
+        let embeddedCount = 0;
+        let firstLabel: string | undefined;
+        let allSameLabel = true;
+        for (let m = 0; m < embeddedMaps.length; m += 1) {
+          const lbl = embeddedMaps[m][ch];
+          if (lbl) {
+            embeddedCount += 1;
+            if (firstLabel === undefined) {
+              firstLabel = lbl;
+            } else if (firstLabel !== lbl) {
+              allSameLabel = false;
+            }
+          }
+        }
+        if (embeddedCount === embeddedMaps.length && firstLabel) {
+          embeddedTextures[ch] = allSameLabel ? firstLabel : 'Embedded (GLB)';
+        } else if (embeddedCount > 0 && pbrMixed) {
+          pbrMixed[ch] = true;
+        }
+      }
+    }
     if (sharedIds.length > 0) {
       const firstShared = sharedIds[0];
       const allSameSharedAsset =
@@ -278,7 +308,7 @@ export function InspectorPanel() {
 
   const isPbrTarget = Boolean(pbrState);
   const pbrDeps = pbrState
-    ? resolvePbrDependencyState(pbrState, { hasEmbeddedTextures: anyGltfSubnode })
+    ? resolvePbrDependencyState(pbrState, { embeddedTextures })
     : null;
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
   const lightState = isLightTarget ? app.getLightState(targetId) : null;
@@ -466,7 +496,7 @@ export function InspectorPanel() {
           canClearSharedMaterial={anySharedMaterial}
           sharedMaterialUserCount={sharedMaterialUserCount}
           allowSharedMaterial={!anyGltfSubnode}
-          hasEmbeddedTextures={anyGltfSubnode}
+          embeddedTextures={embeddedTextures}
           isLocked={isLocked}
           onUpdatePbr={updatePbr}
           onAssignSharedMaterial={handleAssignSharedMaterial}

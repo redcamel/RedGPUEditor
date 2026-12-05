@@ -5,6 +5,7 @@ import { isEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
 import type {
+  EmbeddedPbrTextureLabels,
   EnvironmentSnapshot,
   LightSnapshot,
   PBRMaterialSnapshot,
@@ -675,6 +676,10 @@ export class ViewportBridge {
 
   getGltfSubnodeInspection(mesh: RedGPU.Display.Mesh): GltfSubnodeInspectionInfo | null {
     return this.#nodeFactory.getGltfSubnodeInspection(mesh);
+  }
+
+  getEmbeddedPbrTextureLabels(mesh: RedGPU.Display.Mesh): EmbeddedPbrTextureLabels {
+    return this.#nodeFactory.getEmbeddedPbrTextureLabels(mesh);
   }
 
   getInitialGltfSubnodeTransform(node: object): TransformSnapshot | null {

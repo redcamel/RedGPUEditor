@@ -1,6 +1,7 @@
 import { memo, useState, type ReactNode } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
+  createDefaultPBRMaterialSnapshot,
   PBR_SAMPLER_CHANNEL,
   type PBRMaterialSnapshot,
   type PbrSamplerChannel,
@@ -8,13 +9,15 @@ import {
 import { AssetSlot } from '../../../components/AssetSlot';
 import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
+import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
 import { ChannelSamplerButton, ChannelSamplerDrawer } from './ChannelSamplerControls';
 import type { PbrDependencyState } from './pbrDependencyRules';
+
+const DEFAULT_PBR = Object.freeze(createDefaultPBRMaterialSnapshot('#ffffff'));
 
 interface ExtensionGroupCardProps {
   title: string;
@@ -102,7 +105,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
         disabled={unlitDisabled}
         onToggle={(checked) => onUpdatePbr({ useClearcoat: checked })}
       >
-          <PropertyRow label="Coat Factor">
+          <PropertyRow
+            label="Coat Factor"
+            isModified={
+              Boolean(mixedFields?.clearcoatFactor) ||
+              isNumberModified(pbrState.clearcoatFactor, DEFAULT_PBR.clearcoatFactor)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ clearcoatFactor: DEFAULT_PBR.clearcoatFactor })}
+          >
             <SliderInput
               value={pbrState.clearcoatFactor}
               mixed={Boolean(mixedFields?.clearcoatFactor)}
@@ -114,7 +125,20 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ clearcoatFactor: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Coat Rough">
+          <PropertyRow
+            label="Coat Rough"
+            isModified={
+              Boolean(mixedFields?.clearcoatRoughnessFactor) ||
+              isNumberModified(
+                pbrState.clearcoatRoughnessFactor,
+                DEFAULT_PBR.clearcoatRoughnessFactor
+              )
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() =>
+              onUpdatePbr({ clearcoatRoughnessFactor: DEFAULT_PBR.clearcoatRoughnessFactor })
+            }
+          >
             <SliderInput
               value={pbrState.clearcoatRoughnessFactor}
               mixed={Boolean(mixedFields?.clearcoatRoughnessFactor)}
@@ -196,7 +220,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
           )
         }
       >
-          <PropertyRow label="Trans Factor">
+          <PropertyRow
+            label="Trans Factor"
+            isModified={
+              Boolean(mixedFields?.transmissionFactor) ||
+              isNumberModified(pbrState.transmissionFactor, DEFAULT_PBR.transmissionFactor)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ transmissionFactor: DEFAULT_PBR.transmissionFactor })}
+          >
             <SliderInput
               value={pbrState.transmissionFactor}
               mixed={Boolean(mixedFields?.transmissionFactor)}
@@ -228,7 +260,22 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
         disabled={unlitDisabled}
         onToggle={(checked) => onUpdatePbr({ useDiffuseTransmission: checked })}
       >
-          <PropertyRow label="Diff Factor">
+          <PropertyRow
+            label="Diff Factor"
+            isModified={
+              Boolean(mixedFields?.diffuseTransmissionFactor) ||
+              isNumberModified(
+                pbrState.diffuseTransmissionFactor,
+                DEFAULT_PBR.diffuseTransmissionFactor
+              )
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() =>
+              onUpdatePbr({
+                diffuseTransmissionFactor: DEFAULT_PBR.diffuseTransmissionFactor,
+              })
+            }
+          >
             <SliderInput
               value={pbrState.diffuseTransmissionFactor}
               mixed={Boolean(mixedFields?.diffuseTransmissionFactor)}
@@ -240,7 +287,22 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ diffuseTransmissionFactor: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Diff Color">
+          <PropertyRow
+            label="Diff Color"
+            isModified={
+              Boolean(mixedFields?.diffuseTransmissionColorHex) ||
+              isHexColorModified(
+                pbrState.diffuseTransmissionColorHex,
+                DEFAULT_PBR.diffuseTransmissionColorHex
+              )
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() =>
+              onUpdatePbr({
+                diffuseTransmissionColorHex: DEFAULT_PBR.diffuseTransmissionColorHex,
+              })
+            }
+          >
             <ColorInput
               value={pbrState.diffuseTransmissionColorHex}
               mixed={Boolean(mixedFields?.diffuseTransmissionColorHex)}
@@ -295,7 +357,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
           )
         }
       >
-          <PropertyRow label="Thickness">
+          <PropertyRow
+            label="Thickness"
+            isModified={
+              Boolean(mixedFields?.thicknessFactor) ||
+              isNumberModified(pbrState.thicknessFactor, DEFAULT_PBR.thicknessFactor)
+            }
+            resetDisabled={unlitDisabled || !pbrState.useTransmission}
+            onReset={() => onUpdatePbr({ thicknessFactor: DEFAULT_PBR.thicknessFactor })}
+          >
             <SliderInput
               value={pbrState.thicknessFactor}
               mixed={Boolean(mixedFields?.thicknessFactor)}
@@ -309,7 +379,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ thicknessFactor: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Atten Dist">
+          <PropertyRow
+            label="Atten Dist"
+            isModified={
+              Boolean(mixedFields?.attenuationDistance) ||
+              isNumberModified(pbrState.attenuationDistance, DEFAULT_PBR.attenuationDistance)
+            }
+            resetDisabled={unlitDisabled || !pbrState.useTransmission}
+            onReset={() => onUpdatePbr({ attenuationDistance: DEFAULT_PBR.attenuationDistance })}
+          >
             <SliderInput
               value={pbrState.attenuationDistance}
               mixed={Boolean(mixedFields?.attenuationDistance)}
@@ -323,7 +401,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ attenuationDistance: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Atten Color">
+          <PropertyRow
+            label="Atten Color"
+            isModified={
+              Boolean(mixedFields?.attenuationColorHex) ||
+              isHexColorModified(pbrState.attenuationColorHex, DEFAULT_PBR.attenuationColorHex)
+            }
+            resetDisabled={unlitDisabled || !pbrState.useTransmission}
+            onReset={() => onUpdatePbr({ attenuationColorHex: DEFAULT_PBR.attenuationColorHex })}
+          >
             <ColorInput
               value={pbrState.attenuationColorHex}
               mixed={Boolean(mixedFields?.attenuationColorHex)}
@@ -389,7 +475,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
         disabled={unlitDisabled}
         onToggle={(checked) => onUpdatePbr({ useSheen: checked })}
       >
-          <PropertyRow label="Sheen Color">
+          <PropertyRow
+            label="Sheen Color"
+            isModified={
+              Boolean(mixedFields?.sheenColorHex) ||
+              isHexColorModified(pbrState.sheenColorHex, DEFAULT_PBR.sheenColorHex)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ sheenColorHex: DEFAULT_PBR.sheenColorHex })}
+          >
             <ColorInput
               value={pbrState.sheenColorHex}
               mixed={Boolean(mixedFields?.sheenColorHex)}
@@ -398,7 +492,17 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(hex, mk) => onUpdatePbr({ sheenColorHex: hex }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Sheen Rough">
+          <PropertyRow
+            label="Sheen Rough"
+            isModified={
+              Boolean(mixedFields?.sheenRoughnessFactor) ||
+              isNumberModified(pbrState.sheenRoughnessFactor, DEFAULT_PBR.sheenRoughnessFactor)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() =>
+              onUpdatePbr({ sheenRoughnessFactor: DEFAULT_PBR.sheenRoughnessFactor })
+            }
+          >
             <SliderInput
               value={pbrState.sheenRoughnessFactor}
               mixed={Boolean(mixedFields?.sheenRoughnessFactor)}
@@ -441,7 +545,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
         disabled={unlitDisabled}
         onToggle={(checked) => onUpdatePbr({ useIridescence: checked })}
       >
-          <PropertyRow label="Irid Factor">
+          <PropertyRow
+            label="Irid Factor"
+            isModified={
+              Boolean(mixedFields?.iridescenceFactor) ||
+              isNumberModified(pbrState.iridescenceFactor, DEFAULT_PBR.iridescenceFactor)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ iridescenceFactor: DEFAULT_PBR.iridescenceFactor })}
+          >
             <SliderInput
               value={pbrState.iridescenceFactor}
               mixed={Boolean(mixedFields?.iridescenceFactor)}
@@ -453,7 +565,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ iridescenceFactor: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Irid IOR">
+          <PropertyRow
+            label="Irid IOR"
+            isModified={
+              Boolean(mixedFields?.iridescenceIor) ||
+              isNumberModified(pbrState.iridescenceIor, DEFAULT_PBR.iridescenceIor)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ iridescenceIor: DEFAULT_PBR.iridescenceIor })}
+          >
             <SliderInput
               value={pbrState.iridescenceIor}
               mixed={Boolean(mixedFields?.iridescenceIor)}
@@ -465,7 +585,26 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ iridescenceIor: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Thick Min">
+          <PropertyRow
+            label="Thick Min"
+            isModified={
+              Boolean(mixedFields?.iridescenceThicknessMin) ||
+              isNumberModified(
+                pbrState.iridescenceThicknessMin,
+                DEFAULT_PBR.iridescenceThicknessMin
+              )
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() =>
+              onUpdatePbr({
+                iridescenceThicknessMin: DEFAULT_PBR.iridescenceThicknessMin,
+                iridescenceThicknessMax: Math.max(
+                  DEFAULT_PBR.iridescenceThicknessMin,
+                  pbrState.iridescenceThicknessMax
+                ),
+              })
+            }
+          >
             <SliderInput
               value={pbrState.iridescenceThicknessMin}
               mixed={Boolean(mixedFields?.iridescenceThicknessMin)}
@@ -487,7 +626,25 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               }
             />
           </PropertyRow>
-          <PropertyRow label="Thick Max">
+          <PropertyRow
+            label="Thick Max"
+            isModified={
+              Boolean(mixedFields?.iridescenceThicknessMax) ||
+              isNumberModified(
+                pbrState.iridescenceThicknessMax,
+                DEFAULT_PBR.iridescenceThicknessMax
+              )
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() =>
+              onUpdatePbr({
+                iridescenceThicknessMax: Math.max(
+                  pbrState.iridescenceThicknessMin,
+                  DEFAULT_PBR.iridescenceThicknessMax
+                ),
+              })
+            }
+          >
             <SliderInput
               value={pbrState.iridescenceThicknessMax}
               mixed={Boolean(mixedFields?.iridescenceThicknessMax)}
@@ -537,7 +694,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
         disabled={unlitDisabled}
         onToggle={(checked) => onUpdatePbr({ useSpecular: checked })}
       >
-          <PropertyRow label="Spec Factor">
+          <PropertyRow
+            label="Spec Factor"
+            isModified={
+              Boolean(mixedFields?.specularFactor) ||
+              isNumberModified(pbrState.specularFactor, DEFAULT_PBR.specularFactor)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ specularFactor: DEFAULT_PBR.specularFactor })}
+          >
             <SliderInput
               value={pbrState.specularFactor}
               mixed={Boolean(mixedFields?.specularFactor)}
@@ -549,7 +714,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ specularFactor: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Spec Color">
+          <PropertyRow
+            label="Spec Color"
+            isModified={
+              Boolean(mixedFields?.specularColorHex) ||
+              isHexColorModified(pbrState.specularColorHex, DEFAULT_PBR.specularColorHex)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ specularColorHex: DEFAULT_PBR.specularColorHex })}
+          >
             <ColorInput
               value={pbrState.specularColorHex}
               mixed={Boolean(mixedFields?.specularColorHex)}
@@ -631,7 +804,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
         disabled={unlitDisabled}
         onToggle={(checked) => onUpdatePbr({ useAnisotropy: checked })}
       >
-          <PropertyRow label="Aniso Str">
+          <PropertyRow
+            label="Aniso Str"
+            isModified={
+              Boolean(mixedFields?.anisotropyStrength) ||
+              isNumberModified(pbrState.anisotropyStrength, DEFAULT_PBR.anisotropyStrength)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ anisotropyStrength: DEFAULT_PBR.anisotropyStrength })}
+          >
             <SliderInput
               value={pbrState.anisotropyStrength}
               mixed={Boolean(mixedFields?.anisotropyStrength)}
@@ -643,7 +824,15 @@ export const InspectorPbrExtensionsSection = memo(function InspectorPbrExtension
               onChange={(val, mk) => onUpdatePbr({ anisotropyStrength: val }, mk)}
             />
           </PropertyRow>
-          <PropertyRow label="Aniso Rot">
+          <PropertyRow
+            label="Aniso Rot"
+            isModified={
+              Boolean(mixedFields?.anisotropyRotation) ||
+              isNumberModified(pbrState.anisotropyRotation, DEFAULT_PBR.anisotropyRotation)
+            }
+            resetDisabled={unlitDisabled}
+            onReset={() => onUpdatePbr({ anisotropyRotation: DEFAULT_PBR.anisotropyRotation })}
+          >
             <SliderInput
               value={pbrState.anisotropyRotation}
               mixed={Boolean(mixedFields?.anisotropyRotation)}

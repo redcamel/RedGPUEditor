@@ -1,0 +1,59 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-1);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.label {
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  color: var(--ed-text-secondary);
+}
+
+.labelModified {
+  color: var(--ed-text-primary);
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-accent-secondary);
+  cursor: pointer;
+}
+
+.resetBtn:hover:not(:disabled) {
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.resetBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

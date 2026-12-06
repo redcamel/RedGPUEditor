@@ -1,4 +1,4 @@
-import { Plus, RotateCcw, Sun } from 'lucide-react';
+import { Plus, Sun } from 'lucide-react';
 import { memo } from 'react';
 import {
   DEFAULT_ENVIRONMENT_SNAPSHOT,
@@ -7,12 +7,11 @@ import {
   type LightSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../components/ColorInput';
-import { CompassDial } from '../../components/CompassDial';
-import { ElevationDial } from '../../components/ElevationDial';
 import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
 import { SliderInput } from '../../components/SliderInput';
+import { SunDirectionDials } from '../../components/SunDirectionDials';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;
@@ -85,70 +84,18 @@ export const EnvironmentSkyAtmosphereCard = memo(function EnvironmentSkyAtmosphe
       </div>
       {sunLight ? (
         <>
-          <div className={styles.sunDialGrid}>
-            <div className={styles.sunDialCell}>
-              <div className={styles.sunDialHeader}>
-                <span
-                  className={
-                    isNumberModified(sunLight.azimuth, DEFAULT_SUN.azimuth)
-                      ? `${styles.sunDialLabel} ${styles.sunDialLabelModified}`
-                      : styles.sunDialLabel
-                  }
-                >
-                  Azimuth
-                </span>
-                {isNumberModified(sunLight.azimuth, DEFAULT_SUN.azimuth) ? (
-                  <button
-                    type="button"
-                    className={styles.sunDialResetBtn}
-                    title={`Reset Azimuth (${DEFAULT_SUN.azimuth}°)`}
-                    aria-label="Reset Azimuth"
-                    onClick={() => onUpdateSunLight({ azimuth: DEFAULT_SUN.azimuth })}
-                  >
-                    <RotateCcw size={11} />
-                  </button>
-                ) : null}
-              </div>
-              <CompassDial
-                angle={sunLight.azimuth}
-                ariaLabel="Sun Azimuth"
-                mergeKeyPrefix="env-sun-azimuth"
-                onChange={(deg, mk) => onUpdateSunLight({ azimuth: deg }, mk)}
-              />
-            </div>
-            <div className={styles.sunDialCell}>
-              <div className={styles.sunDialHeader}>
-                <span
-                  className={
-                    isNumberModified(sunLight.elevation, DEFAULT_SUN.elevation)
-                      ? `${styles.sunDialLabel} ${styles.sunDialLabelModified}`
-                      : styles.sunDialLabel
-                  }
-                >
-                  Elevation
-                </span>
-                {isNumberModified(sunLight.elevation, DEFAULT_SUN.elevation) ? (
-                  <button
-                    type="button"
-                    className={styles.sunDialResetBtn}
-                    title={`Reset Elevation (${DEFAULT_SUN.elevation}°)`}
-                    aria-label="Reset Elevation"
-                    onClick={() => onUpdateSunLight({ elevation: DEFAULT_SUN.elevation })}
-                  >
-                    <RotateCcw size={11} />
-                  </button>
-                ) : null}
-              </div>
-              <ElevationDial
-                elevation={sunLight.elevation}
-                min={-15}
-                max={90}
-                ariaLabel="Sun Elevation"
-                mergeKeyPrefix="env-sun-elevation"
-                onChange={(val, mk) => onUpdateSunLight({ elevation: val }, mk)}
-              />
-            </div>
-          </div>
+          <SunDirectionDials
+            azimuth={sunLight.azimuth}
+            elevation={sunLight.elevation}
+            defaultAzimuth={DEFAULT_SUN.azimuth}
+            defaultElevation={DEFAULT_SUN.elevation}
+            azimuthMergeKeyPrefix="env-sun-azimuth"
+            elevationMergeKeyPrefix="env-sun-elevation"
+            onChangeAzimuth={(deg, mk) => onUpdateSunLight({ azimuth: deg }, mk)}
+            onChangeElevation={(val, mk) => onUpdateSunLight({ elevation: val }, mk)}
+            onResetAzimuth={() => onUpdateSunLight({ azimuth: DEFAULT_SUN.azimuth })}
+            onResetElevation={() => onUpdateSunLight({ elevation: DEFAULT_SUN.elevation })}
+          />
           <PropertyRow
             label="Sun Color"
             isModified={isHexColorModified(sunLight.colorHex, DEFAULT_SUN.colorHex)}

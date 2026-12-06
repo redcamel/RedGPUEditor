@@ -12,6 +12,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
+import { SunDirectionDials } from '../../../components/SunDirectionDials';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from '../InspectorPanel.module.css';
 
@@ -78,46 +79,19 @@ export function InspectorLightSection({
         />
       </PropertyRow>
       {lightState.kind === 'directionalLight' ? (
-        <>
-          <PropertyRow
-            label="Elevation"
-            isModified={isNumberModified(lightState.elevation, defaultLight.elevation)}
-            resetDisabled={isLocked}
-            onReset={() => onUpdateLight({ elevation: defaultLight.elevation })}
-          >
-            <SliderInput
-              value={lightState.elevation}
-              min={-90}
-              max={90}
-              step={1}
-              precision={0}
-              unit="°"
-              disabled={isLocked}
-              mergeKeyPrefix={`light-elev-${targetId}`}
-              ariaLabel="Light Elevation"
-              onChange={(val, mk) => onUpdateLight({ elevation: val }, mk)}
-            />
-          </PropertyRow>
-          <PropertyRow
-            label="Azimuth"
-            isModified={isNumberModified(lightState.azimuth, defaultLight.azimuth)}
-            resetDisabled={isLocked}
-            onReset={() => onUpdateLight({ azimuth: defaultLight.azimuth })}
-          >
-            <SliderInput
-              value={lightState.azimuth}
-              min={0}
-              max={360}
-              step={1}
-              precision={0}
-              unit="°"
-              disabled={isLocked}
-              mergeKeyPrefix={`light-azim-${targetId}`}
-              ariaLabel="Light Azimuth"
-              onChange={(val, mk) => onUpdateLight({ azimuth: val }, mk)}
-            />
-          </PropertyRow>
-        </>
+        <SunDirectionDials
+          azimuth={lightState.azimuth}
+          elevation={lightState.elevation}
+          defaultAzimuth={defaultLight.azimuth}
+          defaultElevation={defaultLight.elevation}
+          disabled={isLocked}
+          azimuthMergeKeyPrefix={`light-azim-${targetId}`}
+          elevationMergeKeyPrefix={`light-elev-${targetId}`}
+          onChangeAzimuth={(deg, mk) => onUpdateLight({ azimuth: deg }, mk)}
+          onChangeElevation={(val, mk) => onUpdateLight({ elevation: val }, mk)}
+          onResetAzimuth={() => onUpdateLight({ azimuth: defaultLight.azimuth })}
+          onResetElevation={() => onUpdateLight({ elevation: defaultLight.elevation })}
+        />
       ) : (
         <PropertyRow
           label="Radius"

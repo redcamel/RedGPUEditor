@@ -6,8 +6,6 @@ import {
   cloneGltfSubnodeOverrides,
   computeGltfSubnodeOverride,
   extractGltfSubnodePrimitiveInfo,
-  type GltfJsonDataLike,
-  type GltfRuntimeNodeLike,
 } from '../core/GltfHierarchyUtils';
 import type { PBRMaterialSnapshot } from '../core/LookDevTypes';
 import {
@@ -30,6 +28,14 @@ import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
+import {
+  asGltfRuntimeNode,
+  asGltfSubnodeCandidate,
+  asNamedChildrenHost,
+  asRedGPUMesh,
+  asTransformTarget,
+  getGltfLoaderData,
+} from './redgpuInternalTypes';
 import {
   captureEmbeddedPbrTextures,
   captureLiveMeshRenderState,
@@ -210,7 +216,7 @@ export class ViewportGltfManager {
     for (const [nodePath, subnode] of subnodeMap.entries()) {
       const initial = this.#initialTransforms.get(subnode);
       if (!initial) continue;
-      const current = captureTransform(subnode as unknown as TransformSnapshot);
+      const current = captureTransform(asTransformTarget(subnode));
       const visible = this.#deps.nodeMeta.isVisible(subnode);
       const initialRenderState = this.#initialRenderStates.get(subnode);
       const currentRenderState = this.#deps.getMeshRenderState(subnode) ?? undefined;
@@ -321,26 +327,21 @@ export class ViewportGltfManager {
   ): void {
     this.#deps.bindPickingHandler(rootNode, rootNode, () => rootId);
 
-    const indexed = assignGltfNodePaths(
-      rootNode as unknown as { name?: string; children?: RedGPU.Display.Mesh[] }
-    );
-    const gltfData = (loader as unknown as { gltfData?: GltfJsonDataLike } | undefined)?.gltfData;
+    const indexed = assignGltfNodePaths(asNamedChildrenHost(rootNode));
+    const gltfData = getGltfLoaderData(loader);
     const primitiveInfoMap = extractGltfSubnodePrimitiveInfo(
       gltfData,
-      rootNode as unknown as GltfRuntimeNodeLike
+      asGltfRuntimeNode(rootNode)
     );
     const subnodeMap = new Map<string, RedGPU.Display.Mesh>();
     const wireShadowMap = this.#deps.getSavedWireCastShadowMap();
 
     for (let i = 0; i < indexed.length; i += 1) {
       const entry = indexed[i];
-      const subnode = entry.node as unknown as RedGPU.Display.Mesh;
+      const subnode = asRedGPUMesh(entry.node);
       this.#internalSubmeshes.add(subnode);
 
-      const candidate = subnode as unknown as {
-        isJoint?: boolean;
-        geometry?: unknown;
-      };
+      const candidate = asGltfSubnodeCandidate(subnode);
       const role: GltfSubnodeRole = candidate.isJoint
         ? GLTF_SUBNODE_ROLE.JOINT
         : candidate.geometry
@@ -362,7 +363,7 @@ export class ViewportGltfManager {
       });
       this.#initialTransforms.set(
         subnode,
-        captureTransform(subnode as unknown as TransformSnapshot)
+        captureTransform(asTransformTarget(subnode))
       );
       this.#initialRenderStates.set(
         subnode,

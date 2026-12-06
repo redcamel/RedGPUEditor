@@ -2,6 +2,11 @@ import * as RedGPU from 'redgpu';
 import { clonePBRMaterialSnapshot, type PBRMaterialSnapshot } from '../core/LookDevTypes';
 import { CoalescingPreviewQueue } from './CoalescingPreviewQueue';
 import { applyPBRStateToMaterial } from './ViewportMaterialBridge';
+import {
+  clearMeshGeometryAndMaterial,
+  clearViewIbl,
+  setPbrEmissiveStrength,
+} from './redgpuInternalTypes';
 
 export const PREVIEW_BACKDROP = Object.freeze({
   CHECKER: 'checker',
@@ -117,7 +122,7 @@ export class OffscreenPreviewRenderer {
 
   #releaseGpuResources(): void {
     if (this.#view) {
-      this.#view.ibl = null as unknown as RedGPU.Resource.IBL;
+      clearViewIbl(this.#view);
     }
     if (this.#backdropMeshes) {
       const meshes = Object.values(this.#backdropMeshes);
@@ -127,8 +132,7 @@ export class OffscreenPreviewRenderer {
           if (this.#activeBackdropMesh === mesh) {
             this.#scene?.removeChild(mesh);
           }
-          mesh.geometry = null as unknown as RedGPU.Primitive.Plane;
-          mesh.material = null as unknown as RedGPU.Material.PBRMaterial;
+          clearMeshGeometryAndMaterial(mesh);
           mesh.destroy();
         } catch {
           // ignore teardown errors
@@ -241,14 +245,14 @@ export class OffscreenPreviewRenderer {
     const blackMat = new RedGPU.Material.PBRMaterial(ctx);
     blackMat.baseColorFactor = [0.008, 0.01, 0.014, 1];
     blackMat.emissiveFactor = [0.006, 0.008, 0.012];
-    (blackMat as unknown as { emissiveStrength: number }).emissiveStrength = 1;
+    setPbrEmissiveStrength(blackMat, 1);
     blackMat.roughnessFactor = 1;
     blackMat.metallicFactor = 0;
 
     const whiteMat = new RedGPU.Material.PBRMaterial(ctx);
     whiteMat.baseColorFactor = [0.92, 0.94, 0.96, 1];
     whiteMat.emissiveFactor = [0.88, 0.9, 0.93];
-    (whiteMat as unknown as { emissiveStrength: number }).emissiveStrength = 0.95;
+    setPbrEmissiveStrength(whiteMat, 0.95);
     whiteMat.roughnessFactor = 1;
     whiteMat.metallicFactor = 0;
 
@@ -459,8 +463,7 @@ export class OffscreenPreviewRenderer {
       renderer.renderToTarget(view, renderTarget);
     } finally {
       scene.removeChild(previewMesh);
-      previewMesh.geometry = null as unknown as RedGPU.Primitive.Sphere;
-      previewMesh.material = null as unknown as RedGPU.Material.PBRMaterial;
+      clearMeshGeometryAndMaterial(previewMesh);
       previewMesh.destroy();
       if (wasLiveMaterialDirty) {
         activeMaterial.dirtyPipeline = true;

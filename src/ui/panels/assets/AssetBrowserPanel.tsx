@@ -13,7 +13,6 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
-import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import { FilterChip } from '../../components/FilterChip';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
@@ -23,6 +22,7 @@ import {
   useSelectedAssetId,
   useSelectedIds,
 } from '../../hooks/useEditorState';
+import { isExternalFileDrag, writeDraggedAsset } from '../../utils/assetDragPayload';
 import styles from './AssetBrowserPanel.module.css';
 
 const FILTER_MODE = Object.freeze({
@@ -81,13 +81,6 @@ function getCardTooltip(entry: AssetEntry, badge: string): string {
     return `${entry.name} (${badge}) — Double-click to inspect Material · Drag to Inspector > Shared Asset to assign`;
   }
   return `${entry.name} (${badge}) — Drag to Inspector > Material > Texture Map`;
-}
-
-function isExternalFileDrag(dt: DataTransfer): boolean {
-  const types = dt.types;
-  if (!types.includes('Files')) return false;
-  if (types.includes(ASSET_DRAG_MIME)) return false;
-  return true;
 }
 
 export function AssetBrowserPanel() {
@@ -438,12 +431,7 @@ export function AssetBrowserPanel() {
                         event.preventDefault();
                         return;
                       }
-                      event.dataTransfer.effectAllowed = 'copy';
-                      event.dataTransfer.setData(
-                        ASSET_DRAG_MIME,
-                        JSON.stringify({ id: entry.id, kind: entry.kind })
-                      );
-                      event.dataTransfer.setData(getAssetKindDragMime(entry.kind), entry.id);
+                      writeDraggedAsset(event.dataTransfer, entry.id, entry.kind);
                     }}
                   >
                     <div className={styles.thumbBox}>

@@ -1,7 +1,7 @@
 import { Box, Palette } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
-import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
+import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import {
   PBR_TEXTURE_CHANNELS,
   type EmbeddedPbrTextureLabels,
@@ -23,7 +23,6 @@ import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
 } from '../../../editor/viewport/OffscreenPreviewRenderer';
-import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
@@ -34,6 +33,7 @@ import {
   useSelectedPropertiesRevision,
   useViewportConfig,
 } from '../../hooks/useEditorState';
+import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
 import styles from './InspectorPanel.module.css';
 import {
   aggregateMeshRenderMixed,
@@ -464,7 +464,7 @@ export function InspectorPanel() {
         if (
           !isLocked &&
           hasMaterialTab &&
-          event.dataTransfer.types.includes(getAssetKindDragMime(ASSET_KIND.MATERIAL))
+          hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.MATERIAL)
         ) {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
@@ -472,17 +472,11 @@ export function InspectorPanel() {
       }}
       onDrop={(event) => {
         if (isLocked || !hasMaterialTab) return;
-        const rawAsset = event.dataTransfer.getData(ASSET_DRAG_MIME);
-        if (!rawAsset) return;
-        try {
-          const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
-          if (parsed.id && parsed.kind === ASSET_KIND.MATERIAL) {
-            event.preventDefault();
-            event.stopPropagation();
-            app.assignSharedMaterial(selectedIds, parsed.id);
-          }
-        } catch {
-          // Ignore malformed drag payload.
+        const payload = readDraggedAsset(event.dataTransfer);
+        if (payload && payload.kind === ASSET_KIND.MATERIAL) {
+          event.preventDefault();
+          event.stopPropagation();
+          app.assignSharedMaterial(selectedIds, payload.id);
         }
       }}
     >

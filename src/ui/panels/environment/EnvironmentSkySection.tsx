@@ -1,18 +1,19 @@
 import { Image as ImageIcon, Sun } from 'lucide-react';
 import { memo, useState } from 'react';
-import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
 import {
   DEFAULT_ENVIRONMENT_SNAPSHOT,
   SKY_MODE,
   type EnvironmentSnapshot,
   type LightSnapshot,
 } from '../../../editor/core/LookDevTypes';
-import { ASSET_DRAG_MIME, AssetSlot, getAssetKindDragMime } from '../../components/AssetSlot';
+import { AssetSlot } from '../../components/AssetSlot';
 import { ColorInput } from '../../components/ColorInput';
 import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
 import { SliderInput } from '../../components/SliderInput';
+import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
 import styles from './EnvironmentPanel.module.css';
 import { EnvironmentSkyAtmosphereCard } from './EnvironmentSkyAtmosphereCard';
 
@@ -53,7 +54,6 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
       ? activeHdr.metadata.thumbnailDataUrl
       : null;
   const hasIbl = Boolean(environmentAssetId);
-  const hdrDragMime = getAssetKindDragMime(ASSET_KIND.HDR);
 
   const isSkyBoxActive = envState.skyMode === SKY_MODE.SKYBOX && envState.showSkybox;
   const isAtmosphereActive = envState.skyMode === SKY_MODE.ATMOSPHERE;
@@ -146,7 +146,7 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
             }
             data-testid="env-hdri-preview-card"
             onDragOver={(event) => {
-              if (event.dataTransfer.types.includes(hdrDragMime)) {
+              if (hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.HDR)) {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = 'copy';
                 if (!isHdriDragOver) setIsHdriDragOver(true);
@@ -157,18 +157,13 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
               if (isHdriDragOver) setIsHdriDragOver(false);
             }}
             onDrop={(event) => {
-              const raw = event.dataTransfer.getData(ASSET_DRAG_MIME);
-              if (!raw) return;
+              const payload = readDraggedAsset(event.dataTransfer);
+              if (!payload) return;
               event.preventDefault();
               event.stopPropagation();
               setIsHdriDragOver(false);
-              try {
-                const parsed = JSON.parse(raw) as { id?: string; kind?: AssetKind };
-                if (parsed.id && parsed.kind === ASSET_KIND.HDR) {
-                  onApplyEnvironmentAsset(parsed.id);
-                }
-              } catch {
-                // Ignore malformed drag payload.
+              if (payload.kind === ASSET_KIND.HDR) {
+                onApplyEnvironmentAsset(payload.id);
               }
             }}
           >

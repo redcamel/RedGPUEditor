@@ -1,8 +1,6 @@
 import { ClipboardPaste, Copy, Link2, RotateCcw, Unlink2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
-import { EDITOR_EVENT } from '../../../../editor/core/EditorEventBus';
-import type { BatchTransformItem } from '../../../../editor/core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { PropertyRow } from '../../../components/PropertyRow';
@@ -107,16 +105,14 @@ export function InspectorTransformSection({
     if (!baseCurrent) return;
     const isScrubbing = Boolean(mergeKey);
     const delta = nextValue - baseCurrent[key];
-    const batchItems: BatchTransformItem[] = [];
+    const updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }> = [];
 
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
-      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
-      if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
-      batchItems.push({
-        target: itemMesh as unknown as TransformSnapshot,
-        targetId: id,
+      if (!itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
+      updates.push({
+        id,
         prev: itemCurrent,
         next: {
           ...itemCurrent,
@@ -125,23 +121,13 @@ export function InspectorTransformSection({
       });
     }
 
-    app.applyBatchTransform(batchItems, mergeKey, 'inspector');
+    app.applyBatchTransformUpdates(updates, mergeKey, 'inspector');
   };
 
   const toggleScaleLock = () => {
-    const next = !scaleLocked;
-    for (let i = 0; i < selectedIds.length; i += 1) {
-      const m = app.idMap.getObject<RedGPU.Display.Mesh>(selectedIds[i]);
-      if (m) {
-        app.nodeMeta.setScaleLocked(m, next);
-      }
-    }
+    app.setNodesScaleLocked(selectedIds, !scaleLocked);
     scaleDragStartRef.current = null;
     setScaleLockTick((prev) => prev + 1);
-    app.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, {
-      reason: 'rename',
-      targetId,
-    });
   };
 
   const updateScaleField = (axis: 'x' | 'y' | 'z', nextValue: number, mergeKey?: string) => {
@@ -214,17 +200,15 @@ export function InspectorTransformSection({
     const hasRatio = Math.abs(prevBase) > 1e-5;
     const ratio = hasRatio ? nextValue / prevBase : 1;
     const delta = nextValue - prevBase;
-    const batchItems: BatchTransformItem[] = [];
+    const updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }> = [];
 
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
-      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
-      if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
+      if (!itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
       const itemBaseline = dragSnapshots?.get(id) ?? itemCurrent;
-      batchItems.push({
-        target: itemMesh as unknown as TransformSnapshot,
-        targetId: id,
+      updates.push({
+        id,
         prev: itemCurrent,
         next: hasRatio
           ? {
@@ -242,8 +226,8 @@ export function InspectorTransformSection({
       });
     }
 
-    if (batchItems.length > 0) {
-      app.applyBatchTransform(batchItems, mergeKey, 'inspector');
+    if (updates.length > 0) {
+      app.applyBatchTransformUpdates(updates, mergeKey, 'inspector');
     }
   };
 
@@ -265,21 +249,19 @@ export function InspectorTransformSection({
       return;
     }
 
-    const batchItems: BatchTransformItem[] = [];
+    const updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }> = [];
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
-      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
-      if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
-      batchItems.push({
-        target: itemMesh as unknown as TransformSnapshot,
-        targetId: id,
+      if (!itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
+      updates.push({
+        id,
         prev: itemCurrent,
         next: { ...pasted },
       });
     }
-    if (batchItems.length > 0) {
-      app.applyBatchTransform(batchItems, undefined, 'inspector');
+    if (updates.length > 0) {
+      app.applyBatchTransformUpdates(updates, undefined, 'inspector');
     }
   };
 
@@ -296,32 +278,25 @@ export function InspectorTransformSection({
       return;
     }
 
-    const batchItems: BatchTransformItem[] = [];
+    const updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }> = [];
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
-      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
       const itemTarget = app.isGltfSubnode(id)
         ? (app.getInitialGltfSubnodeTransform(id) ?? IDENTITY_TRANSFORM)
         : IDENTITY_TRANSFORM;
-      if (
-        !itemMesh ||
-        !itemCurrent ||
-        app.isNodeEffectivelyLocked(id) ||
-        matchesTransform(itemCurrent, itemTarget)
-      ) {
+      if (!itemCurrent || app.isNodeEffectivelyLocked(id) || matchesTransform(itemCurrent, itemTarget)) {
         continue;
       }
-      batchItems.push({
-        target: itemMesh as unknown as TransformSnapshot,
-        targetId: id,
+      updates.push({
+        id,
         prev: itemCurrent,
         next: itemTarget,
       });
     }
 
-    if (batchItems.length > 0) {
-      app.applyBatchTransform(batchItems, undefined, 'inspector');
+    if (updates.length > 0) {
+      app.applyBatchTransformUpdates(updates, undefined, 'inspector');
     }
   };
 
@@ -360,27 +335,25 @@ export function InspectorTransformSection({
       return;
     }
 
-    const batchItems: BatchTransformItem[] = [];
+    const updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }> = [];
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
-      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       const itemCurrent = app.getObjectTransform(id);
       const itemTarget = app.isGltfSubnode(id)
         ? (app.getInitialGltfSubnodeTransform(id) ?? IDENTITY_TRANSFORM)
         : IDENTITY_TRANSFORM;
-      if (!itemMesh || !itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
+      if (!itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
       const next = buildNext(itemCurrent, itemTarget);
       if (matchesTransform(itemCurrent, next)) continue;
-      batchItems.push({
-        target: itemMesh as unknown as TransformSnapshot,
-        targetId: id,
+      updates.push({
+        id,
         prev: itemCurrent,
         next,
       });
     }
 
-    if (batchItems.length > 0) {
-      app.applyBatchTransform(batchItems, undefined, 'inspector');
+    if (updates.length > 0) {
+      app.applyBatchTransformUpdates(updates, undefined, 'inspector');
     }
   };
 

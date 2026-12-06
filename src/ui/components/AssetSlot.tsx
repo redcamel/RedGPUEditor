@@ -6,14 +6,12 @@ import {
   isClearedTextureId,
   isExternalTextureAssetId,
 } from '../../editor/core/LookDevTypes';
+import {
+  hasDraggedAssetKind,
+  readDraggedAsset,
+} from '../utils/assetDragPayload';
 import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './AssetSlot.module.css';
-
-export const ASSET_DRAG_MIME = 'application/x-redgpu-asset';
-
-export function getAssetKindDragMime(kind: AssetKind): string {
-  return `${ASSET_DRAG_MIME}-${kind}`;
-}
 
 export interface AssetSlotProps {
   acceptKind: AssetKind;
@@ -57,7 +55,6 @@ export function AssetSlot({
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
       : null;
-  const acceptedType = getAssetKindDragMime(acceptKind);
   const selectOptions = useMemo<SelectOption<string>[]>(
     () => [
       ...(embeddedLabel
@@ -122,7 +119,7 @@ export function AssetSlot({
       className={slotClasses.join(' ')}
       onDragOver={(event) => {
         if (disabled) return;
-        if (event.dataTransfer.types.includes(acceptedType)) {
+        if (hasDraggedAssetKind(event.dataTransfer, acceptKind)) {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
           if (!isDragOver) {
@@ -138,18 +135,13 @@ export function AssetSlot({
       }}
       onDrop={(event) => {
         if (disabled) return;
-        const raw = event.dataTransfer.getData(ASSET_DRAG_MIME);
-        if (!raw) return;
+        const payload = readDraggedAsset(event.dataTransfer);
+        if (!payload) return;
         event.preventDefault();
         event.stopPropagation();
         setIsDragOver(false);
-        try {
-          const parsed = JSON.parse(raw) as { id?: string; kind?: AssetKind };
-          if (parsed.id && parsed.kind === acceptKind) {
-            onChange(parsed.id);
-          }
-        } catch {
-          // Ignore malformed drag payload.
+        if (payload.kind === acceptKind) {
+          onChange(payload.id);
         }
       }}
     >

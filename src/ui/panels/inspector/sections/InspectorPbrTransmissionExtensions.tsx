@@ -5,7 +5,7 @@ import { ColorInput } from '../../../components/ColorInput';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SliderInput } from '../../../components/SliderInput';
-import styles from '../InspectorPanel.module.css';
+import styles from './InspectorMaterial.module.css';
 import {
   DEFAULT_PBR_EXT as DEFAULT_PBR,
   ExtensionGroupCard,

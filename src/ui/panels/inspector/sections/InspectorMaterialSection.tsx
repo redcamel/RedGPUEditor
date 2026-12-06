@@ -15,7 +15,8 @@ import { AssetSlot } from '../../../components/AssetSlot';
 import { MaterialPreviewSphere } from '../../../components/MaterialPreviewSphere';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import styles from '../InspectorPanel.module.css';
+import panelStyles from '../InspectorPanel.module.css';
+import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import { InspectorMaterialBaseTab } from './InspectorMaterialBaseTab';
 import { InspectorMaterialMapsTab } from './InspectorMaterialMapsTab';
@@ -164,7 +165,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   const activeExtCount = countActivePbrExtensions(pbrState);
 
   const sharedBadge = isShared ? (
-    <span className={styles.kindBadge} data-testid="shared-material-badge">
+    <span className={panelStyles.kindBadge} data-testid="shared-material-badge">
       Shared · {sharedMaterialUserCount}
     </span>
   ) : undefined;
@@ -173,7 +174,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     !allowSharedMaterial || isStandaloneAsset ? undefined : isShared ? (
       <button
         type="button"
-        className={styles.sectionActionButton}
+        className={panelStyles.sectionActionButton}
         data-testid="material-make-unique-btn"
         title="Unlink from Shared Material (Make Unique)"
         disabled={isLocked}
@@ -185,7 +186,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     ) : (
       <button
         type="button"
-        className={styles.sectionActionButton}
+        className={panelStyles.sectionActionButton}
         data-testid="material-save-shared-btn"
         title="Promote to Shared Material Asset in Asset Browser"
         disabled={isLocked}

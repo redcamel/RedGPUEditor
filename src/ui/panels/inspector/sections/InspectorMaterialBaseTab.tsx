@@ -12,7 +12,7 @@ import { isHexColorModified, isNumberModified } from '../../../components/proper
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
-import styles from '../InspectorPanel.module.css';
+import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import type { PbrDependencyState } from './pbrDependencyRules';
 

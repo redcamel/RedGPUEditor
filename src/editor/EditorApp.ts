@@ -360,6 +360,18 @@ export class EditorApp {
     this.#sceneGraph.applyBatchTransform(items, mergeKey, source);
   }
 
+  applyBatchTransformUpdates(
+    updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }>,
+    mergeKey?: string,
+    source?: string
+  ): void {
+    this.#sceneGraph.applyBatchTransformUpdates(updates, mergeKey, source);
+  }
+
+  setNodesScaleLocked(nodeIds: string[], locked: boolean): void {
+    this.#sceneGraph.setNodesScaleLocked(nodeIds, locked);
+  }
+
   getObjectTransform(id: string): TransformSnapshot | null {
     return this.#sceneGraph.getObjectTransform(id);
   }
@@ -795,18 +807,6 @@ export class EditorApp {
       });
     }
     return ok;
-  }
-
-  async purgeUnusedAssets(): Promise<number> {
-    const purgedIds = await this.#assetImporter.purgeUnusedIds();
-    if (purgedIds.length > 0) {
-      this.#viewport.evictTextureCache(purgedIds);
-      const selectedAssetId = this.#state.selectedAssetId;
-      if (selectedAssetId && purgedIds.includes(selectedAssetId)) {
-        this.#state.setSelectedAsset(null);
-      }
-    }
-    return purgedIds.length;
   }
 
   async deleteUnusedAsset(assetId: string): Promise<boolean> {

@@ -47,6 +47,7 @@ import {
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { ViewportCameraManager } from './ViewportCameraManager';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
+import { ViewportInteractionController } from './ViewportInteractionController';
 import { ViewportMarqueeController } from './ViewportMarqueeController';
 import type { MarqueeRectSnapshot } from './ViewportMarqueeSelector';
 import {
@@ -73,6 +74,7 @@ export class ViewportBridge {
   #cameraManager: ViewportCameraManager;
   #shaderShading: ViewportShaderShadingBridge;
   #envSim: ViewportEnvSimBridge;
+  #interaction: ViewportInteractionController;
   #nodeFactory: ViewportNodeFactory;
 
   #canvas: HTMLCanvasElement | null = null;
@@ -82,22 +84,6 @@ export class ViewportBridge {
   #controller: EditorCameraController | null = null;
   #transformGizmo: TransformGizmo | null = null;
   #selectionHighlighter: SelectionHighlighter | null = null;
-  #canvasAbortController: AbortController | null = null;
-  #lastPointerDownModifiers: { ctrlOrMeta: boolean; shift: boolean; alt: boolean } = {
-    ctrlOrMeta: false,
-    shift: false,
-    alt: false,
-  };
-  #pointerDownPos: { x: number; y: number } = { x: 0, y: 0 };
-  #lastPointerDragDist: number = 0;
-  #meshClickedSincePointerDown: boolean = false;
-  #pointerDownSeq: number = 0;
-  #lastPickedId: string | null = null;
-  #lastPickedAtMs: number = 0;
-  #selectedIdsAtPointerDown: Set<string> = new Set();
-  #gizmoDragFeedbackListeners: Set<
-    (active: boolean, clientX: number, clientY: number, label: string) => void
-  > = new Set();
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
@@ -113,11 +99,6 @@ export class ViewportBridge {
   #initError: string | null = null;
   #readyCallbacks: Array<() => void> = [];
   #backgroundRgb: [number, number, number] = [18, 21, 28];
-  #pickRayOrigin: Float32Array = new Float32Array(3);
-  #pickRayDir: Float32Array = new Float32Array(3);
-  #pickStack: RedGPU.Display.Mesh[] = [];
-  #pickCandidates: RedGPU.Display.Mesh[] = [];
-  #raycaster: RedGPU.Picking.Raycaster3D = new RedGPU.Picking.Raycaster3D();
 
   constructor(
     eventBus: EditorEventBus,
@@ -170,6 +151,19 @@ export class ViewportBridge {
       applyBackgroundColorOverride: (hex) => this.#applyBackgroundColorOverride(hex),
     });
 
+    this.#interaction = new ViewportInteractionController({
+      eventBus,
+      state,
+      idMap,
+      nodeMeta,
+      nodeMetaMap: this.#nodeMetaMap,
+      cameraManager: this.#cameraManager,
+      getScene: () => this.#scene,
+      getTransformGizmo: () => this.#transformGizmo,
+      getMarquee: () => this.#marquee,
+      getConsoleStore: () => this.#consoleStore,
+    });
+
     this.#nodeFactory = new ViewportNodeFactory({
       idMap,
       assetRegistry,
@@ -193,9 +187,9 @@ export class ViewportBridge {
       releaseMeshShaderResources: (mesh) => this.#shaderShading.releaseMeshShaderResources(mesh),
       syncNodeFlags: (node) => this.syncNodeFlags(node),
       bindPickingHandler: (targetMesh, lockTarget, resolveSelectId) =>
-        this.#bindPickingHandler(targetMesh, lockTarget, resolveSelectId),
-      isAltPointerDown: () => this.#lastPointerDownModifiers.alt,
-      isGltfRootOrSubnodeSelected: (rootId) => this.#isGltfRootOrSubnodeSelected(rootId),
+        this.#interaction.bindPickingHandler(targetMesh, lockTarget, resolveSelectId),
+      isAltPointerDown: () => this.#interaction.isAltPointerDown(),
+      isGltfRootOrSubnodeSelected: (rootId) => this.#interaction.isGltfRootOrSubnodeSelected(rootId),
     });
 
     this.#marquee = new ViewportMarqueeController({
@@ -213,7 +207,7 @@ export class ViewportBridge {
             this.#controller?.isInteracting ||
             this.#cameraManager.isAnyOrthoInteracting()
         ),
-      getLastPointerDownModifiers: () => this.#lastPointerDownModifiers,
+      getLastPointerDownModifiers: () => this.#interaction.lastPointerDownModifiers,
     });
   }
 
@@ -307,10 +301,7 @@ export class ViewportBridge {
   onGizmoDragFeedback(
     listener: (active: boolean, clientX: number, clientY: number, label: string) => void
   ): () => void {
-    this.#gizmoDragFeedbackListeners.add(listener);
-    return () => {
-      this.#gizmoDragFeedbackListeners.delete(listener);
-    };
+    return this.#interaction.onGizmoDragFeedback(listener);
   }
 
   onMarqueeChange(listener: (rect: MarqueeRectSnapshot) => void): () => void {
@@ -325,59 +316,7 @@ export class ViewportBridge {
   }
 
   pickNodeAtScreenPoint(clientX: number, clientY: number): string | null {
-    const scene = this.#scene;
-    if (!scene) return null;
-    if (!this.#cameraManager.computeWorldRay(clientX, clientY, this.#pickRayOrigin, this.#pickRayDir)) {
-      return null;
-    }
-
-    const ray = this.#raycaster.ray;
-    ray.origin[0] = this.#pickRayOrigin[0];
-    ray.origin[1] = this.#pickRayOrigin[1];
-    ray.origin[2] = this.#pickRayOrigin[2];
-    ray.direction[0] = this.#pickRayDir[0];
-    ray.direction[1] = this.#pickRayDir[1];
-    ray.direction[2] = this.#pickRayDir[2];
-
-    const stack = this.#pickStack;
-    const candidates = this.#pickCandidates;
-    stack.length = 0;
-    candidates.length = 0;
-
-    const rootChildren = scene.children;
-    for (let i = rootChildren.length - 1; i >= 0; i -= 1) {
-      stack.push(rootChildren[i] as RedGPU.Display.Mesh);
-    }
-
-    while (stack.length > 0) {
-      const node = stack.pop();
-      if (!node || isEditorInternal(node) || !this.#nodeMeta.isVisible(node)) {
-        continue;
-      }
-
-      if (Boolean((node as unknown as { geometry?: unknown }).geometry)) {
-        candidates.push(node);
-      }
-
-      const children = node.children;
-      if (Array.isArray(children) && children.length > 0) {
-        for (let i = children.length - 1; i >= 0; i -= 1) {
-          stack.push(children[i] as RedGPU.Display.Mesh);
-        }
-      }
-    }
-
-    let hitId: string | null = null;
-    if (candidates.length > 0) {
-      const hits = this.#raycaster.intersectObjects(candidates, false);
-      if (hits.length > 0 && hits[0].object) {
-        hitId = this.#idMap.getId(hits[0].object);
-      }
-    }
-
-    stack.length = 0;
-    candidates.length = 0;
-    return hitId;
+    return this.#interaction.pickNodeAtScreenPoint(clientX, clientY);
   }
 
   setTextureSourceResolver(
@@ -515,9 +454,7 @@ export class ViewportBridge {
             },
             onDuplicateForDrag: () => Boolean(this.#onGizmoDuplicateForDrag?.()),
             onDragFeedback: (active, clientX, clientY, label) => {
-              for (const listener of this.#gizmoDragFeedbackListeners) {
-                listener(active, clientX, clientY, label);
-              }
+              this.#interaction.emitGizmoDragFeedback(active, clientX, clientY, label);
             },
             isScaleLocked: (mesh) => this.#nodeMeta.isScaleLocked(mesh),
             resolveViewAtPoint: (clientX, clientY, out) =>
@@ -533,7 +470,7 @@ export class ViewportBridge {
             this.getSelectedTargets().map((t) => t.mesh)
           );
 
-          this.#bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
+          this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
 
           this.#lastFrameTimeMs = performance.now();
           this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
@@ -618,10 +555,7 @@ export class ViewportBridge {
       cancelAnimationFrame(this.#resizeRafId);
       this.#resizeRafId = 0;
     }
-    if (this.#canvasAbortController) {
-      this.#canvasAbortController.abort();
-      this.#canvasAbortController = null;
-    }
+    this.#interaction.abortCanvasEvents();
     this.#marquee.cancel();
     if (this.#offscreenPreview) {
       this.#offscreenPreview.dispose();
@@ -1029,138 +963,6 @@ export class ViewportBridge {
       targets.push({ id, mesh });
     }
     return targets;
-  }
-
-  #isIdMatchingGltfRoot(selectedId: string, rootId: string): boolean {
-    if (selectedId === rootId) return true;
-    const selectedObj = this.#idMap.getObject(selectedId);
-    if (selectedObj) {
-      const meta = this.#nodeMetaMap.get(selectedObj);
-      if (meta?.gltfRootId === rootId) return true;
-    }
-    return false;
-  }
-
-  #isGltfRootOrSubnodeSelected(rootId: string): boolean {
-    const selectedIds = this.#state.selectedIds;
-    for (let i = 0; i < selectedIds.length; i += 1) {
-      if (this.#isIdMatchingGltfRoot(selectedIds[i], rootId)) return true;
-    }
-    for (const prevSelectedId of this.#selectedIdsAtPointerDown) {
-      if (this.#isIdMatchingGltfRoot(prevSelectedId, rootId)) return true;
-    }
-    return false;
-  }
-
-  #bindCanvasSelectionEvents(
-    canvas: HTMLCanvasElement,
-    redGPUContext: RedGPU.Context.RedGPUContext,
-    gizmo: TransformGizmo
-  ): void {
-    const canvasEvents = new AbortController();
-    this.#canvasAbortController = canvasEvents;
-    redGPUContext.gpuDevice?.addEventListener?.(
-      'uncapturederror',
-      (event) => {
-        const errEvent = event as unknown as { error?: { message?: string } };
-        const msg = errEvent.error?.message || 'Unknown WebGPU uncaptured error';
-        this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', msg);
-      },
-      { signal: canvasEvents.signal }
-    );
-    canvas.addEventListener(
-      'pointerdown',
-      (event) => {
-        if (event.button !== 0) return;
-        this.#pointerDownSeq += 1;
-        this.#selectedIdsAtPointerDown.clear();
-        const currentSelected = this.#state.selectedIds;
-        for (let i = 0; i < currentSelected.length; i += 1) {
-          this.#selectedIdsAtPointerDown.add(currentSelected[i]);
-        }
-        this.#lastPointerDownModifiers.ctrlOrMeta = event.ctrlKey || event.metaKey;
-        this.#lastPointerDownModifiers.shift = event.shiftKey;
-        this.#lastPointerDownModifiers.alt = event.altKey;
-        this.#pointerDownPos.x = event.clientX;
-        this.#pointerDownPos.y = event.clientY;
-        this.#lastPointerDragDist = 0;
-        this.#meshClickedSincePointerDown = false;
-      },
-      { capture: true, signal: canvasEvents.signal }
-    );
-    canvas.addEventListener(
-      'pointerup',
-      (event) => {
-        if (event.button !== 0) return;
-        const dist = Math.hypot(
-          event.clientX - this.#pointerDownPos.x,
-          event.clientY - this.#pointerDownPos.y
-        );
-        this.#lastPointerDragDist = dist;
-        if (!this.#cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
-        if (gizmo.wasRecentlyDragging() || dist >= 4) return;
-        if (
-          event.ctrlKey ||
-          event.metaKey ||
-          event.shiftKey ||
-          event.altKey ||
-          this.#lastPointerDownModifiers.ctrlOrMeta ||
-          this.#lastPointerDownModifiers.shift ||
-          this.#lastPointerDownModifiers.alt
-        ) {
-          return;
-        }
-        const seq = this.#pointerDownSeq;
-        const waitGpu = () =>
-          redGPUContext.gpuDevice?.queue?.onSubmittedWorkDone?.().catch(() => {}) ??
-          Promise.resolve();
-        requestAnimationFrame(() => {
-          if (canvasEvents.signal.aborted || seq !== this.#pointerDownSeq) return;
-          void waitGpu().then(() => {
-            requestAnimationFrame(() => {
-              if (canvasEvents.signal.aborted || seq !== this.#pointerDownSeq) return;
-              if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
-                this.#state.clearSelection();
-              }
-            });
-          });
-        });
-      },
-      { capture: true, signal: canvasEvents.signal }
-    );
-    // Marquee Box Selection (bubble phase so TransformGizmo capture takes priority)
-    this.#marquee.bindEvents(canvas, canvasEvents.signal);
-  }
-
-  #bindPickingHandler(
-    node: RedGPU.Display.Mesh,
-    lockTarget: object,
-    resolveSelectId: () => string
-  ): void {
-    node.addListener?.(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
-      if (isEditorInternal(lockTarget) || this.#nodeMeta.isLocked(lockTarget)) return;
-      if (this.#transformGizmo?.wasRecentlyDragging() || this.#lastPointerDragDist >= 4) return;
-      this.#meshClickedSincePointerDown = true;
-      const selectId = resolveSelectId();
-      if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
-        this.#lastPickedId = null;
-        this.#lastPickedAtMs = 0;
-        this.#state.toggleSelection(selectId);
-      } else {
-        const now = performance.now();
-        const isDoublePick =
-          this.#lastPickedId === selectId && now - this.#lastPickedAtMs <= 350;
-        this.#state.setSelection([selectId]);
-        if (isDoublePick) {
-          this.#lastPickedId = null;
-          this.#lastPickedAtMs = 0;
-          this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'inspector' });
-        } else {
-          this.#lastPickedId = selectId;
-          this.#lastPickedAtMs = now;
-        }
-      }
-    });
   }
 
   #emitViewportConfig(): void {

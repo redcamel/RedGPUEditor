@@ -9,14 +9,7 @@ import {
 import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
-import {
-  BatchNodeFlagsCommand,
-  type BatchNodeFlagsItem,
-} from '../core/commands/BatchPropertyCommands';
-import {
-  BatchTransformCommand,
-  type BatchTransformItem,
-} from '../core/commands/BatchTransformCommand';
+import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import {
   DuplicateObjectCommand,
   type DuplicateObjectItem,
@@ -34,62 +27,40 @@ import {
   type DropPlacement,
   type HierarchyNodeLike,
 } from '../core/commands/ReparentCommand';
-import { SetNodeFlagsCommand } from '../core/commands/SetNodeFlagsCommand';
 import {
-  SetTransformCommand,
   captureTransform,
   type TransformSnapshot,
 } from '../core/commands/SetTransformCommand';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
 import type { EditorControllerContext } from './EditorControllerContext';
+import { SceneTransformController } from './SceneTransformController';
 
 export class SceneGraphController {
   #ctx: EditorControllerContext;
-  #pendingAltDragBaseline: Map<string, TransformSnapshot> | null = null;
-  #stepRepeatDelta: { trackedIds: Set<string>; delta: TransformSnapshot } | null = null;
+  #transform: SceneTransformController;
 
   constructor(ctx: EditorControllerContext) {
     this.#ctx = ctx;
+    this.#transform = new SceneTransformController(ctx);
   }
 
   handleGizmoDuplicateForDrag(): boolean {
     const clonedIds = this.duplicateSelectedObjects(0, true);
     if (clonedIds.length === 0) return false;
-    const baseline = new Map<string, TransformSnapshot>();
-    const activeIds = this.#ctx.state.selectedIds;
-    for (let i = 0; i < activeIds.length; i += 1) {
-      const tf = this.getObjectTransform(activeIds[i]);
-      if (tf) baseline.set(activeIds[i], tf);
-    }
-    this.#pendingAltDragBaseline = baseline.size > 0 ? baseline : null;
+    this.#transform.recordAltDragBaseline(this.#ctx.state.selectedIds);
     return true;
   }
 
   clearAltDragBaseline(): void {
-    this.#pendingAltDragBaseline = null;
+    this.#transform.clearAltDragBaseline();
   }
 
   handleSelectionChanged(selectedIds: string[]): void {
-    if (!this.#stepRepeatDelta) return;
-    const tracked = this.#stepRepeatDelta.trackedIds;
-    if (
-      selectedIds.length !== tracked.size ||
-      selectedIds.some((id) => !tracked.has(id))
-    ) {
-      this.#stepRepeatDelta = null;
-    }
+    this.#transform.handleSelectionChanged(selectedIds);
   }
 
   applyTransformSnapshot(node: TransformSnapshot, transform: TransformSnapshot): void {
-    node.x = transform.x;
-    node.y = transform.y;
-    node.z = transform.z;
-    node.rotationX = transform.rotationX;
-    node.rotationY = transform.rotationY;
-    node.rotationZ = transform.rotationZ;
-    node.scaleX = transform.scaleX;
-    node.scaleY = transform.scaleY;
-    node.scaleZ = transform.scaleZ;
+    this.#transform.applyTransformSnapshot(node, transform);
   }
 
   addNode(kind: NodeKind, parentId?: string | null): string | null {
@@ -236,52 +207,7 @@ export class SceneGraphController {
   }
 
   resetSelectedTransforms(): boolean {
-    const selectedIds = this.#ctx.state.selectedIds;
-    if (selectedIds.length === 0) return false;
-
-    const items: BatchTransformItem[] = [];
-    for (let i = 0; i < selectedIds.length; i += 1) {
-      const id = selectedIds[i];
-      const obj = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
-      if (!obj || this.#ctx.isEffectivelyLocked(obj)) continue;
-      const target = asTransformTarget(obj);
-      const prev = captureTransform(target);
-      const next: TransformSnapshot = {
-        x: 0,
-        y: 0,
-        z: 0,
-        rotationX: 0,
-        rotationY: 0,
-        rotationZ: 0,
-        scaleX: 1,
-        scaleY: 1,
-        scaleZ: 1,
-      };
-      if (
-        prev.x === next.x &&
-        prev.y === next.y &&
-        prev.z === next.z &&
-        prev.rotationX === next.rotationX &&
-        prev.rotationY === next.rotationY &&
-        prev.rotationZ === next.rotationZ &&
-        prev.scaleX === next.scaleX &&
-        prev.scaleY === next.scaleY &&
-        prev.scaleZ === next.scaleZ
-      ) {
-        continue;
-      }
-      items.push({ target, targetId: id, prev, next });
-    }
-
-    if (items.length === 0) return false;
-
-    this.#ctx.history.execute(
-      new BatchTransformCommand({
-        items,
-        eventBus: this.#ctx.eventBus,
-      })
-    );
-    return true;
+    return this.#transform.resetSelectedTransforms();
   }
 
   removeSelectedObjects(): void {
@@ -345,12 +271,7 @@ export class SceneGraphController {
     if (!scene) return [];
 
     const selected = this.#ctx.state.selectedIds;
-    const useStepRepeat =
-      offsetX === undefined &&
-      this.#stepRepeatDelta !== null &&
-      selected.length === this.#stepRepeatDelta.trackedIds.size &&
-      selected.every((id) => this.#stepRepeatDelta?.trackedIds.has(id));
-    const repeatDelta = useStepRepeat ? (this.#stepRepeatDelta?.delta ?? null) : null;
+    const repeatDelta = this.#transform.resolveStepRepeatDelta(selected, offsetX);
     const effectiveOffsetX = repeatDelta ? 0 : (offsetX ?? 0.5);
 
     const items: DuplicateObjectItem<RedGPU.Display.Mesh>[] = [];
@@ -421,7 +342,7 @@ export class SceneGraphController {
     if (items.length > 0) {
       this.#executeDuplicateCommand(items);
       if (repeatDelta && gltfTargets.length === 0) {
-        this.#stepRepeatDelta = { trackedIds: new Set(newIds), delta: repeatDelta };
+        this.#transform.updateStepRepeatTracking(newIds, repeatDelta);
       }
       this.#ctx.state.setSelection(newIds);
     }
@@ -441,74 +362,15 @@ export class SceneGraphController {
   }
 
   setNodeVisibility(nodeId: string, visible: boolean): boolean {
-    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!node) return false;
-    if (this.#ctx.nodeMeta.isVisible(node) === visible) return false;
-
-    this.#ctx.history.execute(
-      new SetNodeFlagsCommand({
-        node,
-        nodeId,
-        nodeMeta: this.#ctx.nodeMeta,
-        nextFlags: { visible },
-        eventBus: this.#ctx.eventBus,
-        onSyncFlags: (target) => {
-          this.#ctx.viewport.syncNodeFlags(target);
-        },
-      })
-    );
-    return true;
+    return this.#transform.setNodeVisibility(nodeId, visible);
   }
 
   setBatchNodeVisibility(nodeIds: string[], visible: boolean): boolean {
-    const items: BatchNodeFlagsItem[] = [];
-    for (let i = 0; i < nodeIds.length; i += 1) {
-      const nodeId = nodeIds[i];
-      const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-      if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
-      const current = this.#ctx.nodeMeta.getFlags(node);
-      if (current.visible === visible) continue;
-      items.push({
-        node,
-        nodeId,
-        prevFlags: current,
-        nextFlags: { visible, locked: current.locked },
-      });
-    }
-    if (items.length === 0) return false;
-
-    this.#ctx.history.execute(
-      new BatchNodeFlagsCommand({
-        items,
-        nodeMeta: this.#ctx.nodeMeta,
-        eventBus: this.#ctx.eventBus,
-        onSyncFlags: (target) => {
-          this.#ctx.viewport.syncNodeFlags(target);
-        },
-      })
-    );
-    return true;
+    return this.#transform.setBatchNodeVisibility(nodeIds, visible);
   }
 
   setNodeLocked(nodeId: string, locked: boolean): boolean {
-    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!node) return false;
-    if (this.#ctx.viewport.isGltfInternalSubmesh(node)) return false;
-    if (this.#ctx.nodeMeta.isLocked(node) === locked) return false;
-
-    this.#ctx.history.execute(
-      new SetNodeFlagsCommand({
-        node,
-        nodeId,
-        nodeMeta: this.#ctx.nodeMeta,
-        nextFlags: { locked },
-        eventBus: this.#ctx.eventBus,
-        onSyncFlags: (target) => {
-          this.#ctx.viewport.syncNodeFlags(target);
-        },
-      })
-    );
-    return true;
+    return this.#transform.setNodeLocked(nodeId, locked);
   }
 
   setObjectTransform(
@@ -518,22 +380,19 @@ export class SceneGraphController {
     mergeKey?: string,
     source?: string
   ): boolean {
-    const mesh = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
-    if (!mesh) return false;
-    if (this.#ctx.isEffectivelyLocked(mesh)) return false;
+    return this.#transform.setObjectTransform(id, prev, next, mergeKey, source);
+  }
 
-    this.#ctx.history.execute(
-      new SetTransformCommand({
-        target: asTransformTarget(mesh),
-        targetId: id,
-        prev,
-        next,
-        eventBus: this.#ctx.eventBus,
-        mergeKey,
-        source,
-      })
-    );
-    return true;
+  applyBatchTransformUpdates(
+    updates: Array<{ id: string; prev: TransformSnapshot; next: TransformSnapshot }>,
+    mergeKey?: string,
+    source: string = 'inspector'
+  ): void {
+    this.#transform.applyBatchTransformUpdates(updates, mergeKey, source);
+  }
+
+  setNodesScaleLocked(nodeIds: string[], locked: boolean): void {
+    this.#transform.setNodesScaleLocked(nodeIds, locked);
   }
 
   applyBatchTransform(
@@ -541,45 +400,11 @@ export class SceneGraphController {
     mergeKey?: string,
     source?: string
   ): void {
-    const unlockedItems = items.filter((item) => !this.#ctx.isEffectivelyLocked(item.target));
-    if (unlockedItems.length === 0) return;
-    this.#ctx.history.execute(
-      new BatchTransformCommand({
-        items: unlockedItems,
-        eventBus: this.#ctx.eventBus,
-        mergeKey,
-        source,
-      })
-    );
-
-    if (source === 'gizmo' && this.#pendingAltDragBaseline) {
-      for (let i = 0; i < unlockedItems.length; i += 1) {
-        const item = unlockedItems[i];
-        const base = this.#pendingAltDragBaseline.get(item.targetId);
-        if (!base) continue;
-        this.#stepRepeatDelta = {
-          trackedIds: new Set(this.#ctx.state.selectedIds),
-          delta: {
-            x: item.next.x - base.x,
-            y: item.next.y - base.y,
-            z: item.next.z - base.z,
-            rotationX: item.next.rotationX - base.rotationX,
-            rotationY: item.next.rotationY - base.rotationY,
-            rotationZ: item.next.rotationZ - base.rotationZ,
-            scaleX: item.next.scaleX - base.scaleX,
-            scaleY: item.next.scaleY - base.scaleY,
-            scaleZ: item.next.scaleZ - base.scaleZ,
-          },
-        };
-        break;
-      }
-    }
+    this.#transform.applyBatchTransform(items, mergeKey, source);
   }
 
   getObjectTransform(id: string): TransformSnapshot | null {
-    const mesh = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
-    if (!mesh) return null;
-    return captureTransform(asTransformTarget(mesh));
+    return this.#transform.getObjectTransform(id);
   }
 
   async instantiateGltfAsset(
@@ -858,7 +683,7 @@ export class SceneGraphController {
     if (!preserveSelectionOnAsync) {
       const combinedIds = [...syncNewIds, ...gltfNewIds];
       if (repeatDelta) {
-        this.#stepRepeatDelta = { trackedIds: new Set(combinedIds), delta: repeatDelta };
+        this.#transform.updateStepRepeatTracking(combinedIds, repeatDelta);
       }
       this.#ctx.state.setSelection(combinedIds);
     }

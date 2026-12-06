@@ -1,10 +1,9 @@
 import { Move } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
+import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
 import { PLAYBACK_STATE } from '../../../editor/core/RuntimeSimulationTypes';
-import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { ViewportViewCube } from './ViewportViewCube';
 import { useEditorApp } from '../../EditorAppContext';
@@ -13,6 +12,11 @@ import {
   usePlaybackState,
   useViewportConfig,
 } from '../../hooks/useEditorState';
+import {
+  hasDraggedAssetKind,
+  isExternalFileDrag,
+  readDraggedAsset,
+} from '../../utils/assetDragPayload';
 import styles from './ViewportPanel.module.css';
 
 export function ViewportPanel() {
@@ -163,8 +167,7 @@ export function ViewportPanel() {
         ref={canvasStageRef}
         className={styles.canvasStage}
         onDragOver={(event) => {
-          const types = event.dataTransfer.types;
-          if (types.includes(getAssetKindDragMime(ASSET_KIND.MATERIAL))) {
+          if (hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.MATERIAL)) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
             if (isAssetDragOver) {
@@ -173,8 +176,8 @@ export function ViewportPanel() {
             return;
           }
           if (
-            types.includes(getAssetKindDragMime(ASSET_KIND.GLTF)) ||
-            (types.includes('Files') && !types.includes(ASSET_DRAG_MIME))
+            hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.GLTF) ||
+            isExternalFileDrag(event.dataTransfer)
           ) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
@@ -190,31 +193,26 @@ export function ViewportPanel() {
           }
         }}
         onDrop={(event) => {
-          const rawAsset = event.dataTransfer.getData(ASSET_DRAG_MIME);
+          const payload = readDraggedAsset(event.dataTransfer);
           const droppedFiles = event.dataTransfer.files;
-          if (!rawAsset && (!droppedFiles || droppedFiles.length === 0)) return;
+          if (!payload && (!droppedFiles || droppedFiles.length === 0)) return;
 
           event.preventDefault();
           event.stopPropagation();
           setIsAssetDragOver(false);
 
-          if (rawAsset) {
-            try {
-              const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
-              if (parsed.id && parsed.kind === ASSET_KIND.GLTF) {
-                const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
-                void app.instantiateGltfAsset(parsed.id, dropWorldPos);
-              } else if (parsed.id && parsed.kind === ASSET_KIND.MATERIAL) {
-                const hitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
-                if (hitNodeId) {
-                  const selected = app.state.selectedIds;
-                  const targetIds =
-                    selected.length > 1 && selected.includes(hitNodeId) ? selected : [hitNodeId];
-                  app.assignSharedMaterial(targetIds, parsed.id);
-                }
+          if (payload) {
+            if (payload.kind === ASSET_KIND.GLTF) {
+              const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
+              void app.instantiateGltfAsset(payload.id, dropWorldPos);
+            } else if (payload.kind === ASSET_KIND.MATERIAL) {
+              const hitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
+              if (hitNodeId) {
+                const selected = app.state.selectedIds;
+                const targetIds =
+                  selected.length > 1 && selected.includes(hitNodeId) ? selected : [hitNodeId];
+                app.assignSharedMaterial(targetIds, payload.id);
               }
-            } catch {
-              // Ignore malformed drag payload.
             }
             return;
           }

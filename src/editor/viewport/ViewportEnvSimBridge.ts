@@ -28,6 +28,14 @@ import {
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ViewportPostEffectBridge } from './ViewportPostEffectBridge';
+import {
+  asRedGPULake,
+  asRedGPUMesh,
+  clearViewIbl,
+  clearViewSkyAtmosphere,
+  clearViewSkybox,
+  getNodeParentWithAddChild,
+} from './redgpuInternalTypes';
 
 export type DynamicLightInstance =
   | RedGPU.Light.PointLight
@@ -291,7 +299,7 @@ export class ViewportEnvSimBridge {
       activeCached.skybox.intensityMultiplier = normalized.skyboxIntensity;
       view.skybox = activeCached.skybox;
     } else if (view.skybox) {
-      view.skybox = null as unknown as RedGPU.Display.SkyBox;
+      clearViewSkybox(view);
     }
 
     if (normalized.skyMode === SKY_MODE.ATMOSPHERE) {
@@ -311,7 +319,7 @@ export class ViewportEnvSimBridge {
         normalized.aerialPerspectiveDistanceScale;
       this.#skyAtmosphere.aerialPerspectiveStartDepth = normalized.aerialPerspectiveStartDepth;
     } else if (this.#skyAtmosphere) {
-      view.skyAtmosphere = null as unknown as RedGPU.Display.SkyAtmosphere;
+      clearViewSkyAtmosphere(view);
       this.#skyAtmosphere.destroy();
       this.#skyAtmosphere = null;
     }
@@ -331,8 +339,8 @@ export class ViewportEnvSimBridge {
 
     this.#environmentAssetId = null;
     if (this.#activeIbl) {
-      view.skybox = null as unknown as RedGPU.Display.SkyBox;
-      view.ibl = null as unknown as RedGPU.Resource.IBL;
+      clearViewSkybox(view);
+      clearViewIbl(view);
       this.#activeIbl = null;
     }
 
@@ -362,7 +370,7 @@ export class ViewportEnvSimBridge {
     ) {
       view.skybox = cached.skybox;
     } else {
-      view.skybox = null as unknown as RedGPU.Display.SkyBox;
+      clearViewSkybox(view);
     }
     this.#activeIbl = cached.ibl;
     this.#environmentAssetId = hdrAsset.assetId;
@@ -408,8 +416,8 @@ export class ViewportEnvSimBridge {
 
     const meta = this.#deps.nodeMetaMap.get(node);
     if (meta?.nodeKind === NODE_KIND.WATER_LAKE) {
-      const lake = node as unknown as RedGPU.Water.Lake;
-      const lakeAsChild = node as unknown as RedGPU.Display.Mesh;
+      const lake = asRedGPULake(node);
+      const lakeAsChild = asRedGPUMesh(node);
       if (attached) {
         if (scene.children.includes(lakeAsChild) && !scene.waterChildren.includes(lake)) {
           scene.addWater(lake);
@@ -418,11 +426,7 @@ export class ViewportEnvSimBridge {
         if (scene.children.includes(lakeAsChild)) {
           scene.removeWater(lake);
         } else {
-          const prevParent = (
-            lakeAsChild as unknown as {
-              parent?: { addChild?: (child: RedGPU.Display.Mesh) => unknown } | null;
-            }
-          ).parent;
+          const prevParent = getNodeParentWithAddChild(lakeAsChild);
           scene.addChild(lakeAsChild);
           scene.removeWater(lake);
           if (
@@ -474,7 +478,7 @@ export class ViewportEnvSimBridge {
     const normalized = cloneLakeSnapshot(nextState);
     meta.lakeState = normalized;
 
-    const lake = mesh as unknown as RedGPU.Water.Lake;
+    const lake = asRedGPULake(mesh);
     lake.waveAmplitude = Math.max(0, normalized.waveAmplitude);
     lake.waveWavelength = Math.max(0.1, normalized.waveWavelength);
     lake.interactionEnabled = normalized.interactionEnabled;
@@ -490,8 +494,8 @@ export class ViewportEnvSimBridge {
   resetOnUnmount(): void {
     const view = this.#deps.getView();
     if (view) {
-      view.skybox = null as unknown as RedGPU.Display.SkyBox;
-      view.ibl = null as unknown as RedGPU.Resource.IBL;
+      clearViewSkybox(view);
+      clearViewIbl(view);
     }
     this.#activeIbl = null;
     for (const cached of this.#iblCache.values()) {
@@ -500,7 +504,7 @@ export class ViewportEnvSimBridge {
     this.#iblCache.clear();
     if (this.#skyAtmosphere) {
       if (view) {
-        view.skyAtmosphere = null as unknown as RedGPU.Display.SkyAtmosphere;
+        clearViewSkyAtmosphere(view);
       }
       this.#skyAtmosphere.destroy();
       this.#skyAtmosphere = null;

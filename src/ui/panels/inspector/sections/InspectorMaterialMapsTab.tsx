@@ -12,7 +12,7 @@ import { NumberScrubber } from '../../../components/NumberScrubber';
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
-import styles from '../InspectorPanel.module.css';
+import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import { ChannelSamplerButton, ChannelSamplerDrawer } from './ChannelSamplerControls';
 import type { PbrDependencyState } from './pbrDependencyRules';

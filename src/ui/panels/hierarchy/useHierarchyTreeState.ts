@@ -90,13 +90,11 @@ export function useHierarchyTreeState({
         const isGltfSubnode = isGltfSubnodeMetadata(meta);
         const children = app.viewport.getHierarchyChildren(node);
         if (isGltfSubnode) {
-          const mat = (node as unknown as { material?: { name?: string } }).material;
           gltfIndices.push(result.length);
           gltfCandidates.push({
             rawName: node.name || '',
             role: meta?.gltfSubnodeRole,
-            materialName:
-              meta?.gltfMaterialName ?? (typeof mat?.name === 'string' ? mat.name : null),
+            materialName: meta?.gltfMaterialName ?? app.getMaterialName(id),
             primitiveIndex: meta?.gltfPrimitiveIndex ?? null,
           });
         }

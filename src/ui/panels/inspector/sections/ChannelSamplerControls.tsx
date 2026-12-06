@@ -12,7 +12,7 @@ import {
 } from '../../../../editor/core/LookDevTypes';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import styles from '../InspectorPanel.module.css';
+import styles from './InspectorMaterial.module.css';
 
 const SAMPLER_WRAP_OPTIONS: SelectOption<SamplerAddressMode>[] = [
   { value: SAMPLER_ADDRESS_MODE.CLAMP_TO_EDGE, label: 'Clamp to Edge' },

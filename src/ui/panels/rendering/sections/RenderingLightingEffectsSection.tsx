@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   DEFAULT_POST_EFFECT_SNAPSHOT,
   type PostEffectSnapshot,
@@ -14,13 +14,9 @@ import { isHexColorModified, isNumberModified } from '../../../components/proper
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 
 const DEFAULT_POST = DEFAULT_POST_EFFECT_SNAPSHOT;
-
-const BLOOM_PRESET_OPTIONS: SelectOption<string>[] = BLOOM_MODE_PRESETS.map((p) => ({
-  value: p.id,
-  label: p.label,
-}));
 
 export interface RenderingLightingEffectsSectionProps {
   postEffectState: PostEffectSnapshot;
@@ -31,6 +27,14 @@ export const RenderingLightingEffectsSection = memo(function RenderingLightingEf
   postEffectState,
   onUpdatePostEffect,
 }: RenderingLightingEffectsSectionProps) {
+  const presetRevision = usePresetRevision();
+  const bloomPresetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    return BLOOM_MODE_PRESETS.map((p) => ({
+      value: p.id,
+      label: p.label,
+    }));
+  }, [presetRevision]);
   return (
     <>
       {/* Bloom (6) */}
@@ -64,7 +68,7 @@ export const RenderingLightingEffectsSection = memo(function RenderingLightingEf
             variant="field"
             value={detectBuiltInEffectModePreset(postEffectState, BLOOM_MODE_PRESETS)}
             placeholder="Custom"
-            options={BLOOM_PRESET_OPTIONS}
+            options={bloomPresetOptions}
             ariaLabel="Bloom Mode Preset"
             dataTestId="pfx-bloom-preset"
             onChange={(id) => {

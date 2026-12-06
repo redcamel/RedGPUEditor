@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   DEFAULT_POST_EFFECT_SNAPSHOT,
   FOG_TYPE,
@@ -18,6 +18,7 @@ import { SegmentedControl, type SegmentedOption } from '../../../components/Segm
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import styles from '../RenderingPanel.module.css';
 import { RenderingBuiltInLensSection } from './RenderingBuiltInLensSection';
 import { RenderingLightingEffectsSection } from './RenderingLightingEffectsSection';
@@ -29,11 +30,6 @@ const FOG_TYPE_OPTIONS: SegmentedOption<FogTypeValue>[] = [
   { value: FOG_TYPE.EXPONENTIAL_SQUARED, label: 'Exp²' },
 ];
 
-const DOF_PRESET_OPTIONS: SelectOption<string>[] = DOF_MODE_PRESETS.map((p) => ({
-  value: p.id,
-  label: p.label,
-}));
-
 export interface RenderingBuiltInSectionProps {
   postEffectState: PostEffectSnapshot;
   onUpdatePostEffect: (patch: Partial<PostEffectSnapshot>, mergeKey?: string) => void;
@@ -43,6 +39,14 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
   postEffectState,
   onUpdatePostEffect,
 }: RenderingBuiltInSectionProps) {
+  const presetRevision = usePresetRevision();
+  const dofPresetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    return DOF_MODE_PRESETS.map((p) => ({
+      value: p.id,
+      label: p.label,
+    }));
+  }, [presetRevision]);
   const activeCount = countActiveBuiltInPostEffects(postEffectState);
 
   return (
@@ -88,7 +92,7 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             variant="field"
             value={detectBuiltInEffectModePreset(postEffectState, DOF_MODE_PRESETS)}
             placeholder="Custom"
-            options={DOF_PRESET_OPTIONS}
+            options={dofPresetOptions}
             ariaLabel="DOF Mode Preset"
             dataTestId="pfx-dof-preset"
             onChange={(id) => {

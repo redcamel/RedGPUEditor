@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   DEFAULT_POST_EFFECT_SNAPSHOT,
   type PostEffectSnapshot,
@@ -12,14 +12,10 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import { RenderingLensFlareCard } from './RenderingLensFlareCard';
 
 const DEFAULT_POST = DEFAULT_POST_EFFECT_SNAPSHOT;
-
-const FILM_GRAIN_PRESET_OPTIONS: SelectOption<string>[] = FILM_GRAIN_MODE_PRESETS.map((p) => ({
-  value: p.id,
-  label: p.label,
-}));
 
 export interface RenderingBuiltInLensSectionProps {
   postEffectState: PostEffectSnapshot;
@@ -30,6 +26,14 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
   postEffectState,
   onUpdatePostEffect,
 }: RenderingBuiltInLensSectionProps) {
+  const presetRevision = usePresetRevision();
+  const filmGrainPresetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    return FILM_GRAIN_MODE_PRESETS.map((p) => ({
+      value: p.id,
+      label: p.label,
+    }));
+  }, [presetRevision]);
   return (
     <>
       <RenderingLensFlareCard
@@ -205,7 +209,7 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
             variant="field"
             value={detectBuiltInEffectModePreset(postEffectState, FILM_GRAIN_MODE_PRESETS)}
             placeholder="Custom"
-            options={FILM_GRAIN_PRESET_OPTIONS}
+            options={filmGrainPresetOptions}
             ariaLabel="Film Grain Mode Preset"
             dataTestId="pfx-grain-preset"
             onChange={(id) => {

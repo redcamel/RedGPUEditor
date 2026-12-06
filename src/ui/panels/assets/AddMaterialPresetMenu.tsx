@@ -12,6 +12,7 @@ import {
   clonePBRMaterialSnapshot,
   type PBRMaterialSnapshot,
 } from '../../../editor/core/LookDevTypes';
+import { usePresetRevision } from '../../hooks/usePresetRevision';
 import { usePresetThumbnails } from '../../hooks/usePresetThumbnails';
 import styles from './AddMaterialPresetMenu.module.css';
 
@@ -56,26 +57,6 @@ function resolvePresetMetaTag(preset: PbrPresetDefinition): string {
   return `R ${(v.roughnessFactor ?? 0.5).toFixed(2)}`;
 }
 
-const ALL_OPTIONS: MaterialMenuOption[] = [
-  ...STANDARD_MATERIAL_PRESETS.map((std) => ({
-    id: std.id,
-    label: std.label,
-    group: 'Standard' as const,
-    metaTag: std.metaTag,
-    presetId: null,
-    standardValues: std.values,
-    previewBackdrop: std.previewBackdrop,
-  })),
-  ...PBR_PRESETS.map((preset) => ({
-    id: preset.id,
-    label: preset.label,
-    group: preset.group,
-    metaTag: resolvePresetMetaTag(preset),
-    presetId: preset.id,
-    previewBackdrop: preset.previewBackdrop,
-  })),
-];
-
 export interface AddMaterialPresetMenuProps {
   onCreateMaterial: (
     name?: string,
@@ -92,11 +73,35 @@ export function AddMaterialPresetMenu({
   onCreateMaterial,
   onRenderPresetPreview,
 }: AddMaterialPresetMenuProps) {
+  const presetRevision = usePresetRevision();
   const [isOpen, setIsOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<PresetGroupFilter>('all');
   const { thumbnails, ensureLoaded } = usePresetThumbnails(onRenderPresetPreview);
+
+  const allOptions = useMemo<MaterialMenuOption[]>(
+    () => [
+      ...STANDARD_MATERIAL_PRESETS.map((std) => ({
+        id: std.id,
+        label: std.label,
+        group: 'Standard' as const,
+        metaTag: std.metaTag,
+        presetId: null,
+        standardValues: std.values,
+        previewBackdrop: std.previewBackdrop,
+      })),
+      ...PBR_PRESETS.map((preset) => ({
+        id: preset.id,
+        label: preset.label,
+        group: preset.group,
+        metaTag: resolvePresetMetaTag(preset),
+        presetId: preset.id,
+        previewBackdrop: preset.previewBackdrop,
+      })),
+    ],
+    [presetRevision]
+  );
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -145,7 +150,7 @@ export function AddMaterialPresetMenu({
       return group === categoryFilter;
     })
       .map((group) => {
-        const items = ALL_OPTIONS.filter((opt) => {
+        const items = allOptions.filter((opt) => {
           if (opt.group !== group) return false;
           if (!query) return true;
           return (
@@ -157,7 +162,7 @@ export function AddMaterialPresetMenu({
         return { group, items };
       })
       .filter((entry) => entry.items.length > 0);
-  }, [searchQuery, categoryFilter]);
+  }, [allOptions, searchQuery, categoryFilter]);
 
   const firstOption = filteredGroups[0]?.items[0] ?? null;
 
@@ -249,7 +254,7 @@ export function AddMaterialPresetMenu({
                   ref={searchInputRef}
                   type="text"
                   className={styles.searchInput}
-                  placeholder={`Search ${ALL_OPTIONS.length} materials & presets...`}
+                  placeholder={`Search ${allOptions.length} materials & presets...`}
                   aria-label="Search Material Presets"
                   data-testid="add-material-preset-search"
                   value={searchQuery}

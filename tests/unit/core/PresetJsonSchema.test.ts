@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import materialsJson from '../../../public/presets/materials.json';
+import environmentsJson from '../../../public/presets/environments.json';
+import renderingJson from '../../../public/presets/rendering.json';
+import {
+  PRESET_SCHEMA_VERSION,
+  getPresetRevision,
+  hydratePresetStore,
+} from '../../../src/editor/core/PresetStore';
+import { ENVIRONMENT_PRESETS } from '../../../src/editor/core/EnvironmentPresets';
+import { PBR_PRESETS, STANDARD_MATERIAL_PRESETS } from '../../../src/editor/core/PbrPresets';
+import {
+  BLOOM_MODE_PRESETS,
+  DOF_MODE_PRESETS,
+  FILM_GRAIN_MODE_PRESETS,
+  LENS_FLARE_MODE_PRESETS,
+  RENDERING_PRESETS,
+} from '../../../src/editor/core/RenderingPresets';
+
+describe('External JSON Presets (public/presets/*.json)', () => {
+  it('validates schemaVersion and unique IDs for all 3 domain preset JSON files', () => {
+    expect(materialsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
+    expect(environmentsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
+    expect(renderingJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
+
+    expect(STANDARD_MATERIAL_PRESETS.length).toBe(4);
+    expect(PBR_PRESETS.length).toBeGreaterThanOrEqual(10);
+    expect(ENVIRONMENT_PRESETS.length).toBeGreaterThanOrEqual(10);
+    expect(RENDERING_PRESETS.length).toBeGreaterThanOrEqual(8);
+    expect(BLOOM_MODE_PRESETS.length).toBeGreaterThan(0);
+    expect(DOF_MODE_PRESETS.length).toBeGreaterThan(0);
+    expect(LENS_FLARE_MODE_PRESETS.length).toBeGreaterThan(0);
+    expect(FILM_GRAIN_MODE_PRESETS.length).toBeGreaterThan(0);
+
+    const checkUniqueIds = (items: Array<{ id: string }>) => {
+      const seen = new Set<string>();
+      for (let i = 0; i < items.length; i += 1) {
+        expect(items[i].id.length).toBeGreaterThan(0);
+        expect(seen.has(items[i].id)).toBe(false);
+        seen.add(items[i].id);
+      }
+    };
+
+    checkUniqueIds([...STANDARD_MATERIAL_PRESETS, ...PBR_PRESETS]);
+    checkUniqueIds(ENVIRONMENT_PRESETS);
+    checkUniqueIds(RENDERING_PRESETS);
+    checkUniqueIds(BLOOM_MODE_PRESETS);
+    checkUniqueIds(DOF_MODE_PRESETS);
+    checkUniqueIds(LENS_FLARE_MODE_PRESETS);
+    checkUniqueIds(FILM_GRAIN_MODE_PRESETS);
+  });
+
+  it('ignores unsupported schemaVersion without corrupting existing presets', () => {
+    const prevRev = getPresetRevision();
+    const prevCount = PBR_PRESETS.length;
+
+    hydratePresetStore({
+      materials: {
+        schemaVersion: 999,
+        standard: [],
+        pbr: [],
+      },
+    });
+
+    expect(getPresetRevision()).toBe(prevRev);
+    expect(PBR_PRESETS.length).toBe(prevCount);
+  });
+});

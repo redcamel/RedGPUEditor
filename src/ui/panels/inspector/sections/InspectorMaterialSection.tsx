@@ -26,6 +26,7 @@ import { InspectorMaterialMapsTab } from './InspectorMaterialMapsTab';
 import { InspectorNonPbrTabs } from './InspectorNonPbrTabs';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
 import { resolvePbrDependencyState } from './pbrDependencyRules';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import { usePresetThumbnails } from '../../../hooks/usePresetThumbnails';
 
 const MATERIAL_TYPE_OPTIONS: SelectOption[] = [
@@ -131,6 +132,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     setActiveTab(MATERIAL_TAB.EXTENSIONS);
   }, [setActiveTab]);
 
+  const presetRevision = usePresetRevision();
   const { thumbnails: presetThumbnails, ensureLoaded: ensurePresetThumbnails } =
     usePresetThumbnails(onRenderPresetPreview);
 
@@ -155,7 +157,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
           ),
         };
       }),
-    [presetThumbnails]
+    [presetThumbnails, presetRevision]
   );
 
   const handlePresetOpenChange = useCallback(

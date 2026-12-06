@@ -20,6 +20,7 @@ import {
   usePropertyRevision,
   useSceneRevision,
 } from '../../hooks/useEditorState';
+import { usePresetRevision } from '../../hooks/usePresetRevision';
 import { EnvironmentLightingSection } from './EnvironmentLightingSection';
 import { EnvironmentSkySection } from './EnvironmentSkySection';
 import { EnvironmentWindSection } from './EnvironmentWindSection';
@@ -30,18 +31,22 @@ function formatSkyModeBadge(mode: SkyMode | undefined): string {
   return 'Solid';
 }
 
-const PRESET_OPTIONS: SelectOption<string>[] = ENVIRONMENT_PRESETS.map((preset) => ({
-  value: preset.id,
-  label: preset.label,
-  badge: formatSkyModeBadge(preset.environment.skyMode),
-  group: preset.group,
-}));
-
 export function EnvironmentPanel() {
   const app = useEditorApp();
+  const presetRevision = usePresetRevision();
   const assetsRevision = useAssetsRevision();
   const sceneRevision = useSceneRevision();
   const hierarchyRevision = useHierarchyRevision();
+
+  const presetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    return ENVIRONMENT_PRESETS.map((preset) => ({
+      value: preset.id,
+      label: preset.label,
+      badge: formatSkyModeBadge(preset.environment.skyMode),
+      group: preset.group,
+    }));
+  }, [presetRevision]);
 
   const hdrAssets = useMemo(() => {
     void assetsRevision;
@@ -141,7 +146,7 @@ export function EnvironmentPanel() {
           ariaLabel="Environment Lighting Preset"
           title="Apply Environment & Lighting Preset"
           menuMinWidth={240}
-          options={PRESET_OPTIONS}
+          options={presetOptions}
           selectTestId="env-preset-select"
           cardStoragePrefix="env:"
           toggleAllTestId="env-toggle-all-cards"

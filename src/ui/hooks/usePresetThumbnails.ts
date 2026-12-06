@@ -10,42 +10,54 @@ import {
   buildPbrPresetPatch,
   type PbrPresetBackdrop,
 } from '../../editor/core/PbrPresets';
+import { usePresetRevision } from './usePresetRevision';
 
 const cachedThumbnails = new Map<string, string>();
 let activeRunToken = 0;
 
-const PRESET_THUMB_TARGETS: Array<{
+interface PresetThumbTarget {
   id: string;
   backdrop: PbrPresetBackdrop;
   buildSnapshot: () => PBRMaterialSnapshot | null;
-}> = [
-  ...STANDARD_MATERIAL_PRESETS.map((std) => ({
-    id: std.id,
-    backdrop: std.previewBackdrop,
-    buildSnapshot: () => clonePBRMaterialSnapshot(std.values),
-  })),
-  ...PBR_PRESETS.map((preset) => ({
-    id: preset.id,
-    backdrop: preset.previewBackdrop,
-    buildSnapshot: () => {
-      const patch = buildPbrPresetPatch(preset.id);
-      if (!patch) return null;
-      return {
-        ...createDefaultPBRMaterialSnapshot(patch.baseColorHex),
-        ...patch,
-      };
-    },
-  })),
-];
+}
+
+function getPresetThumbTargets(): PresetThumbTarget[] {
+  const targets: PresetThumbTarget[] = [];
+  for (let i = 0; i < STANDARD_MATERIAL_PRESETS.length; i += 1) {
+    const std = STANDARD_MATERIAL_PRESETS[i];
+    targets.push({
+      id: std.id,
+      backdrop: std.previewBackdrop,
+      buildSnapshot: () => clonePBRMaterialSnapshot(std.values),
+    });
+  }
+  for (let i = 0; i < PBR_PRESETS.length; i += 1) {
+    const preset = PBR_PRESETS[i];
+    targets.push({
+      id: preset.id,
+      backdrop: preset.previewBackdrop,
+      buildSnapshot: () => {
+        const patch = buildPbrPresetPatch(preset.id);
+        if (!patch) return null;
+        return {
+          ...createDefaultPBRMaterialSnapshot(patch.baseColorHex),
+          ...patch,
+        };
+      },
+    });
+  }
+  return targets;
+}
 
 function cacheKey(id: string, backdrop: PbrPresetBackdrop): string {
   return `${id}:${backdrop}`;
 }
 
 function snapshotFromCache(): Record<string, string> {
+  const targets = getPresetThumbTargets();
   const out: Record<string, string> = {};
-  for (let i = 0; i < PRESET_THUMB_TARGETS.length; i += 1) {
-    const target = PRESET_THUMB_TARGETS[i];
+  for (let i = 0; i < targets.length; i += 1) {
+    const target = targets[i];
     const url = cachedThumbnails.get(cacheKey(target.id, target.backdrop));
     if (url) out[target.id] = url;
   }
@@ -60,6 +72,7 @@ export function usePresetThumbnails(
   thumbnails: Record<string, string>;
   ensureLoaded: () => void;
 } {
+  const presetRevision = usePresetRevision();
   const [thumbnails, setThumbnails] = useState<Record<string, string>>(() => snapshotFromCache());
   const renderRef = useRef(renderPresetPreview);
   renderRef.current = renderPresetPreview;
@@ -72,12 +85,19 @@ export function usePresetThumbnails(
     };
   }, []);
 
+  useEffect(() => {
+    setThumbnails(snapshotFromCache());
+  }, [presetRevision]);
+
   const ensureLoaded = useCallback(() => {
     const renderer = renderRef.current;
     if (!renderer) return;
+    const targets = getPresetThumbTargets();
+    if (targets.length === 0) return;
+
     let allCached = true;
-    for (let i = 0; i < PRESET_THUMB_TARGETS.length; i += 1) {
-      const target = PRESET_THUMB_TARGETS[i];
+    for (let i = 0; i < targets.length; i += 1) {
+      const target = targets[i];
       if (!cachedThumbnails.has(cacheKey(target.id, target.backdrop))) {
         allCached = false;
         break;
@@ -91,9 +111,9 @@ export function usePresetThumbnails(
     const token = ++activeRunToken;
 
     void (async () => {
-      for (let i = 0; i < PRESET_THUMB_TARGETS.length; i += 1) {
+      for (let i = 0; i < targets.length; i += 1) {
         if (token !== activeRunToken || !mountedRef.current) return;
-        const target = PRESET_THUMB_TARGETS[i];
+        const target = targets[i];
         const key = cacheKey(target.id, target.backdrop);
         if (cachedThumbnails.has(key)) continue;
 

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   DEFAULT_POST_EFFECT_SNAPSHOT,
   type PostEffectSnapshot,
@@ -12,13 +12,9 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 
 const DEFAULT_POST = DEFAULT_POST_EFFECT_SNAPSHOT;
-
-const LENS_FLARE_PRESET_OPTIONS: SelectOption<string>[] = LENS_FLARE_MODE_PRESETS.map((p) => ({
-  value: p.id,
-  label: p.label,
-}));
 
 export interface RenderingLensFlareCardProps {
   postEffectState: PostEffectSnapshot;
@@ -29,6 +25,14 @@ export const RenderingLensFlareCard = memo(function RenderingLensFlareCard({
   postEffectState,
   onUpdatePostEffect,
 }: RenderingLensFlareCardProps) {
+  const presetRevision = usePresetRevision();
+  const lensFlarePresetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    return LENS_FLARE_MODE_PRESETS.map((p) => ({
+      value: p.id,
+      label: p.label,
+    }));
+  }, [presetRevision]);
   return (
       <PanelCard
         title="Lens Flare"
@@ -109,7 +113,7 @@ export const RenderingLensFlareCard = memo(function RenderingLensFlareCard({
             variant="field"
             value={detectBuiltInEffectModePreset(postEffectState, LENS_FLARE_MODE_PRESETS)}
             placeholder="Custom"
-            options={LENS_FLARE_PRESET_OPTIONS}
+            options={lensFlarePresetOptions}
             ariaLabel="Lens Flare Mode Preset"
             dataTestId="pfx-flare-preset"
             onChange={(id) => {

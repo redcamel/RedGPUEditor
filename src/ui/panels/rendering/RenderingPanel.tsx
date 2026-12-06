@@ -13,20 +13,25 @@ import { PanelScrollShell } from '../../components/PanelScrollShell';
 import type { SelectOption } from '../../components/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useSceneRevision } from '../../hooks/useEditorState';
+import { usePresetRevision } from '../../hooks/usePresetRevision';
 import { RenderingBuiltInSection } from './sections/RenderingBuiltInSection';
 import { RenderingCoreSection } from './sections/RenderingCoreSection';
 import { RenderingGeneralStackSection } from './sections/RenderingGeneralStackSection';
 
-const LOOK_PRESET_OPTIONS: SelectOption<string>[] = RENDERING_PRESETS.map((preset) => ({
-  value: preset.id,
-  label: preset.label,
-  badge: preset.badge,
-  group: preset.group,
-}));
-
 export function RenderingPanel() {
   const app = useEditorApp();
+  const presetRevision = usePresetRevision();
   const sceneRevision = useSceneRevision();
+
+  const lookPresetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    return RENDERING_PRESETS.map((preset) => ({
+      value: preset.id,
+      label: preset.label,
+      badge: preset.badge,
+      group: preset.group,
+    }));
+  }, [presetRevision]);
 
   const envState = useMemo(() => {
     void sceneRevision;
@@ -81,7 +86,7 @@ export function RenderingPanel() {
           ariaLabel="Rendering Preset"
           title="Apply Rendering & Post-Effect Preset"
           menuMinWidth={220}
-          options={LOOK_PRESET_OPTIONS}
+          options={lookPresetOptions}
           selectTestId="rendering-preset-select"
           cardStoragePrefix="rendering:"
           toggleAllTestId="rendering-toggle-all-cards"

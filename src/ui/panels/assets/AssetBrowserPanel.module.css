@@ -67,6 +67,7 @@
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -77,20 +78,30 @@
   overflow: hidden;
   cursor: pointer;
   user-select: none;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 160ms ease;
 }
 
 .card:hover {
-  border-color: var(--ed-accent-secondary);
+  border-color: var(--ed-border-strong);
   background-color: var(--ed-bg-3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
-.cardSelected {
-  border-color: var(--ed-accent);
-  box-shadow: 0 0 0 1px var(--ed-accent);
+.cardSelected,
+.cardSelected:hover {
+  border-color: var(--ed-accent-secondary);
   background-color: var(--ed-bg-3);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ed-accent-secondary) 72%, transparent),
+    0 0 12px color-mix(in srgb, var(--ed-accent-secondary) 26%, transparent),
+    0 3px 10px rgba(0, 0, 0, 0.36);
 }
 
 .thumbBox {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -99,6 +110,32 @@
   background-color: var(--ed-bg-0);
   overflow: hidden;
   color: var(--ed-text-secondary);
+}
+
+.cardSelected .thumbBox::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ed-accent-secondary) 35%, transparent);
+}
+
+.selectedCheckBadge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #ffffff 28%, var(--ed-accent-secondary));
+  background-color: var(--ed-accent-secondary);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
 .thumbImg {
@@ -138,6 +175,15 @@
   flex-direction: column;
   gap: 4px;
   padding: 6px 7px;
+  transition: background-color 140ms ease;
+}
+
+.cardSelected .cardBody {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ed-accent-secondary) 16%, var(--ed-bg-3)),
+    color-mix(in srgb, var(--ed-accent-secondary) 8%, var(--ed-bg-2))
+  );
 }
 
 .cardTitle {
@@ -148,6 +194,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cardSelected .cardTitle {
+  font-weight: 600;
 }
 
 .cardTitleInput {
@@ -179,6 +229,11 @@
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-1);
   color: var(--ed-accent-secondary);
+}
+
+.cardSelected .typeBadge {
+  border-color: color-mix(in srgb, var(--ed-accent-secondary) 55%, var(--ed-border));
+  background-color: color-mix(in srgb, var(--ed-accent-secondary) 16%, var(--ed-bg-1));
 }
 
 .refBadgeUsed {

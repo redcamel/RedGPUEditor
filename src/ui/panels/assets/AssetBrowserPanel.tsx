@@ -1,4 +1,5 @@
 import {
+  Check,
   Copy,
   Image,
   Package,
@@ -412,12 +413,11 @@ export function AssetBrowserPanel() {
                   : null;
               const badge = getKindBadgeLabel(entry);
               const isRenaming = renamingAssetId === entry.id;
+              const isSelected = selectedAssetId === entry.id;
               return (
                 <EditorContextMenu key={entry.id} entries={buildAssetContextMenu(entry)}>
                   <div
-                    className={`${styles.card} ${
-                      selectedAssetId === entry.id ? styles.cardSelected : ''
-                    }`}
+                    className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
                     data-testid={`asset-card-${entry.id}`}
                     draggable={!isRenaming}
                     title={getCardTooltip(entry, badge)}
@@ -435,6 +435,11 @@ export function AssetBrowserPanel() {
                     }}
                   >
                     <div className={styles.thumbBox}>
+                      {isSelected ? (
+                        <span className={styles.selectedCheckBadge} aria-hidden="true">
+                          <Check size={11} strokeWidth={2.75} />
+                        </span>
+                      ) : null}
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}

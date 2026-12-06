@@ -109,6 +109,11 @@ export class ViewportBridge {
   #initError: string | null = null;
   #readyCallbacks: Array<() => void> = [];
   #backgroundRgb: [number, number, number] = [18, 21, 28];
+  #pickRayOrigin: Float32Array = new Float32Array(3);
+  #pickRayDir: Float32Array = new Float32Array(3);
+  #pickStack: RedGPU.Display.Mesh[] = [];
+  #pickCandidates: RedGPU.Display.Mesh[] = [];
+  #raycaster: RedGPU.Picking.Raycaster3D = new RedGPU.Picking.Raycaster3D();
 
   constructor(
     eventBus: EditorEventBus,
@@ -313,6 +318,62 @@ export class ViewportBridge {
     clientY: number
   ): { x: number; y: number; z: number } | null {
     return this.#cameraManager.screenToGroundPoint(clientX, clientY);
+  }
+
+  pickNodeAtScreenPoint(clientX: number, clientY: number): string | null {
+    const scene = this.#scene;
+    if (!scene) return null;
+    if (!this.#cameraManager.computeWorldRay(clientX, clientY, this.#pickRayOrigin, this.#pickRayDir)) {
+      return null;
+    }
+
+    const ray = this.#raycaster.ray;
+    ray.origin[0] = this.#pickRayOrigin[0];
+    ray.origin[1] = this.#pickRayOrigin[1];
+    ray.origin[2] = this.#pickRayOrigin[2];
+    ray.direction[0] = this.#pickRayDir[0];
+    ray.direction[1] = this.#pickRayDir[1];
+    ray.direction[2] = this.#pickRayDir[2];
+
+    const stack = this.#pickStack;
+    const candidates = this.#pickCandidates;
+    stack.length = 0;
+    candidates.length = 0;
+
+    const rootChildren = scene.children;
+    for (let i = rootChildren.length - 1; i >= 0; i -= 1) {
+      stack.push(rootChildren[i] as RedGPU.Display.Mesh);
+    }
+
+    while (stack.length > 0) {
+      const node = stack.pop();
+      if (!node || isEditorInternal(node) || !this.#nodeMeta.isVisible(node)) {
+        continue;
+      }
+
+      if (Boolean((node as unknown as { geometry?: unknown }).geometry)) {
+        candidates.push(node);
+      }
+
+      const children = node.children;
+      if (Array.isArray(children) && children.length > 0) {
+        for (let i = children.length - 1; i >= 0; i -= 1) {
+          stack.push(children[i] as RedGPU.Display.Mesh);
+        }
+      }
+    }
+
+    let hitId: string | null = null;
+    if (candidates.length > 0) {
+      const hits = this.#raycaster.intersectObjects(candidates, false);
+      if (hits.length > 0 && hits[0].object) {
+        hitId = this.#idMap.getId(hits[0].object);
+      }
+    }
+
+    stack.length = 0;
+    candidates.length = 0;
+    return hitId;
   }
 
   setTextureSourceResolver(

@@ -1,11 +1,27 @@
-import { Image, Package, Palette, Plus, Sun, Trash2, Upload } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import {
+  Copy,
+  Image,
+  Package,
+  Paintbrush,
+  Palette,
+  Pencil,
+  Plus,
+  Sun,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import { FilterChip } from '../../components/FilterChip';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
-import { useAssetsRevision, useSelectedAssetId } from '../../hooks/useEditorState';
+import {
+  useAssetsRevision,
+  useSelectedAssetId,
+  useSelectedIds,
+} from '../../hooks/useEditorState';
 import styles from './AssetBrowserPanel.module.css';
 
 const FILTER_MODE = Object.freeze({
@@ -76,11 +92,24 @@ export function AssetBrowserPanel() {
   const app = useEditorApp();
   const assetsRevision = useAssetsRevision();
   const selectedAssetId = useSelectedAssetId();
+  const selectedIds = useSelectedIds();
 
   const [filterMode, setFilterMode] = useState<FilterMode>(FILTER_MODE.ALL);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
+  const [renamingAssetId, setRenamingAssetId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!renamingAssetId) return;
+    const timer = setTimeout(() => {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    }, 40);
+    return () => clearTimeout(timer);
+  }, [renamingAssetId]);
 
   const libraryAssets = useMemo(() => {
     void assetsRevision;
@@ -118,6 +147,99 @@ export function AssetBrowserPanel() {
     } else if (entry.kind === ASSET_KIND.MATERIAL) {
       app.inspectMaterialAsset(entry.id);
     }
+  };
+
+  const startRenameAsset = (entry: AssetEntry) => {
+    setRenamingAssetId(entry.id);
+    setRenameDraft(entry.name);
+  };
+
+  const commitRenameAsset = (assetId: string) => {
+    const nextName = renameDraft.trim();
+    setRenamingAssetId(null);
+    if (nextName) {
+      app.renameAsset(assetId, nextName);
+    }
+  };
+
+  const buildAssetContextMenu = (entry: AssetEntry): ContextMenuEntry[] => {
+    const entries: ContextMenuEntry[] = [];
+    if (entry.kind === ASSET_KIND.MATERIAL) {
+      entries.push(
+        {
+          id: 'inspect-material',
+          label: 'Inspect Material',
+          icon: <Palette size={13} />,
+          onSelect: () => {
+            app.inspectMaterialAsset(entry.id);
+          },
+        },
+        {
+          id: 'apply-material',
+          label: 'Apply to Selection',
+          icon: <Paintbrush size={13} />,
+          disabled: selectedIds.length === 0,
+          onSelect: () => {
+            app.assignSharedMaterial(selectedIds, entry.id);
+          },
+        },
+        {
+          id: 'duplicate-material',
+          label: 'Duplicate',
+          icon: <Copy size={13} />,
+          onSelect: () => {
+            app.duplicateSharedMaterial(entry.id);
+          },
+        },
+        { type: 'divider', id: 'div-mat' }
+      );
+    } else if (entry.kind === ASSET_KIND.GLTF) {
+      entries.push(
+        {
+          id: 'instantiate-gltf',
+          label: 'Add to Scene',
+          icon: <Plus size={13} />,
+          onSelect: () => {
+            void app.instantiateGltfAsset(entry.id);
+          },
+        },
+        { type: 'divider', id: 'div-gltf' }
+      );
+    } else if (entry.kind === ASSET_KIND.HDR) {
+      entries.push(
+        {
+          id: 'apply-hdr',
+          label: 'Apply as Scene IBL',
+          icon: <Sun size={13} />,
+          onSelect: () => {
+            app.applyEnvironmentAsset(entry.id);
+          },
+        },
+        { type: 'divider', id: 'div-hdr' }
+      );
+    }
+
+    entries.push(
+      {
+        id: 'rename-asset',
+        label: 'Rename',
+        icon: <Pencil size={13} />,
+        onSelect: () => {
+          startRenameAsset(entry);
+        },
+      },
+      {
+        id: 'delete-asset',
+        label: entry.refCount > 0 ? `Delete (In Use: ${entry.refCount})` : 'Delete',
+        icon: <Trash2 size={13} />,
+        danger: true,
+        disabled: entry.refCount > 0,
+        onSelect: () => {
+          void app.deleteUnusedAsset(entry.id);
+        },
+      }
+    );
+    return entries;
   };
 
   return (
@@ -270,52 +392,85 @@ export function AssetBrowserPanel() {
                   ? entry.metadata.thumbnailDataUrl
                   : null;
               const badge = getKindBadgeLabel(entry);
+              const isRenaming = renamingAssetId === entry.id;
               return (
-                <div
-                  key={entry.id}
-                  className={`${styles.card} ${
-                    selectedAssetId === entry.id ? styles.cardSelected : ''
-                  }`}
-                  data-testid={`asset-card-${entry.id}`}
-                  draggable
-                  title={getCardTooltip(entry, badge)}
-                  onDoubleClick={() => handleActivateAsset(entry)}
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = 'copy';
-                    event.dataTransfer.setData(
-                      ASSET_DRAG_MIME,
-                      JSON.stringify({ id: entry.id, kind: entry.kind })
-                    );
-                    event.dataTransfer.setData(getAssetKindDragMime(entry.kind), entry.id);
-                  }}
-                >
-                  <div className={styles.thumbBox}>
-                    {thumbUrl ? (
-                      <img
-                        src={thumbUrl}
-                        alt={entry.name}
-                        className={styles.thumbImg}
-                        draggable={false}
-                      />
-                    ) : (
-                      renderFallbackIcon(entry.kind)
-                    )}
-                  </div>
-                  <div className={`${styles.typeAccentBar} ${getTypeAccentClass(entry.kind)}`} />
-                  <div className={styles.cardBody}>
-                    <div className={styles.cardTitle}>{entry.name}</div>
-                    <div className={styles.cardMeta}>
-                      <span className={styles.typeBadge}>{badge}</span>
-                      <span
-                        className={
-                          entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused
-                        }
-                      >
-                        {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
-                      </span>
+                <EditorContextMenu key={entry.id} entries={buildAssetContextMenu(entry)}>
+                  <div
+                    className={`${styles.card} ${
+                      selectedAssetId === entry.id ? styles.cardSelected : ''
+                    }`}
+                    data-testid={`asset-card-${entry.id}`}
+                    draggable={!isRenaming}
+                    title={getCardTooltip(entry, badge)}
+                    onDoubleClick={() => {
+                      if (!isRenaming) {
+                        handleActivateAsset(entry);
+                      }
+                    }}
+                    onDragStart={(event) => {
+                      if (isRenaming) {
+                        event.preventDefault();
+                        return;
+                      }
+                      event.dataTransfer.effectAllowed = 'copy';
+                      event.dataTransfer.setData(
+                        ASSET_DRAG_MIME,
+                        JSON.stringify({ id: entry.id, kind: entry.kind })
+                      );
+                      event.dataTransfer.setData(getAssetKindDragMime(entry.kind), entry.id);
+                    }}
+                  >
+                    <div className={styles.thumbBox}>
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={entry.name}
+                          className={styles.thumbImg}
+                          draggable={false}
+                        />
+                      ) : (
+                        renderFallbackIcon(entry.kind)
+                      )}
+                    </div>
+                    <div className={`${styles.typeAccentBar} ${getTypeAccentClass(entry.kind)}`} />
+                    <div className={styles.cardBody}>
+                      {isRenaming ? (
+                        <input
+                          ref={renameInputRef}
+                          type="text"
+                          className={styles.cardTitleInput}
+                          value={renameDraft}
+                          aria-label={`Rename ${entry.name}`}
+                          onChange={(event) => setRenameDraft(event.target.value)}
+                          onClick={(event) => event.stopPropagation()}
+                          onDoubleClick={(event) => event.stopPropagation()}
+                          onBlur={() => commitRenameAsset(entry.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              commitRenameAsset(entry.id);
+                            } else if (event.key === 'Escape') {
+                              event.preventDefault();
+                              setRenamingAssetId(null);
+                            }
+                          }}
+                        />
+                      ) : (
+                        <div className={styles.cardTitle}>{entry.name}</div>
+                      )}
+                      <div className={styles.cardMeta}>
+                        <span className={styles.typeBadge}>{badge}</span>
+                        <span
+                          className={
+                            entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused
+                          }
+                        >
+                          {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                </EditorContextMenu>
               );
             })}
           </div>

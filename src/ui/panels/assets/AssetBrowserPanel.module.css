@@ -157,6 +157,19 @@
   text-overflow: ellipsis;
 }
 
+.cardTitleInput {
+  width: 100%;
+  padding: 1px 4px;
+  border: 1px solid var(--ed-accent);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-sm);
+  font-weight: 500;
+  line-height: var(--ed-leading-snug);
+  outline: none;
+}
+
 .cardMeta {
   display: flex;
   align-items: center;

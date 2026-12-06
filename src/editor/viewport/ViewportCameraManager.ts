@@ -128,27 +128,28 @@ export class ViewportCameraManager {
     return this.#showViewCube;
   }
 
-  screenToGroundPoint(
+  computeWorldRay(
     clientX: number,
-    clientY: number
-  ): { x: number; y: number; z: number } | null {
-    if (!this.resolveViewAtPoint(clientX, clientY, this.#dropViewRegion)) return null;
+    clientY: number,
+    outOrigin: Float32Array,
+    outDir: Float32Array
+  ): boolean {
+    if (!this.resolveViewAtPoint(clientX, clientY, this.#dropViewRegion)) return false;
     const region = this.#dropViewRegion;
-    if (!region.view || region.paneWidth <= 0 || region.paneHeight <= 0) return null;
+    if (!region.view || region.paneWidth <= 0 || region.paneHeight <= 0) return false;
 
     const ndcX = ((clientX - region.paneLeft) / region.paneWidth) * 2 - 1;
     const ndcY = 1 - ((clientY - region.paneTop) / region.paneHeight) * 2;
     const projView = resolveViewProjectionViewMatrix(region.view, this.#dropProjView);
-    if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return null;
-    if (
-      !screenToWorldRay(
-        ndcX,
-        ndcY,
-        this.#dropInvViewProj,
-        this.#dropRayOrigin,
-        this.#dropRayDir
-      )
-    ) {
+    if (!projView || !invertMat4ColMajor(projView, this.#dropInvViewProj)) return false;
+    return screenToWorldRay(ndcX, ndcY, this.#dropInvViewProj, outOrigin, outDir);
+  }
+
+  screenToGroundPoint(
+    clientX: number,
+    clientY: number
+  ): { x: number; y: number; z: number } | null {
+    if (!this.computeWorldRay(clientX, clientY, this.#dropRayOrigin, this.#dropRayDir)) {
       return null;
     }
     if (

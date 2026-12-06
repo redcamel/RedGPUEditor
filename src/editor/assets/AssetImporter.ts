@@ -318,6 +318,21 @@ export class AssetImporter {
     return purgedIds;
   }
 
+  async deleteUnusedAsset(assetId: string): Promise<boolean> {
+    const entry = this.#registry.get(assetId);
+    if (!entry || entry.refCount > 0) {
+      return false;
+    }
+    const removed = this.#registry.remove(assetId);
+    if (!removed) return false;
+    this.#revokeObjectUrl(assetId);
+    this.#hdrCubeUrlCache.delete(assetId);
+    this.#bufferCache.delete(assetId);
+    await this.#blobStore.delete(assetId);
+    this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'purge', assetId });
+    return true;
+  }
+
   disposeAll(): void {
     const ids = Array.from(this.#objectUrls.keys());
     for (let i = 0; i < ids.length; i += 1) {

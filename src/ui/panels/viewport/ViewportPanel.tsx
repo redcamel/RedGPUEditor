@@ -164,7 +164,18 @@ export function ViewportPanel() {
         className={styles.canvasStage}
         onDragOver={(event) => {
           const types = event.dataTransfer.types;
-          if (types.includes(getAssetKindDragMime(ASSET_KIND.GLTF)) || types.includes('Files')) {
+          if (types.includes(getAssetKindDragMime(ASSET_KIND.MATERIAL))) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            if (isAssetDragOver) {
+              setIsAssetDragOver(false);
+            }
+            return;
+          }
+          if (
+            types.includes(getAssetKindDragMime(ASSET_KIND.GLTF)) ||
+            (types.includes('Files') && !types.includes(ASSET_DRAG_MIME))
+          ) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
             if (!isAssetDragOver) {
@@ -187,19 +198,28 @@ export function ViewportPanel() {
           event.stopPropagation();
           setIsAssetDragOver(false);
 
-          const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
-
           if (rawAsset) {
             try {
               const parsed = JSON.parse(rawAsset) as { id?: string; kind?: AssetKind };
               if (parsed.id && parsed.kind === ASSET_KIND.GLTF) {
+                const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
                 void app.instantiateGltfAsset(parsed.id, dropWorldPos);
+              } else if (parsed.id && parsed.kind === ASSET_KIND.MATERIAL) {
+                const hitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
+                if (hitNodeId) {
+                  const selected = app.state.selectedIds;
+                  const targetIds =
+                    selected.length > 1 && selected.includes(hitNodeId) ? selected : [hitNodeId];
+                  app.assignSharedMaterial(targetIds, parsed.id);
+                }
               }
             } catch {
               // Ignore malformed drag payload.
             }
             return;
           }
+
+          const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
 
           if (droppedFiles && droppedFiles.length > 0) {
             const snapshot = Array.from(droppedFiles);

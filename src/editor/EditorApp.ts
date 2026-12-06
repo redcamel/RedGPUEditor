@@ -381,6 +381,28 @@ export class EditorApp {
     return this.#materials.createSharedMaterial(name, initialPbr);
   }
 
+  duplicateSharedMaterial(sharedMaterialId: string): AssetEntry | null {
+    const entry = this.assetRegistry.get(sharedMaterialId);
+    const pbr = this.#materials.getSharedMaterialPbrState(sharedMaterialId);
+    if (!entry || !pbr) return null;
+    return this.#materials.createSharedMaterial(`${entry.name}_Copy`, pbr);
+  }
+
+  renameAsset(assetId: string, nextName: string): boolean {
+    const entry = this.assetRegistry.get(assetId);
+    if (!entry) return false;
+    const trimmed = nextName.trim();
+    if (!trimmed || trimmed === entry.name) return false;
+    entry.name = trimmed;
+    this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update', assetId });
+    this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+      targetId: assetId,
+      property: 'name',
+      source: 'assetBrowser',
+    });
+    return true;
+  }
+
   getNodeSharedMaterialId(nodeId: string): string | null {
     return this.#materials.getNodeSharedMaterialId(nodeId);
   }
@@ -760,6 +782,17 @@ export class EditorApp {
       }
     }
     return purgedIds.length;
+  }
+
+  async deleteUnusedAsset(assetId: string): Promise<boolean> {
+    const deleted = await this.#assetImporter.deleteUnusedAsset(assetId);
+    if (deleted) {
+      this.#viewport.evictTextureCache([assetId]);
+      if (this.#state.selectedAssetId === assetId) {
+        this.#state.setSelectedAsset(null);
+      }
+    }
+    return deleted;
   }
 
   // --- Scene Persistence & Lifecycle ---

@@ -71,4 +71,34 @@ describe('AssetPurgeLifecycle', () => {
     // Calling purgeUnusedIds again when all remaining assets are retained returns empty array
     expect(await importer.purgeUnusedIds()).toHaveLength(0);
   });
+
+  it('deleteUnusedAsset removes a single unused asset and refuses in-use assets', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(
+      () => `blob:mock-${Math.random().toString(36).slice(2, 8)}`
+    );
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    const bus = new EditorEventBus();
+    const registry = new AssetRegistry();
+    const blobStore = new AssetBlobStore();
+    const importer = new AssetImporter(registry, blobStore, bus);
+
+    const tex = await importer.importSource({
+      name: 'brick.png',
+      buffer: new Uint8Array([1, 2, 3, 4]).buffer,
+    });
+    expect(tex).not.toBeNull();
+    if (!tex) return;
+
+    const url = importer.acquireObjectUrl(tex.id);
+    registry.retain(tex.id);
+    expect(await importer.deleteUnusedAsset(tex.id)).toBe(false);
+    expect(registry.get(tex.id)).not.toBeNull();
+
+    registry.release(tex.id);
+    expect(await importer.deleteUnusedAsset(tex.id)).toBe(true);
+    expect(registry.get(tex.id)).toBeNull();
+    expect(await blobStore.get(tex.id)).toBeNull();
+    expect(revokeSpy).toHaveBeenCalledWith(url?.rawUrl);
+  });
 });

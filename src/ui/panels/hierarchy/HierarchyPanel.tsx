@@ -6,9 +6,11 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type * as RedGPU from 'redgpu';
+import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
+import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
@@ -430,6 +432,29 @@ export function HierarchyPanel() {
                         setDropIndicator(null);
                       }}
                       onDragOver={(event) => {
+                        if (
+                          event.dataTransfer.types.includes(
+                            getAssetKindDragMime(ASSET_KIND.MATERIAL)
+                          )
+                        ) {
+                          if (
+                            !app.isNodeEffectivelyLocked(entry.id) &&
+                            app.getPBRMaterialState(entry.id) !== null
+                          ) {
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = 'copy';
+                            if (
+                              dropIndicator?.targetId !== entry.id ||
+                              dropIndicator.placement !== DROP_PLACEMENT.INSIDE
+                            ) {
+                              setDropIndicator({
+                                targetId: entry.id,
+                                placement: DROP_PLACEMENT.INSIDE,
+                              });
+                            }
+                          }
+                          return;
+                        }
                         const sourceId =
                           draggedIdRef.current ??
                           draggedId ??
@@ -456,6 +481,29 @@ export function HierarchyPanel() {
                         }
                       }}
                       onDrop={(event) => {
+                        const rawAsset = event.dataTransfer.getData(ASSET_DRAG_MIME);
+                        if (rawAsset) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setDropIndicator(null);
+                          try {
+                            const parsed = JSON.parse(rawAsset) as {
+                              id?: string;
+                              kind?: AssetKind;
+                            };
+                            if (parsed.id && parsed.kind === ASSET_KIND.MATERIAL) {
+                              const selected = app.state.selectedIds;
+                              const targetIds =
+                                selected.length > 1 && selected.includes(entry.id)
+                                  ? selected
+                                  : [entry.id];
+                              app.assignSharedMaterial(targetIds, parsed.id);
+                            }
+                          } catch {
+                            // Ignore malformed drag payload.
+                          }
+                          return;
+                        }
                         event.preventDefault();
                         event.stopPropagation();
                         const sourceId =

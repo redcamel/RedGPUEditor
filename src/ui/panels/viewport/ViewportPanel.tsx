@@ -5,6 +5,7 @@ import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
 import { EditorTooltip } from '../../components/EditorTooltip';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
+import { ViewportControlsPopover } from './ViewportControlsPopover';
 import { ViewportViewCube } from './ViewportViewCube';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useViewportConfig } from '../../hooks/useEditorState';
@@ -248,11 +249,7 @@ export function ViewportPanel() {
           data-testid="gizmo-drag-tooltip"
           aria-hidden="true"
         />
-        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD ? (
-          <div className={styles.controlHint} aria-hidden="true">
-            Drag: Select · Alt+Drag: Orbit · MMB: Pan · RMB+WASD: Fly
-          </div>
-        ) : null}
+        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD ? <ViewportControlsPopover /> : null}
         {viewportConfig.showViewCube ? (
           <ViewportViewCube
             isQuad={viewportConfig.layout === VIEWPORT_LAYOUT.QUAD}

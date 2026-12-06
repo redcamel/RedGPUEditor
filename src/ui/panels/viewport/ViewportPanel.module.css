@@ -260,19 +260,3 @@
   opacity: 0;
   will-change: transform, width, height, opacity;
 }
-
-.controlHint {
-  position: absolute;
-  left: var(--ed-space-2);
-  bottom: var(--ed-space-2);
-  z-index: var(--ed-z-base);
-  padding: 2px 7px;
-  border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-surface-floating);
-  color: var(--ed-text-muted);
-  font-size: var(--ed-text-2xs);
-  letter-spacing: 0.01em;
-  pointer-events: none;
-  user-select: none;
-  opacity: 0.85;
-}

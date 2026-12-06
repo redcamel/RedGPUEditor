@@ -272,14 +272,40 @@ export interface LightSnapshot {
   enableDebugger: boolean;
 }
 
+export const SKY_MODE = Object.freeze({
+  SOLID: 'solid',
+  SKYBOX: 'skybox',
+  ATMOSPHERE: 'atmosphere',
+} as const);
+
+export type SkyMode = (typeof SKY_MODE)[keyof typeof SKY_MODE];
+
+export const SHADOW_MAP_SIZES = Object.freeze([512, 1024, 2048, 4096] as const);
+
+export type ShadowMapSize = (typeof SHADOW_MAP_SIZES)[number];
+
 export interface EnvironmentSnapshot {
+  skyMode: SkyMode;
+  useCustomBackground: boolean;
+  backgroundHex: string;
+  showSkybox: boolean;
+  iblLuminance: number;
+  iblIntensity: number;
+  skyboxLuminance: number;
   skyboxBlur: number;
   skyboxOpacity: number;
   skyboxIntensity: number;
   useSkyAtmosphere: boolean;
   cloudCoverage: number;
   cloudDensity: number;
+  cloudHeight: number;
+  cloudTimeMultiplier: number;
   sunSize: number;
+  sunLimbDarkening: number;
+  mieAnisotropy: number;
+  multiScatteringFactor: number;
+  aerialPerspectiveDistanceScale: number;
+  aerialPerspectiveStartDepth: number;
   toneMappingMode: ToneMappingModeValue;
   toneMappingContrast: number;
   toneMappingBrightness: number;
@@ -288,6 +314,9 @@ export interface EnvironmentSnapshot {
   ambientLux: number;
   shadowBias: number;
   shadowStrength: number;
+  shadowMapSize: ShadowMapSize;
+  shadowCascadeCount: number;
+  shadowMaxDistance: number;
 }
 
 export function normalizeHexColor(hex: string, fallback: string = '#ffffff'): string {
@@ -516,29 +545,129 @@ export function cloneLightSnapshot(src: LightSnapshot): LightSnapshot {
   return { ...src };
 }
 
+function clampFinite(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, value));
+}
+
+function normalizeShadowMapSize(value: unknown, fallback: ShadowMapSize): ShadowMapSize {
+  if (value === 512 || value === 1024 || value === 2048 || value === 4096) {
+    return value;
+  }
+  return fallback;
+}
+
 export function createDefaultEnvironmentSnapshot(): EnvironmentSnapshot {
   return {
+    skyMode: SKY_MODE.SKYBOX,
+    useCustomBackground: false,
+    backgroundHex: '#12151c',
+    showSkybox: true,
+    iblLuminance: 25000,
+    iblIntensity: 1,
+    skyboxLuminance: 25000,
     skyboxBlur: 0,
     skyboxOpacity: 1,
     skyboxIntensity: 1,
     useSkyAtmosphere: false,
     cloudCoverage: 0.4,
     cloudDensity: 0.7,
+    cloudHeight: 5,
+    cloudTimeMultiplier: 0,
     sunSize: 0.533,
+    sunLimbDarkening: 0.5,
+    mieAnisotropy: 0.8,
+    multiScatteringFactor: 1,
+    aerialPerspectiveDistanceScale: 100,
+    aerialPerspectiveStartDepth: 0,
     toneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
     toneMappingContrast: 1,
     toneMappingBrightness: 0,
-    useAmbientLight: true,
+    useAmbientLight: false,
     ambientColorHex: '#add8e6',
     ambientLux: 50,
     shadowBias: 0.005,
     shadowStrength: 1,
+    shadowMapSize: 2048,
+    shadowCascadeCount: 4,
+    shadowMaxDistance: 200,
   };
 }
 
-export function cloneEnvironmentSnapshot(src: EnvironmentSnapshot): EnvironmentSnapshot {
+export function cloneEnvironmentSnapshot(
+  src: Partial<EnvironmentSnapshot>
+): EnvironmentSnapshot {
+  const defaults = createDefaultEnvironmentSnapshot();
+  const explicitMode =
+    src.skyMode === SKY_MODE.SOLID ||
+    src.skyMode === SKY_MODE.SKYBOX ||
+    src.skyMode === SKY_MODE.ATMOSPHERE
+      ? src.skyMode
+      : undefined;
+  let resolvedSkyMode: SkyMode;
+  if (src.useSkyAtmosphere === true && (!explicitMode || explicitMode === defaults.skyMode)) {
+    resolvedSkyMode = SKY_MODE.ATMOSPHERE;
+  } else if (explicitMode) {
+    resolvedSkyMode = explicitMode;
+  } else {
+    resolvedSkyMode = defaults.skyMode;
+  }
+  const resolvedUseSkyAtmosphere = resolvedSkyMode === SKY_MODE.ATMOSPHERE;
+
   return {
+    ...defaults,
     ...src,
-    useAmbientLight: src.useAmbientLight !== false,
+    skyMode: resolvedSkyMode,
+    useSkyAtmosphere: resolvedUseSkyAtmosphere,
+    useCustomBackground: Boolean(src.useCustomBackground ?? defaults.useCustomBackground),
+    backgroundHex: normalizeHexColor(
+      src.backgroundHex ?? defaults.backgroundHex,
+      defaults.backgroundHex
+    ),
+    showSkybox: src.showSkybox !== false,
+    iblLuminance: clampFinite(src.iblLuminance, defaults.iblLuminance, 0, 500000),
+    iblIntensity: clampFinite(src.iblIntensity, defaults.iblIntensity, 0, 20),
+    skyboxLuminance: clampFinite(src.skyboxLuminance, defaults.skyboxLuminance, 0, 500000),
+    skyboxBlur: clampFinite(src.skyboxBlur, defaults.skyboxBlur, 0, 1),
+    skyboxOpacity: clampFinite(src.skyboxOpacity, defaults.skyboxOpacity, 0, 1),
+    skyboxIntensity: clampFinite(src.skyboxIntensity, defaults.skyboxIntensity, 0, 20),
+    cloudCoverage: clampFinite(src.cloudCoverage, defaults.cloudCoverage, 0, 1),
+    cloudDensity: clampFinite(src.cloudDensity, defaults.cloudDensity, 0, 1),
+    cloudHeight: clampFinite(src.cloudHeight, defaults.cloudHeight, 0.1, 20),
+    cloudTimeMultiplier: clampFinite(src.cloudTimeMultiplier, defaults.cloudTimeMultiplier, -50, 50),
+    sunSize: clampFinite(src.sunSize, defaults.sunSize, 0.01, 10),
+    sunLimbDarkening: clampFinite(src.sunLimbDarkening, defaults.sunLimbDarkening, 0, 10),
+    mieAnisotropy: clampFinite(src.mieAnisotropy, defaults.mieAnisotropy, 0, 0.999),
+    multiScatteringFactor: clampFinite(
+      src.multiScatteringFactor,
+      defaults.multiScatteringFactor,
+      0,
+      10
+    ),
+    aerialPerspectiveDistanceScale: clampFinite(
+      src.aerialPerspectiveDistanceScale,
+      defaults.aerialPerspectiveDistanceScale,
+      1,
+      1000
+    ),
+    aerialPerspectiveStartDepth: clampFinite(
+      src.aerialPerspectiveStartDepth,
+      defaults.aerialPerspectiveStartDepth,
+      0,
+      100
+    ),
+    useAmbientLight: src.useAmbientLight === true,
+    ambientColorHex: normalizeHexColor(
+      src.ambientColorHex ?? defaults.ambientColorHex,
+      defaults.ambientColorHex
+    ),
+    ambientLux: clampFinite(src.ambientLux, defaults.ambientLux, 0, 100000),
+    shadowBias: clampFinite(src.shadowBias, defaults.shadowBias, 0, 1),
+    shadowStrength: clampFinite(src.shadowStrength, defaults.shadowStrength, 0, 1),
+    shadowMapSize: normalizeShadowMapSize(src.shadowMapSize, defaults.shadowMapSize),
+    shadowCascadeCount: Math.round(
+      clampFinite(src.shadowCascadeCount, defaults.shadowCascadeCount, 1, 4)
+    ),
+    shadowMaxDistance: clampFinite(src.shadowMaxDistance, defaults.shadowMaxDistance, 1, 1000),
   };
 }

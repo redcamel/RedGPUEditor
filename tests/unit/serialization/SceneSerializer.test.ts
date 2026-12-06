@@ -1188,4 +1188,49 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(restoredRefs.get('SharedBoxA')).toBe('shared-mat-gold');
     expect(restoredRefs.get('SharedBoxB')).toBe('shared-mat-gold');
   });
+
+  it('preserves v0.0.11 extended EnvironmentSnapshot fields (skyMode, IBL, SkyAtmosphere, CSM) across Round-Trip', () => {
+    const envState = {
+      ...createDefaultEnvironmentSnapshot(),
+      skyMode: 'atmosphere' as const,
+      useSkyAtmosphere: true,
+      useCustomBackground: true,
+      backgroundHex: '#1a2233',
+      showSkybox: false,
+      iblLuminance: 42000,
+      iblIntensity: 1.75,
+      skyboxLuminance: 36000,
+      cloudCoverage: 0.62,
+      cloudDensity: 0.85,
+      cloudHeight: 8.5,
+      cloudTimeMultiplier: 1.2,
+      sunSize: 1.4,
+      sunLimbDarkening: 0.75,
+      mieAnisotropy: 0.88,
+      multiScatteringFactor: 1.35,
+      aerialPerspectiveDistanceScale: 180,
+      aerialPerspectiveStartDepth: 12,
+      shadowMapSize: 4096 as const,
+      shadowCascadeCount: 3,
+      shadowMaxDistance: 320,
+    };
+
+    const firstJson = serializeScene([], {
+      sceneId: 'env-v011-scene',
+      environment: envState,
+      getNodeId: () => 'unused',
+      getNodeMetadata: () => null,
+    });
+
+    let restoredEnv: ReturnType<typeof createDefaultEnvironmentSnapshot> | null = null;
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      createNode: ({ name }) => createMockNode(name),
+      attachChild: () => {},
+      applyEnvironmentState: (state) => {
+        restoredEnv = state;
+      },
+    });
+
+    expect(restoredEnv).toEqual(envState);
+  });
 });

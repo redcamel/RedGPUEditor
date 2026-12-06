@@ -4,11 +4,12 @@ import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { isEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { EditorState } from '../core/EditorState';
-import type {
-  EmbeddedPbrTextureLabels,
-  EnvironmentSnapshot,
-  LightSnapshot,
-  PBRMaterialSnapshot,
+import {
+  hexToRgb01,
+  type EmbeddedPbrTextureLabels,
+  type EnvironmentSnapshot,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import {
   isGltfSubnodeMetadata,
@@ -155,6 +156,7 @@ export class ViewportBridge {
       getView: () => this.#view,
       syncNodeFlags: (node) => this.syncNodeFlags(node),
       syncLibraryAssetRefCounts: () => this.syncLibraryAssetRefCounts(),
+      applyBackgroundColorOverride: (hex) => this.#applyBackgroundColorOverride(hex),
     });
 
     this.#nodeFactory = new ViewportNodeFactory({
@@ -234,9 +236,33 @@ export class ViewportBridge {
 
   setBackgroundColor(r: number, g: number, b: number): void {
     this.#backgroundRgb = [r, g, b];
-    if (this.#redGPUContext) {
+    if (this.#redGPUContext && !this.#envSim.getEnvironmentState().useCustomBackground) {
       this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(r, g, b, 1);
     }
+  }
+
+  #applyBackgroundColorOverride(hex: string | null): void {
+    if (!this.#redGPUContext) return;
+    if (hex) {
+      const rgb = hexToRgb01(hex);
+      this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(
+        Math.round(rgb[0] * 255),
+        Math.round(rgb[1] * 255),
+        Math.round(rgb[2] * 255),
+        1
+      );
+    } else {
+      this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(
+        this.#backgroundRgb[0],
+        this.#backgroundRgb[1],
+        this.#backgroundRgb[2],
+        1
+      );
+    }
+  }
+
+  getPrimaryDirectionalLightNode(): RedGPU.Display.Mesh | null {
+    return this.#envSim.getPrimaryDirectionalLightNode();
   }
 
   get initError(): string | null {

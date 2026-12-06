@@ -1,7 +1,9 @@
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../core/AssetRegistry';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
+import { resolveEnvironmentPreset } from '../core/EnvironmentPresets';
 import {
+  SKY_MODE,
   cloneEnvironmentSnapshot,
   cloneLightSnapshot,
   type EnvironmentSnapshot,
@@ -29,6 +31,7 @@ import {
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
+import { ApplyEnvironmentPresetCommand } from '../core/commands/ApplyEnvironmentPresetCommand';
 import {
   SetNodeComponentCommand,
   SetSceneSimulationCommand,
@@ -123,7 +126,17 @@ export class LookDevController {
     if (!this.#ctx.viewport.view) return false;
 
     const prev = this.#ctx.viewport.getEnvironmentState();
-    const next = cloneEnvironmentSnapshot({ ...prev, ...patch });
+    const mergedPatch: Partial<EnvironmentSnapshot> = { ...patch };
+    if (mergedPatch.skyMode !== undefined && mergedPatch.useSkyAtmosphere === undefined) {
+      mergedPatch.useSkyAtmosphere = mergedPatch.skyMode === SKY_MODE.ATMOSPHERE;
+    } else if (mergedPatch.skyMode === undefined && mergedPatch.useSkyAtmosphere !== undefined) {
+      mergedPatch.skyMode = mergedPatch.useSkyAtmosphere
+        ? SKY_MODE.ATMOSPHERE
+        : prev.skyMode === SKY_MODE.ATMOSPHERE
+          ? SKY_MODE.SKYBOX
+          : prev.skyMode;
+    }
+    const next = cloneEnvironmentSnapshot({ ...prev, ...mergedPatch });
 
     this.#ctx.history.execute(
       new SetEnvironmentPropertyCommand({
@@ -133,6 +146,49 @@ export class LookDevController {
         applyFn: (state) => this.#ctx.viewport.applyEnvironmentState(state),
         eventBus: this.#ctx.eventBus,
         mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getPrimaryDirectionalLightId(): string | null {
+    const node = this.#ctx.viewport.getPrimaryDirectionalLightNode();
+    return node ? this.#ctx.idMap.getId(node) ?? null : null;
+  }
+
+  applyEnvironmentPreset(presetId: string): boolean {
+    if (!this.#ctx.viewport.view) return false;
+
+    const prevEnv = this.#ctx.viewport.getEnvironmentState();
+    const lightNode = this.#ctx.viewport.getPrimaryDirectionalLightNode();
+    const lightNodeId = lightNode ? this.#ctx.idMap.getId(lightNode) ?? null : null;
+    const prevLight =
+      lightNode && lightNodeId && !this.#ctx.nodeMeta.isLocked(lightNode)
+        ? this.#ctx.viewport.getLightState(lightNode)
+        : null;
+
+    const resolved = resolveEnvironmentPreset(presetId, prevEnv, prevLight);
+    if (!resolved) return false;
+
+    this.#ctx.history.execute(
+      new ApplyEnvironmentPresetCommand({
+        sceneId: this.#ctx.state.sceneId,
+        presetId,
+        prevEnv,
+        nextEnv: resolved.environment,
+        applyEnvFn: (state) => this.#ctx.viewport.applyEnvironmentState(state),
+        lightTarget:
+          lightNode && lightNodeId && prevLight && resolved.directionalLight
+            ? {
+                node: lightNode,
+                nodeId: lightNodeId,
+                prev: prevLight,
+                next: resolved.directionalLight,
+                applyLightFn: (target, state) =>
+                  this.#ctx.viewport.applyLightState(target as RedGPU.Display.Mesh, state),
+              }
+            : null,
+        eventBus: this.#ctx.eventBus,
       })
     );
     return true;

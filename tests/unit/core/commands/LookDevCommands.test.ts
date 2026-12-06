@@ -130,7 +130,7 @@ describe('LookDev Undo/Redo & Merge Commands', () => {
     const env1 = { ...env, ambientLux: 120 };
     const env2 = {
       ...env1,
-      useAmbientLight: false,
+      useAmbientLight: true,
       ambientLux: 200,
       toneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
     };
@@ -163,16 +163,16 @@ describe('LookDev Undo/Redo & Merge Commands', () => {
     );
 
     expect(history.undoCount).toBe(1);
-    expect(env.useAmbientLight).toBe(false);
+    expect(env.useAmbientLight).toBe(true);
     expect(env.ambientLux).toBe(200);
     expect(env.toneMappingMode).toBe(TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL);
 
     history.undo();
-    expect(env.useAmbientLight).toBe(true);
+    expect(env.useAmbientLight).toBe(false);
     expect(env.ambientLux).toBe(50);
     expect(env.toneMappingMode).toBe(TONE_MAPPING_MODES.ACES_FILMIC_HILL);
 
     history.redo();
-    expect(env.useAmbientLight).toBe(false);
+    expect(env.useAmbientLight).toBe(true);
   });
 });

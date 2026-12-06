@@ -1,5 +1,6 @@
 import * as RedGPU from 'redgpu';
 import {
+  SKY_MODE,
   cloneEnvironmentSnapshot,
   cloneLightSnapshot,
   createDefaultEnvironmentSnapshot,
@@ -40,6 +41,7 @@ export interface ViewportEnvSimDeps {
   getView: () => RedGPU.Display.View3D | null;
   syncNodeFlags: (node: object) => void;
   syncLibraryAssetRefCounts: () => boolean;
+  applyBackgroundColorOverride: (hex: string | null) => void;
 }
 
 export class ViewportEnvSimBridge {
@@ -73,6 +75,16 @@ export class ViewportEnvSimBridge {
 
   getLightBinding(node: object): LightBinding | undefined {
     return this.#nodeLightMap.get(node);
+  }
+
+  getPrimaryDirectionalLightNode(): RedGPU.Display.Mesh | null {
+    for (const proxy of this.#trackedLightNodes) {
+      const binding = this.#nodeLightMap.get(proxy);
+      if (binding?.kind === 'directionalLight') {
+        return proxy;
+      }
+    }
+    return null;
   }
 
   untrackLightNode(mesh: RedGPU.Display.Mesh): void {
@@ -242,22 +254,56 @@ export class ViewportEnvSimBridge {
     if (dirShadow) {
       dirShadow.bias = normalized.shadowBias;
       dirShadow.strength = normalized.shadowStrength;
+      if (dirShadow.shadowDepthTextureSize !== normalized.shadowMapSize) {
+        dirShadow.shadowDepthTextureSize = normalized.shadowMapSize;
+      }
+      if (dirShadow.cascadeCount !== normalized.shadowCascadeCount) {
+        dirShadow.cascadeCount = normalized.shadowCascadeCount;
+      }
+      if (dirShadow.maxShadowDistance !== normalized.shadowMaxDistance) {
+        dirShadow.maxShadowDistance = normalized.shadowMaxDistance;
+      }
     }
 
-    if (view.skybox) {
-      view.skybox.blur = normalized.skyboxBlur;
-      view.skybox.opacity = normalized.skyboxOpacity;
-      view.skybox.intensityMultiplier = normalized.skyboxIntensity;
+    this.#deps.applyBackgroundColorOverride(
+      normalized.useCustomBackground ? normalized.backgroundHex : null
+    );
+
+    if (this.#activeIbl) {
+      this.#activeIbl.luminance = normalized.iblLuminance;
+      this.#activeIbl.intensityMultiplier = normalized.iblIntensity;
     }
 
-    if (normalized.useSkyAtmosphere) {
+    const activeCached = this.#environmentAssetId
+      ? this.#iblCache.get(this.#environmentAssetId) ?? null
+      : null;
+
+    if (normalized.skyMode === SKY_MODE.SKYBOX && activeCached && normalized.showSkybox) {
+      activeCached.skybox.luminance = normalized.skyboxLuminance;
+      activeCached.skybox.blur = normalized.skyboxBlur;
+      activeCached.skybox.opacity = normalized.skyboxOpacity;
+      activeCached.skybox.intensityMultiplier = normalized.skyboxIntensity;
+      view.skybox = activeCached.skybox;
+    } else if (view.skybox) {
+      view.skybox = null as unknown as RedGPU.Display.SkyBox;
+    }
+
+    if (normalized.skyMode === SKY_MODE.ATMOSPHERE) {
       if (!this.#skyAtmosphere) {
         this.#skyAtmosphere = new RedGPU.Display.SkyAtmosphere(ctx);
         view.skyAtmosphere = this.#skyAtmosphere;
       }
       this.#skyAtmosphere.cloudCoverage = normalized.cloudCoverage;
       this.#skyAtmosphere.cloudDensity = normalized.cloudDensity;
+      this.#skyAtmosphere.cloudHeight = normalized.cloudHeight;
+      this.#skyAtmosphere.cloudTimeMultiplier = normalized.cloudTimeMultiplier;
       this.#skyAtmosphere.sunSize = normalized.sunSize;
+      this.#skyAtmosphere.sunLimbDarkening = normalized.sunLimbDarkening;
+      this.#skyAtmosphere.mieAnisotropy = normalized.mieAnisotropy;
+      this.#skyAtmosphere.multiScatteringFactor = normalized.multiScatteringFactor;
+      this.#skyAtmosphere.aerialPerspectiveDistanceScale =
+        normalized.aerialPerspectiveDistanceScale;
+      this.#skyAtmosphere.aerialPerspectiveStartDepth = normalized.aerialPerspectiveStartDepth;
     } else if (this.#skyAtmosphere) {
       view.skyAtmosphere = null as unknown as RedGPU.Display.SkyAtmosphere;
       this.#skyAtmosphere.destroy();
@@ -297,11 +343,21 @@ export class ViewportEnvSimBridge {
       this.#iblCache.set(hdrAsset.assetId, cached);
     }
 
+    cached.ibl.luminance = this.#environmentState.iblLuminance;
+    cached.ibl.intensityMultiplier = this.#environmentState.iblIntensity;
+    cached.skybox.luminance = this.#environmentState.skyboxLuminance;
     cached.skybox.blur = this.#environmentState.skyboxBlur;
     cached.skybox.opacity = this.#environmentState.skyboxOpacity;
     cached.skybox.intensityMultiplier = this.#environmentState.skyboxIntensity;
     view.ibl = cached.ibl;
-    view.skybox = cached.skybox;
+    if (
+      this.#environmentState.skyMode === SKY_MODE.SKYBOX &&
+      this.#environmentState.showSkybox
+    ) {
+      view.skybox = cached.skybox;
+    } else {
+      view.skybox = null as unknown as RedGPU.Display.SkyBox;
+    }
     this.#activeIbl = cached.ibl;
     this.#environmentAssetId = hdrAsset.assetId;
     this.#deps.syncLibraryAssetRefCounts();

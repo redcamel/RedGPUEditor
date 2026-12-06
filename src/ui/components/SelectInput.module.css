@@ -148,6 +148,19 @@
   color: var(--ed-text-primary);
 }
 
+.optionBadge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--ed-border-subtle);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
 .option[data-state='checked'] {
   color: var(--ed-accent-secondary);
   font-weight: 600;

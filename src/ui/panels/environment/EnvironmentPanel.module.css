@@ -8,17 +8,307 @@
   overflow-y: auto;
 }
 
-.subGroup {
-  border-top: 1px dashed var(--ed-border);
-  padding-top: var(--ed-space-1);
-  margin-top: var(--ed-space-1);
+.presetBar {
+  display: flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+  padding: 8px var(--ed-space-2);
+  background-color: var(--ed-bg-1);
+  border-bottom: 1px solid var(--ed-border-subtle);
 }
 
-.subGroupTitle {
-  padding: 2px var(--ed-space-2) 4px;
-  color: var(--ed-text-muted);
-  font-size: var(--ed-text-2xs);
+.presetLabel {
+  font-size: var(--ed-text-xs);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  color: var(--ed-text-secondary);
+  white-space: nowrap;
+}
+
+.presetSelectWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.sectionStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ed-space-2);
+  padding: var(--ed-space-2);
+}
+
+.card {
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-md);
+  background-color: var(--ed-bg-1);
+  overflow: hidden;
+}
+
+.cardActive {
+  border-color: var(--ed-border);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  min-height: 28px;
+  padding: 4px 8px;
+  background-color: var(--ed-bg-2);
+  border-bottom: 1px solid var(--ed-border-subtle);
+}
+
+.cardHeaderCollapsed {
+  border-bottom: none;
+}
+
+.cardHeaderLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cardHeaderTrail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cardTitle {
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  color: var(--ed-text-primary);
+  letter-spacing: 0.01em;
+}
+
+.cardMeta {
+  font-size: var(--ed-text-2xs);
+  font-family: var(--ed-font-mono);
+  color: var(--ed-text-muted);
+}
+
+.cardResetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.cardResetBtn:hover {
+  background-color: var(--ed-bg-3);
+  border-color: var(--ed-border);
+  color: var(--ed-text-primary);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 8px;
+}
+
+.subSectionLabel {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ed-border-subtle);
+  font-size: var(--ed-text-2xs);
+  font-weight: 700;
+  color: var(--ed-text-muted);
   text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.subSectionLabel:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.subSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ed-border-subtle);
+}
+
+.subSectionHeader:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.subSectionHeaderTitle {
+  font-size: var(--ed-text-2xs);
+  font-weight: 700;
+  color: var(--ed-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.linkedLightBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 160px;
+  padding: 1px 6px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: 999px;
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-2xs);
+  font-family: var(--ed-font-mono);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.linkedLightBadge:hover {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+}
+
+.linkedLightName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hdriPreviewCard {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  border-radius: var(--ed-radius-md);
+  border: 1px solid var(--ed-border);
+  background-color: var(--ed-bg-0);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.hdriPreviewCardDragOver {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-drop-bg);
+}
+
+.hdriPreviewImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hdriPreviewEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--ed-text-muted);
+  font-size: var(--ed-text-xs);
+  padding: var(--ed-space-2);
+  text-align: center;
+}
+
+.hintText {
+  font-size: var(--ed-text-xs);
+  color: var(--ed-text-muted);
+  padding: 4px 2px;
+  line-height: 1.4;
+}
+
+.compassRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2px 0;
+}
+
+.addLightRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 6px;
+}
+
+.addLightBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.addLightBtn:hover {
+  background-color: var(--ed-bg-3);
+  border-color: var(--ed-accent-secondary);
+}
+
+.segmented4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  border: 1px solid var(--ed-border-subtle);
+}
+
+.segmentedBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.segmentedBtn:hover {
+  color: var(--ed-text-primary);
+}
+
+.segmentedBtnActive {
+  background-color: var(--ed-bg-2);
+  border-color: var(--ed-border);
+  color: var(--ed-text-primary);
+}
+
+.vramBadge {
+  font-size: 10px;
+  font-family: var(--ed-font-mono);
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-secondary);
+  border: 1px solid var(--ed-border-subtle);
 }

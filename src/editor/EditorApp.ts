@@ -475,6 +475,14 @@ export class EditorApp {
     return this.#lookDev.setEnvironmentState(patch, mergeKey);
   }
 
+  applyEnvironmentPreset(presetId: string): boolean {
+    return this.#lookDev.applyEnvironmentPreset(presetId);
+  }
+
+  getPrimaryDirectionalLightId(): string | null {
+    return this.#lookDev.getPrimaryDirectionalLightId();
+  }
+
   clearConsoleLogs(): void {
     this.#consoleStore.clear();
   }

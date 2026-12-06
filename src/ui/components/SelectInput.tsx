@@ -7,6 +7,7 @@ export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
   triggerLabel?: string;
+  badge?: string;
   icon?: ReactNode;
   group?: string;
   disabled?: boolean;
@@ -146,6 +147,7 @@ export function SelectInput<T extends string = string>({
                   <Select.ItemText>
                     <span className={styles.optionLabel}>{opt.label}</span>
                   </Select.ItemText>
+                  {opt.badge ? <span className={styles.optionBadge}>{opt.badge}</span> : null}
                   <Select.ItemIndicator className={styles.optionCheck}>
                     <Check size={14} />
                   </Select.ItemIndicator>

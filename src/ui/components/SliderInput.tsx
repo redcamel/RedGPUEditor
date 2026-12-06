@@ -131,6 +131,7 @@ export function SliderInput({
         <input
           type="text"
           className={styles.numberInput}
+          style={{ width: `${Math.max(4, text.length + 0.5)}ch` }}
           disabled={disabled}
           value={text}
           aria-label={ariaLabel ? `${ariaLabel} numeric` : undefined}

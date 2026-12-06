@@ -15,6 +15,7 @@ import { ColorInput } from '../../../components/ColorInput';
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
@@ -23,7 +24,7 @@ import { RenderingBuiltInLensSection } from './RenderingBuiltInLensSection';
 
 const DEFAULT_POST = Object.freeze(createDefaultPostEffectSnapshot());
 
-const FOG_TYPE_OPTIONS: Array<{ value: FogTypeValue; label: string }> = [
+const FOG_TYPE_OPTIONS: SegmentedOption<FogTypeValue>[] = [
   { value: FOG_TYPE.EXPONENTIAL, label: 'Exp' },
   { value: FOG_TYPE.EXPONENTIAL_SQUARED, label: 'Exp²' },
 ];
@@ -700,24 +701,12 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
           isModified={postEffectState.fogType !== DEFAULT_POST.fogType}
           onReset={() => onUpdatePostEffect({ fogType: DEFAULT_POST.fogType })}
         >
-          <div className={styles.segmented2} role="radiogroup" aria-label="Fog Type">
-            {FOG_TYPE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={postEffectState.fogType === opt.value}
-                className={
-                  postEffectState.fogType === opt.value
-                    ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                    : styles.segmentedBtn
-                }
-                onClick={() => onUpdatePostEffect({ fogType: opt.value })}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={postEffectState.fogType}
+            options={FOG_TYPE_OPTIONS}
+            ariaLabel="Fog Type"
+            onChange={(fogType) => onUpdatePostEffect({ fogType })}
+          />
         </PropertyRow>
         <PropertyRow
           label="Color"
@@ -838,24 +827,12 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
           isModified={postEffectState.heightFogType !== DEFAULT_POST.heightFogType}
           onReset={() => onUpdatePostEffect({ heightFogType: DEFAULT_POST.heightFogType })}
         >
-          <div className={styles.segmented2} role="radiogroup" aria-label="Height Fog Type">
-            {FOG_TYPE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={postEffectState.heightFogType === opt.value}
-                className={
-                  postEffectState.heightFogType === opt.value
-                    ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                    : styles.segmentedBtn
-                }
-                onClick={() => onUpdatePostEffect({ heightFogType: opt.value })}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={postEffectState.heightFogType}
+            options={FOG_TYPE_OPTIONS}
+            ariaLabel="Height Fog Type"
+            onChange={(heightFogType) => onUpdatePostEffect({ heightFogType })}
+          />
         </PropertyRow>
         <PropertyRow
           label="Color"

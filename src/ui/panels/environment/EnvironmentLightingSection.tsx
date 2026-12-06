@@ -15,6 +15,7 @@ import { ColorInput } from '../../components/ColorInput';
 import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../components/SegmentedControl';
 import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { SliderInput } from '../../components/SliderInput';
 import styles from './EnvironmentPanel.module.css';
@@ -26,7 +27,17 @@ const RESOLUTION_OPTIONS: SelectOption<string>[] = SHADOW_MAP_SIZES.map((size) =
   label: `${size} × ${size}`,
 }));
 
-const CASCADE_COUNTS = [1, 2, 3, 4] as const;
+const CASCADE_COUNT_OPTIONS: SegmentedOption<number>[] = [1, 2, 3, 4].map((count) => ({
+  value: count,
+  label: String(count),
+  dataTestId: `env-shadow-cascade-${count}`,
+}));
+
+const SHADOW_QUALITY_OPTIONS: SegmentedOption<string>[] = SHADOW_QUALITY_PRESETS.map((preset) => ({
+  value: preset.id,
+  label: preset.label,
+  dataTestId: `env-shadow-preset-${preset.id}`,
+}));
 
 export interface EnvironmentLightingSectionProps {
   envState: EnvironmentSnapshot;
@@ -145,31 +156,20 @@ export const EnvironmentLightingSection = memo(function EnvironmentLightingSecti
               })
             }
           >
-            <div className={styles.segmented4} role="radiogroup" aria-label="Shadow Quality Preset">
-              {SHADOW_QUALITY_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={activeShadowPreset === preset.id}
-                  data-testid={`env-shadow-preset-${preset.id}`}
-                  className={
-                    activeShadowPreset === preset.id
-                      ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                      : styles.segmentedBtn
-                  }
-                  onClick={() =>
-                    onUpdateEnvironment({
-                      shadowMapSize: preset.shadowMapSize,
-                      shadowCascadeCount: preset.shadowCascadeCount,
-                      shadowMaxDistance: preset.shadowMaxDistance,
-                    })
-                  }
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={activeShadowPreset}
+              options={SHADOW_QUALITY_OPTIONS}
+              ariaLabel="Shadow Quality Preset"
+              onChange={(presetId) => {
+                const preset = SHADOW_QUALITY_PRESETS.find((p) => p.id === presetId);
+                if (!preset) return;
+                onUpdateEnvironment({
+                  shadowMapSize: preset.shadowMapSize,
+                  shadowCascadeCount: preset.shadowCascadeCount,
+                  shadowMaxDistance: preset.shadowMaxDistance,
+                });
+              }}
+            />
           </PropertyRow>
 
           <PropertyRow
@@ -198,25 +198,12 @@ export const EnvironmentLightingSection = memo(function EnvironmentLightingSecti
               onUpdateEnvironment({ shadowCascadeCount: DEFAULT_ENV.shadowCascadeCount })
             }
           >
-            <div className={styles.segmented4} role="radiogroup" aria-label="CSM Cascade Count">
-              {CASCADE_COUNTS.map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  role="radio"
-                  aria-checked={envState.shadowCascadeCount === count}
-                  data-testid={`env-shadow-cascade-${count}`}
-                  className={
-                    envState.shadowCascadeCount === count
-                      ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                      : styles.segmentedBtn
-                  }
-                  onClick={() => onUpdateEnvironment({ shadowCascadeCount: count })}
-                >
-                  {count}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={envState.shadowCascadeCount}
+              options={CASCADE_COUNT_OPTIONS}
+              ariaLabel="CSM Cascade Count"
+              onChange={(count) => onUpdateEnvironment({ shadowCascadeCount: count })}
+            />
           </PropertyRow>
 
           <PropertyRow

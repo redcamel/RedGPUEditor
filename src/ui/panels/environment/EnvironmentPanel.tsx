@@ -1,4 +1,3 @@
-import { ChevronsDownUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { ENVIRONMENT_PRESETS } from '../../../editor/core/EnvironmentPresets';
@@ -11,11 +10,9 @@ import {
 } from '../../../editor/core/LookDevTypes';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import type { WindSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
-import {
-  setPanelCardsOpenByPrefix,
-  usePanelCardsAnyOpen,
-} from '../../components/panelCardStateStore';
-import { SelectInput, type SelectOption } from '../../components/SelectInput';
+import { PanelPresetBar } from '../../components/PanelPresetBar';
+import { PanelScrollShell } from '../../components/PanelScrollShell';
+import type { SelectOption } from '../../components/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
@@ -24,7 +21,6 @@ import {
   useSceneRevision,
 } from '../../hooks/useEditorState';
 import { EnvironmentLightingSection } from './EnvironmentLightingSection';
-import styles from './EnvironmentPanel.module.css';
 import { EnvironmentSkySection } from './EnvironmentSkySection';
 import { EnvironmentWindSection } from './EnvironmentWindSection';
 
@@ -66,8 +62,6 @@ export function EnvironmentPanel() {
     void hierarchyRevision;
     return app.getPrimaryDirectionalLightId();
   }, [app, hierarchyRevision]);
-
-  const anyCardOpen = usePanelCardsAnyOpen('env:', true);
 
   const sunLightRevision = usePropertyRevision(sunLightId);
 
@@ -139,44 +133,25 @@ export function EnvironmentPanel() {
   }, [app]);
 
   return (
-    <div className={styles.panel} data-testid="environment-panel">
-      <div className={styles.presetBar}>
-        <span className={styles.presetLabel}>Preset</span>
-        <div className={styles.presetSelectWrap}>
-          <SelectInput
-            value=""
-            placeholder="Apply Environment..."
-            ariaLabel="Environment Lighting Preset"
-            title="Apply Environment & Lighting Preset"
-            menuMinWidth={240}
-            options={PRESET_OPTIONS}
-            dataTestId="env-preset-select"
-            onChange={handleApplyPreset}
-          />
-        </div>
-        <button
-          type="button"
-          className={styles.cardResetBtn}
-          title={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
-          aria-label={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
-          data-testid="env-toggle-all-cards"
-          onClick={() => setPanelCardsOpenByPrefix('env:', !anyCardOpen)}
-        >
-          {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
-        </button>
-        <button
-          type="button"
-          className={styles.cardResetBtn}
-          title="Reset Environment to Defaults"
-          aria-label="Reset Environment to Defaults"
-          onClick={handleResetAll}
-        >
-          <RotateCcw size={13} />
-        </button>
-      </div>
-
-      <div className={styles.sectionStack}>
-        <EnvironmentSkySection
+    <PanelScrollShell
+      dataTestId="environment-panel"
+      header={
+        <PanelPresetBar
+          placeholder="Apply Environment..."
+          ariaLabel="Environment Lighting Preset"
+          title="Apply Environment & Lighting Preset"
+          menuMinWidth={240}
+          options={PRESET_OPTIONS}
+          selectTestId="env-preset-select"
+          cardStoragePrefix="env:"
+          toggleAllTestId="env-toggle-all-cards"
+          resetTitle="Reset Environment to Defaults"
+          onApplyPreset={handleApplyPreset}
+          onResetAll={handleResetAll}
+        />
+      }
+    >
+      <EnvironmentSkySection
           envState={envState}
           environmentAssetId={app.environmentAssetId}
           hdrAssets={hdrAssets}
@@ -194,8 +169,7 @@ export function EnvironmentPanel() {
           onUpdateEnvironment={updateEnvironment}
         />
 
-        <EnvironmentWindSection windState={windState} onUpdateWind={updateWind} />
-      </div>
-    </div>
+      <EnvironmentWindSection windState={windState} onUpdateWind={updateWind} />
+    </PanelScrollShell>
   );
 }

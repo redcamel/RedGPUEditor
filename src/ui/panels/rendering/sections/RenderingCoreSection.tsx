@@ -16,22 +16,22 @@ import {
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
-import styles from '../RenderingPanel.module.css';
 
 const DEFAULT_ENV = Object.freeze(createDefaultEnvironmentSnapshot());
 const DEFAULT_POST = Object.freeze(createDefaultPostEffectSnapshot());
 
-const AA_OPTIONS: Array<{ value: AAMode; label: string }> = [
-  { value: AA_MODE.NONE, label: 'None' },
-  { value: AA_MODE.MSAA, label: 'MSAA' },
-  { value: AA_MODE.FXAA, label: 'FXAA' },
-  { value: AA_MODE.TAA, label: 'TAA' },
+const AA_OPTIONS: SegmentedOption<AAMode>[] = [
+  { value: AA_MODE.NONE, label: 'None', dataTestId: `rendering-aa-${AA_MODE.NONE}` },
+  { value: AA_MODE.MSAA, label: 'MSAA', dataTestId: `rendering-aa-${AA_MODE.MSAA}` },
+  { value: AA_MODE.FXAA, label: 'FXAA', dataTestId: `rendering-aa-${AA_MODE.FXAA}` },
+  { value: AA_MODE.TAA, label: 'TAA', dataTestId: `rendering-aa-${AA_MODE.TAA}` },
 ];
 
-const METERING_OPTIONS: Array<{ value: AutoExposureMeteringMode; label: string }> = [
+const METERING_OPTIONS: SegmentedOption<AutoExposureMeteringMode>[] = [
   { value: AUTO_EXPOSURE_METERING_MODE.AVERAGE, label: 'Avg' },
   { value: AUTO_EXPOSURE_METERING_MODE.CENTER_WEIGHTED, label: 'Center' },
   { value: AUTO_EXPOSURE_METERING_MODE.SPOT, label: 'Spot' },
@@ -91,25 +91,12 @@ export const RenderingCoreSection = memo(function RenderingCoreSection({
           isModified={isAaModified}
           onReset={() => onUpdatePostEffect({ aaMode: DEFAULT_POST.aaMode })}
         >
-          <div className={styles.segmented4} role="radiogroup" aria-label="Anti-Aliasing Mode">
-            {AA_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={postEffectState.aaMode === opt.value}
-                data-testid={`rendering-aa-${opt.value}`}
-                className={
-                  postEffectState.aaMode === opt.value
-                    ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                    : styles.segmentedBtn
-                }
-                onClick={() => onUpdatePostEffect({ aaMode: opt.value })}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            value={postEffectState.aaMode}
+            options={AA_OPTIONS}
+            ariaLabel="Anti-Aliasing Mode"
+            onChange={(aaMode) => onUpdatePostEffect({ aaMode })}
+          />
         </PropertyRow>
       </PanelCard>
 
@@ -239,24 +226,14 @@ export const RenderingCoreSection = memo(function RenderingCoreSection({
                 })
               }
             >
-              <div className={styles.segmented3} role="radiogroup" aria-label="Metering Mode">
-                {METERING_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={postEffectState.autoExposureMeteringMode === opt.value}
-                    className={
-                      postEffectState.autoExposureMeteringMode === opt.value
-                        ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                        : styles.segmentedBtn
-                    }
-                    onClick={() => onUpdatePostEffect({ autoExposureMeteringMode: opt.value })}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                value={postEffectState.autoExposureMeteringMode}
+                options={METERING_OPTIONS}
+                ariaLabel="Metering Mode"
+                onChange={(autoExposureMeteringMode) =>
+                  onUpdatePostEffect({ autoExposureMeteringMode })
+                }
+              />
             </PropertyRow>
             <PropertyRow
               label="Min EV100"

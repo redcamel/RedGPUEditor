@@ -1,0 +1,42 @@
+.presetBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px var(--ed-space-2);
+  background-color: var(--ed-bg-1);
+  border-bottom: 1px solid var(--ed-border-subtle);
+  flex-shrink: 0;
+}
+
+.presetLabel {
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  color: var(--ed-text-secondary);
+  white-space: nowrap;
+}
+
+.presetSelectWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.iconBtn:hover {
+  background-color: var(--ed-bg-3);
+  border-color: var(--ed-border);
+  color: var(--ed-text-primary);
+}

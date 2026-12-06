@@ -1,4 +1,3 @@
-import { ChevronsDownUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import {
   createDefaultEnvironmentSnapshot,
@@ -9,14 +8,11 @@ import {
   type PostEffectSnapshot,
 } from '../../../editor/core/RenderDiagnosticsTypes';
 import { RENDERING_PRESETS } from '../../../editor/core/RenderingPresets';
-import {
-  setPanelCardsOpenByPrefix,
-  usePanelCardsAnyOpen,
-} from '../../components/panelCardStateStore';
-import { SelectInput, type SelectOption } from '../../components/SelectInput';
+import { PanelPresetBar } from '../../components/PanelPresetBar';
+import { PanelScrollShell } from '../../components/PanelScrollShell';
+import type { SelectOption } from '../../components/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useSceneRevision } from '../../hooks/useEditorState';
-import styles from './RenderingPanel.module.css';
 import { RenderingBuiltInSection } from './sections/RenderingBuiltInSection';
 import { RenderingCoreSection } from './sections/RenderingCoreSection';
 import { RenderingGeneralStackSection } from './sections/RenderingGeneralStackSection';
@@ -41,8 +37,6 @@ export function RenderingPanel() {
     void sceneRevision;
     return app.getPostEffectState();
   }, [app, sceneRevision]);
-
-  const anyCardOpen = usePanelCardsAnyOpen('rendering:', true);
 
   const updateEnvironment = useCallback(
     (patch: Partial<EnvironmentSnapshot>, mergeKey?: string) => {
@@ -79,44 +73,25 @@ export function RenderingPanel() {
   }, [app]);
 
   return (
-    <div className={styles.panel} data-testid="rendering-panel">
-      <div className={styles.presetBar}>
-        <span className={styles.presetLabel}>Preset</span>
-        <div className={styles.presetSelectWrap}>
-          <SelectInput
-            value=""
-            placeholder="Apply Rendering..."
-            ariaLabel="Rendering Preset"
-            title="Apply Rendering & Post-Effect Preset"
-            menuMinWidth={220}
-            options={LOOK_PRESET_OPTIONS}
-            dataTestId="rendering-preset-select"
-            onChange={handleApplyLookPreset}
-          />
-        </div>
-        <button
-          type="button"
-          className={styles.cardResetBtn}
-          title={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
-          aria-label={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
-          data-testid="rendering-toggle-all-cards"
-          onClick={() => setPanelCardsOpenByPrefix('rendering:', !anyCardOpen)}
-        >
-          {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
-        </button>
-        <button
-          type="button"
-          className={styles.cardResetBtn}
-          title="Reset Rendering & Post-Effects to Defaults"
-          aria-label="Reset Rendering & Post-Effects to Defaults"
-          onClick={handleResetAll}
-        >
-          <RotateCcw size={13} />
-        </button>
-      </div>
-
-      <div className={styles.sectionStack}>
-        <RenderingCoreSection
+    <PanelScrollShell
+      dataTestId="rendering-panel"
+      header={
+        <PanelPresetBar
+          placeholder="Apply Rendering..."
+          ariaLabel="Rendering Preset"
+          title="Apply Rendering & Post-Effect Preset"
+          menuMinWidth={220}
+          options={LOOK_PRESET_OPTIONS}
+          selectTestId="rendering-preset-select"
+          cardStoragePrefix="rendering:"
+          toggleAllTestId="rendering-toggle-all-cards"
+          resetTitle="Reset Rendering & Post-Effects to Defaults"
+          onApplyPreset={handleApplyLookPreset}
+          onResetAll={handleResetAll}
+        />
+      }
+    >
+      <RenderingCoreSection
           envState={envState}
           postEffectState={postEffectState}
           onUpdateEnvironment={updateEnvironment}
@@ -128,8 +103,7 @@ export function RenderingPanel() {
           onUpdatePostEffect={updatePostEffect}
         />
 
-        <RenderingGeneralStackSection generalEffects={postEffectState.generalEffects} />
-      </div>
-    </div>
+      <RenderingGeneralStackSection generalEffects={postEffectState.generalEffects} />
+    </PanelScrollShell>
   );
 }

@@ -169,7 +169,6 @@
 
 .infoMeta {
   color: var(--ed-text-muted);
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -228,7 +227,6 @@
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-2xs);
   font-variant-numeric: tabular-nums;
 }
@@ -269,7 +267,6 @@
 
 .gltfMatMeta {
   color: var(--ed-text-muted);
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-2xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -303,7 +300,6 @@
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);
   color: var(--ed-text-secondary);
-  font-family: var(--ed-font-mono);
   font-size: 10px;
 }
 

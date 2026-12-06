@@ -218,7 +218,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-2xs);
   font-variant-numeric: tabular-nums;
 }

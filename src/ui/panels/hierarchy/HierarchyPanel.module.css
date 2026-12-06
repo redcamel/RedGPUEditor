@@ -460,7 +460,6 @@
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-3);
   color: var(--ed-text-muted);
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-xs);
   line-height: 16px;
 }

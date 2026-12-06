@@ -3,42 +3,59 @@ import {
   createDefaultPBRMaterialSnapshot,
   type PBRMaterialSnapshot,
 } from '../../editor/core/LookDevTypes';
-import { PBR_PRESETS, buildPbrPresetPatch } from '../../editor/core/PbrPresets';
+import {
+  PBR_PRESETS,
+  buildPbrPresetPatch,
+  type PbrPresetBackdrop,
+} from '../../editor/core/PbrPresets';
 
 export const DEFAULT_PBR_PRESET_THUMB_ID = 'default-pbr';
 
 const cachedThumbnails = new Map<string, string>();
 let activeRunToken = 0;
 
+function cacheKey(id: string, backdrop: PbrPresetBackdrop): string {
+  return `${id}:${backdrop}`;
+}
+
 function snapshotFromCache(): Record<string, string> {
   const out: Record<string, string> = {};
-  cachedThumbnails.forEach((url, id) => {
-    out[id] = url;
-  });
+  for (let i = 0; i < PRESET_THUMB_TARGETS.length; i += 1) {
+    const target = PRESET_THUMB_TARGETS[i];
+    const url = cachedThumbnails.get(cacheKey(target.id, target.backdrop));
+    if (url) out[target.id] = url;
+  }
   return out;
 }
 
-const PRESET_THUMB_TARGETS: Array<{ id: string; buildSnapshot: () => PBRMaterialSnapshot | null }> =
-  [
-    {
-      id: DEFAULT_PBR_PRESET_THUMB_ID,
-      buildSnapshot: () => createDefaultPBRMaterialSnapshot(),
+const PRESET_THUMB_TARGETS: Array<{
+  id: string;
+  backdrop: PbrPresetBackdrop;
+  buildSnapshot: () => PBRMaterialSnapshot | null;
+}> = [
+  {
+    id: DEFAULT_PBR_PRESET_THUMB_ID,
+    backdrop: 'black',
+    buildSnapshot: () => createDefaultPBRMaterialSnapshot(),
+  },
+  ...PBR_PRESETS.map((preset) => ({
+    id: preset.id,
+    backdrop: preset.previewBackdrop,
+    buildSnapshot: () => {
+      const patch = buildPbrPresetPatch(preset.id);
+      if (!patch) return null;
+      return {
+        ...createDefaultPBRMaterialSnapshot(patch.baseColorHex),
+        ...patch,
+      };
     },
-    ...PBR_PRESETS.map((preset) => ({
-      id: preset.id,
-      buildSnapshot: () => {
-        const patch = buildPbrPresetPatch(preset.id);
-        if (!patch) return null;
-        return {
-          ...createDefaultPBRMaterialSnapshot(patch.baseColorHex),
-          ...patch,
-        };
-      },
-    })),
-  ];
+  })),
+];
 
 export function usePresetThumbnails(
-  renderPresetPreview: ((pbr: PBRMaterialSnapshot) => Promise<string | null>) | undefined
+  renderPresetPreview:
+    | ((pbr: PBRMaterialSnapshot, backdrop?: PbrPresetBackdrop) => Promise<string | null>)
+    | undefined
 ): {
   thumbnails: Record<string, string>;
   ensureLoaded: () => void;
@@ -58,7 +75,15 @@ export function usePresetThumbnails(
   const ensureLoaded = useCallback(() => {
     const renderer = renderRef.current;
     if (!renderer) return;
-    if (cachedThumbnails.size >= PRESET_THUMB_TARGETS.length) {
+    let allCached = true;
+    for (let i = 0; i < PRESET_THUMB_TARGETS.length; i += 1) {
+      const target = PRESET_THUMB_TARGETS[i];
+      if (!cachedThumbnails.has(cacheKey(target.id, target.backdrop))) {
+        allCached = false;
+        break;
+      }
+    }
+    if (allCached) {
       setThumbnails(snapshotFromCache());
       return;
     }
@@ -69,15 +94,16 @@ export function usePresetThumbnails(
       for (let i = 0; i < PRESET_THUMB_TARGETS.length; i += 1) {
         if (token !== activeRunToken || !mountedRef.current) return;
         const target = PRESET_THUMB_TARGETS[i];
-        if (cachedThumbnails.has(target.id)) continue;
+        const key = cacheKey(target.id, target.backdrop);
+        if (cachedThumbnails.has(key)) continue;
 
         const snapshot = target.buildSnapshot();
         if (!snapshot) continue;
 
-        const dataUrl = await renderer(snapshot);
+        const dataUrl = await renderer(snapshot, target.backdrop);
         if (token !== activeRunToken || !mountedRef.current) return;
         if (dataUrl) {
-          cachedThumbnails.set(target.id, dataUrl);
+          cachedThumbnails.set(key, dataUrl);
           setThumbnails((prev) =>
             prev[target.id] === dataUrl ? prev : { ...prev, [target.id]: dataUrl }
           );

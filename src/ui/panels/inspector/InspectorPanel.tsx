@@ -155,7 +155,8 @@ export function InspectorPanel() {
   );
 
   const handleRenderPresetPreview = useCallback(
-    (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, null),
+    (state: PBRMaterialSnapshot, backdrop?: PreviewBackdrop) =>
+      app.renderMaterialPreview(state, null, null, backdrop),
     [app]
   );
 

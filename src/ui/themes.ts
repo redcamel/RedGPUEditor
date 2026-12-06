@@ -12,7 +12,7 @@ const EDITOR_THEME_STORAGE_KEY = 'redgpu-editor-theme';
 const FONT_SANS_STACK =
   "'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const FONT_MONO_STACK =
-  "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace";
+  "ui-monospace, SFMono-Regular, 'Cascadia Code', Consolas, monospace";
 
 export const REDDOKIA_EDITOR_THEMES: Record<EditorThemeId, RedDokiaCustomThemeDefinition> = {
   dark: {

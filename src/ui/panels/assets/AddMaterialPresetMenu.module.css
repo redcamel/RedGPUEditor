@@ -208,8 +208,8 @@
 }
 
 .itemMeta {
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   color: var(--ed-text-muted);
 }

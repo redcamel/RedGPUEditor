@@ -260,7 +260,6 @@
 .effectIndex {
   min-width: 18px;
   color: var(--ed-text-muted);
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-2xs);
   font-variant-numeric: tabular-nums;
   text-align: center;

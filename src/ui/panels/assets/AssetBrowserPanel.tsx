@@ -327,10 +327,12 @@ export function AssetBrowserPanel() {
         </button>
 
         <AddMaterialPresetMenu
-          onCreateMaterial={(name, initialPbr) => {
-            app.createSharedMaterial(name, initialPbr);
+          onCreateMaterial={(name, initialPbr, previewBackdrop) => {
+            app.createSharedMaterial(name, initialPbr, previewBackdrop);
           }}
-          onRenderPresetPreview={(pbr) => app.renderMaterialPreview(pbr)}
+          onRenderPresetPreview={(pbr, backdrop) =>
+            app.renderMaterialPreview(pbr, null, null, backdrop)
+          }
         />
 
         <div className={styles.filterGroup}>

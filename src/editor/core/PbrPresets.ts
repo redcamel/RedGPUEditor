@@ -6,10 +6,13 @@ import {
   type PBRMaterialSnapshot,
 } from './LookDevTypes';
 
+export type PbrPresetBackdrop = 'checker' | 'black' | 'white';
+
 export interface PbrPresetDefinition {
   id: string;
   label: string;
   group: 'Dielectric' | 'Metal' | 'Glass' | 'Coated & Fabric';
+  previewBackdrop: PbrPresetBackdrop;
   values: Partial<PBRMaterialSnapshot>;
 }
 
@@ -18,6 +21,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'matte-plastic',
     label: 'Matte Plastic',
     group: 'Dielectric',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#d8dee9',
       metallicFactor: 0,
@@ -29,6 +33,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'rubber',
     label: 'Rubber',
     group: 'Dielectric',
+    previewBackdrop: 'white',
     values: {
       baseColorHex: '#2e3440',
       metallicFactor: 0,
@@ -40,6 +45,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'chrome',
     label: 'Chrome',
     group: 'Metal',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#f0f4f8',
       metallicFactor: 1,
@@ -50,6 +56,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'brushed-metal',
     label: 'Brushed Metal',
     group: 'Metal',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#c8d0d8',
       metallicFactor: 1,
@@ -63,6 +70,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'gold',
     label: 'Gold',
     group: 'Metal',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#f5c542',
       metallicFactor: 1,
@@ -73,6 +81,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'copper',
     label: 'Copper',
     group: 'Metal',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#d97a54',
       metallicFactor: 1,
@@ -83,6 +92,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'clear-glass',
     label: 'Clear Glass',
     group: 'Glass',
+    previewBackdrop: 'checker',
     values: {
       baseColorHex: '#ffffff',
       metallicFactor: 0,
@@ -101,6 +111,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'frosted-glass',
     label: 'Frosted Glass',
     group: 'Glass',
+    previewBackdrop: 'checker',
     values: {
       baseColorHex: '#f1f5f9',
       metallicFactor: 0,
@@ -119,6 +130,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'car-paint',
     label: 'Metallic Car Paint',
     group: 'Coated & Fabric',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#c81e3a',
       metallicFactor: 0.65,
@@ -132,6 +144,7 @@ export const PBR_PRESETS: PbrPresetDefinition[] = [
     id: 'velvet',
     label: 'Velvet Fabric',
     group: 'Coated & Fabric',
+    previewBackdrop: 'black',
     values: {
       baseColorHex: '#3b4c7a',
       metallicFactor: 0,

@@ -79,7 +79,7 @@
   fill: var(--ed-text-muted);
   font-size: 7px;
   font-weight: 600;
-  font-family: var(--ed-font-mono);
+  font-variant-numeric: tabular-nums;
   text-anchor: middle;
   dominant-baseline: central;
 }
@@ -130,9 +130,9 @@
 }
 
 .angleText {
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-sm);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
   color: var(--ed-text-primary);
 }

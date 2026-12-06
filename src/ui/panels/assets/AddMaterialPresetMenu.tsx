@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   PBR_PRESETS,
   buildPbrPresetPatch,
+  type PbrPresetBackdrop,
   type PbrPresetDefinition,
 } from '../../../editor/core/PbrPresets';
 import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
@@ -21,6 +22,7 @@ interface MaterialMenuOption {
   group: 'Blank' | PbrPresetDefinition['group'];
   metaTag: string;
   presetId: string | null;
+  previewBackdrop: PbrPresetBackdrop;
 }
 
 const DEFAULT_OPTION: MaterialMenuOption = {
@@ -29,6 +31,7 @@ const DEFAULT_OPTION: MaterialMenuOption = {
   group: 'Blank',
   metaTag: 'Standard',
   presetId: null,
+  previewBackdrop: 'black',
 };
 
 const CATEGORY_TABS: Array<{ id: PresetGroupFilter; label: string }> = [
@@ -67,12 +70,20 @@ const ALL_OPTIONS: MaterialMenuOption[] = [
     group: preset.group,
     metaTag: resolvePresetMetaTag(preset),
     presetId: preset.id,
+    previewBackdrop: preset.previewBackdrop,
   })),
 ];
 
 export interface AddMaterialPresetMenuProps {
-  onCreateMaterial: (name?: string, initialPbr?: PBRMaterialSnapshot) => void;
-  onRenderPresetPreview: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
+  onCreateMaterial: (
+    name?: string,
+    initialPbr?: PBRMaterialSnapshot,
+    previewBackdrop?: PbrPresetBackdrop
+  ) => void;
+  onRenderPresetPreview: (
+    pbr: PBRMaterialSnapshot,
+    backdrop?: PbrPresetBackdrop
+  ) => Promise<string | null>;
 }
 
 export function AddMaterialPresetMenu({
@@ -186,12 +197,12 @@ export function AddMaterialPresetMenu({
     if (option.presetId) {
       const snapshot = buildPbrPresetPatch(option.presetId);
       if (snapshot) {
-        onCreateMaterial(option.label, snapshot);
+        onCreateMaterial(option.label, snapshot, option.previewBackdrop);
       } else {
-        onCreateMaterial();
+        onCreateMaterial(undefined, undefined, option.previewBackdrop);
       }
     } else {
-      onCreateMaterial();
+      onCreateMaterial(undefined, undefined, option.previewBackdrop);
     }
     setIsOpen(false);
   };

@@ -401,8 +401,12 @@ export class EditorApp {
     return this.#materials.listSharedMaterials();
   }
 
-  createSharedMaterial(name?: string, initialPbr?: PBRMaterialSnapshot): AssetEntry {
-    return this.#materials.createSharedMaterial(name, initialPbr);
+  createSharedMaterial(
+    name?: string,
+    initialPbr?: PBRMaterialSnapshot,
+    previewBackdrop?: PreviewBackdrop
+  ): AssetEntry {
+    return this.#materials.createSharedMaterial(name, initialPbr, undefined, previewBackdrop);
   }
 
   duplicateSharedMaterial(sharedMaterialId: string): AssetEntry | null {

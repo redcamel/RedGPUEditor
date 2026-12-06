@@ -71,7 +71,10 @@ interface InspectorMaterialSectionProps {
   onAssignSharedMaterial?: (sharedMaterialId: string | null) => void;
   onSaveAsSharedMaterial?: () => void;
   onRenderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
-  onRenderPresetPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
+  onRenderPresetPreview?: (
+    pbr: PBRMaterialSnapshot,
+    backdrop?: PreviewBackdrop
+  ) => Promise<string | null>;
   previewBackdrop?: PreviewBackdrop;
   onChangePreviewBackdrop?: (mode: PreviewBackdrop) => void;
   previewRevision?: string | number;

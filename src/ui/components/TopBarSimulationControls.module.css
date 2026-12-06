@@ -52,7 +52,6 @@
 
 .timer {
   padding: 0 6px;
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--ed-status-ok);

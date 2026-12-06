@@ -155,7 +155,6 @@
 
 .meta {
   color: var(--ed-text-secondary);
-  font-family: var(--ed-font-mono);
   font-size: var(--ed-text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

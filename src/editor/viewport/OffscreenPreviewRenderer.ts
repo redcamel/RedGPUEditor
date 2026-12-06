@@ -3,87 +3,13 @@ import { clonePBRMaterialSnapshot, type PBRMaterialSnapshot } from '../core/Look
 import { CoalescingPreviewQueue } from './CoalescingPreviewQueue';
 import { applyPBRStateToMaterial } from './ViewportMaterialBridge';
 
-const PREVIEW_SIZE = 128;
-const BYTES_PER_ROW = PREVIEW_SIZE * 4;
-const READBACK_BYTE_LENGTH = BYTES_PER_ROW * PREVIEW_SIZE;
-const STUDIO_ENV_FACE_SIZE = 64;
-const BACKDROP_TILE_SIZE = 128;
-const STUDIO_ASSET_WAIT_MAX_MS = 450;
-
-function createStudioSoftboxFaceUrls(): [string, string, string, string, string, string] {
-  const canvas = document.createElement('canvas');
-  canvas.width = STUDIO_ENV_FACE_SIZE;
-  canvas.height = STUDIO_ENV_FACE_SIZE;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    const fallback = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-    return [fallback, fallback, fallback, fallback, fallback, fallback];
-  }
-  const s = STUDIO_ENV_FACE_SIZE;
-
-  const paintVerticalGradient = (top: string, mid: string, bottom: string): void => {
-    const grad = ctx.createLinearGradient(0, 0, 0, s);
-    grad.addColorStop(0, top);
-    grad.addColorStop(0.52, mid);
-    grad.addColorStop(1, bottom);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, s, s);
-  };
-
-  const paintSoftbox = (
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    color: string
-  ): void => {
-    ctx.save();
-    ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(x, y, w, h);
-    ctx.restore();
-  };
-
-  // +X (right wall): warm studio fill strip
-  paintVerticalGradient('#566072', '#444c5c', '#262b35');
-  paintSoftbox(14, 10, 36, 18, '#fff4e0');
-  const px = canvas.toDataURL('image/png');
-
-  // -X (left wall): cool studio rim strip
-  paintVerticalGradient('#505a6c', '#3e4656', '#242933');
-  paintSoftbox(12, 12, 34, 16, '#dcebff');
-  const nx = canvas.toDataURL('image/png');
-
-  // +Y (ceiling): overhead studio softbox
-  ctx.fillStyle = '#5c6678';
-  ctx.fillRect(0, 0, s, s);
-  paintSoftbox(10, 10, 44, 44, '#ffffff');
-  const py = canvas.toDataURL('image/png');
-
-  // -Y (floor): dark neutral studio floor for strong metallic contrast
-  const floorGrad = ctx.createRadialGradient(s * 0.5, s * 0.5, 4, s * 0.5, s * 0.5, s * 0.65);
-  floorGrad.addColorStop(0, '#363c48');
-  floorGrad.addColorStop(1, '#1d2129');
-  ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, 0, s, s);
-  const ny = canvas.toDataURL('image/png');
-
-  // +Z (front wall facing sphere): primary studio key softbox
-  paintVerticalGradient('#5c6678', '#495264', '#282d37');
-  paintSoftbox(10, 8, 26, 22, '#ffffff');
-  paintSoftbox(42, 18, 12, 22, '#e4eeff');
-  const pz = canvas.toDataURL('image/png');
-
-  // -Z (back wall behind sphere): balanced horizon bounce
-  paintVerticalGradient('#525b6d', '#434b5b', '#262b35');
-  paintSoftbox(18, 12, 28, 12, '#eef4ff');
-  const nz = canvas.toDataURL('image/png');
-
-  canvas.width = 0;
-  canvas.height = 0;
-  return [px, nx, py, ny, pz, nz];
-}
+const RENDER_SIZE = 512;
+const OUTPUT_SIZE = 256;
+const BYTES_PER_ROW = RENDER_SIZE * 4;
+const READBACK_BYTE_LENGTH = BYTES_PER_ROW * RENDER_SIZE;
+const BACKDROP_TILE_SIZE = 256;
+const STUDIO_ASSET_WAIT_MAX_MS = 1500;
+const STUDIO_NEUTRAL_HDR_URL = `${import.meta.env.BASE_URL}env/studio_neutral.hdr`;
 
 function createStudioCheckerBackdropUrl(): string {
   const canvas = document.createElement('canvas');
@@ -116,7 +42,6 @@ interface PreviewRenderJob {
 export class OffscreenPreviewRenderer {
   #getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   #getRenderer: () => RedGPU.Renderer | null;
-  #getMainView: () => RedGPU.Display.View3D | null;
   #queue: CoalescingPreviewQueue<PreviewRenderJob, string>;
   #renderTarget: RedGPU.Resource.RenderTargetTexture | null = null;
   #scene: RedGPU.Display.Scene | null = null;
@@ -129,19 +54,19 @@ export class OffscreenPreviewRenderer {
   #backdropMesh: RedGPU.Display.Mesh | null = null;
   #studioAssetsReady: boolean = false;
   #readbackBuffer: GPUBuffer | null = null;
-  #canvas: HTMLCanvasElement | null = null;
-  #ctx2d: CanvasRenderingContext2D | null = null;
+  #sourceCanvas: HTMLCanvasElement | null = null;
+  #sourceCtx2d: CanvasRenderingContext2D | null = null;
+  #outputCanvas: HTMLCanvasElement | null = null;
+  #outputCtx2d: CanvasRenderingContext2D | null = null;
   #imageData: ImageData | null = null;
   #boundContext: RedGPU.Context.RedGPUContext | null = null;
 
   constructor(
     getRedGPUContext: () => RedGPU.Context.RedGPUContext | null,
-    getRenderer: () => RedGPU.Renderer | null,
-    getMainView: () => RedGPU.Display.View3D | null = () => null
+    getRenderer: () => RedGPU.Renderer | null
   ) {
     this.#getRedGPUContext = getRedGPUContext;
     this.#getRenderer = getRenderer;
-    this.#getMainView = getMainView;
     this.#queue = new CoalescingPreviewQueue<PreviewRenderJob, string>((job) =>
       this.#executeRender(job)
     );
@@ -162,12 +87,18 @@ export class OffscreenPreviewRenderer {
   dispose(): void {
     this.#queue.dispose();
     this.#releaseGpuResources();
-    if (this.#canvas) {
-      this.#canvas.width = 0;
-      this.#canvas.height = 0;
+    if (this.#sourceCanvas) {
+      this.#sourceCanvas.width = 0;
+      this.#sourceCanvas.height = 0;
     }
-    this.#canvas = null;
-    this.#ctx2d = null;
+    if (this.#outputCanvas) {
+      this.#outputCanvas.width = 0;
+      this.#outputCanvas.height = 0;
+    }
+    this.#sourceCanvas = null;
+    this.#sourceCtx2d = null;
+    this.#outputCanvas = null;
+    this.#outputCtx2d = null;
     this.#imageData = null;
   }
 
@@ -250,8 +181,8 @@ export class OffscreenPreviewRenderer {
     }
 
     const renderTarget = new RedGPU.Resource.RenderTargetTexture(ctx, {
-      width: PREVIEW_SIZE,
-      height: PREVIEW_SIZE,
+      width: RENDER_SIZE,
+      height: RENDER_SIZE,
       useMipmap: false,
       label: 'EditorMaterialPreviewRT',
     });
@@ -267,7 +198,7 @@ export class OffscreenPreviewRenderer {
     camera.fieldOfView = 42;
     camera.nearClipping = 0.1;
     camera.farClipping = 20;
-    camera.setPosition(0, 0.12, 2.45);
+    camera.setPosition(0, 0.14, 3.0);
     camera.lookAt(0, 0, 0);
 
     const backdropTexture = new RedGPU.Resource.BitmapTexture(
@@ -286,22 +217,25 @@ export class OffscreenPreviewRenderer {
     backdropMesh.setPosition(0, 0, -2.2);
     scene.addChild(backdropMesh);
 
-    const geometry = new RedGPU.Primitive.Sphere(ctx, 0.86, 32, 24);
+    const geometry = new RedGPU.Primitive.Sphere(ctx, 0.86, 64, 48);
     const material = new RedGPU.Material.PBRMaterial(ctx);
 
     const studioIbl = new RedGPU.Resource.IBL(
       ctx,
-      createStudioSoftboxFaceUrls(),
+      STUDIO_NEUTRAL_HDR_URL,
       25000,
-      128,
+      256,
       128,
       32
     );
 
     const view = new RedGPU.Display.View3D(ctx, scene, camera);
     view.setPosition(0, 0);
-    view.setSize(PREVIEW_SIZE, PREVIEW_SIZE);
+    view.setSize(RENDER_SIZE, RENDER_SIZE);
     view.ibl = studioIbl;
+    view.toneMappingManager.mode = RedGPU.ToneMapping.TONE_MAPPING_MODE.ACES_FILMIC_HILL;
+    view.toneMappingManager.contrast = 1;
+    view.toneMappingManager.brightness = 0;
 
     const readbackBuffer = ctx.gpuDevice.createBuffer({
       label: 'EditorMaterialPreviewReadback',
@@ -309,12 +243,16 @@ export class OffscreenPreviewRenderer {
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     });
 
-    if (!this.#canvas) {
-      const canvas = document.createElement('canvas');
-      canvas.width = PREVIEW_SIZE;
-      canvas.height = PREVIEW_SIZE;
-      const ctx2d = canvas.getContext('2d');
-      if (!ctx2d) {
+    if (!this.#sourceCanvas || !this.#outputCanvas) {
+      const sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = RENDER_SIZE;
+      sourceCanvas.height = RENDER_SIZE;
+      const sourceCtx2d = sourceCanvas.getContext('2d');
+      const outputCanvas = document.createElement('canvas');
+      outputCanvas.width = OUTPUT_SIZE;
+      outputCanvas.height = OUTPUT_SIZE;
+      const outputCtx2d = outputCanvas.getContext('2d');
+      if (!sourceCtx2d || !outputCtx2d) {
         renderTarget.destroy();
         readbackBuffer.destroy();
         material.destroy();
@@ -323,9 +261,13 @@ export class OffscreenPreviewRenderer {
         backdropTexture.destroy();
         return false;
       }
-      this.#canvas = canvas;
-      this.#ctx2d = ctx2d;
-      this.#imageData = ctx2d.createImageData(PREVIEW_SIZE, PREVIEW_SIZE);
+      outputCtx2d.imageSmoothingEnabled = true;
+      outputCtx2d.imageSmoothingQuality = 'high';
+      this.#sourceCanvas = sourceCanvas;
+      this.#sourceCtx2d = sourceCtx2d;
+      this.#outputCanvas = outputCanvas;
+      this.#outputCtx2d = outputCtx2d;
+      this.#imageData = sourceCtx2d.createImageData(RENDER_SIZE, RENDER_SIZE);
     }
 
     this.#boundContext = ctx;
@@ -384,8 +326,10 @@ export class OffscreenPreviewRenderer {
     const sphereGeometry = this.#sphereGeometry;
     const fallbackMaterial = this.#material;
     const readbackBuffer = this.#readbackBuffer;
-    const canvas = this.#canvas;
-    const ctx2d = this.#ctx2d;
+    const sourceCanvas = this.#sourceCanvas;
+    const sourceCtx2d = this.#sourceCtx2d;
+    const outputCanvas = this.#outputCanvas;
+    const outputCtx2d = this.#outputCtx2d;
     const imageData = this.#imageData;
 
     if (
@@ -395,8 +339,10 @@ export class OffscreenPreviewRenderer {
       !sphereGeometry ||
       !fallbackMaterial ||
       !readbackBuffer ||
-      !canvas ||
-      !ctx2d ||
+      !sourceCanvas ||
+      !sourceCtx2d ||
+      !outputCanvas ||
+      !outputCtx2d ||
       !imageData
     ) {
       return null;
@@ -407,15 +353,6 @@ export class OffscreenPreviewRenderer {
     }
     if (this.#queue.isDisposed || ctx.destroyed) {
       return null;
-    }
-
-    const mainView = this.#getMainView();
-    const activeIbl = mainView?.ibl ?? this.#studioIbl;
-    view.ibl = activeIbl as unknown as RedGPU.Resource.IBL;
-    if (mainView) {
-      view.toneMappingManager.mode = mainView.toneMappingManager.mode;
-      view.toneMappingManager.contrast = mainView.toneMappingManager.contrast;
-      view.toneMappingManager.brightness = mainView.toneMappingManager.brightness;
     }
 
     const liveMat =
@@ -467,9 +404,9 @@ export class OffscreenPreviewRenderer {
       {
         buffer: readbackBuffer,
         bytesPerRow: BYTES_PER_ROW,
-        rowsPerImage: PREVIEW_SIZE,
+        rowsPerImage: RENDER_SIZE,
       },
-      [PREVIEW_SIZE, PREVIEW_SIZE, 1]
+      [RENDER_SIZE, RENDER_SIZE, 1]
     );
     device.queue.submit([encoder.finish()]);
 
@@ -495,8 +432,20 @@ export class OffscreenPreviewRenderer {
       } else {
         dst.set(src);
       }
-      ctx2d.putImageData(imageData, 0, 0);
-      return canvas.toDataURL('image/png');
+      sourceCtx2d.putImageData(imageData, 0, 0);
+      outputCtx2d.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+      outputCtx2d.drawImage(
+        sourceCanvas,
+        0,
+        0,
+        RENDER_SIZE,
+        RENDER_SIZE,
+        0,
+        0,
+        OUTPUT_SIZE,
+        OUTPUT_SIZE
+      );
+      return outputCanvas.toDataURL('image/png');
     } catch {
       return null;
     } finally {

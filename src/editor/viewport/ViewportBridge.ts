@@ -646,8 +646,7 @@ export class ViewportBridge {
     if (!this.#offscreenPreview) {
       this.#offscreenPreview = new OffscreenPreviewRenderer(
         () => this.#redGPUContext,
-        () => this.#renderer,
-        () => this.#view
+        () => this.#renderer
       );
     }
     const liveMaterial =

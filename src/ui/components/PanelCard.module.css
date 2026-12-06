@@ -1,0 +1,126 @@
+.card {
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-md);
+  background-color: var(--ed-bg-1);
+  overflow: hidden;
+}
+
+.cardActive {
+  border-color: var(--ed-border);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  min-height: 28px;
+  padding: 4px 8px;
+  background-color: var(--ed-bg-2);
+  border-bottom: 1px solid var(--ed-border-subtle);
+  user-select: none;
+}
+
+.headerCollapsed {
+  border-bottom: none;
+}
+
+.headerLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.chevronBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.chevronBtn:hover:not(:disabled) {
+  color: var(--ed-text-primary);
+  background-color: var(--ed-bg-3);
+}
+
+.chevronBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.titleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.titleBtn:disabled {
+  cursor: default;
+}
+
+.titleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerTrail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.meta {
+  font-size: var(--ed-text-2xs);
+  font-family: var(--ed-font-mono);
+  color: var(--ed-text-muted);
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.resetBtn:hover {
+  background-color: var(--ed-bg-3);
+  border-color: var(--ed-border);
+  color: var(--ed-text-primary);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 8px;
+}

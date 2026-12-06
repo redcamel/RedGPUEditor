@@ -1,4 +1,3 @@
-import { RotateCcw } from 'lucide-react';
 import { memo } from 'react';
 import {
   TONE_MAPPING_MODES,
@@ -14,6 +13,7 @@ import {
   type AutoExposureMeteringMode,
   type PostEffectSnapshot,
 } from '../../../../editor/core/RenderDiagnosticsTypes';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -79,163 +79,128 @@ export const RenderingCoreSection = memo(function RenderingCoreSection({
   return (
     <>
       {/* Anti-Aliasing Card */}
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div className={styles.cardHeaderLead}>
-            <span className={styles.cardTitle}>Anti-Aliasing</span>
+      <PanelCard
+        title="Anti-Aliasing"
+        storageKey="rendering:aa"
+        showReset={isAaModified}
+        resetTitle="Reset Anti-Aliasing"
+        onReset={() => onUpdatePostEffect({ aaMode: DEFAULT_POST.aaMode })}
+      >
+        <PropertyRow
+          label="Mode"
+          isModified={isAaModified}
+          onReset={() => onUpdatePostEffect({ aaMode: DEFAULT_POST.aaMode })}
+        >
+          <div className={styles.segmented4} role="radiogroup" aria-label="Anti-Aliasing Mode">
+            {AA_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={postEffectState.aaMode === opt.value}
+                data-testid={`rendering-aa-${opt.value}`}
+                className={
+                  postEffectState.aaMode === opt.value
+                    ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
+                    : styles.segmentedBtn
+                }
+                onClick={() => onUpdatePostEffect({ aaMode: opt.value })}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
-          {isAaModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset Anti-Aliasing"
-              aria-label="Reset Anti-Aliasing"
-              onClick={() => onUpdatePostEffect({ aaMode: DEFAULT_POST.aaMode })}
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        <div className={styles.cardBody}>
-          <PropertyRow
-            label="Mode"
-            isModified={isAaModified}
-            onReset={() => onUpdatePostEffect({ aaMode: DEFAULT_POST.aaMode })}
-          >
-            <div className={styles.segmented4} role="radiogroup" aria-label="Anti-Aliasing Mode">
-              {AA_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={postEffectState.aaMode === opt.value}
-                  data-testid={`rendering-aa-${opt.value}`}
-                  className={
-                    postEffectState.aaMode === opt.value
-                      ? `${styles.segmentedBtn} ${styles.segmentedBtnActive}`
-                      : styles.segmentedBtn
-                  }
-                  onClick={() => onUpdatePostEffect({ aaMode: opt.value })}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </PropertyRow>
-        </div>
-      </div>
+        </PropertyRow>
+      </PanelCard>
 
       {/* Tone Mapping Card */}
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div className={styles.cardHeaderLead}>
-            <span className={styles.cardTitle}>Tone Mapping</span>
-          </div>
-          {isToneModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset Tone Mapping"
-              aria-label="Reset Tone Mapping"
-              onClick={() =>
-                onUpdateEnvironment({
-                  toneMappingMode: DEFAULT_ENV.toneMappingMode,
-                  toneMappingContrast: DEFAULT_ENV.toneMappingContrast,
-                  toneMappingBrightness: DEFAULT_ENV.toneMappingBrightness,
-                })
-              }
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        <div className={styles.cardBody}>
-          <PropertyRow
-            label="Tone Mode"
-            isModified={envState.toneMappingMode !== DEFAULT_ENV.toneMappingMode}
-            onReset={() => onUpdateEnvironment({ toneMappingMode: DEFAULT_ENV.toneMappingMode })}
-          >
-            <SelectInput
-              variant="field"
-              value={envState.toneMappingMode}
-              options={TONE_MAPPING_OPTIONS}
-              ariaLabel="Tone Mapping Mode"
-              dataTestId="rendering-tone-mode"
-              onChange={(nextMode) => onUpdateEnvironment({ toneMappingMode: nextMode })}
-            />
-          </PropertyRow>
-          <PropertyRow
-            label="Contrast"
-            isModified={isNumberModified(
-              envState.toneMappingContrast,
-              DEFAULT_ENV.toneMappingContrast
-            )}
-            onReset={() =>
-              onUpdateEnvironment({ toneMappingContrast: DEFAULT_ENV.toneMappingContrast })
-            }
-          >
-            <SliderInput
-              value={envState.toneMappingContrast}
-              min={0}
-              max={2}
-              step={0.02}
-              mergeKeyPrefix="env-tm-contrast"
-              ariaLabel="Tone Mapping Contrast"
-              onChange={(val, mk) => onUpdateEnvironment({ toneMappingContrast: val }, mk)}
-            />
-          </PropertyRow>
-          <PropertyRow
-            label="Brightness"
-            isModified={isNumberModified(
-              envState.toneMappingBrightness,
-              DEFAULT_ENV.toneMappingBrightness
-            )}
-            onReset={() =>
-              onUpdateEnvironment({ toneMappingBrightness: DEFAULT_ENV.toneMappingBrightness })
-            }
-          >
-            <SliderInput
-              value={envState.toneMappingBrightness}
-              min={-1}
-              max={1}
-              step={0.02}
-              mergeKeyPrefix="env-tm-brightness"
-              ariaLabel="Tone Mapping Brightness"
-              onChange={(val, mk) => onUpdateEnvironment({ toneMappingBrightness: val }, mk)}
-            />
-          </PropertyRow>
-        </div>
-      </div>
+      <PanelCard
+        title="Tone Mapping"
+        storageKey="rendering:tone-mapping"
+        showReset={isToneModified}
+        resetTitle="Reset Tone Mapping"
+        onReset={() =>
+          onUpdateEnvironment({
+            toneMappingMode: DEFAULT_ENV.toneMappingMode,
+            toneMappingContrast: DEFAULT_ENV.toneMappingContrast,
+            toneMappingBrightness: DEFAULT_ENV.toneMappingBrightness,
+          })
+        }
+      >
+        <PropertyRow
+          label="Tone Mode"
+          isModified={envState.toneMappingMode !== DEFAULT_ENV.toneMappingMode}
+          onReset={() => onUpdateEnvironment({ toneMappingMode: DEFAULT_ENV.toneMappingMode })}
+        >
+          <SelectInput
+            variant="field"
+            value={envState.toneMappingMode}
+            options={TONE_MAPPING_OPTIONS}
+            ariaLabel="Tone Mapping Mode"
+            dataTestId="rendering-tone-mode"
+            onChange={(nextMode) => onUpdateEnvironment({ toneMappingMode: nextMode })}
+          />
+        </PropertyRow>
+        <PropertyRow
+          label="Contrast"
+          isModified={isNumberModified(
+            envState.toneMappingContrast,
+            DEFAULT_ENV.toneMappingContrast
+          )}
+          onReset={() =>
+            onUpdateEnvironment({ toneMappingContrast: DEFAULT_ENV.toneMappingContrast })
+          }
+        >
+          <SliderInput
+            value={envState.toneMappingContrast}
+            min={0}
+            max={2}
+            step={0.02}
+            mergeKeyPrefix="env-tm-contrast"
+            ariaLabel="Tone Mapping Contrast"
+            onChange={(val, mk) => onUpdateEnvironment({ toneMappingContrast: val }, mk)}
+          />
+        </PropertyRow>
+        <PropertyRow
+          label="Brightness"
+          isModified={isNumberModified(
+            envState.toneMappingBrightness,
+            DEFAULT_ENV.toneMappingBrightness
+          )}
+          onReset={() =>
+            onUpdateEnvironment({ toneMappingBrightness: DEFAULT_ENV.toneMappingBrightness })
+          }
+        >
+          <SliderInput
+            value={envState.toneMappingBrightness}
+            min={-1}
+            max={1}
+            step={0.02}
+            mergeKeyPrefix="env-tm-brightness"
+            ariaLabel="Tone Mapping Brightness"
+            onChange={(val, mk) => onUpdateEnvironment({ toneMappingBrightness: val }, mk)}
+          />
+        </PropertyRow>
+      </PanelCard>
 
       {/* Auto Exposure Card (Always Enabled) */}
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div className={styles.cardHeaderLead}>
-            <span className={styles.cardTitle}>Auto Exposure</span>
-          </div>
-          {isAutoExposureModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset Auto Exposure"
-              aria-label="Reset Auto Exposure"
-              onClick={() =>
-                onUpdatePostEffect({
-                  autoExposureCompensation: DEFAULT_POST.autoExposureCompensation,
-                  autoExposureMeteringMode: DEFAULT_POST.autoExposureMeteringMode,
-                  autoExposureMinEV100: DEFAULT_POST.autoExposureMinEV100,
-                  autoExposureMaxEV100: DEFAULT_POST.autoExposureMaxEV100,
-                  autoExposureSpeedUp: DEFAULT_POST.autoExposureSpeedUp,
-                  autoExposureSpeedDown: DEFAULT_POST.autoExposureSpeedDown,
-                  autoExposureDebugOverlay: DEFAULT_POST.autoExposureDebugOverlay,
-                })
-              }
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        <div className={styles.cardBody}>
+      <PanelCard
+        title="Auto Exposure"
+        storageKey="rendering:auto-exposure"
+        showReset={isAutoExposureModified}
+        resetTitle="Reset Auto Exposure"
+        onReset={() =>
+          onUpdatePostEffect({
+            autoExposureCompensation: DEFAULT_POST.autoExposureCompensation,
+            autoExposureMeteringMode: DEFAULT_POST.autoExposureMeteringMode,
+            autoExposureMinEV100: DEFAULT_POST.autoExposureMinEV100,
+            autoExposureMaxEV100: DEFAULT_POST.autoExposureMaxEV100,
+            autoExposureSpeedUp: DEFAULT_POST.autoExposureSpeedUp,
+            autoExposureSpeedDown: DEFAULT_POST.autoExposureSpeedDown,
+            autoExposureDebugOverlay: DEFAULT_POST.autoExposureDebugOverlay,
+          })
+        }
+      >
             <PropertyRow
               label="Exposure Comp"
               isModified={isNumberModified(
@@ -399,8 +364,7 @@ export const RenderingCoreSection = memo(function RenderingCoreSection({
                 onChange={(checked) => onUpdatePostEffect({ autoExposureDebugOverlay: checked })}
               />
             </PropertyRow>
-        </div>
-      </div>
+      </PanelCard>
     </>
   );
 });

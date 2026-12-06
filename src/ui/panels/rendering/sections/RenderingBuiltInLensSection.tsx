@@ -8,11 +8,11 @@ import {
   LENS_FLARE_MODE_PRESETS,
   detectBuiltInEffectModePreset,
 } from '../../../../editor/core/RenderingPresets';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
-import { BuiltInEffectCard } from './BuiltInEffectCard';
 
 const DEFAULT_POST = Object.freeze(createDefaultPostEffectSnapshot());
 
@@ -38,48 +38,59 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
   return (
     <>
       {/* Lens Flare (14) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Lens Flare"
-        enabled={postEffectState.useLensFlare}
-        isModified={
-          isNumberModified(postEffectState.lensFlareIntensity, DEFAULT_POST.lensFlareIntensity) ||
-          isNumberModified(postEffectState.lensFlareThreshold, DEFAULT_POST.lensFlareThreshold) ||
-          isNumberModified(postEffectState.lensFlareGhostCount, DEFAULT_POST.lensFlareGhostCount) ||
-          isNumberModified(
-            postEffectState.lensFlareGhostSpacing,
-            DEFAULT_POST.lensFlareGhostSpacing
-          ) ||
-          isNumberModified(
-            postEffectState.lensFlareGhostIntensity,
-            DEFAULT_POST.lensFlareGhostIntensity
-          ) ||
-          isNumberModified(postEffectState.lensFlareHaloRadius, DEFAULT_POST.lensFlareHaloRadius) ||
-          isNumberModified(
-            postEffectState.lensFlareHaloThickness,
-            DEFAULT_POST.lensFlareHaloThickness
-          ) ||
-          isNumberModified(
-            postEffectState.lensFlareHaloIntensity,
-            DEFAULT_POST.lensFlareHaloIntensity
-          ) ||
-          isNumberModified(
-            postEffectState.lensFlareChromaticAberration,
-            DEFAULT_POST.lensFlareChromaticAberration
-          ) ||
-          isNumberModified(postEffectState.lensFlareBladeCount, DEFAULT_POST.lensFlareBladeCount) ||
-          isNumberModified(
-            postEffectState.lensFlareStarburstIntensity,
-            DEFAULT_POST.lensFlareStarburstIntensity
-          ) ||
-          isNumberModified(
-            postEffectState.lensFlareAnamorphicIntensity,
-            DEFAULT_POST.lensFlareAnamorphicIntensity
-          ) ||
-          isNumberModified(
-            postEffectState.lensFlareLensDirtIntensity,
-            DEFAULT_POST.lensFlareLensDirtIntensity
-          ) ||
-          isNumberModified(postEffectState.lensFlareBlurSize, DEFAULT_POST.lensFlareBlurSize)
+        storageKey="rendering:lens-flare"
+        toggleChecked={postEffectState.useLensFlare}
+        showReset={
+          postEffectState.useLensFlare &&
+          (isNumberModified(postEffectState.lensFlareIntensity, DEFAULT_POST.lensFlareIntensity) ||
+            isNumberModified(postEffectState.lensFlareThreshold, DEFAULT_POST.lensFlareThreshold) ||
+            isNumberModified(
+              postEffectState.lensFlareGhostCount,
+              DEFAULT_POST.lensFlareGhostCount
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareGhostSpacing,
+              DEFAULT_POST.lensFlareGhostSpacing
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareGhostIntensity,
+              DEFAULT_POST.lensFlareGhostIntensity
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareHaloRadius,
+              DEFAULT_POST.lensFlareHaloRadius
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareHaloThickness,
+              DEFAULT_POST.lensFlareHaloThickness
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareHaloIntensity,
+              DEFAULT_POST.lensFlareHaloIntensity
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareChromaticAberration,
+              DEFAULT_POST.lensFlareChromaticAberration
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareBladeCount,
+              DEFAULT_POST.lensFlareBladeCount
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareStarburstIntensity,
+              DEFAULT_POST.lensFlareStarburstIntensity
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareAnamorphicIntensity,
+              DEFAULT_POST.lensFlareAnamorphicIntensity
+            ) ||
+            isNumberModified(
+              postEffectState.lensFlareLensDirtIntensity,
+              DEFAULT_POST.lensFlareLensDirtIntensity
+            ) ||
+            isNumberModified(postEffectState.lensFlareBlurSize, DEFAULT_POST.lensFlareBlurSize))
         }
         onToggle={(checked) => onUpdatePostEffect({ useLensFlare: checked })}
         onReset={() =>
@@ -414,16 +425,20 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
             onChange={(val, mk) => onUpdatePostEffect({ lensFlareBlurSize: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Lens Distortion (1) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Lens Distortion"
-        enabled={postEffectState.useLensDistortion}
-        isModified={isNumberModified(
-          postEffectState.lensDistortionStrength,
-          DEFAULT_POST.lensDistortionStrength
-        )}
+        storageKey="rendering:lens-distortion"
+        toggleChecked={postEffectState.useLensDistortion}
+        showReset={
+          postEffectState.useLensDistortion &&
+          isNumberModified(
+            postEffectState.lensDistortionStrength,
+            DEFAULT_POST.lensDistortionStrength
+          )
+        }
         onToggle={(checked) => onUpdatePostEffect({ useLensDistortion: checked })}
         onReset={() =>
           onUpdatePostEffect({ lensDistortionStrength: DEFAULT_POST.lensDistortionStrength })
@@ -449,16 +464,17 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
             onChange={(val, mk) => onUpdatePostEffect({ lensDistortionStrength: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Vignetting (1) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Vignetting"
-        enabled={postEffectState.useVignetting}
-        isModified={isNumberModified(
-          postEffectState.vignettingIntensity,
-          DEFAULT_POST.vignettingIntensity
-        )}
+        storageKey="rendering:vignetting"
+        toggleChecked={postEffectState.useVignetting}
+        showReset={
+          postEffectState.useVignetting &&
+          isNumberModified(postEffectState.vignettingIntensity, DEFAULT_POST.vignettingIntensity)
+        }
         onToggle={(checked) => onUpdatePostEffect({ useVignetting: checked })}
         onReset={() =>
           onUpdatePostEffect({ vignettingIntensity: DEFAULT_POST.vignettingIntensity })
@@ -485,15 +501,20 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
             onChange={(val, mk) => onUpdatePostEffect({ vignettingIntensity: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Chromatic Aberration (2) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Chromatic Aberration"
-        enabled={postEffectState.useChromaticAberration}
-        isModified={
-          isNumberModified(postEffectState.chromaticIntensity, DEFAULT_POST.chromaticIntensity) ||
-          isNumberModified(postEffectState.chromaticStartOffset, DEFAULT_POST.chromaticStartOffset)
+        storageKey="rendering:chromatic-aberration"
+        toggleChecked={postEffectState.useChromaticAberration}
+        showReset={
+          postEffectState.useChromaticAberration &&
+          (isNumberModified(postEffectState.chromaticIntensity, DEFAULT_POST.chromaticIntensity) ||
+            isNumberModified(
+              postEffectState.chromaticStartOffset,
+              DEFAULT_POST.chromaticStartOffset
+            ))
         }
         onToggle={(checked) => onUpdatePostEffect({ useChromaticAberration: checked })}
         onReset={() =>
@@ -544,18 +565,20 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
             onChange={(val, mk) => onUpdatePostEffect({ chromaticStartOffset: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Film Grain (5) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Film Grain"
-        enabled={postEffectState.useFilmGrain}
-        isModified={
-          isNumberModified(postEffectState.filmGrainIntensity, DEFAULT_POST.filmGrainIntensity) ||
-          isNumberModified(postEffectState.filmGrainResponse, DEFAULT_POST.filmGrainResponse) ||
-          isNumberModified(postEffectState.filmGrainScale, DEFAULT_POST.filmGrainScale) ||
-          isNumberModified(postEffectState.filmGrainColored, DEFAULT_POST.filmGrainColored) ||
-          isNumberModified(postEffectState.filmGrainSaturation, DEFAULT_POST.filmGrainSaturation)
+        storageKey="rendering:film-grain"
+        toggleChecked={postEffectState.useFilmGrain}
+        showReset={
+          postEffectState.useFilmGrain &&
+          (isNumberModified(postEffectState.filmGrainIntensity, DEFAULT_POST.filmGrainIntensity) ||
+            isNumberModified(postEffectState.filmGrainResponse, DEFAULT_POST.filmGrainResponse) ||
+            isNumberModified(postEffectState.filmGrainScale, DEFAULT_POST.filmGrainScale) ||
+            isNumberModified(postEffectState.filmGrainColored, DEFAULT_POST.filmGrainColored) ||
+            isNumberModified(postEffectState.filmGrainSaturation, DEFAULT_POST.filmGrainSaturation))
         }
         onToggle={(checked) => onUpdatePostEffect({ useFilmGrain: checked })}
         onReset={() =>
@@ -680,7 +703,7 @@ export const RenderingBuiltInLensSection = memo(function RenderingBuiltInLensSec
             onChange={(val, mk) => onUpdatePostEffect({ filmGrainSaturation: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
     </>
   );
 });

@@ -9,10 +9,10 @@ import {
 } from '../../../../editor/core/LookDevTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { ColorInput } from '../../../components/ColorInput';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
 import { ChannelSamplerButton, ChannelSamplerDrawer } from './ChannelSamplerControls';
@@ -39,23 +39,21 @@ function ExtensionGroupCard({
   onToggle,
   children,
 }: ExtensionGroupCardProps) {
+  const storageKey = `inspector-mat:ext-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   return (
-    <div className={checked ? `${styles.extCard} ${styles.extCardActive}` : styles.extCard}>
-      <div className={styles.extCardHeader}>
-        <div className={styles.extCardHeaderLead}>
-          <ToggleInput
-            checked={checked}
-            mixed={mixed}
-            disabled={disabled}
-            ariaLabel={`Toggle ${title}`}
-            onChange={onToggle}
-          />
-          <span className={styles.extCardTitle}>{title}</span>
-        </div>
-        {disabledReason ? <span className={styles.extCardReason}>{disabledReason}</span> : null}
-      </div>
-      {checked && children ? <div className={styles.extCardBody}>{children}</div> : null}
-    </div>
+    <PanelCard
+      title={title}
+      storageKey={storageKey}
+      toggleChecked={checked}
+      toggleMixed={mixed}
+      toggleDisabled={disabled}
+      toggleAriaLabel={`Toggle ${title}`}
+      onToggle={onToggle}
+      hideBodyWhenDisabled={Boolean(children)}
+      meta={disabledReason}
+    >
+      {children}
+    </PanelCard>
   );
 }
 

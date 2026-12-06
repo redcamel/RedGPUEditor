@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { ENVIRONMENT_PRESETS } from '../../../editor/core/EnvironmentPresets';
@@ -11,6 +11,10 @@ import {
 } from '../../../editor/core/LookDevTypes';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import type { WindSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
+import {
+  setPanelCardsOpenByPrefix,
+  usePanelCardsAnyOpen,
+} from '../../components/panelCardStateStore';
 import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import {
@@ -62,6 +66,8 @@ export function EnvironmentPanel() {
     void hierarchyRevision;
     return app.getPrimaryDirectionalLightId();
   }, [app, hierarchyRevision]);
+
+  const anyCardOpen = usePanelCardsAnyOpen('env:', true);
 
   const sunLightRevision = usePropertyRevision(sunLightId);
 
@@ -148,6 +154,16 @@ export function EnvironmentPanel() {
             onChange={handleApplyPreset}
           />
         </div>
+        <button
+          type="button"
+          className={styles.cardResetBtn}
+          title={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
+          aria-label={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
+          data-testid="env-toggle-all-cards"
+          onClick={() => setPanelCardsOpenByPrefix('env:', !anyCardOpen)}
+        >
+          {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+        </button>
         <button
           type="button"
           className={styles.cardResetBtn}

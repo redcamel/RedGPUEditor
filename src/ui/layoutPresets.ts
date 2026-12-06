@@ -4,6 +4,9 @@ import type {
   RedDokiaZoneLayoutSchema,
 } from 'reddokia/react';
 
+export const RIGHT_PANEL_MIN_WIDTH = 280;
+export const RIGHT_PANEL_MAX_WIDTH = 520;
+
 export const WORKSPACE_LAYOUT_PRESET = Object.freeze({
   DEFAULT: 'default',
   LOOK_DEV: 'lookdev',
@@ -36,7 +39,8 @@ export function buildWorkspaceLayoutPreset(
         children: ['inspector', 'environment', 'rendering'],
         activeViewId: 'environment',
         size: 340,
-        minSize: 240,
+        minSize: RIGHT_PANEL_MIN_WIDTH,
+        maxSize: RIGHT_PANEL_MAX_WIDTH,
       },
       bottomLeftEdgeBar: {
         children: ['assets'],
@@ -82,7 +86,8 @@ export function buildWorkspaceLayoutPreset(
         children: ['inspector', 'environment', 'rendering'],
         activeViewId: 'inspector',
         size: 300,
-        minSize: 220,
+        minSize: RIGHT_PANEL_MIN_WIDTH,
+        maxSize: RIGHT_PANEL_MAX_WIDTH,
       },
       bottomLeftEdgeBar: {
         children: ['assets'],
@@ -116,7 +121,8 @@ export function buildWorkspaceLayoutPreset(
         children: ['inspector', 'environment', 'rendering'],
         activeViewId: 'inspector',
         size: 290,
-        minSize: 220,
+        minSize: RIGHT_PANEL_MIN_WIDTH,
+        maxSize: RIGHT_PANEL_MAX_WIDTH,
       },
       bottomLeftEdgeBar: {
         children: ['assets'],
@@ -152,7 +158,8 @@ export function buildWorkspaceLayoutPreset(
         children: ['inspector', 'environment', 'rendering'],
         activeViewId: 'inspector',
         size: 300,
-        minSize: 220,
+        minSize: RIGHT_PANEL_MIN_WIDTH,
+        maxSize: RIGHT_PANEL_MAX_WIDTH,
         collapsed: true,
       },
       bottomLeftEdgeBar: {
@@ -187,7 +194,8 @@ export function buildWorkspaceLayoutPreset(
       children: ['inspector', 'environment', 'rendering'],
       activeViewId: 'inspector',
       size: 320,
-      minSize: 240,
+      minSize: RIGHT_PANEL_MIN_WIDTH,
+      maxSize: RIGHT_PANEL_MAX_WIDTH,
     },
     bottomLeftEdgeBar: {
       children: ['assets'],

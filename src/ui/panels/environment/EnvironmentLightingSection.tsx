@@ -1,4 +1,3 @@
-import { RotateCcw } from 'lucide-react';
 import { memo } from 'react';
 import {
   SHADOW_QUALITY_PRESET_ID,
@@ -13,11 +12,11 @@ import {
   type ShadowMapSize,
 } from '../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../components/ColorInput';
+import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { SliderInput } from '../../components/SliderInput';
-import { ToggleInput } from '../../components/ToggleInput';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_ENV = Object.freeze(createDefaultEnvironmentSnapshot());
@@ -55,117 +54,82 @@ export const EnvironmentLightingSection = memo(function EnvironmentLightingSecti
 
   return (
     <>
-      {/* Ambient Light Card (Left-aligned Toggle) */}
-      <div
-        className={envState.useAmbientLight ? `${styles.card} ${styles.cardActive}` : styles.card}
+      {/* Ambient Light Card */}
+      <PanelCard
+        title="Ambient Light"
+        storageKey="env:ambient-light"
+        toggleChecked={envState.useAmbientLight}
+        toggleAriaLabel="Toggle Ambient Light"
+        onToggle={(checked) => onUpdateEnvironment({ useAmbientLight: checked })}
+        showReset={isAmbientModified}
+        resetTitle="Reset Ambient Light"
+        onReset={() =>
+          onUpdateEnvironment({
+            useAmbientLight: DEFAULT_ENV.useAmbientLight,
+            ambientColorHex: DEFAULT_ENV.ambientColorHex,
+            ambientLux: DEFAULT_ENV.ambientLux,
+          })
+        }
       >
-        <div
-          className={
-            envState.useAmbientLight
-              ? styles.cardHeader
-              : `${styles.cardHeader} ${styles.cardHeaderCollapsed}`
+        <PropertyRow
+          label="Color"
+          isModified={isHexColorModified(envState.ambientColorHex, DEFAULT_ENV.ambientColorHex)}
+          onReset={() =>
+            onUpdateEnvironment({ ambientColorHex: DEFAULT_ENV.ambientColorHex })
           }
         >
-          <div className={styles.cardHeaderLead}>
-            <ToggleInput
-              checked={envState.useAmbientLight}
-              ariaLabel="Toggle Ambient Light"
-              onChange={(checked) => onUpdateEnvironment({ useAmbientLight: checked })}
-            />
-            <span className={styles.cardTitle}>Ambient Light</span>
-          </div>
-          {isAmbientModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset Ambient Light"
-              aria-label="Reset Ambient Light"
-              onClick={() =>
-                onUpdateEnvironment({
-                  useAmbientLight: DEFAULT_ENV.useAmbientLight,
-                  ambientColorHex: DEFAULT_ENV.ambientColorHex,
-                  ambientLux: DEFAULT_ENV.ambientLux,
-                })
-              }
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        {envState.useAmbientLight ? (
-          <div className={styles.cardBody}>
-            <PropertyRow
-              label="Color"
-              isModified={isHexColorModified(envState.ambientColorHex, DEFAULT_ENV.ambientColorHex)}
-              onReset={() =>
-                onUpdateEnvironment({ ambientColorHex: DEFAULT_ENV.ambientColorHex })
-              }
-            >
-              <ColorInput
-                value={envState.ambientColorHex}
-                mergeKeyPrefix="env-ambient-color"
-                ariaLabel="Ambient Light Color"
-                onChange={(hex, mk) => onUpdateEnvironment({ ambientColorHex: hex }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow
-              label="Lux"
-              isModified={isNumberModified(envState.ambientLux, DEFAULT_ENV.ambientLux)}
-              onReset={() => onUpdateEnvironment({ ambientLux: DEFAULT_ENV.ambientLux })}
-            >
-              <SliderInput
-                value={envState.ambientLux}
-                min={0}
-                max={500}
-                hardMax={10000}
-                step={1}
-                precision={0}
-                unit="lx"
-                mergeKeyPrefix="env-ambient-lux"
-                ariaLabel="Ambient Light Lux"
-                onChange={(val, mk) => onUpdateEnvironment({ ambientLux: val }, mk)}
-              />
-            </PropertyRow>
-          </div>
-        ) : null}
-      </div>
+          <ColorInput
+            value={envState.ambientColorHex}
+            mergeKeyPrefix="env-ambient-color"
+            ariaLabel="Ambient Light Color"
+            onChange={(hex, mk) => onUpdateEnvironment({ ambientColorHex: hex }, mk)}
+          />
+        </PropertyRow>
+        <PropertyRow
+          label="Lux"
+          isModified={isNumberModified(envState.ambientLux, DEFAULT_ENV.ambientLux)}
+          onReset={() => onUpdateEnvironment({ ambientLux: DEFAULT_ENV.ambientLux })}
+        >
+          <SliderInput
+            value={envState.ambientLux}
+            min={0}
+            max={500}
+            hardMax={10000}
+            step={1}
+            precision={0}
+            unit="lx"
+            mergeKeyPrefix="env-ambient-lux"
+            ariaLabel="Ambient Light Lux"
+            onChange={(val, mk) => onUpdateEnvironment({ ambientLux: val }, mk)}
+          />
+        </PropertyRow>
+      </PanelCard>
 
       {/* Directional Shadows CSM Card */}
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div className={styles.cardHeaderLead}>
-            <span className={styles.cardTitle}>Directional Shadows (CSM)</span>
-          </div>
-          <div className={styles.cardHeaderTrail}>
-            <span
-              className={styles.vramBadge}
-              title="RedGPU 4-Layer depth32float CSM Shadow Map VRAM"
-              data-testid="env-shadow-vram"
-            >
-              {shadowVramMb} MB
-            </span>
-            {isShadowModified ? (
-              <button
-                type="button"
-                className={styles.cardResetBtn}
-                title="Reset Directional Shadows"
-                aria-label="Reset Directional Shadows"
-                onClick={() =>
-                  onUpdateEnvironment({
-                    shadowBias: DEFAULT_ENV.shadowBias,
-                    shadowStrength: DEFAULT_ENV.shadowStrength,
-                    shadowMapSize: DEFAULT_ENV.shadowMapSize,
-                    shadowCascadeCount: DEFAULT_ENV.shadowCascadeCount,
-                    shadowMaxDistance: DEFAULT_ENV.shadowMaxDistance,
-                  })
-                }
-              >
-                <RotateCcw size={12} />
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <div className={styles.cardBody}>
+      <PanelCard
+        title="Directional Shadows (CSM)"
+        storageKey="env:directional-shadows"
+        meta={
+          <span
+            className={styles.vramBadge}
+            title="RedGPU 4-Layer depth32float CSM Shadow Map VRAM"
+            data-testid="env-shadow-vram"
+          >
+            {shadowVramMb} MB
+          </span>
+        }
+        showReset={isShadowModified}
+        resetTitle="Reset Directional Shadows"
+        onReset={() =>
+          onUpdateEnvironment({
+            shadowBias: DEFAULT_ENV.shadowBias,
+            shadowStrength: DEFAULT_ENV.shadowStrength,
+            shadowMapSize: DEFAULT_ENV.shadowMapSize,
+            shadowCascadeCount: DEFAULT_ENV.shadowCascadeCount,
+            shadowMaxDistance: DEFAULT_ENV.shadowMaxDistance,
+          })
+        }
+      >
           <PropertyRow
             label={activeShadowPreset === SHADOW_QUALITY_PRESET_ID.CUSTOM ? 'Quality (Custom)' : 'Quality'}
             isModified={
@@ -310,8 +274,7 @@ export const EnvironmentLightingSection = memo(function EnvironmentLightingSecti
               onChange={(val, mk) => onUpdateEnvironment({ shadowStrength: val }, mk)}
             />
           </PropertyRow>
-        </div>
-      </div>
+      </PanelCard>
     </>
   );
 });

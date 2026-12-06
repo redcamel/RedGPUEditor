@@ -5,7 +5,7 @@
   height: 100%;
   background-color: var(--ed-bg-canvas);
   color: var(--ed-text-primary);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .presetBar {
@@ -15,6 +15,7 @@
   padding: 8px var(--ed-space-2);
   background-color: var(--ed-bg-1);
   border-bottom: 1px solid var(--ed-border-subtle);
+  flex-shrink: 0;
 }
 
 .presetLabel {
@@ -32,61 +33,11 @@
 .sectionStack {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   gap: var(--ed-space-2);
   padding: var(--ed-space-2);
-}
-
-.card {
-  border: 1px solid var(--ed-border-subtle);
-  border-radius: var(--ed-radius-md);
-  background-color: var(--ed-bg-1);
-  overflow: hidden;
-}
-
-.cardActive {
-  border-color: var(--ed-border);
-}
-
-.cardHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ed-space-2);
-  min-height: 28px;
-  padding: 4px 8px;
-  background-color: var(--ed-bg-2);
-  border-bottom: 1px solid var(--ed-border-subtle);
-}
-
-.cardHeaderCollapsed {
-  border-bottom: none;
-}
-
-.cardHeaderLead {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.cardHeaderTrail {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.cardTitle {
-  font-size: var(--ed-text-xs);
-  font-weight: 600;
-  color: var(--ed-text-primary);
-  letter-spacing: 0.01em;
-}
-
-.cardMeta {
-  font-size: var(--ed-text-2xs);
-  font-family: var(--ed-font-mono);
-  color: var(--ed-text-muted);
 }
 
 .cardResetBtn {
@@ -107,13 +58,6 @@
   background-color: var(--ed-bg-3);
   border-color: var(--ed-border);
   color: var(--ed-text-primary);
-}
-
-.cardBody {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px 8px;
 }
 
 .subSectionLabel {

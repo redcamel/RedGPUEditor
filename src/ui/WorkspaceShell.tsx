@@ -32,6 +32,8 @@ import {
   useSelectedIds,
 } from './hooks/useEditorState';
 import {
+  RIGHT_PANEL_MAX_WIDTH,
+  RIGHT_PANEL_MIN_WIDTH,
   WORKSPACE_LAYOUT_PRESET,
   buildWorkspaceLayoutPreset,
   type WorkspaceLayoutPresetId,
@@ -119,6 +121,7 @@ export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const assetInputRef = useRef<HTMLInputElement | null>(null);
+  const dokiaControllerRef = useRef<RedDokiaController | null>(null);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
 
   useEffect(() => {
@@ -132,6 +135,12 @@ export function WorkspaceShell() {
     return () => {
       app.keymap.detach();
     };
+  }, [app]);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, ({ panelId }) => {
+      dokiaControllerRef.current?.openView(panelId);
+    });
   }, [app]);
 
   const views = useMemo<RedDokiaViewSchema[]>(
@@ -156,6 +165,8 @@ export function WorkspaceShell() {
         icon: PANEL_ICON_SVG.inspector,
         component: InspectorPanel,
         closable: false,
+        minWidth: RIGHT_PANEL_MIN_WIDTH,
+        maxWidth: RIGHT_PANEL_MAX_WIDTH,
       },
       {
         id: 'environment',
@@ -163,6 +174,8 @@ export function WorkspaceShell() {
         icon: PANEL_ICON_SVG.environment,
         component: EnvironmentPanel,
         closable: false,
+        minWidth: RIGHT_PANEL_MIN_WIDTH,
+        maxWidth: RIGHT_PANEL_MAX_WIDTH,
       },
       {
         id: 'rendering',
@@ -170,6 +183,8 @@ export function WorkspaceShell() {
         icon: PANEL_ICON_SVG.rendering,
         component: RenderingPanel,
         closable: false,
+        minWidth: RIGHT_PANEL_MIN_WIDTH,
+        maxWidth: RIGHT_PANEL_MAX_WIDTH,
       },
       {
         id: 'assets',
@@ -522,6 +537,9 @@ export function WorkspaceShell() {
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
         storageKey="redgpu-editor-layout-v1"
+        onReady={(controller) => {
+          dokiaControllerRef.current = controller;
+        }}
       />
     </div>
   );

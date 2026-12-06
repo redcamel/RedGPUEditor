@@ -6,6 +6,7 @@ import {
   type TintBlendModeKey,
 } from '../../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../../components/ColorInput';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -61,11 +62,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           Unlit is enabled in Extensions — PBR lighting properties are ignored.
         </div>
       ) : null}
-      <div className={styles.extCard}>
-        <div className={styles.extCardHeader}>
-          <span className={styles.extCardTitle}>Surface</span>
-        </div>
-        <div className={styles.extCardBody}>
+      <PanelCard title="Surface" storageKey="inspector-mat:surface">
           <PropertyRow
             label="Base Color"
         isModified={
@@ -275,14 +272,9 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           onChange={(checked) => onUpdatePbr({ doubleSided: checked })}
         />
       </PropertyRow>
-        </div>
-      </div>
+      </PanelCard>
 
-      <div className={styles.extCard}>
-        <div className={styles.extCardHeader}>
-          <span className={styles.extCardTitle}>Alpha &amp; Shading</span>
-        </div>
-        <div className={styles.extCardBody}>
+      <PanelCard title="Alpha & Shading" storageKey="inspector-mat:alpha-shading">
           <PropertyRow
             label="Alpha Mode"
             isModified={
@@ -390,31 +382,18 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
               onChange={(checked) => onUpdatePbr({ useVertexColor: checked })}
             />
           </PropertyRow>
-        </div>
-      </div>
+      </PanelCard>
 
-      <div
-        className={
-          pbrState.useTint ? `${styles.extCard} ${styles.extCardActive}` : styles.extCard
-        }
+      <PanelCard
+        title="Tint"
+        storageKey="inspector-mat:tint"
+        toggleChecked={pbrState.useTint}
+        toggleMixed={Boolean(mixedFields?.useTint)}
+        toggleDisabled={isLocked || deps.unlitReason !== null}
+        toggleAriaLabel="Toggle Material Tint"
+        onToggle={(checked) => onUpdatePbr({ useTint: checked })}
+        meta={deps.unlitReason}
       >
-        <div className={styles.extCardHeader}>
-          <div className={styles.extCardHeaderLead}>
-            <ToggleInput
-              checked={pbrState.useTint}
-              mixed={Boolean(mixedFields?.useTint)}
-              disabled={isLocked || deps.unlitReason !== null}
-              ariaLabel="Toggle Material Tint"
-              onChange={(checked) => onUpdatePbr({ useTint: checked })}
-            />
-            <span className={styles.extCardTitle}>Tint</span>
-          </div>
-          {deps.unlitReason ? (
-            <span className={styles.extCardReason}>{deps.unlitReason}</span>
-          ) : null}
-        </div>
-        {pbrState.useTint ? (
-          <div className={styles.extCardBody}>
             <PropertyRow
               label="Tint Color"
               isModified={
@@ -472,9 +451,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
                 onChange={(tintBlendMode) => onUpdatePbr({ tintBlendMode })}
               />
             </PropertyRow>
-          </div>
-        ) : null}
-      </div>
+      </PanelCard>
     </div>
   );
 });

@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import {
   createDefaultEnvironmentSnapshot,
@@ -9,6 +9,10 @@ import {
   type PostEffectSnapshot,
 } from '../../../editor/core/RenderDiagnosticsTypes';
 import { RENDERING_PRESETS } from '../../../editor/core/RenderingPresets';
+import {
+  setPanelCardsOpenByPrefix,
+  usePanelCardsAnyOpen,
+} from '../../components/panelCardStateStore';
 import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useSceneRevision } from '../../hooks/useEditorState';
@@ -37,6 +41,8 @@ export function RenderingPanel() {
     void sceneRevision;
     return app.getPostEffectState();
   }, [app, sceneRevision]);
+
+  const anyCardOpen = usePanelCardsAnyOpen('rendering:', true);
 
   const updateEnvironment = useCallback(
     (patch: Partial<EnvironmentSnapshot>, mergeKey?: string) => {
@@ -88,6 +94,16 @@ export function RenderingPanel() {
             onChange={handleApplyLookPreset}
           />
         </div>
+        <button
+          type="button"
+          className={styles.cardResetBtn}
+          title={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
+          aria-label={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
+          data-testid="rendering-toggle-all-cards"
+          onClick={() => setPanelCardsOpenByPrefix('rendering:', !anyCardOpen)}
+        >
+          {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+        </button>
         <button
           type="button"
           className={styles.cardResetBtn}

@@ -17,6 +17,7 @@ export const EDITOR_EVENT = Object.freeze({
   SHADER_COMPILED: 'shaderCompiled',
   SCENE_CHANGED: 'sceneChanged',
   RENAME_REQUESTED: 'renameRequested',
+  PANEL_FOCUS_REQUESTED: 'panelFocusRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
   ASSETS_CHANGED: 'assetsChanged',
   CONSOLE_CHANGED: 'consoleChanged',
@@ -41,6 +42,7 @@ export interface EditorEventMap {
   shaderCompiled: { targetId: string; ok: boolean; error: string | null };
   sceneChanged: { sceneId: string };
   renameRequested: { targetId: string };
+  panelFocusRequested: { panelId: string };
   autosaveChanged: { savedAt: number | null };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
   consoleChanged: { count: number; errorCount: number };

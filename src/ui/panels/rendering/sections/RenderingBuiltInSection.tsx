@@ -12,13 +12,13 @@ import {
   detectBuiltInEffectModePreset,
 } from '../../../../editor/core/RenderingPresets';
 import { ColorInput } from '../../../components/ColorInput';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from '../RenderingPanel.module.css';
-import { BuiltInEffectCard } from './BuiltInEffectCard';
 import { RenderingBuiltInLensSection } from './RenderingBuiltInLensSection';
 
 const DEFAULT_POST = Object.freeze(createDefaultPostEffectSnapshot());
@@ -57,16 +57,18 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
       </div>
 
       {/* Bloom (6) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Bloom"
-        enabled={postEffectState.useBloom}
-        isModified={
-          isNumberModified(postEffectState.bloomIntensity, DEFAULT_POST.bloomIntensity) ||
-          isNumberModified(postEffectState.bloomThreshold, DEFAULT_POST.bloomThreshold) ||
-          isNumberModified(postEffectState.bloomSoftKnee, DEFAULT_POST.bloomSoftKnee) ||
-          isNumberModified(postEffectState.bloomRadius, DEFAULT_POST.bloomRadius) ||
-          isNumberModified(postEffectState.bloomMaxBrightness, DEFAULT_POST.bloomMaxBrightness) ||
-          isHexColorModified(postEffectState.bloomTintHex, DEFAULT_POST.bloomTintHex)
+        storageKey="rendering:bloom"
+        toggleChecked={postEffectState.useBloom}
+        showReset={
+          postEffectState.useBloom &&
+          (isNumberModified(postEffectState.bloomIntensity, DEFAULT_POST.bloomIntensity) ||
+            isNumberModified(postEffectState.bloomThreshold, DEFAULT_POST.bloomThreshold) ||
+            isNumberModified(postEffectState.bloomSoftKnee, DEFAULT_POST.bloomSoftKnee) ||
+            isNumberModified(postEffectState.bloomRadius, DEFAULT_POST.bloomRadius) ||
+            isNumberModified(postEffectState.bloomMaxBrightness, DEFAULT_POST.bloomMaxBrightness) ||
+            isHexColorModified(postEffectState.bloomTintHex, DEFAULT_POST.bloomTintHex))
         }
         onToggle={(checked) => onUpdatePostEffect({ useBloom: checked })}
         onReset={() =>
@@ -190,31 +192,33 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             onChange={(hex, mk) => onUpdatePostEffect({ bloomTintHex: hex }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* SSAO (9) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="SSAO"
-        enabled={postEffectState.useSSAO}
-        isModified={
-          isNumberModified(postEffectState.ssaoIntensity, DEFAULT_POST.ssaoIntensity) ||
-          isNumberModified(postEffectState.ssaoRadius, DEFAULT_POST.ssaoRadius) ||
-          isNumberModified(postEffectState.ssaoContrast, DEFAULT_POST.ssaoContrast) ||
-          isNumberModified(postEffectState.ssaoBias, DEFAULT_POST.ssaoBias) ||
-          isNumberModified(
-            postEffectState.ssaoBiasDistanceScale,
-            DEFAULT_POST.ssaoBiasDistanceScale
-          ) ||
-          isNumberModified(
-            postEffectState.ssaoFadeDistanceStart,
-            DEFAULT_POST.ssaoFadeDistanceStart
-          ) ||
-          isNumberModified(
-            postEffectState.ssaoFadeDistanceRange,
-            DEFAULT_POST.ssaoFadeDistanceRange
-          ) ||
-          postEffectState.ssaoUseBlur !== DEFAULT_POST.ssaoUseBlur ||
-          postEffectState.ssaoUseMultiBounce !== DEFAULT_POST.ssaoUseMultiBounce
+        storageKey="rendering:ssao"
+        toggleChecked={postEffectState.useSSAO}
+        showReset={
+          postEffectState.useSSAO &&
+          (isNumberModified(postEffectState.ssaoIntensity, DEFAULT_POST.ssaoIntensity) ||
+            isNumberModified(postEffectState.ssaoRadius, DEFAULT_POST.ssaoRadius) ||
+            isNumberModified(postEffectState.ssaoContrast, DEFAULT_POST.ssaoContrast) ||
+            isNumberModified(postEffectState.ssaoBias, DEFAULT_POST.ssaoBias) ||
+            isNumberModified(
+              postEffectState.ssaoBiasDistanceScale,
+              DEFAULT_POST.ssaoBiasDistanceScale
+            ) ||
+            isNumberModified(
+              postEffectState.ssaoFadeDistanceStart,
+              DEFAULT_POST.ssaoFadeDistanceStart
+            ) ||
+            isNumberModified(
+              postEffectState.ssaoFadeDistanceRange,
+              DEFAULT_POST.ssaoFadeDistanceRange
+            ) ||
+            postEffectState.ssaoUseBlur !== DEFAULT_POST.ssaoUseBlur ||
+            postEffectState.ssaoUseMultiBounce !== DEFAULT_POST.ssaoUseMultiBounce)
         }
         onToggle={(checked) => onUpdatePostEffect({ useSSAO: checked })}
         onReset={() =>
@@ -385,19 +389,21 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             onChange={(checked) => onUpdatePostEffect({ ssaoUseMultiBounce: checked })}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* SSR (6) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="SSR"
-        enabled={postEffectState.useSSR}
-        isModified={
-          isNumberModified(postEffectState.ssrIntensity, DEFAULT_POST.ssrIntensity) ||
-          isNumberModified(postEffectState.ssrMaxDistance, DEFAULT_POST.ssrMaxDistance) ||
-          isNumberModified(postEffectState.ssrMaxSteps, DEFAULT_POST.ssrMaxSteps) ||
-          isNumberModified(postEffectState.ssrStepSize, DEFAULT_POST.ssrStepSize) ||
-          isNumberModified(postEffectState.ssrFadeDistance, DEFAULT_POST.ssrFadeDistance) ||
-          isNumberModified(postEffectState.ssrEdgeFade, DEFAULT_POST.ssrEdgeFade)
+        storageKey="rendering:ssr"
+        toggleChecked={postEffectState.useSSR}
+        showReset={
+          postEffectState.useSSR &&
+          (isNumberModified(postEffectState.ssrIntensity, DEFAULT_POST.ssrIntensity) ||
+            isNumberModified(postEffectState.ssrMaxDistance, DEFAULT_POST.ssrMaxDistance) ||
+            isNumberModified(postEffectState.ssrMaxSteps, DEFAULT_POST.ssrMaxSteps) ||
+            isNumberModified(postEffectState.ssrStepSize, DEFAULT_POST.ssrStepSize) ||
+            isNumberModified(postEffectState.ssrFadeDistance, DEFAULT_POST.ssrFadeDistance) ||
+            isNumberModified(postEffectState.ssrEdgeFade, DEFAULT_POST.ssrEdgeFade))
         }
         onToggle={(checked) => onUpdatePostEffect({ useSSR: checked })}
         onReset={() =>
@@ -515,19 +521,21 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             onChange={(val, mk) => onUpdatePostEffect({ ssrEdgeFade: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Depth of Field (6) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Depth of Field"
-        enabled={postEffectState.useDOF}
-        isModified={
-          postEffectState.dofUseAutoFocus !== DEFAULT_POST.dofUseAutoFocus ||
-          isNumberModified(postEffectState.dofFocusDistance, DEFAULT_POST.dofFocusDistance) ||
-          isNumberModified(postEffectState.dofAperture, DEFAULT_POST.dofAperture) ||
-          isNumberModified(postEffectState.dofFocalLength, DEFAULT_POST.dofFocalLength) ||
-          isNumberModified(postEffectState.dofBladeCount, DEFAULT_POST.dofBladeCount) ||
-          isNumberModified(postEffectState.dofBokehBrightness, DEFAULT_POST.dofBokehBrightness)
+        storageKey="rendering:dof"
+        toggleChecked={postEffectState.useDOF}
+        showReset={
+          postEffectState.useDOF &&
+          (postEffectState.dofUseAutoFocus !== DEFAULT_POST.dofUseAutoFocus ||
+            isNumberModified(postEffectState.dofFocusDistance, DEFAULT_POST.dofFocusDistance) ||
+            isNumberModified(postEffectState.dofAperture, DEFAULT_POST.dofAperture) ||
+            isNumberModified(postEffectState.dofFocalLength, DEFAULT_POST.dofFocalLength) ||
+            isNumberModified(postEffectState.dofBladeCount, DEFAULT_POST.dofBladeCount) ||
+            isNumberModified(postEffectState.dofBokehBrightness, DEFAULT_POST.dofBokehBrightness))
         }
         onToggle={(checked) => onUpdatePostEffect({ useDOF: checked })}
         onReset={() =>
@@ -659,19 +667,21 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             onChange={(val, mk) => onUpdatePostEffect({ dofBokehBrightness: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Fog (6) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Fog"
-        enabled={postEffectState.useFog}
-        isModified={
-          postEffectState.fogType !== DEFAULT_POST.fogType ||
-          isHexColorModified(postEffectState.fogColorHex, DEFAULT_POST.fogColorHex) ||
-          isNumberModified(postEffectState.fogDensity, DEFAULT_POST.fogDensity) ||
-          isNumberModified(postEffectState.fogNear, DEFAULT_POST.fogNear) ||
-          isNumberModified(postEffectState.fogFar, DEFAULT_POST.fogFar) ||
-          isNumberModified(postEffectState.fogMaxOpacity, DEFAULT_POST.fogMaxOpacity)
+        storageKey="rendering:fog"
+        toggleChecked={postEffectState.useFog}
+        showReset={
+          postEffectState.useFog &&
+          (postEffectState.fogType !== DEFAULT_POST.fogType ||
+            isHexColorModified(postEffectState.fogColorHex, DEFAULT_POST.fogColorHex) ||
+            isNumberModified(postEffectState.fogDensity, DEFAULT_POST.fogDensity) ||
+            isNumberModified(postEffectState.fogNear, DEFAULT_POST.fogNear) ||
+            isNumberModified(postEffectState.fogFar, DEFAULT_POST.fogFar) ||
+            isNumberModified(postEffectState.fogMaxOpacity, DEFAULT_POST.fogMaxOpacity))
         }
         onToggle={(checked) => onUpdatePostEffect({ useFog: checked })}
         onReset={() =>
@@ -788,21 +798,26 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             onChange={(val, mk) => onUpdatePostEffect({ fogMaxOpacity: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       {/* Height Fog (8) */}
-      <BuiltInEffectCard
+      <PanelCard
         title="Height Fog"
-        enabled={postEffectState.useHeightFog}
-        isModified={
-          postEffectState.heightFogType !== DEFAULT_POST.heightFogType ||
-          isHexColorModified(postEffectState.heightFogColorHex, DEFAULT_POST.heightFogColorHex) ||
-          isNumberModified(postEffectState.heightFogDensity, DEFAULT_POST.heightFogDensity) ||
-          isNumberModified(postEffectState.heightFogBaseHeight, DEFAULT_POST.heightFogBaseHeight) ||
-          isNumberModified(postEffectState.heightFogHeight, DEFAULT_POST.heightFogHeight) ||
-          isNumberModified(postEffectState.heightFogNear, DEFAULT_POST.heightFogNear) ||
-          isNumberModified(postEffectState.heightFogFar, DEFAULT_POST.heightFogFar) ||
-          isNumberModified(postEffectState.heightFogMaxOpacity, DEFAULT_POST.heightFogMaxOpacity)
+        storageKey="rendering:height-fog"
+        toggleChecked={postEffectState.useHeightFog}
+        showReset={
+          postEffectState.useHeightFog &&
+          (postEffectState.heightFogType !== DEFAULT_POST.heightFogType ||
+            isHexColorModified(postEffectState.heightFogColorHex, DEFAULT_POST.heightFogColorHex) ||
+            isNumberModified(postEffectState.heightFogDensity, DEFAULT_POST.heightFogDensity) ||
+            isNumberModified(
+              postEffectState.heightFogBaseHeight,
+              DEFAULT_POST.heightFogBaseHeight
+            ) ||
+            isNumberModified(postEffectState.heightFogHeight, DEFAULT_POST.heightFogHeight) ||
+            isNumberModified(postEffectState.heightFogNear, DEFAULT_POST.heightFogNear) ||
+            isNumberModified(postEffectState.heightFogFar, DEFAULT_POST.heightFogFar) ||
+            isNumberModified(postEffectState.heightFogMaxOpacity, DEFAULT_POST.heightFogMaxOpacity))
         }
         onToggle={(checked) => onUpdatePostEffect({ useHeightFog: checked })}
         onReset={() =>
@@ -976,7 +991,7 @@ export const RenderingBuiltInSection = memo(function RenderingBuiltInSection({
             onChange={(val, mk) => onUpdatePostEffect({ heightFogMaxOpacity: val }, mk)}
           />
         </PropertyRow>
-      </BuiltInEffectCard>
+      </PanelCard>
 
       <RenderingBuiltInLensSection
         postEffectState={postEffectState}

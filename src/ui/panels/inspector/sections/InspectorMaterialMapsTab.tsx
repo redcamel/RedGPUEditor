@@ -9,6 +9,7 @@ import {
 } from '../../../../editor/core/LookDevTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import styles from '../InspectorPanel.module.css';
@@ -55,11 +56,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
 
   return (
     <div className={styles.materialTabPanel} role="tabpanel">
-      <div className={styles.extCard}>
-        <div className={styles.extCardHeader}>
-          <span className={styles.extCardTitle}>Texture Maps</span>
-        </div>
-        <div className={styles.extCardBody}>
+      <PanelCard title="Texture Maps" storageKey="inspector-mat:texture-maps">
           <PropertyRow
             label="Base Color"
             isModified={
@@ -229,17 +226,14 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
               onUpdatePbr={onUpdatePbr}
             />
           ) : null}
-        </div>
-      </div>
+      </PanelCard>
 
-      <div className={isUvModified ? `${styles.extCard} ${styles.extCardActive}` : styles.extCard}>
-        <div className={styles.extCardHeader}>
-          <span className={styles.extCardTitle}>UV Transform</span>
-          {deps.uvTransformHint ? (
-            <span className={styles.extCardReason}>{deps.uvTransformHint}</span>
-          ) : null}
-        </div>
-        <div className={styles.extCardBody}>
+      <PanelCard
+        title="UV Transform"
+        storageKey="inspector-mat:uv-transform"
+        active={isUvModified}
+        meta={deps.uvTransformHint}
+      >
           <PropertyRow
             label="UV Offset"
             isModified={
@@ -332,8 +326,7 @@ export const InspectorMaterialMapsTab = memo(function InspectorMaterialMapsTab({
               />
             </div>
           </PropertyRow>
-        </div>
-      </div>
+      </PanelCard>
     </div>
   );
 });

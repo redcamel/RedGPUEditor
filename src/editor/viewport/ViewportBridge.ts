@@ -88,6 +88,8 @@ export class ViewportBridge {
   #lastPointerDragDist: number = 0;
   #meshClickedSincePointerDown: boolean = false;
   #pointerDownSeq: number = 0;
+  #lastPickedId: string | null = null;
+  #lastPickedAtMs: number = 0;
   #selectedIdsAtPointerDown: Set<string> = new Set();
   #gizmoDragFeedbackListeners: Set<
     (active: boolean, clientX: number, clientY: number, label: string) => void
@@ -1075,9 +1077,22 @@ export class ViewportBridge {
       this.#meshClickedSincePointerDown = true;
       const selectId = resolveSelectId();
       if (this.#lastPointerDownModifiers.ctrlOrMeta || this.#lastPointerDownModifiers.shift) {
+        this.#lastPickedId = null;
+        this.#lastPickedAtMs = 0;
         this.#state.toggleSelection(selectId);
       } else {
+        const now = performance.now();
+        const isDoublePick =
+          this.#lastPickedId === selectId && now - this.#lastPickedAtMs <= 350;
         this.#state.setSelection([selectId]);
+        if (isDoublePick) {
+          this.#lastPickedId = null;
+          this.#lastPickedAtMs = 0;
+          this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'inspector' });
+        } else {
+          this.#lastPickedId = selectId;
+          this.#lastPickedAtMs = now;
+        }
       }
     });
   }

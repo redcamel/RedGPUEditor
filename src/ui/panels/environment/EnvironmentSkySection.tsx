@@ -1,4 +1,4 @@
-import { Image as ImageIcon, Plus, RotateCcw, Sun } from 'lucide-react';
+import { Image as ImageIcon, Plus, Sun } from 'lucide-react';
 import { memo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import {
@@ -11,10 +11,10 @@ import {
 import { ASSET_DRAG_MIME, AssetSlot, getAssetKindDragMime } from '../../components/AssetSlot';
 import { ColorInput } from '../../components/ColorInput';
 import { CompassDial } from '../../components/CompassDial';
+import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
 import { SliderInput } from '../../components/SliderInput';
-import { ToggleInput } from '../../components/ToggleInput';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_ENV = Object.freeze(createDefaultEnvironmentSnapshot());
@@ -126,30 +126,20 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
   return (
     <>
       {/* IBL (HDRI) Card */}
-      <div className={hasIbl ? `${styles.card} ${styles.cardActive}` : styles.card}>
-        <div className={styles.cardHeader}>
-          <div className={styles.cardHeaderLead}>
-            <Sun size={13} />
-            <span className={styles.cardTitle}>IBL (HDRI Lighting)</span>
-          </div>
-          {isIblModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset IBL Settings"
-              aria-label="Reset IBL Settings"
-              onClick={() =>
-                onUpdateEnvironment({
-                  iblLuminance: DEFAULT_ENV.iblLuminance,
-                  iblIntensity: DEFAULT_ENV.iblIntensity,
-                })
-              }
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        <div className={styles.cardBody}>
+      <PanelCard
+        title="IBL (HDRI Lighting)"
+        storageKey="env:ibl"
+        icon={<Sun size={13} />}
+        active={hasIbl}
+        showReset={isIblModified}
+        resetTitle="Reset IBL Settings"
+        onReset={() =>
+          onUpdateEnvironment({
+            iblLuminance: DEFAULT_ENV.iblLuminance,
+            iblIntensity: DEFAULT_ENV.iblIntensity,
+          })
+        }
+      >
           <div
             className={
               isHdriDragOver
@@ -251,47 +241,26 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
               onChange={(val, mk) => onUpdateEnvironment({ iblIntensity: val }, mk)}
             />
           </PropertyRow>
-        </div>
-      </div>
+      </PanelCard>
 
-      {/* SkyBox Card (Left-aligned Toggle) */}
-      <div className={isSkyBoxActive ? `${styles.card} ${styles.cardActive}` : styles.card}>
-        <div
-          className={
-            isSkyBoxActive
-              ? styles.cardHeader
-              : `${styles.cardHeader} ${styles.cardHeaderCollapsed}`
-          }
-        >
-          <div className={styles.cardHeaderLead}>
-            <ToggleInput
-              checked={isSkyBoxActive}
-              ariaLabel="Toggle SkyBox"
-              onChange={handleToggleSkyBox}
-            />
-            <span className={styles.cardTitle}>SkyBox</span>
-          </div>
-          {isSkyBoxActive && isSkyBoxModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset SkyBox Settings"
-              aria-label="Reset SkyBox Settings"
-              onClick={() =>
-                onUpdateEnvironment({
-                  skyboxLuminance: DEFAULT_ENV.skyboxLuminance,
-                  skyboxBlur: DEFAULT_ENV.skyboxBlur,
-                  skyboxOpacity: DEFAULT_ENV.skyboxOpacity,
-                  skyboxIntensity: DEFAULT_ENV.skyboxIntensity,
-                })
-              }
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        {isSkyBoxActive ? (
-          <div className={styles.cardBody}>
+      {/* SkyBox Card */}
+      <PanelCard
+        title="SkyBox"
+        storageKey="env:skybox"
+        toggleChecked={isSkyBoxActive}
+        toggleAriaLabel="Toggle SkyBox"
+        onToggle={handleToggleSkyBox}
+        showReset={isSkyBoxActive && isSkyBoxModified}
+        resetTitle="Reset SkyBox Settings"
+        onReset={() =>
+          onUpdateEnvironment({
+            skyboxLuminance: DEFAULT_ENV.skyboxLuminance,
+            skyboxBlur: DEFAULT_ENV.skyboxBlur,
+            skyboxOpacity: DEFAULT_ENV.skyboxOpacity,
+            skyboxIntensity: DEFAULT_ENV.skyboxIntensity,
+          })
+        }
+      >
             {!hasIbl ? (
               <div className={styles.hintText}>
                 Drop an HDR asset above to display SkyBox (currently showing background color).
@@ -373,54 +342,32 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
                 onChange={(val, mk) => onUpdateEnvironment({ skyboxOpacity: val }, mk)}
               />
             </PropertyRow>
-          </div>
-        ) : null}
-      </div>
+      </PanelCard>
 
-      {/* SkyAtmosphere Card (Left-aligned Toggle) */}
-      <div className={isAtmosphereActive ? `${styles.card} ${styles.cardActive}` : styles.card}>
-        <div
-          className={
-            isAtmosphereActive
-              ? styles.cardHeader
-              : `${styles.cardHeader} ${styles.cardHeaderCollapsed}`
-          }
-        >
-          <div className={styles.cardHeaderLead}>
-            <ToggleInput
-              checked={isAtmosphereActive}
-              ariaLabel="Toggle SkyAtmosphere"
-              onChange={handleToggleAtmosphere}
-            />
-            <span className={styles.cardTitle}>SkyAtmosphere</span>
-          </div>
-          {isAtmosphereActive && isAtmosphereModified ? (
-            <button
-              type="button"
-              className={styles.cardResetBtn}
-              title="Reset SkyAtmosphere Settings"
-              aria-label="Reset SkyAtmosphere Settings"
-              onClick={() =>
-                onUpdateEnvironment({
-                  cloudCoverage: DEFAULT_ENV.cloudCoverage,
-                  cloudDensity: DEFAULT_ENV.cloudDensity,
-                  cloudHeight: DEFAULT_ENV.cloudHeight,
-                  cloudTimeMultiplier: DEFAULT_ENV.cloudTimeMultiplier,
-                  sunSize: DEFAULT_ENV.sunSize,
-                  sunLimbDarkening: DEFAULT_ENV.sunLimbDarkening,
-                  mieAnisotropy: DEFAULT_ENV.mieAnisotropy,
-                  multiScatteringFactor: DEFAULT_ENV.multiScatteringFactor,
-                  aerialPerspectiveDistanceScale: DEFAULT_ENV.aerialPerspectiveDistanceScale,
-                  aerialPerspectiveStartDepth: DEFAULT_ENV.aerialPerspectiveStartDepth,
-                })
-              }
-            >
-              <RotateCcw size={12} />
-            </button>
-          ) : null}
-        </div>
-        {isAtmosphereActive ? (
-          <div className={styles.cardBody}>
+      {/* SkyAtmosphere Card */}
+      <PanelCard
+        title="SkyAtmosphere"
+        storageKey="env:sky-atmosphere"
+        toggleChecked={isAtmosphereActive}
+        toggleAriaLabel="Toggle SkyAtmosphere"
+        onToggle={handleToggleAtmosphere}
+        showReset={isAtmosphereActive && isAtmosphereModified}
+        resetTitle="Reset SkyAtmosphere Settings"
+        onReset={() =>
+          onUpdateEnvironment({
+            cloudCoverage: DEFAULT_ENV.cloudCoverage,
+            cloudDensity: DEFAULT_ENV.cloudDensity,
+            cloudHeight: DEFAULT_ENV.cloudHeight,
+            cloudTimeMultiplier: DEFAULT_ENV.cloudTimeMultiplier,
+            sunSize: DEFAULT_ENV.sunSize,
+            sunLimbDarkening: DEFAULT_ENV.sunLimbDarkening,
+            mieAnisotropy: DEFAULT_ENV.mieAnisotropy,
+            multiScatteringFactor: DEFAULT_ENV.multiScatteringFactor,
+            aerialPerspectiveDistanceScale: DEFAULT_ENV.aerialPerspectiveDistanceScale,
+            aerialPerspectiveStartDepth: DEFAULT_ENV.aerialPerspectiveStartDepth,
+          })
+        }
+      >
             <div className={styles.subSectionHeader}>
               <span className={styles.subSectionHeaderTitle}>Sun Position</span>
               {sunLight && sunLightName ? (
@@ -716,73 +663,43 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
                 }
               />
             </PropertyRow>
-          </div>
-        ) : null}
-      </div>
+      </PanelCard>
 
-      {/* Custom Background Color Card (Left-aligned Toggle) */}
-      <div
-        className={
-          envState.useCustomBackground && !bgCoveredReason
-            ? `${styles.card} ${styles.cardActive}`
-            : styles.card
+      {/* Custom Background Color Card */}
+      <PanelCard
+        title="Background Color"
+        storageKey="env:background-color"
+        toggleChecked={envState.useCustomBackground}
+        toggleDisabled={Boolean(bgCoveredReason)}
+        toggleAriaLabel="Toggle Custom Background Color"
+        onToggle={(checked) => onUpdateEnvironment({ useCustomBackground: checked })}
+        meta={bgCoveredReason}
+        showReset={
+          !bgCoveredReason &&
+          envState.useCustomBackground &&
+          isHexColorModified(envState.backgroundHex, DEFAULT_ENV.backgroundHex)
+        }
+        resetTitle="Reset Background Color"
+        onReset={() =>
+          onUpdateEnvironment({
+            useCustomBackground: DEFAULT_ENV.useCustomBackground,
+            backgroundHex: DEFAULT_ENV.backgroundHex,
+          })
         }
       >
-        <div
-          className={
-            envState.useCustomBackground && !bgCoveredReason
-              ? styles.cardHeader
-              : `${styles.cardHeader} ${styles.cardHeaderCollapsed}`
-          }
+        <PropertyRow
+          label="Color"
+          isModified={isHexColorModified(envState.backgroundHex, DEFAULT_ENV.backgroundHex)}
+          onReset={() => onUpdateEnvironment({ backgroundHex: DEFAULT_ENV.backgroundHex })}
         >
-          <div className={styles.cardHeaderLead}>
-            <ToggleInput
-              checked={envState.useCustomBackground}
-              disabled={Boolean(bgCoveredReason)}
-              ariaLabel="Toggle Custom Background Color"
-              onChange={(checked) => onUpdateEnvironment({ useCustomBackground: checked })}
-            />
-            <span className={styles.cardTitle}>Background Color</span>
-          </div>
-          <div className={styles.cardHeaderTrail}>
-            {bgCoveredReason ? <span className={styles.cardMeta}>{bgCoveredReason}</span> : null}
-            {!bgCoveredReason &&
-            envState.useCustomBackground &&
-            isHexColorModified(envState.backgroundHex, DEFAULT_ENV.backgroundHex) ? (
-              <button
-                type="button"
-                className={styles.cardResetBtn}
-                title="Reset Background Color"
-                aria-label="Reset Background Color"
-                onClick={() =>
-                  onUpdateEnvironment({
-                    useCustomBackground: DEFAULT_ENV.useCustomBackground,
-                    backgroundHex: DEFAULT_ENV.backgroundHex,
-                  })
-                }
-              >
-                <RotateCcw size={12} />
-              </button>
-            ) : null}
-          </div>
-        </div>
-        {envState.useCustomBackground && !bgCoveredReason ? (
-          <div className={styles.cardBody}>
-            <PropertyRow
-              label="Color"
-              isModified={isHexColorModified(envState.backgroundHex, DEFAULT_ENV.backgroundHex)}
-              onReset={() => onUpdateEnvironment({ backgroundHex: DEFAULT_ENV.backgroundHex })}
-            >
-              <ColorInput
-                value={envState.backgroundHex}
-                mergeKeyPrefix="env-bg-color"
-                ariaLabel="Background Color"
-                onChange={(hex, mk) => onUpdateEnvironment({ backgroundHex: hex }, mk)}
-              />
-            </PropertyRow>
-          </div>
-        ) : null}
-      </div>
+          <ColorInput
+            value={envState.backgroundHex}
+            mergeKeyPrefix="env-bg-color"
+            ariaLabel="Background Color"
+            onChange={(hex, mk) => onUpdateEnvironment({ backgroundHex: hex }, mk)}
+          />
+        </PropertyRow>
+      </PanelCard>
     </>
   );
 });

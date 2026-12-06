@@ -14,7 +14,11 @@ export function EditorTooltipProvider({
   children,
 }: EditorTooltipProviderProps) {
   return (
-    <Tooltip.Provider delayDuration={delayDuration} skipDelayDuration={skipDelayDuration}>
+    <Tooltip.Provider
+      delayDuration={delayDuration}
+      skipDelayDuration={skipDelayDuration}
+      disableHoverableContent
+    >
       {children}
     </Tooltip.Provider>
   );

@@ -94,19 +94,15 @@ export function InspectorObjectHeader({
               <span key={crumb.id} className={styles.breadcrumbChunk}>
                 {idx > 0 ? <span className={styles.breadcrumbSep}>›</span> : null}
                 {isLast ? (
-                  <EditorTooltip content={crumb.name}>
-                    <span className={styles.breadcrumbCurrent}>{crumb.name}</span>
-                  </EditorTooltip>
+                  <span className={styles.breadcrumbCurrent}>{crumb.name}</span>
                 ) : (
-                  <EditorTooltip content={crumb.name}>
-                    <button
-                      type="button"
-                      className={styles.breadcrumbItem}
-                      onClick={() => onSelectBreadcrumb(crumb.id)}
-                    >
-                      {crumb.name}
-                    </button>
-                  </EditorTooltip>
+                  <button
+                    type="button"
+                    className={styles.breadcrumbItem}
+                    onClick={() => onSelectBreadcrumb(crumb.id)}
+                  >
+                    {crumb.name}
+                  </button>
                 )}
               </span>
             );
@@ -160,16 +156,14 @@ export function InspectorObjectHeader({
         )}
         <div className={styles.objectMetaActions}>
           {!isMultiSelect && gltfSubnodeInfo ? (
-            <EditorTooltip content={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}>
-              <button
-                type="button"
-                className={styles.sectionActionButton}
-                data-testid="gltf-select-root-btn"
-                onClick={onSelectGltfRoot}
-              >
-                <span>Select Root</span>
-              </button>
-            </EditorTooltip>
+            <button
+              type="button"
+              className={styles.sectionActionButton}
+              data-testid="gltf-select-root-btn"
+              onClick={onSelectGltfRoot}
+            >
+              <span>Select Root</span>
+            </button>
           ) : null}
           <ToggleInput
             checked={isVisible}

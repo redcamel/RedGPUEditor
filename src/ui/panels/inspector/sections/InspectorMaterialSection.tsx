@@ -15,7 +15,6 @@ import {
   type PreviewBackdrop,
 } from '../../../../editor/viewport/OffscreenPreviewRenderer';
 import { AssetSlot } from '../../../components/AssetSlot';
-import { EditorTooltip } from '../../../components/EditorTooltip';
 import { MaterialPreviewSphere } from '../../../components/MaterialPreviewSphere';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -189,31 +188,27 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
 
   const sharedAction =
     !allowSharedMaterial || isStandaloneAsset ? undefined : isShared ? (
-      <EditorTooltip content="Unlink from Shared Material (Make Unique)">
-        <button
-          type="button"
-          className={panelStyles.sectionActionButton}
-          data-testid="material-make-unique-btn"
-          disabled={isLocked}
-          onClick={() => onAssignSharedMaterial?.(null)}
-        >
-          <Unlink2 size={13} />
-          <span>Make Unique</span>
-        </button>
-      </EditorTooltip>
+      <button
+        type="button"
+        className={panelStyles.sectionActionButton}
+        data-testid="material-make-unique-btn"
+        disabled={isLocked}
+        onClick={() => onAssignSharedMaterial?.(null)}
+      >
+        <Unlink2 size={13} />
+        <span>Make Unique</span>
+      </button>
     ) : (
-      <EditorTooltip content="Promote to Shared Material Asset in Asset Browser">
-        <button
-          type="button"
-          className={panelStyles.sectionActionButton}
-          data-testid="material-save-shared-btn"
-          disabled={isLocked}
-          onClick={() => onSaveAsSharedMaterial?.()}
-        >
-          <Share2 size={13} />
-          <span>Save as Shared</span>
-        </button>
-      </EditorTooltip>
+      <button
+        type="button"
+        className={panelStyles.sectionActionButton}
+        data-testid="material-save-shared-btn"
+        disabled={isLocked}
+        onClick={() => onSaveAsSharedMaterial?.()}
+      >
+        <Share2 size={13} />
+        <span>Save as Shared</span>
+      </button>
     );
 
   return (
@@ -253,7 +248,6 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
             <SelectInput
               value={normalizeMaterialType(pbrState.materialType)}
               ariaLabel="Material Type"
-              title="Material Shader Type"
               disabled={isLocked}
               options={MATERIAL_TYPE_OPTIONS}
               dataTestId="material-type-select"
@@ -269,7 +263,6 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
                 value=""
                 placeholder="Apply Preset..."
                 ariaLabel="Material PBR Preset"
-                title="Apply PBR Material Preset"
                 disabled={isLocked}
                 options={presetOptions}
                 dataTestId="pbr-preset-select"

@@ -13,7 +13,6 @@ import {
   type PBRMaterialSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import { usePresetRevision } from '../../hooks/usePresetRevision';
-import { EditorTooltip } from '../../components/EditorTooltip';
 import { usePresetThumbnails } from '../../hooks/usePresetThumbnails';
 import styles from './AddMaterialPresetMenu.module.css';
 
@@ -220,25 +219,23 @@ export function AddMaterialPresetMenu({
 
   return (
     <>
-      <EditorTooltip content="Create new shared Material from preset" disabled={isOpen}>
-        <button
-          ref={triggerRef}
-          type="button"
-          className={isOpen ? `${styles.trigger} ${styles.triggerOpen}` : styles.trigger}
-          data-testid="new-shared-material-btn"
-          aria-label="Create new shared PBR Material asset"
-          aria-expanded={isOpen}
-          aria-haspopup="menu"
-          onClick={toggleMenu}
-        >
-          <Plus size={14} />
-          <span>Material</span>
-          <ChevronDown
-            size={12}
-            className={isOpen ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
-          />
-        </button>
-      </EditorTooltip>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={isOpen ? `${styles.trigger} ${styles.triggerOpen}` : styles.trigger}
+        data-testid="new-shared-material-btn"
+        aria-label="Create new shared PBR Material asset"
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        onClick={toggleMenu}
+      >
+        <Plus size={14} />
+        <span>Material</span>
+        <ChevronDown
+          size={12}
+          className={isOpen ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
+        />
+      </button>
 
       {isOpen
         ? createPortal(

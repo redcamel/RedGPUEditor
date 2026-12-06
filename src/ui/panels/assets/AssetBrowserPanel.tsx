@@ -337,16 +337,14 @@ export function AssetBrowserPanel() {
       />
 
       <div className={styles.toolbar}>
-        <EditorTooltip content="Import .glb, .gltf, .png, .jpg, .webp, .hdr">
-          <button
-            type="button"
-            className={styles.actionButton}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={14} />
-            <span>Import</span>
-          </button>
-        </EditorTooltip>
+        <button
+          type="button"
+          className={styles.actionButton}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload size={14} />
+          <span>Import</span>
+        </button>
 
         <AddMaterialPresetMenu
           onCreateMaterial={(name, initialPbr, previewBackdrop) => {

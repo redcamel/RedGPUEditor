@@ -9,7 +9,6 @@ export interface PanelPresetBarProps {
   label?: string;
   placeholder: string;
   ariaLabel: string;
-  title: string;
   menuMinWidth?: number;
   options: SelectOption<string>[];
   selectTestId?: string;
@@ -24,7 +23,6 @@ export const PanelPresetBar = memo(function PanelPresetBar({
   label = 'Preset',
   placeholder,
   ariaLabel,
-  title,
   menuMinWidth = 220,
   options,
   selectTestId,
@@ -44,7 +42,6 @@ export const PanelPresetBar = memo(function PanelPresetBar({
           value=""
           placeholder={placeholder}
           ariaLabel={ariaLabel}
-          title={title}
           menuMinWidth={menuMinWidth}
           options={options}
           dataTestId={selectTestId}

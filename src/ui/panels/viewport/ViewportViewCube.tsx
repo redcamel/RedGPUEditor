@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { EditorTooltip } from '../../components/EditorTooltip';
 import { useEditorApp } from '../../EditorAppContext';
 import styles from './ViewportViewCube.module.css';
 
@@ -158,26 +157,22 @@ export function ViewportViewCube({ isQuad = false, quadSplitX = 0.5 }: ViewportV
     >
       <div ref={cubeRef} className={styles.cube}>
         {FACES.map((face) => (
-          <EditorTooltip
+          <button
             key={face.id}
-            content={`Snap to ${face.label} View (or drag to orbit)`}
+            type="button"
+            className={`${styles.face} ${face.faceClass} ${face.axisClass}`}
+            aria-label={`Snap to ${face.label} View`}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (draggedRef.current) {
+                draggedRef.current = false;
+                return;
+              }
+              app.viewport.setCameraOrientation(face.targetPan, face.targetTilt);
+            }}
           >
-            <button
-              type="button"
-              className={`${styles.face} ${face.faceClass} ${face.axisClass}`}
-              aria-label={`Snap to ${face.label} View`}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (draggedRef.current) {
-                  draggedRef.current = false;
-                  return;
-                }
-                app.viewport.setCameraOrientation(face.targetPan, face.targetTilt);
-              }}
-            >
-              <span className={styles.faceLabel}>{face.label}</span>
-            </button>
-          </EditorTooltip>
+            <span className={styles.faceLabel}>{face.label}</span>
+          </button>
         ))}
       </div>
     </div>

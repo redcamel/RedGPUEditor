@@ -84,7 +84,6 @@ export function RenderingPanel() {
         <PanelPresetBar
           placeholder="Apply Rendering..."
           ariaLabel="Rendering Preset"
-          title="Apply Rendering & Post-Effect Preset"
           menuMinWidth={220}
           options={lookPresetOptions}
           selectTestId="rendering-preset-select"

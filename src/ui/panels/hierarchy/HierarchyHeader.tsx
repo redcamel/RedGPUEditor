@@ -72,24 +72,22 @@ export function HierarchyHeader({
   return (
     <div className={styles.header} data-testid="hierarchy-header">
       <div ref={createMenuRef} className={styles.createDropdown}>
-        <EditorTooltip content="Add Scene Object" disabled={isCreateMenuOpen}>
-          <button
-            type="button"
-            className={
-              isCreateMenuOpen
-                ? `${styles.addTrigger} ${styles.addTriggerOpen}`
-                : styles.addTrigger
-            }
-            data-testid="hierarchy-add-menu"
-            aria-label="Add Scene Object"
-            aria-expanded={isCreateMenuOpen}
-            aria-haspopup="menu"
-            onClick={() => setIsCreateMenuOpen((prev) => !prev)}
-          >
-            <Plus size={14} />
-            <ChevronDown size={13} />
-          </button>
-        </EditorTooltip>
+        <button
+          type="button"
+          className={
+            isCreateMenuOpen
+              ? `${styles.addTrigger} ${styles.addTriggerOpen}`
+              : styles.addTrigger
+          }
+          data-testid="hierarchy-add-menu"
+          aria-label="Add Scene Object"
+          aria-expanded={isCreateMenuOpen}
+          aria-haspopup="menu"
+          onClick={() => setIsCreateMenuOpen((prev) => !prev)}
+        >
+          <Plus size={14} />
+          <ChevronDown size={13} />
+        </button>
 
         {isCreateMenuOpen ? (
           <div className={styles.createMenu} role="menu" aria-label="Create Scene Object">

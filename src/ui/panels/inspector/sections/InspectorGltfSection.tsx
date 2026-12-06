@@ -158,14 +158,10 @@ export function InspectorGltfRootSection({
             const label = submeshDisplayLabels[idx] ?? sub.name;
             const rowContent = (
               <>
-                <EditorTooltip content={label}>
-                  <span className={styles.gltfSubmeshName}>{label}</span>
-                </EditorTooltip>
+                <span className={styles.gltfSubmeshName}>{label}</span>
                 <span className={styles.gltfSubmeshRight}>
                   {sub.materialName ? (
-                    <EditorTooltip content={sub.materialName}>
-                      <span className={styles.gltfMatTag}>{sub.materialName}</span>
-                    </EditorTooltip>
+                    <span className={styles.gltfMatTag}>{sub.materialName}</span>
                   ) : null}
                   <span className={styles.infoMeta}>{sub.triangleCount.toLocaleString()} tri</span>
                 </span>

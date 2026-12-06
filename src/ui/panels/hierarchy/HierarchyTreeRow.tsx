@@ -165,9 +165,7 @@ export function HierarchyTreeRow({
           <span className={styles.nodeName}>
             <span className={styles.nodeNameText}>{entry.name}</span>
             {entry.subLabel ? (
-              <EditorTooltip content={entry.subLabel}>
-                <span className={styles.subLabelBadge}>{entry.subLabel}</span>
-              </EditorTooltip>
+              <span className={styles.subLabelBadge}>{entry.subLabel}</span>
             ) : null}
           </span>
         )}
@@ -181,6 +179,8 @@ export function HierarchyTreeRow({
                   ? 'Hide Node'
                   : 'Show Node'
             }
+            side="right"
+            sideOffset={entry.isGltfSubnode ? 14 : 38}
           >
             <button
               type="button"
@@ -220,6 +220,8 @@ export function HierarchyTreeRow({
                     ? 'Unlock Node'
                     : 'Lock Node'
               }
+              side="right"
+              sideOffset={14}
             >
               <button
                 type="button"

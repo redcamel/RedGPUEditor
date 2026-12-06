@@ -421,19 +421,17 @@ export function InspectorTransformSection({
               <ClipboardPaste size={13} />
             </button>
           </EditorTooltip>
-          <EditorTooltip content="Reset Transform (Pos 0, Rot 0, Scale 1)">
-            <button
-              type="button"
-              className={styles.sectionActionButton}
-              data-testid="transform-reset-btn"
-              aria-label="Reset Transform"
-              disabled={isLocked}
-              onClick={resetTransform}
-            >
-              <RotateCcw size={13} />
-              <span>Reset</span>
-            </button>
-          </EditorTooltip>
+          <button
+            type="button"
+            className={styles.sectionActionButton}
+            data-testid="transform-reset-btn"
+            aria-label="Reset Transform"
+            disabled={isLocked}
+            onClick={resetTransform}
+          >
+            <RotateCcw size={13} />
+            <span>Reset</span>
+          </button>
         </>
       }
     >

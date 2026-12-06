@@ -24,21 +24,21 @@ export function PropertyRow({
   children,
 }: PropertyRowProps) {
   const canReset = Boolean(onReset) && !resetDisabled;
-  const labelTitle =
-    canReset && isModified ? `${label} (Right-click to Reset to Default)` : label;
+  const showResetTooltip = canReset && isModified;
+  const labelTitle = showResetTooltip ? `${label} (Right-click to Reset to Default)` : undefined;
   const labelClassName = canReset
     ? `${styles.label} ${styles.labelResettable}`
     : styles.label;
 
   const labelElement = labelAction ? (
     <div className={styles.labelGroup}>
-      <EditorTooltip content={labelTitle} side="left" sideOffset={28}>
+      <EditorTooltip content={labelTitle} side="left" sideOffset={28} disabled={!showResetTooltip}>
         <span className={labelClassName}>{label}</span>
       </EditorTooltip>
       {labelAction}
     </div>
   ) : (
-    <EditorTooltip content={labelTitle} side="left" sideOffset={28}>
+    <EditorTooltip content={labelTitle} side="left" sideOffset={28} disabled={!showResetTooltip}>
       <span className={labelClassName}>{label}</span>
     </EditorTooltip>
   );
@@ -67,11 +67,7 @@ export function PropertyRow({
       )}
       <div className={styles.content}>
         {children}
-        {disabledReason ? (
-          <EditorTooltip content={disabledReason}>
-            <div className={styles.disabledReason}>{disabledReason}</div>
-          </EditorTooltip>
-        ) : null}
+        {disabledReason ? <div className={styles.disabledReason}>{disabledReason}</div> : null}
       </div>
     </div>
   );

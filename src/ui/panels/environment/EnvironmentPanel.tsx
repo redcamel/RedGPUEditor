@@ -144,7 +144,6 @@ export function EnvironmentPanel() {
         <PanelPresetBar
           placeholder="Apply Environment..."
           ariaLabel="Environment Lighting Preset"
-          title="Apply Environment & Lighting Preset"
           menuMinWidth={240}
           options={presetOptions}
           selectTestId="env-preset-select"

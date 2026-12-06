@@ -268,28 +268,24 @@ export function ViewportPanel() {
         ) : null}
         {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
           <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
-            <EditorTooltip content="Drag to resize horizontal split">
-              <div
-                className={styles.quadDividerH}
-                style={{ top: `${(quadSplit.y * 100).toFixed(3)}%` }}
-                onPointerDown={(event) => startQuadSplitDrag('y', event)}
-                onDoubleClick={(event) => {
-                  event.stopPropagation();
-                  applyQuadSplit(quadSplit.x, 0.5);
-                }}
-              />
-            </EditorTooltip>
-            <EditorTooltip content="Drag to resize vertical split">
-              <div
-                className={styles.quadDividerV}
-                style={{ left: `${(quadSplit.x * 100).toFixed(3)}%` }}
-                onPointerDown={(event) => startQuadSplitDrag('x', event)}
-                onDoubleClick={(event) => {
-                  event.stopPropagation();
-                  applyQuadSplit(0.5, quadSplit.y);
-                }}
-              />
-            </EditorTooltip>
+            <div
+              className={styles.quadDividerH}
+              style={{ top: `${(quadSplit.y * 100).toFixed(3)}%` }}
+              onPointerDown={(event) => startQuadSplitDrag('y', event)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                applyQuadSplit(quadSplit.x, 0.5);
+              }}
+            />
+            <div
+              className={styles.quadDividerV}
+              style={{ left: `${(quadSplit.x * 100).toFixed(3)}%` }}
+              onPointerDown={(event) => startQuadSplitDrag('x', event)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                applyQuadSplit(0.5, quadSplit.y);
+              }}
+            />
             <EditorTooltip content="Drag to resize 4-View split (Double-click to reset 50/50)">
               <button
                 type="button"

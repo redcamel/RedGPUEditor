@@ -30,22 +30,17 @@ import type {
   ShadingMode,
   ViewportLayout,
 } from './core/RenderDiagnosticsTypes';
-import {
-  PLAYBACK_STATE,
-  type CustomShaderSnapshot,
-  type GltfInspectionInfo,
-  type GltfSubnodeInspectionInfo,
-  type LakeSnapshot,
-  type PlaybackState,
-  type WindSnapshot,
+import type {
+  CustomShaderSnapshot,
+  GltfInspectionInfo,
+  GltfSubnodeInspectionInfo,
+  LakeSnapshot,
+  WindSnapshot,
 } from './core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import type { BatchTransformItem } from './core/commands/BatchTransformCommand';
 import type { DropPlacement } from './core/commands/ReparentCommand';
-import {
-  captureTransform,
-  type TransformSnapshot,
-} from './core/commands/SetTransformCommand';
+import type { TransformSnapshot } from './core/commands/SetTransformCommand';
 import type { EditorControllerContext } from './controllers/EditorControllerContext';
 import { LookDevController } from './controllers/LookDevController';
 import { MaterialAssetController } from './controllers/MaterialAssetController';
@@ -53,7 +48,6 @@ import { SceneGraphController } from './controllers/SceneGraphController';
 import { ScenePersistenceController } from './controllers/ScenePersistenceController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
 import { ConsoleLogStore } from './diagnostics/ConsoleLogStore';
-import { RuntimeSandboxController } from './runtime/RuntimeSandboxController';
 import {
   loadViewportPrefs,
   saveViewportPrefs,
@@ -75,7 +69,6 @@ export class EditorApp {
   #assetImporter: AssetImporter;
   #nodeMeta: SceneNodeMeta;
   #consoleStore: ConsoleLogStore;
-  #sandbox: RuntimeSandboxController;
   #viewport: ViewportBridge;
 
   #sceneGraph: SceneGraphController;
@@ -85,7 +78,6 @@ export class EditorApp {
 
   #viewportPrefs: ViewportPrefsSnapshot;
   #applyingViewportPrefs: boolean = false;
-  #lastSimInspectorTick: number = -1;
   #renderingGltfThumbIds: Set<string> = new Set();
   #eventUnsubscribers: Array<() => void> = [];
 
@@ -133,46 +125,10 @@ export class EditorApp {
     this.#lookDev = new LookDevController(controllerCtx);
     this.#materials = new MaterialAssetController(controllerCtx);
 
-    this.#sandbox = new RuntimeSandboxController({
-      eventBus: this.#eventBus,
-      captureSceneTransforms: () => this.#captureAllNodeTransforms(),
-      restoreSceneTransforms: (snapshot) => this.#restoreAllNodeTransforms(snapshot),
-      onStartSimulation: () => {
-        this.#lastSimInspectorTick = -1;
-        this.#viewport.setGizmoInteractionLocked(true);
-        this.#viewport.setShaderPaused(false);
-      },
-      onStepSimulation: (_dtSec, elapsedSec) => {
-        const tick = Math.floor(elapsedSec * 10);
-        if (tick !== this.#lastSimInspectorTick) {
-          this.#lastSimInspectorTick = tick;
-          const primaryId = this.#state.primarySelectedId;
-          if (primaryId) {
-            this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
-              targetId: primaryId,
-              property: 'transform',
-              source: 'simulation',
-            });
-          }
-        }
-      },
-      onPauseSimulation: () => {
-        this.#viewport.setShaderPaused(true);
-      },
-      onResumeSimulation: () => {
-        this.#viewport.setShaderPaused(false);
-      },
-      onStopSimulation: () => {
-        this.#viewport.setShaderPaused(false);
-        this.#viewport.setGizmoInteractionLocked(false);
-      },
-    });
-
     this.#persistence = new ScenePersistenceController(controllerCtx, {
       applyEnvironmentInternal: (assetId) => this.#lookDev.applyEnvironmentInternal(assetId),
       applyTransformSnapshot: (node, transform) =>
         this.#sceneGraph.applyTransformSnapshot(node, transform),
-      stopSandbox: () => this.#sandbox.stop(),
       getSharedMaterialInfo: (id) => {
         const entry = this.#assetRegistry.get(id);
         const pbr = this.#materials.getSharedMaterialPbrState(id);
@@ -195,9 +151,6 @@ export class EditorApp {
       },
     });
 
-    this.#viewport.setRuntimeFrameHandler((dtSec) => {
-      this.#sandbox.step(dtSec);
-    });
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
       this.applyBatchTransform(items, mergeKey, 'gizmo');
     });
@@ -737,38 +690,6 @@ export class EditorApp {
     this.#viewport.setPipCameraNode(nodeId);
   }
 
-  get playbackState(): PlaybackState {
-    return this.#sandbox.state;
-  }
-
-  get playbackElapsedSec(): number {
-    return this.#sandbox.elapsedSec;
-  }
-
-  async playSimulation(): Promise<void> {
-    if (this.#sandbox.state === PLAYBACK_STATE.EDIT) {
-      this.#persistence.setAutoSaveSuppressed(true);
-    }
-    await this.#sandbox.play();
-  }
-
-  pauseSimulation(): void {
-    this.#sandbox.pause();
-  }
-
-  stopSimulation(): void {
-    this.#sandbox.stop();
-    this.#persistence.setAutoSaveSuppressed(false);
-    const primaryId = this.#state.primarySelectedId;
-    if (primaryId) {
-      this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
-        targetId: primaryId,
-        property: 'transform',
-        source: 'simulation',
-      });
-    }
-  }
-
   getWindState(): WindSnapshot {
     return this.#lookDev.getWindState();
   }
@@ -936,32 +857,6 @@ export class EditorApp {
     }
     this.#pruneDetachedSelection();
     this.#syncAssetUsage();
-  }
-
-  #captureAllNodeTransforms(): Map<string, TransformSnapshot> {
-    const snapshot = new Map<string, TransformSnapshot>();
-    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
-      const nodes = this.#viewport.getUserSceneChildren(container);
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        const id = this.#idMap.getId(node);
-        if (id) {
-          snapshot.set(id, captureTransform(node));
-        }
-        walk(node);
-      }
-    };
-    walk();
-    return snapshot;
-  }
-
-  #restoreAllNodeTransforms(snapshot: Map<string, TransformSnapshot>): void {
-    for (const [id, tf] of snapshot.entries()) {
-      const node = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
-      if (node) {
-        this.#sceneGraph.applyTransformSnapshot(node, tf);
-      }
-    }
   }
 
   #pruneDetachedSelection(): void {

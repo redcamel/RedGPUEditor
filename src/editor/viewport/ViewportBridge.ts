@@ -67,8 +67,6 @@ export class ViewportBridge {
   #nodeMeta: SceneNodeMeta;
   #nodeMetaMap: WeakMap<object, EditorNodeMetadata> = new WeakMap();
   #consoleStore: ConsoleLogStore | null = null;
-  #onRuntimeFrame: ((dtSec: number) => void) | null = null;
-  #gizmoInteractionLocked: boolean = false;
 
   #perfMonitor: ViewportPerfMonitor;
   #cameraManager: ViewportCameraManager;
@@ -329,18 +327,6 @@ export class ViewportBridge {
     this.#consoleStore = store;
   }
 
-  setRuntimeFrameHandler(handler: (dtSec: number) => void): void {
-    this.#onRuntimeFrame = handler;
-  }
-
-  setGizmoInteractionLocked(locked: boolean): void {
-    this.#gizmoInteractionLocked = locked;
-  }
-
-  setShaderPaused(paused: boolean): void {
-    this.#shaderShading.setShaderPaused(paused);
-  }
-
   get shadingMode(): ShadingMode {
     return this.#shaderShading.shadingMode;
   }
@@ -482,7 +468,6 @@ export class ViewportBridge {
             controller.update(dt);
             this.#envSim.syncLightsFromProxies();
             this.#cameraManager.syncPipCameraFromProxy();
-            this.#onRuntimeFrame?.(dt);
             this.#shaderShading.advanceActiveShaderTime(dt);
             gizmo.update();
             this.#cameraManager.notifyCameraOrientationIfChanged();
@@ -583,7 +568,6 @@ export class ViewportBridge {
     this.#cameraManager.resetOnUnmount();
     this.#shaderShading.resetOnUnmount();
     this.#nodeFactory.resetOnUnmount();
-    this.#gizmoInteractionLocked = false;
     this.#perfMonitor.reset();
     if (this.#renderer && this.#redGPUContext) {
       this.#renderer.stop(this.#redGPUContext);
@@ -961,7 +945,6 @@ export class ViewportBridge {
   }
 
   #getTransformableSelectedTargets(): GizmoTargetEntry[] {
-    if (this.#gizmoInteractionLocked) return [];
     const selectedIds = this.#state.selectedIds;
     const targets: GizmoTargetEntry[] = [];
     for (let i = 0; i < selectedIds.length; i += 1) {

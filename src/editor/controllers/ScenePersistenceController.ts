@@ -28,7 +28,6 @@ const AUTOSAVE_DEBOUNCE_MS = 1500;
 export interface ScenePersistenceDeps {
   applyEnvironmentInternal: (assetId: string | null) => boolean;
   applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
-  stopSandbox: () => void;
   getSharedMaterialInfo: (id: string) => SerializedSharedMaterial | null;
   restoreSharedMaterial: (material: SerializedSharedMaterial) => void;
 }
@@ -390,7 +389,6 @@ export class ScenePersistenceController {
     const scene = this.#ctx.viewport.scene;
     if (!scene) return;
 
-    this.#deps.stopSandbox();
     this.#ctx.history.clear();
     this.#ctx.state.clearSelection();
     this.#ctx.viewport.setPipCameraNode(null);

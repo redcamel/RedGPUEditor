@@ -3,16 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
-import { PLAYBACK_STATE } from '../../../editor/core/RuntimeSimulationTypes';
 import { EditorTooltip } from '../../components/EditorTooltip';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { ViewportViewCube } from './ViewportViewCube';
 import { useEditorApp } from '../../EditorAppContext';
-import {
-  useHierarchyRevision,
-  usePlaybackState,
-  useViewportConfig,
-} from '../../hooks/useEditorState';
+import { useHierarchyRevision, useViewportConfig } from '../../hooks/useEditorState';
 import {
   hasDraggedAssetKind,
   isExternalFileDrag,
@@ -31,7 +26,6 @@ export function ViewportPanel() {
   const [quadSplit, setQuadSplit] = useState<{ x: number; y: number }>(() => app.viewport.quadSplit);
   const viewportConfig = useViewportConfig();
   const hierarchyRevision = useHierarchyRevision();
-  const playback = usePlaybackState();
 
   const applyQuadSplit = useCallback(
     (nextX: number, nextY: number) => {
@@ -254,13 +248,12 @@ export function ViewportPanel() {
           data-testid="gizmo-drag-tooltip"
           aria-hidden="true"
         />
-        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD &&
-        playback.state === PLAYBACK_STATE.EDIT ? (
+        {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD ? (
           <div className={styles.controlHint} aria-hidden="true">
             Drag: Select · Alt+Drag: Orbit · MMB: Pan · RMB+WASD: Fly
           </div>
         ) : null}
-        {viewportConfig.showViewCube && playback.state === PLAYBACK_STATE.EDIT ? (
+        {viewportConfig.showViewCube ? (
           <ViewportViewCube
             isQuad={viewportConfig.layout === VIEWPORT_LAYOUT.QUAD}
             quadSplitX={quadSplit.x}
@@ -348,15 +341,6 @@ export function ViewportPanel() {
                 </button>
               </EditorTooltip>
             </div>
-          </div>
-        ) : null}
-        {playback.state !== PLAYBACK_STATE.EDIT ? (
-          <div className={styles.simulationFrame} data-testid="simulation-overlay">
-            <span className={styles.simulationBadge}>
-              {playback.state === PLAYBACK_STATE.PLAYING
-                ? 'Simulation Playing'
-                : 'Simulation Paused'}
-            </span>
           </div>
         ) : null}
         {isAssetDragOver ? (

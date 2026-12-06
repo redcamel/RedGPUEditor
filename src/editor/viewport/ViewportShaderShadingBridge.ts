@@ -47,7 +47,6 @@ export class ViewportShaderShadingBridge {
   #savedPbrBeforeShader: WeakMap<object, RedGPU.Material.PBRMaterial> = new WeakMap();
   #activeShaderMeshes: Set<RedGPU.Display.Mesh> = new Set();
   #shaderElapsedSec: number = 0;
-  #shaderPaused: boolean = false;
 
   constructor(deps: ViewportShaderShadingDeps) {
     this.#deps = deps;
@@ -63,10 +62,6 @@ export class ViewportShaderShadingBridge {
 
   get savedWireCastShadowMap(): WeakMap<object, boolean> {
     return this.#savedWireCastShadow;
-  }
-
-  setShaderPaused(paused: boolean): void {
-    this.#shaderPaused = paused;
   }
 
   setShadingMode(mode: ShadingMode): void {
@@ -301,7 +296,7 @@ export class ViewportShaderShadingBridge {
   }
 
   advanceActiveShaderTime(dtSec: number): void {
-    if (this.#shaderPaused || this.#activeShaderMeshes.size === 0) return;
+    if (this.#activeShaderMeshes.size === 0) return;
     const clamped = dtSec > 0 ? (dtSec > 0.05 ? 0.05 : dtSec) : 0;
     if (clamped <= 0) return;
     this.#shaderElapsedSec += clamped;
@@ -333,6 +328,5 @@ export class ViewportShaderShadingBridge {
     this.#activeShaderMeshes.clear();
     this.#savedPbrBeforeShader = new WeakMap();
     this.#shaderElapsedSec = 0;
-    this.#shaderPaused = false;
   }
 }

@@ -9,7 +9,6 @@ import {
   type ShadingMode,
   type ViewportLayout,
 } from '../../editor/core/RenderDiagnosticsTypes';
-import type { PlaybackState } from '../../editor/core/RuntimeSimulationTypes';
 import { useEditorApp } from '../EditorAppContext';
 
 export function useSelectedIds(): string[] {
@@ -245,27 +244,6 @@ export function useViewportConfig(): ViewportConfigState {
   }, [app]);
 
   return config;
-}
-
-export interface PlaybackStatusSnapshot {
-  state: PlaybackState;
-  elapsedSec: number;
-}
-
-export function usePlaybackState(): PlaybackStatusSnapshot {
-  const app = useEditorApp();
-  const [playback, setPlayback] = useState<PlaybackStatusSnapshot>(() => ({
-    state: app.playbackState,
-    elapsedSec: app.playbackElapsedSec,
-  }));
-
-  useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.PLAYBACK_CHANGED, (payload) => {
-      setPlayback(payload);
-    });
-  }, [app]);
-
-  return playback;
 }
 
 export function useShaderCompileStatus(

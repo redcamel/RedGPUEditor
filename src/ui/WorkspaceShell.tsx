@@ -23,7 +23,6 @@ import {
   formatBytesToMB,
   type ViewportLayout,
 } from '../editor/core/RenderDiagnosticsTypes';
-import { TopBarSimulationControls } from './components/TopBarSimulationControls';
 import { useEditorApp } from './EditorAppContext';
 import {
   useHistoryStatus,
@@ -229,7 +228,6 @@ export function WorkspaceShell() {
     const topBar: RedDokiaTopBarSchema = {
       logoText: 'RG',
       title: 'RedGPU Editor',
-      right: TopBarSimulationControls,
       menus: [
           {
             id: 'file',

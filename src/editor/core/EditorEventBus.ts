@@ -3,7 +3,6 @@ import type {
   ShadingMode,
   ViewportLayout,
 } from './RenderDiagnosticsTypes';
-import type { PlaybackState } from './RuntimeSimulationTypes';
 
 export const EDITOR_EVENT = Object.freeze({
   SELECTION_CHANGED: 'selectionChanged',
@@ -14,7 +13,6 @@ export const EDITOR_EVENT = Object.freeze({
   GIZMO_MODE_CHANGED: 'gizmoModeChanged',
   TRANSFORM_SPACE_CHANGED: 'transformSpaceChanged',
   SNAP_CHANGED: 'snapChanged',
-  PLAYBACK_CHANGED: 'playbackChanged',
   SHADER_COMPILED: 'shaderCompiled',
   SCENE_CHANGED: 'sceneChanged',
   RENAME_REQUESTED: 'renameRequested',
@@ -40,7 +38,6 @@ export interface EditorEventMap {
   gizmoModeChanged: { mode: GizmoMode };
   transformSpaceChanged: { space: TransformSpace };
   snapChanged: { enabled: boolean };
-  playbackChanged: { state: PlaybackState; elapsedSec: number };
   shaderCompiled: { targetId: string; ok: boolean; error: string | null };
   sceneChanged: { sceneId: string };
   renameRequested: { targetId: string };

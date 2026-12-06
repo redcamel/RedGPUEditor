@@ -227,29 +227,6 @@
   color: var(--ed-text-primary);
 }
 
-.simulationFrame {
-  position: absolute;
-  inset: 0;
-  z-index: var(--ed-z-base);
-  border: 2px solid var(--ed-status-ok);
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-.simulationBadge {
-  position: absolute;
-  bottom: var(--ed-space-2);
-  left: var(--ed-space-2);
-  padding: 2px 8px;
-  border-radius: var(--ed-radius-sm);
-  background-color: var(--ed-status-ok);
-  color: var(--ed-text-on-accent);
-  font-size: var(--ed-text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
 .gizmoTooltip {
   position: absolute;
   top: 0;

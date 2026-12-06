@@ -4,14 +4,6 @@ import type {
   TransformSnapshot,
 } from './LookDevTypes';
 
-export const PLAYBACK_STATE = Object.freeze({
-  EDIT: 'edit',
-  PLAYING: 'playing',
-  PAUSED: 'paused',
-} as const);
-
-export type PlaybackState = (typeof PLAYBACK_STATE)[keyof typeof PLAYBACK_STATE];
-
 export type ShaderUniformKind = 'float' | 'vec2' | 'vec3' | 'vec4' | 'color';
 
 export interface WindSnapshot {

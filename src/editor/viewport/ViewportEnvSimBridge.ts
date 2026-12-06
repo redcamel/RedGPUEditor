@@ -13,7 +13,12 @@ import {
   clonePostEffectSnapshot,
   createDefaultPostEffectSnapshot,
   type PostEffectSnapshot,
+  type ShadingMode,
 } from '../core/RenderDiagnosticsTypes';
+import {
+  resolveGBufferDebugChannel,
+  type GBufferDebugChannel,
+} from './GBufferDebugPostEffect';
 import {
   cloneLakeSnapshot,
   cloneWindSnapshot,
@@ -56,6 +61,7 @@ export class ViewportEnvSimBridge {
   #environmentState: EnvironmentSnapshot = createDefaultEnvironmentSnapshot();
 
   #postEffectState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
+  #gbufferDebugChannel: GBufferDebugChannel | null = null;
   #postEffectBridge: ViewportPostEffectBridge = new ViewportPostEffectBridge();
 
   #windState: WindSnapshot = createDefaultWindSnapshot();
@@ -370,6 +376,17 @@ export class ViewportEnvSimBridge {
     }
   }
 
+  setGBufferDebugShadingMode(mode: ShadingMode): void {
+    const nextChannel = resolveGBufferDebugChannel(mode);
+    if (this.#gbufferDebugChannel === nextChannel) return;
+    this.#gbufferDebugChannel = nextChannel;
+    const ctx = this.#deps.getRedGPUContext();
+    const view = this.#deps.getView();
+    if (ctx && view) {
+      this.#postEffectBridge.apply(ctx, view, this.#postEffectState, this.#gbufferDebugChannel);
+    }
+  }
+
   getPostEffectState(): PostEffectSnapshot {
     return clonePostEffectSnapshot(this.#postEffectState);
   }
@@ -381,7 +398,7 @@ export class ViewportEnvSimBridge {
     this.#postEffectState = normalized;
 
     if (!ctx || !view) return false;
-    this.#postEffectBridge.apply(ctx, view, normalized);
+    this.#postEffectBridge.apply(ctx, view, normalized, this.#gbufferDebugChannel);
     return true;
   }
 

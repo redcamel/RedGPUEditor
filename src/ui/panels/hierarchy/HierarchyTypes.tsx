@@ -1,6 +1,7 @@
 import {
   Box,
   Circle,
+  Flashlight,
   Folder,
   GitCommitHorizontal,
   Hexagon,
@@ -51,10 +52,9 @@ export function renderHierarchyNodeIcon(entry: HierarchyTreeEntry) {
   if (kind === NODE_KIND.SPHERE) return <Circle size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.PLANE) return <Square size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.GROUP) return <Folder size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.DIRECTIONAL_LIGHT) return <Sun size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.POINT_LIGHT || kind === NODE_KIND.SPOT_LIGHT) {
-    return <Lightbulb size={14} className={styles.nodeIcon} />;
-  }
+  if (kind === NODE_KIND.DIRECTIONAL_LIGHT) return <Sun size={14} className={styles.lightIcon} />;
+  if (kind === NODE_KIND.POINT_LIGHT) return <Lightbulb size={14} className={styles.lightIcon} />;
+  if (kind === NODE_KIND.SPOT_LIGHT) return <Flashlight size={14} className={styles.lightIcon} />;
   if (kind === NODE_KIND.CAMERA) return <Video size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.WATER_LAKE) return <Waves size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.GLTF_MODEL) return <Package size={14} className={styles.gltfRootIcon} />;

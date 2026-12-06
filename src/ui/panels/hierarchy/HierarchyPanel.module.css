@@ -470,6 +470,11 @@
   color: var(--ed-accent-secondary);
 }
 
+.lightIcon {
+  flex-shrink: 0;
+  color: var(--ed-status-warn);
+}
+
 .subnodeIcon {
   flex-shrink: 0;
   color: var(--ed-text-muted);

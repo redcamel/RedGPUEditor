@@ -11,6 +11,7 @@ import {
 } from '../core/LookDevTypes';
 import {
   createGeneralPostEffectEntry,
+  getGeneralPostEffectDefinition,
   reorderGeneralPostEffects,
   type GeneralPostEffectDropPosition,
   type GeneralPostEffectKind,
@@ -31,7 +32,12 @@ import {
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
+import {
+  buildRenderingPresetPostEffect,
+  getRenderingPresetById,
+} from '../core/RenderingPresets';
 import { ApplyEnvironmentPresetCommand } from '../core/commands/ApplyEnvironmentPresetCommand';
+import { ApplyRenderingPresetCommand } from '../core/commands/ApplyRenderingPresetCommand';
 import {
   SetNodeComponentCommand,
   SetSceneSimulationCommand,
@@ -194,6 +200,35 @@ export class LookDevController {
     return true;
   }
 
+  applyRenderingPreset(presetId: string): boolean {
+    if (!this.#ctx.viewport.view) return false;
+    const preset = getRenderingPresetById(presetId);
+    if (!preset) return false;
+
+    const prevEnv = this.#ctx.viewport.getEnvironmentState();
+    const nextEnv = cloneEnvironmentSnapshot({
+      ...prevEnv,
+      ...preset.toneMapping,
+    });
+    const prevPostEffect = this.#ctx.viewport.getPostEffectState();
+    const nextPostEffect = buildRenderingPresetPostEffect(preset, prevPostEffect);
+
+    this.#ctx.history.execute(
+      new ApplyRenderingPresetCommand({
+        sceneId: this.#ctx.state.sceneId,
+        presetId,
+        prevEnv,
+        nextEnv,
+        applyEnvFn: (state) => this.#ctx.viewport.applyEnvironmentState(state),
+        prevPostEffect,
+        nextPostEffect,
+        applyPostEffectFn: (state) => this.#ctx.viewport.applyPostEffectState(state),
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
+  }
+
   getPostEffectState(): PostEffectSnapshot {
     return this.#ctx.viewport.getPostEffectState();
   }
@@ -290,6 +325,34 @@ export class LookDevController {
       },
     };
     return this.setPostEffectState({ generalEffects: nextList }, mergeKey);
+  }
+
+  resetGeneralPostEffect(effectId: string): boolean {
+    const prev = this.#ctx.viewport.getPostEffectState();
+    const index = prev.generalEffects.findIndex((item) => item.id === effectId);
+    if (index < 0) return false;
+
+    const target = prev.generalEffects[index];
+    const def = getGeneralPostEffectDefinition(target.kind);
+    if (!def) return false;
+
+    let changed = false;
+    const defaultParams: Record<string, GeneralPostEffectParamValue> = {};
+    for (let i = 0; i < def.params.length; i += 1) {
+      const spec = def.params[i];
+      defaultParams[spec.key] = spec.defaultValue;
+      if (target.params[spec.key] !== spec.defaultValue) {
+        changed = true;
+      }
+    }
+    if (!changed) return false;
+
+    const nextList = prev.generalEffects.slice();
+    nextList[index] = {
+      ...target,
+      params: defaultParams,
+    };
+    return this.setPostEffectState({ generalEffects: nextList });
   }
 
   getCameraState(nodeId: string): CameraSnapshot | null {

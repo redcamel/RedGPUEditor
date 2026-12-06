@@ -1,9 +1,12 @@
 import {
+  Activity,
   Axis3d,
   Box as BoxIcon,
   Circle,
+  Compass,
   Globe,
   Grid3x3,
+  Layers,
   LayoutGrid,
   Magnet,
   Maximize2,
@@ -31,10 +34,33 @@ import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './ViewportToolbar.module.css';
 
 const SHADING_MODE_OPTIONS: SelectOption<ShadingMode>[] = [
-  { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={14} /> },
-  { value: SHADING_MODE.UNLIT, label: 'Unlit', icon: <Circle size={14} /> },
-  { value: SHADING_MODE.WIREFRAME, label: 'Wireframe', icon: <Grid3x3 size={14} /> },
-  { value: SHADING_MODE.BOUNDS, label: 'Bounds', icon: <Scan size={14} /> },
+  { value: SHADING_MODE.LIT, label: 'Lit', group: 'Shading', icon: <Sun size={14} /> },
+  { value: SHADING_MODE.UNLIT, label: 'Unlit', group: 'Shading', icon: <Circle size={14} /> },
+  {
+    value: SHADING_MODE.WIREFRAME,
+    label: 'Wireframe',
+    group: 'Shading',
+    icon: <Grid3x3 size={14} />,
+  },
+  { value: SHADING_MODE.BOUNDS, label: 'Bounds', group: 'Shading', icon: <Scan size={14} /> },
+  {
+    value: SHADING_MODE.GBUFFER_NORMAL,
+    label: 'Normal',
+    group: 'G-Buffer Debug',
+    icon: <Compass size={14} />,
+  },
+  {
+    value: SHADING_MODE.GBUFFER_DEPTH,
+    label: 'Depth',
+    group: 'G-Buffer Debug',
+    icon: <Layers size={14} />,
+  },
+  {
+    value: SHADING_MODE.GBUFFER_MOTION,
+    label: 'Motion Vector',
+    group: 'G-Buffer Debug',
+    icon: <Activity size={14} />,
+  },
 ];
 
 export function ViewportToolbar() {
@@ -78,9 +104,10 @@ export function ViewportToolbar() {
 
         <SelectInput
           variant="compact"
-          menuMinWidth={144}
+          menuMinWidth={168}
           ariaLabel="Shading Mode"
           title="Viewport Shading Mode"
+          dataTestId="viewport-shading-select"
           value={viewportConfig.shadingMode}
           options={SHADING_MODE_OPTIONS}
           onChange={(nextMode) => {

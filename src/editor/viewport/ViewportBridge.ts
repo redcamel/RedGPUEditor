@@ -821,6 +821,7 @@ export class ViewportBridge {
 
   setShadingMode(mode: ShadingMode): void {
     this.#shaderShading.setShadingMode(mode);
+    this.#envSim.setGBufferDebugShadingMode(mode);
   }
 
   setShowGrid(enabled: boolean): void {

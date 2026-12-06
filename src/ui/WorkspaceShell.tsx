@@ -55,7 +55,7 @@ import {
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
-const EDITOR_VERSION = '0.0.11';
+const EDITOR_VERSION = '0.0.12';
 
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   hierarchy: ListTree,

@@ -487,6 +487,10 @@ export class EditorApp {
     this.#consoleStore.clear();
   }
 
+  applyRenderingPreset(presetId: string): boolean {
+    return this.#lookDev.applyRenderingPreset(presetId);
+  }
+
   getPostEffectState(): PostEffectSnapshot {
     return this.#lookDev.getPostEffectState();
   }
@@ -526,6 +530,10 @@ export class EditorApp {
     mergeKey?: string
   ): boolean {
     return this.#lookDev.updateGeneralPostEffectParam(effectId, key, value, mergeKey);
+  }
+
+  resetGeneralPostEffect(effectId: string): boolean {
+    return this.#lookDev.resetGeneralPostEffect(effectId);
   }
 
   getCameraState(nodeId: string): CameraSnapshot | null {

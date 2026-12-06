@@ -7,6 +7,7 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  Flashlight,
   Folder,
   FolderPlus,
   Lightbulb,
@@ -80,7 +81,7 @@ export function buildCreateSubmenuEntries(
     {
       id: 'create-spot-light',
       label: 'Spot Light',
-      icon: <Lightbulb size={14} />,
+      icon: <Flashlight size={14} />,
       onSelect: () => onAddNode(NODE_KIND.SPOT_LIGHT, parentId),
     },
     {

@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Circle,
   Copy,
+  Flashlight,
   Folder,
   Lightbulb,
   Plus,
@@ -146,7 +147,7 @@ export function HierarchyHeader({
               className={styles.createMenuItem}
               onClick={() => handleAdd(NODE_KIND.SPOT_LIGHT)}
             >
-              <Lightbulb size={14} />
+              <Flashlight size={14} />
               <span>Spot Light</span>
             </button>
             <button

@@ -1,37 +1,28 @@
-import { useMemo } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useCallback, useMemo } from 'react';
 import {
-  TONE_MAPPING_MODES,
+  createDefaultEnvironmentSnapshot,
   type EnvironmentSnapshot,
-  type ToneMappingModeValue,
 } from '../../../editor/core/LookDevTypes';
 import {
-  AA_MODE,
-  type AAMode,
+  createDefaultPostEffectSnapshot,
   type PostEffectSnapshot,
 } from '../../../editor/core/RenderDiagnosticsTypes';
-import { CollapsibleSection } from '../../components/CollapsibleSection';
-import { PropertyRow } from '../../components/PropertyRow';
+import { RENDERING_PRESETS } from '../../../editor/core/RenderingPresets';
 import { SelectInput, type SelectOption } from '../../components/SelectInput';
-import { SliderInput } from '../../components/SliderInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useSceneRevision } from '../../hooks/useEditorState';
 import styles from './RenderingPanel.module.css';
 import { RenderingBuiltInSection } from './sections/RenderingBuiltInSection';
+import { RenderingCoreSection } from './sections/RenderingCoreSection';
 import { RenderingGeneralStackSection } from './sections/RenderingGeneralStackSection';
 
-const AA_MODE_OPTIONS: SelectOption<AAMode>[] = [
-  { value: AA_MODE.NONE, label: 'None' },
-  { value: AA_MODE.MSAA, label: 'MSAA' },
-  { value: AA_MODE.FXAA, label: 'FXAA' },
-  { value: AA_MODE.TAA, label: 'TAA' },
-];
-
-const TONE_MAPPING_OPTIONS: SelectOption<ToneMappingModeValue>[] = [
-  { value: TONE_MAPPING_MODES.ACES_FILMIC_HILL, label: 'ACES Filmic (Hill)' },
-  { value: TONE_MAPPING_MODES.ACES_FILMIC_NARKOWICZ, label: 'ACES Filmic (Narkowicz)' },
-  { value: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL, label: 'Khronos PBR Neutral' },
-  { value: TONE_MAPPING_MODES.LINEAR, label: 'Linear' },
-];
+const LOOK_PRESET_OPTIONS: SelectOption<string>[] = RENDERING_PRESETS.map((preset) => ({
+  value: preset.id,
+  label: preset.label,
+  badge: preset.badge,
+  group: preset.group,
+}));
 
 export function RenderingPanel() {
   const app = useEditorApp();
@@ -47,74 +38,82 @@ export function RenderingPanel() {
     return app.getPostEffectState();
   }, [app, sceneRevision]);
 
-  const updateEnvironment = (patch: Partial<EnvironmentSnapshot>, mergeKey?: string) => {
-    app.setEnvironmentState(patch, mergeKey);
-  };
+  const updateEnvironment = useCallback(
+    (patch: Partial<EnvironmentSnapshot>, mergeKey?: string) => {
+      app.setEnvironmentState(patch, mergeKey);
+    },
+    [app]
+  );
 
-  const updatePostEffect = (patch: Partial<PostEffectSnapshot>, mergeKey?: string) => {
-    app.setPostEffectState(patch, mergeKey);
-  };
+  const updatePostEffect = useCallback(
+    (patch: Partial<PostEffectSnapshot>, mergeKey?: string) => {
+      app.setPostEffectState(patch, mergeKey);
+    },
+    [app]
+  );
+
+  const handleApplyLookPreset = useCallback(
+    (presetId: string) => {
+      if (presetId) {
+        app.applyRenderingPreset(presetId);
+      }
+    },
+    [app]
+  );
+
+  const handleResetAll = useCallback(() => {
+    const defaultEnv = createDefaultEnvironmentSnapshot();
+    const defaultPost = createDefaultPostEffectSnapshot();
+    app.setEnvironmentState({
+      toneMappingMode: defaultEnv.toneMappingMode,
+      toneMappingContrast: defaultEnv.toneMappingContrast,
+      toneMappingBrightness: defaultEnv.toneMappingBrightness,
+    });
+    app.setPostEffectState(defaultPost);
+  }, [app]);
 
   return (
     <div className={styles.panel} data-testid="rendering-panel">
-      <CollapsibleSection title="Anti-Aliasing & Tone Mapping" defaultOpen={true}>
-        <PropertyRow label="Anti-Aliasing">
+      <div className={styles.presetBar}>
+        <span className={styles.presetLabel}>Preset</span>
+        <div className={styles.presetSelectWrap}>
           <SelectInput
-            variant="field"
-            value={postEffectState.aaMode}
-            options={AA_MODE_OPTIONS}
-            ariaLabel="Anti-Aliasing Mode"
-            onChange={(nextMode) => {
-              updatePostEffect({ aaMode: nextMode });
-            }}
+            value=""
+            placeholder="Apply Rendering..."
+            ariaLabel="Rendering Preset"
+            title="Apply Rendering & Post-Effect Preset"
+            menuMinWidth={220}
+            options={LOOK_PRESET_OPTIONS}
+            dataTestId="rendering-preset-select"
+            onChange={handleApplyLookPreset}
           />
-        </PropertyRow>
-
-        <div className={styles.subGroup}>
-          <PropertyRow label="Tone Mode">
-            <SelectInput
-              variant="field"
-              value={envState.toneMappingMode}
-              options={TONE_MAPPING_OPTIONS}
-              ariaLabel="Tone Mapping Mode"
-              onChange={(nextMode) => {
-                updateEnvironment({
-                  toneMappingMode: nextMode,
-                });
-              }}
-            />
-          </PropertyRow>
-          <PropertyRow label="Contrast">
-            <SliderInput
-              value={envState.toneMappingContrast}
-              min={0}
-              max={2}
-              step={0.02}
-              mergeKeyPrefix="env-tm-contrast"
-              ariaLabel="Tone Mapping Contrast"
-              onChange={(val, mk) => updateEnvironment({ toneMappingContrast: val }, mk)}
-            />
-          </PropertyRow>
-          <PropertyRow label="Brightness">
-            <SliderInput
-              value={envState.toneMappingBrightness}
-              min={-1}
-              max={1}
-              step={0.02}
-              mergeKeyPrefix="env-tm-brightness"
-              ariaLabel="Tone Mapping Brightness"
-              onChange={(val, mk) => updateEnvironment({ toneMappingBrightness: val }, mk)}
-            />
-          </PropertyRow>
         </div>
-      </CollapsibleSection>
+        <button
+          type="button"
+          className={styles.cardResetBtn}
+          title="Reset Rendering & Post-Effects to Defaults"
+          aria-label="Reset Rendering & Post-Effects to Defaults"
+          onClick={handleResetAll}
+        >
+          <RotateCcw size={13} />
+        </button>
+      </div>
 
-      <RenderingBuiltInSection
-        postEffectState={postEffectState}
-        onUpdatePostEffect={updatePostEffect}
-      />
+      <div className={styles.sectionStack}>
+        <RenderingCoreSection
+          envState={envState}
+          postEffectState={postEffectState}
+          onUpdateEnvironment={updateEnvironment}
+          onUpdatePostEffect={updatePostEffect}
+        />
 
-      <RenderingGeneralStackSection generalEffects={postEffectState.generalEffects} />
+        <RenderingBuiltInSection
+          postEffectState={postEffectState}
+          onUpdatePostEffect={updatePostEffect}
+        />
+
+        <RenderingGeneralStackSection generalEffects={postEffectState.generalEffects} />
+      </div>
     </div>
   );
 }

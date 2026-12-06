@@ -661,6 +661,19 @@ export class ViewportBridge {
     );
   }
 
+  renderGltfPreview(url: string): Promise<string | null> {
+    if (!this.#redGPUContext || !this.#renderer || this.#redGPUContext.destroyed) {
+      return Promise.resolve(null);
+    }
+    if (!this.#offscreenPreview) {
+      this.#offscreenPreview = new OffscreenPreviewRenderer(
+        () => this.#redGPUContext,
+        () => this.#renderer
+      );
+    }
+    return this.#offscreenPreview.renderGltfPreview(url);
+  }
+
   applyPBRMaterialState(mesh: RedGPU.Display.Mesh, nextState: PBRMaterialSnapshot): boolean {
     return this.#nodeFactory.applyPBRMaterialState(mesh, nextState);
   }

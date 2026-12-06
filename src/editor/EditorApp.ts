@@ -1,7 +1,7 @@
 import type * as RedGPU from 'redgpu';
 import { AssetBlobStore } from './assets/AssetBlobStore';
 import { AssetImporter, type AssetImportSource } from './assets/AssetImporter';
-import { AssetRegistry, type AssetEntry } from './core/AssetRegistry';
+import { ASSET_KIND, AssetRegistry, type AssetEntry } from './core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from './core/EditorEventBus';
 import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState } from './core/EditorState';
@@ -62,6 +62,8 @@ import {
 import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/OffscreenPreviewRenderer';
 import { ViewportBridge } from './viewport/ViewportBridge';
 
+const GLTF_THUMBNAIL_VERSION = 2;
+
 export class EditorApp {
   #eventBus: EditorEventBus;
   #state: EditorState;
@@ -84,6 +86,7 @@ export class EditorApp {
   #viewportPrefs: ViewportPrefsSnapshot;
   #applyingViewportPrefs: boolean = false;
   #lastSimInspectorTick: number = -1;
+  #renderingGltfThumbIds: Set<string> = new Set();
   #eventUnsubscribers: Array<() => void> = [];
 
   constructor() {
@@ -246,6 +249,59 @@ export class EditorApp {
       },
     });
     this.#bindViewportPrefsPersistence();
+    this.#eventUnsubscribers.push(
+      this.#viewport.onReady(() => {
+        void this.#renderPendingGltfThumbnails();
+      }),
+      this.#eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, ({ reason }) => {
+        if (reason === 'import' || reason === 'reset') {
+          void this.#renderPendingGltfThumbnails();
+        }
+      })
+    );
+  }
+
+  async #renderGltfThumbnail(assetId: string): Promise<boolean> {
+    if (!this.#viewport.isReady || this.#renderingGltfThumbIds.has(assetId)) return false;
+    const entry = this.#assetRegistry.get(assetId);
+    if (!entry || entry.kind !== ASSET_KIND.GLTF) return false;
+    const acquired = this.#assetImporter.acquireObjectUrl(assetId);
+    if (!acquired) return false;
+
+    this.#renderingGltfThumbIds.add(assetId);
+    try {
+      const rendered = await this.#viewport.renderGltfPreview(acquired.taggedUrl);
+      if (rendered) {
+        await this.#assetImporter.updateAssetThumbnail(
+          assetId,
+          rendered,
+          GLTF_THUMBNAIL_VERSION
+        );
+        return true;
+      }
+      return false;
+    } finally {
+      this.#renderingGltfThumbIds.delete(assetId);
+    }
+  }
+
+  async #renderPendingGltfThumbnails(): Promise<void> {
+    if (!this.#viewport.isReady) return;
+    const gltfEntries = this.#assetRegistry.listByKind(ASSET_KIND.GLTF);
+    for (let i = 0; i < gltfEntries.length; i += 1) {
+      const entry = gltfEntries[i];
+      if (this.#renderingGltfThumbIds.has(entry.id)) continue;
+      const thumb = entry.metadata?.thumbnailDataUrl;
+      const version = entry.metadata?.thumbnailVersion;
+      if (
+        typeof thumb === 'string' &&
+        thumb.startsWith('data:image/jpeg') &&
+        version === GLTF_THUMBNAIL_VERSION
+      ) {
+        continue;
+      }
+      await this.#renderGltfThumbnail(entry.id);
+    }
   }
 
   get eventBus(): EditorEventBus {

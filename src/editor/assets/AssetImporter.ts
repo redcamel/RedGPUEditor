@@ -4,6 +4,7 @@ import { AssetBlobStore, type StoredAssetBlob } from './AssetBlobStore';
 import { convertHdrToCubeFaceUrls } from './HdrEquirectConverter';
 import {
   DefaultThumbnailGenerator,
+  detectGltfCompressionBadges,
   type AssetThumbnailGenerator,
 } from './ThumbnailGenerator';
 
@@ -177,6 +178,9 @@ export class AssetImporter {
       },
     };
 
+    const compressionBadges =
+      classified.kind === ASSET_KIND.GLTF ? detectGltfCompressionBadges(bufferCopy) : undefined;
+
     registeredId = this.#registry.register(classified.kind, resourceDescriptor, {
       name: source.name,
       initialRefCount: 0,
@@ -187,6 +191,7 @@ export class AssetImporter {
         byteLength: bufferCopy.byteLength,
         contentKey,
         thumbnailDataUrl,
+        ...(compressionBadges && compressionBadges.length > 0 ? { compressionBadges } : {}),
         source: 'imported',
       },
     });
@@ -262,10 +267,13 @@ export class AssetImporter {
 
       const bufferCopy = record.buffer.slice(0);
       let thumbnailDataUrl = record.thumbnailDataUrl;
-      if (
+      const needsHdrUpgrade =
         record.kind === ASSET_KIND.HDR &&
-        (!thumbnailDataUrl || thumbnailDataUrl.startsWith('data:image/png'))
-      ) {
+        (!thumbnailDataUrl || thumbnailDataUrl.startsWith('data:image/png'));
+      const needsGltfUpgrade =
+        record.kind === ASSET_KIND.GLTF &&
+        (!thumbnailDataUrl || thumbnailDataUrl.includes('%3EGLTF%3C'));
+      if (needsHdrUpgrade || needsGltfUpgrade) {
         const upgraded = await this.#thumbnailGenerator.generate({
           kind: record.kind,
           name: record.name,
@@ -291,6 +299,9 @@ export class AssetImporter {
         },
       };
 
+      const compressionBadges =
+        record.kind === ASSET_KIND.GLTF ? detectGltfCompressionBadges(bufferCopy) : undefined;
+
       this.#registry.register(record.kind, resourceDescriptor, {
         id: record.assetId,
         name: record.name,
@@ -302,6 +313,10 @@ export class AssetImporter {
           byteLength: record.byteLength,
           contentKey: record.contentKey,
           thumbnailDataUrl,
+          ...(typeof record.thumbnailVersion === 'number'
+            ? { thumbnailVersion: record.thumbnailVersion }
+            : {}),
+          ...(compressionBadges && compressionBadges.length > 0 ? { compressionBadges } : {}),
           source: 'imported',
         },
       });
@@ -318,6 +333,38 @@ export class AssetImporter {
       this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
     }
     return hydratedCount;
+  }
+
+  async updateAssetThumbnail(
+    assetId: string,
+    thumbnailDataUrl: string,
+    thumbnailVersion?: number
+  ): Promise<void> {
+    const entry = this.#registry.get(assetId);
+    if (!entry) return;
+    if (
+      entry.metadata?.thumbnailDataUrl === thumbnailDataUrl &&
+      (thumbnailVersion === undefined || entry.metadata?.thumbnailVersion === thumbnailVersion)
+    ) {
+      return;
+    }
+    entry.metadata = {
+      ...entry.metadata,
+      thumbnailDataUrl,
+      ...(thumbnailVersion !== undefined ? { thumbnailVersion } : {}),
+    };
+    const stored = await this.#blobStore.get(assetId);
+    if (stored) {
+      await this.#blobStore.save({
+        ...stored,
+        thumbnailDataUrl,
+        ...(thumbnailVersion !== undefined ? { thumbnailVersion } : {}),
+      });
+    }
+    this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, {
+      reason: 'update',
+      assetId,
+    });
   }
 
   async purgeUnusedIds(): Promise<string[]> {

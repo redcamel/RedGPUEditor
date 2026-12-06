@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
+import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import { FilterChip } from '../../components/FilterChip';
@@ -416,6 +417,9 @@ export function AssetBrowserPanel() {
               const badge = getKindBadgeLabel(entry);
               const isRenaming = renamingAssetId === entry.id;
               const isSelected = selectedAssetId === entry.id;
+              const compressionBadges = Array.isArray(entry.metadata?.compressionBadges)
+                ? (entry.metadata.compressionBadges as GltfCompressionBadge[])
+                : null;
               return (
                 <EditorContextMenu key={entry.id} entries={buildAssetContextMenu(entry)}>
                   <div
@@ -437,6 +441,19 @@ export function AssetBrowserPanel() {
                     }}
                   >
                     <div className={styles.thumbBox}>
+                      {compressionBadges && compressionBadges.length > 0 ? (
+                        <div className={styles.compressionBadgeRow} aria-hidden="true">
+                          {compressionBadges.slice(0, 2).map((cb) => (
+                            <span
+                              key={cb.label}
+                              className={styles.compressionBadge}
+                              style={{ backgroundColor: cb.color }}
+                            >
+                              {cb.label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                       {isSelected ? (
                         <span className={styles.selectedCheckBadge} aria-hidden="true">
                           <Check size={11} strokeWidth={2.75} />

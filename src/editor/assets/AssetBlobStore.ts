@@ -10,6 +10,7 @@ export interface StoredAssetBlob {
   contentKey: string;
   buffer: ArrayBuffer;
   thumbnailDataUrl: string | null;
+  thumbnailVersion?: number;
   createdAt: number;
 }
 

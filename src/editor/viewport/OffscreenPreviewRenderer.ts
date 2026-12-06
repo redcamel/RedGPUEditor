@@ -86,6 +86,7 @@ export class OffscreenPreviewRenderer {
   #outputCtx2d: CanvasRenderingContext2D | null = null;
   #imageData: ImageData | null = null;
   #boundContext: RedGPU.Context.RedGPUContext | null = null;
+  #gpuRenderLock: Promise<void> = Promise.resolve();
 
   constructor(
     getRedGPUContext: () => RedGPU.Context.RedGPUContext | null,
@@ -94,8 +95,17 @@ export class OffscreenPreviewRenderer {
     this.#getRedGPUContext = getRedGPUContext;
     this.#getRenderer = getRenderer;
     this.#queue = new CoalescingPreviewQueue<PreviewRenderJob, string>((job) =>
-      this.#executeRender(job)
+      this.#runSerialized(() => this.#executeRender(job))
     );
+  }
+
+  #runSerialized<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.#gpuRenderLock.then(fn, fn);
+    this.#gpuRenderLock = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
   }
 
   renderMaterialPreview(
@@ -110,6 +120,11 @@ export class OffscreenPreviewRenderer {
       liveMaterial: liveMaterial ?? null,
       backdrop,
     });
+  }
+
+  renderGltfPreview(url: string): Promise<string | null> {
+    if (this.#queue.isDisposed) return Promise.resolve(null);
+    return this.#runSerialized(() => this.#executeGltfRender(url));
   }
 
   dispose(): void {
@@ -234,11 +249,11 @@ export class OffscreenPreviewRenderer {
     });
 
     const scene = new RedGPU.Display.Scene();
-    const keyLight = new RedGPU.Light.DirectionalLight([-1.2, -1.6, -2.0], '#fffaf4', 85000);
-    const rimLight = new RedGPU.Light.DirectionalLight([1.6, -0.5, 1.4], '#cfe0ff', 22000);
+    const keyLight = new RedGPU.Light.DirectionalLight([-1.2, -1.6, -2.0], '#fffaf4', 28000);
+    const rimLight = new RedGPU.Light.DirectionalLight([1.6, -0.5, 1.4], '#cfe0ff', 9000);
     scene.lightManager.addDirectionalLight(keyLight);
     scene.lightManager.addDirectionalLight(rimLight);
-    scene.lightManager.ambientLight = new RedGPU.Light.AmbientLight('#d4dff0', 120);
+    scene.lightManager.ambientLight = new RedGPU.Light.AmbientLight('#d4dff0', 35);
 
     const camera = new RedGPU.Camera.PerspectiveCamera();
     camera.fieldOfView = 42;
@@ -302,7 +317,7 @@ export class OffscreenPreviewRenderer {
     const studioIbl = new RedGPU.Resource.IBL(
       ctx,
       STUDIO_NEUTRAL_HDR_URL,
-      25000,
+      14000,
       256,
       128,
       32
@@ -501,13 +516,160 @@ export class OffscreenPreviewRenderer {
       }
     }
 
+    return this.#readbackToDataUrl(
+      ctx,
+      renderTarget,
+      readbackBuffer,
+      sourceCanvas,
+      sourceCtx2d,
+      outputCanvas,
+      outputCtx2d,
+      imageData,
+      'image/png'
+    );
+  }
+
+  async #executeGltfRender(url: string): Promise<string | null> {
+    const ctx = this.#getRedGPUContext();
+    const renderer = this.#getRenderer();
+    if (!ctx || !renderer || ctx.destroyed || !ctx.gpuDevice || this.#queue.isDisposed) {
+      return null;
+    }
+    if (!this.#ensureInitialized(ctx)) {
+      return null;
+    }
+
+    const renderTarget = this.#renderTarget;
+    const scene = this.#scene;
+    const view = this.#view;
+    const readbackBuffer = this.#readbackBuffer;
+    const sourceCanvas = this.#sourceCanvas;
+    const sourceCtx2d = this.#sourceCtx2d;
+    const outputCanvas = this.#outputCanvas;
+    const outputCtx2d = this.#outputCtx2d;
+    const imageData = this.#imageData;
+
+    if (
+      !renderTarget ||
+      !scene ||
+      !view ||
+      !readbackBuffer ||
+      !sourceCanvas ||
+      !sourceCtx2d ||
+      !outputCanvas ||
+      !outputCtx2d ||
+      !imageData
+    ) {
+      return null;
+    }
+
+    if (!this.#studioAssetsReady) {
+      await this.#waitForStudioAssetsReady();
+    }
+    if (this.#queue.isDisposed || ctx.destroyed) {
+      return null;
+    }
+
+    let rootNode: RedGPU.Display.Mesh | null = null;
+    let pivot: RedGPU.Display.Mesh | null = null;
+    try {
+      const loader = await RedGPU.GLTFLoader.loadAsync(ctx, url);
+      if (this.#queue.isDisposed || ctx.destroyed) {
+        return null;
+      }
+      rootNode = loader.resultMesh;
+      if (!rootNode) return null;
+
+      this.#syncBackdropMaterial(PREVIEW_BACKDROP.BLACK);
+
+      pivot = new RedGPU.Display.Mesh(ctx);
+      pivot.addChild(rootNode);
+      scene.addChild(pivot);
+
+      // First render pass updates world matrices & combinedBoundingAABB accurately
+      renderer.renderToTarget(view, renderTarget);
+
+      const aabb = rootNode.combinedBoundingAABB;
+      const minX = Number.isFinite(aabb?.minX) ? aabb.minX : -0.5;
+      const maxX = Number.isFinite(aabb?.maxX) ? aabb.maxX : 0.5;
+      const minY = Number.isFinite(aabb?.minY) ? aabb.minY : -0.5;
+      const maxY = Number.isFinite(aabb?.maxY) ? aabb.maxY : 0.5;
+      const minZ = Number.isFinite(aabb?.minZ) ? aabb.minZ : -0.5;
+      const maxZ = Number.isFinite(aabb?.maxZ) ? aabb.maxZ : 0.5;
+
+      const sizeX = Math.max(0.0001, maxX - minX);
+      const sizeY = Math.max(0.0001, maxY - minY);
+      const sizeZ = Math.max(0.0001, maxZ - minZ);
+      const maxDim = Math.max(sizeX, sizeY, sizeZ, 0.001);
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+
+      const scale = 1.48 / maxDim;
+      rootNode.setScale(scale, scale, scale);
+      rootNode.setPosition(-cx * scale, -cy * scale, -cz * scale);
+      pivot.setRotation(10, 28, 0);
+
+      // Two passes flush main + post-process tone mapping synchronously
+      renderer.renderToTarget(view, renderTarget);
+      renderer.renderToTarget(view, renderTarget);
+    } catch {
+      return null;
+    } finally {
+      if (pivot) {
+        try {
+          scene.removeChild(pivot);
+        } catch {
+          // ignore
+        }
+      }
+      if (rootNode) {
+        try {
+          rootNode.destroy();
+        } catch {
+          // ignore
+        }
+      }
+      if (pivot) {
+        try {
+          pivot.destroy();
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    return this.#readbackToDataUrl(
+      ctx,
+      renderTarget,
+      readbackBuffer,
+      sourceCanvas,
+      sourceCtx2d,
+      outputCanvas,
+      outputCtx2d,
+      imageData,
+      'image/jpeg'
+    );
+  }
+
+  async #readbackToDataUrl(
+    ctx: RedGPU.Context.RedGPUContext,
+    renderTarget: RedGPU.Resource.RenderTargetTexture,
+    readbackBuffer: GPUBuffer,
+    sourceCanvas: HTMLCanvasElement,
+    sourceCtx2d: CanvasRenderingContext2D,
+    outputCanvas: HTMLCanvasElement,
+    outputCtx2d: CanvasRenderingContext2D,
+    imageData: ImageData,
+    mimeType: 'image/png' | 'image/jpeg'
+  ): Promise<string | null> {
     const gpuTexture = renderTarget.gpuTexture;
     if (!gpuTexture || this.#queue.isDisposed || ctx.destroyed) {
       return null;
     }
 
     const device = ctx.gpuDevice;
-    const encoder = device.createCommandEncoder({ label: 'EditorMaterialPreviewCopy' });
+    const encoder = device.createCommandEncoder({ label: 'EditorPreviewCopy' });
     encoder.copyTextureToBuffer(
       { texture: gpuTexture },
       {
@@ -554,7 +716,9 @@ export class OffscreenPreviewRenderer {
         OUTPUT_SIZE,
         OUTPUT_SIZE
       );
-      return outputCanvas.toDataURL('image/png');
+      return mimeType === 'image/jpeg'
+        ? outputCanvas.toDataURL('image/jpeg', 0.9)
+        : outputCanvas.toDataURL('image/png');
     } catch {
       return null;
     } finally {

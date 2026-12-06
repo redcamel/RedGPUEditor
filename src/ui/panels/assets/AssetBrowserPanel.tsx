@@ -24,6 +24,7 @@ import {
   useSelectedIds,
 } from '../../hooks/useEditorState';
 import { isExternalFileDrag, writeDraggedAsset } from '../../utils/assetDragPayload';
+import { AddMaterialPresetMenu } from './AddMaterialPresetMenu';
 import styles from './AssetBrowserPanel.module.css';
 
 const FILTER_MODE = Object.freeze({
@@ -325,18 +326,12 @@ export function AssetBrowserPanel() {
           <span>Import</span>
         </button>
 
-        <button
-          type="button"
-          className={styles.actionButton}
-          data-testid="new-shared-material-btn"
-          onClick={() => {
-            app.createSharedMaterial();
+        <AddMaterialPresetMenu
+          onCreateMaterial={(name, initialPbr) => {
+            app.createSharedMaterial(name, initialPbr);
           }}
-          title="Create new shared PBR Material asset"
-        >
-          <Plus size={14} />
-          <span>Material</span>
-        </button>
+          onRenderPresetPreview={(pbr) => app.renderMaterialPreview(pbr)}
+        />
 
         <div className={styles.filterGroup}>
           <FilterChip

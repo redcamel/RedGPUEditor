@@ -22,7 +22,7 @@ import { InspectorMaterialBaseTab } from './InspectorMaterialBaseTab';
 import { InspectorMaterialMapsTab } from './InspectorMaterialMapsTab';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
 import { resolvePbrDependencyState } from './pbrDependencyRules';
-import { usePresetThumbnails } from './usePresetThumbnails';
+import { usePresetThumbnails } from '../../../hooks/usePresetThumbnails';
 
 const MATERIAL_TAB = {
   BASE: 'base',
@@ -118,7 +118,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   }, [setActiveTab]);
 
   const { thumbnails: presetThumbnails, ensureLoaded: ensurePresetThumbnails } =
-    usePresetThumbnails(onRenderPresetPreview, previewRevision);
+    usePresetThumbnails(onRenderPresetPreview);
 
   const presetOptions = useMemo<SelectOption<string>[]>(
     () =>

@@ -7,16 +7,15 @@ import {
   Folder,
   Lightbulb,
   Plus,
-  Search,
   Square,
   Sun,
   Trash2,
   Video,
   Waves,
-  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
+import { PanelSearchInput } from '../../components/PanelSearchInput';
 import styles from './HierarchyPanel.module.css';
 
 export interface HierarchyHeaderProps {
@@ -184,27 +183,14 @@ export function HierarchyHeader({
         ) : null}
       </div>
 
-      <div className={styles.searchBox}>
-        <Search size={14} className={styles.searchIcon} />
-        <input
-          type="text"
-          className={styles.searchInput}
-          placeholder="Search..."
-          aria-label="Search hierarchy"
-          value={searchQuery}
-          onChange={(event) => onSearchChange(event.target.value)}
-        />
-        {searchQuery ? (
-          <button
-            type="button"
-            className={styles.clearSearchButton}
-            onClick={() => onSearchChange('')}
-            aria-label="Clear search"
-          >
-            <X size={13} />
-          </button>
-        ) : null}
-      </div>
+      <PanelSearchInput
+        value={searchQuery}
+        onChange={onSearchChange}
+        placeholder="Search..."
+        ariaLabel="Search hierarchy"
+        clearAriaLabel="Clear search"
+        minWidth={0}
+      />
 
       <div className={styles.iconTools}>
         <button

@@ -1,14 +1,14 @@
 import { memo } from 'react';
 import {
+  DEFAULT_ENVIRONMENT_SNAPSHOT,
   TONE_MAPPING_MODES,
-  createDefaultEnvironmentSnapshot,
   type EnvironmentSnapshot,
   type ToneMappingModeValue,
 } from '../../../../editor/core/LookDevTypes';
 import {
   AA_MODE,
   AUTO_EXPOSURE_METERING_MODE,
-  createDefaultPostEffectSnapshot,
+  DEFAULT_POST_EFFECT_SNAPSHOT,
   type AAMode,
   type AutoExposureMeteringMode,
   type PostEffectSnapshot,
@@ -21,8 +21,8 @@ import { SelectInput, type SelectOption } from '../../../components/SelectInput'
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 
-const DEFAULT_ENV = Object.freeze(createDefaultEnvironmentSnapshot());
-const DEFAULT_POST = Object.freeze(createDefaultPostEffectSnapshot());
+const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;
+const DEFAULT_POST = DEFAULT_POST_EFFECT_SNAPSHOT;
 
 const AA_OPTIONS: SegmentedOption<AAMode>[] = [
   { value: AA_MODE.NONE, label: 'None', dataTestId: `rendering-aa-${AA_MODE.NONE}` },

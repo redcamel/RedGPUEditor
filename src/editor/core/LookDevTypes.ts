@@ -594,6 +594,14 @@ export function createDefaultEnvironmentSnapshot(): EnvironmentSnapshot {
   };
 }
 
+/**
+ * Frozen read-only default environment snapshot for UI diff/reset comparisons.
+ * Core/persistence code that mutates state MUST call `createDefaultEnvironmentSnapshot()`.
+ */
+export const DEFAULT_ENVIRONMENT_SNAPSHOT: EnvironmentSnapshot = Object.freeze(
+  createDefaultEnvironmentSnapshot()
+);
+
 export function cloneEnvironmentSnapshot(
   src: Partial<EnvironmentSnapshot>
 ): EnvironmentSnapshot {

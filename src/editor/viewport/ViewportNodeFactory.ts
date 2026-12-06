@@ -1,5 +1,6 @@
 import * as RedGPU from 'redgpu';
 import { ASSET_KIND, type AssetRegistry } from '../core/AssetRegistry';
+import { asRedGPUMesh, getNodeMaterialRaw } from './redgpuInternalTypes';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import {
   PBR_TEXTURE_CHANNELS,
@@ -178,7 +179,7 @@ export class ViewportNodeFactory {
     if (kind === NODE_KIND.GROUP) {
       const groupName = options?.name ?? `Group_${this.#deps.idMap.size + 1}`;
       const group = new RedGPU.Display.Group3D(groupName);
-      const groupAsMesh = group as unknown as RedGPU.Display.Mesh;
+      const groupAsMesh = asRedGPUMesh(group);
       const id = this.#deps.idMap.register(group, options?.id);
       const metadata: EditorNodeMetadata = { nodeKind: NODE_KIND.GROUP };
       this.#deps.nodeMetaMap.set(group, metadata);
@@ -388,7 +389,7 @@ export class ViewportNodeFactory {
     if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
       material = mesh.material;
     } else {
-      const prevMaterial = mesh.material as unknown as { destroy?: () => void } | undefined;
+      const prevMaterial = getNodeMaterialRaw(mesh);
       material = new RedGPU.Material.PBRMaterial(ctx);
       mesh.material = material;
       replacedMaterial = true;
@@ -491,12 +492,12 @@ export class ViewportNodeFactory {
   hasMeshMaterial(mesh: RedGPU.Display.Mesh): boolean {
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (!meta) return false;
-    if ((mesh as unknown as { material?: unknown }).material) return true;
+    if (getNodeMaterialRaw(mesh)) return true;
     if (meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta)) {
       const subnodes = this.#gltf.getSubnodeMap(mesh);
       if (subnodes) {
         for (const sub of subnodes.values()) {
-          if ((sub as unknown as { material?: unknown }).material) return true;
+          if (getNodeMaterialRaw(sub)) return true;
         }
       }
     }

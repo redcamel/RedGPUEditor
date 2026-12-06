@@ -1,7 +1,9 @@
-import { Image, Package, Palette, Plus, Search, Sun, Trash2, Upload, X } from 'lucide-react';
+import { Image, Package, Palette, Plus, Sun, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
+import { FilterChip } from '../../components/FilterChip';
+import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useAssetsRevision } from '../../hooks/useEditorState';
 import styles from './AssetBrowserPanel.module.css';
@@ -180,83 +182,52 @@ export function AssetBrowserPanel() {
         </button>
 
         <div className={styles.filterGroup}>
-          <button
-            type="button"
-            className={
-              filterMode === FILTER_MODE.ALL
-                ? `${styles.filterChip} ${styles.filterChipActive}`
-                : styles.filterChip
-            }
+          <FilterChip
+            active={filterMode === FILTER_MODE.ALL}
+            tone="accent"
             onClick={() => setFilterMode(FILTER_MODE.ALL)}
           >
             All ({libraryAssets.length})
-          </button>
-          <button
-            type="button"
-            className={
-              filterMode === FILTER_MODE.MODELS
-                ? `${styles.filterChip} ${styles.filterChipActive}`
-                : styles.filterChip
-            }
+          </FilterChip>
+          <FilterChip
+            active={filterMode === FILTER_MODE.MODELS}
+            tone="accent"
             onClick={() => setFilterMode(FILTER_MODE.MODELS)}
           >
             Models
-          </button>
-          <button
-            type="button"
-            className={
-              filterMode === FILTER_MODE.TEXTURES
-                ? `${styles.filterChip} ${styles.filterChipActive}`
-                : styles.filterChip
-            }
+          </FilterChip>
+          <FilterChip
+            active={filterMode === FILTER_MODE.TEXTURES}
+            tone="accent"
             onClick={() => setFilterMode(FILTER_MODE.TEXTURES)}
           >
             Textures
-          </button>
-          <button
-            type="button"
-            className={
-              filterMode === FILTER_MODE.HDR
-                ? `${styles.filterChip} ${styles.filterChipActive}`
-                : styles.filterChip
-            }
+          </FilterChip>
+          <FilterChip
+            active={filterMode === FILTER_MODE.HDR}
+            tone="accent"
             onClick={() => setFilterMode(FILTER_MODE.HDR)}
           >
             HDR
-          </button>
-          <button
-            type="button"
-            className={
-              filterMode === FILTER_MODE.MATERIALS
-                ? `${styles.filterChip} ${styles.filterChipActive}`
-                : styles.filterChip
-            }
+          </FilterChip>
+          <FilterChip
+            active={filterMode === FILTER_MODE.MATERIALS}
+            tone="accent"
             onClick={() => setFilterMode(FILTER_MODE.MATERIALS)}
           >
             Materials
-          </button>
+          </FilterChip>
         </div>
 
-        <div className={styles.searchWrap}>
-          <Search size={14} className={styles.searchIcon} />
-          <input
-            type="text"
-            className={styles.searchInput}
-            placeholder="Search assets..."
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              className={styles.clearSearchButton}
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear asset search"
-            >
-              <X size={13} />
-            </button>
-          ) : null}
-        </div>
+        <PanelSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search assets..."
+          ariaLabel="Search assets"
+          clearAriaLabel="Clear asset search"
+          minWidth={140}
+          maxWidth={240}
+        />
 
         <div className={styles.toolbarRight}>
           <button

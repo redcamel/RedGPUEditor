@@ -6,6 +6,7 @@ import {
   captureTransform,
   type TransformSnapshot,
 } from '../../core/commands/SetTransformCommand';
+import { asTransformTarget, getNodeParent } from '../redgpuInternalTypes';
 import { GizmoHitTester } from './GizmoHitTester';
 import {
   applySnap,
@@ -424,7 +425,7 @@ export class TransformGizmo {
   }
 
   #readMeshWorldPosition(mesh: RedGPU.Display.Mesh, out: Float32Array): void {
-    const parent = (mesh as unknown as { parent?: unknown }).parent;
+    const parent = getNodeParent(mesh);
     const parentMat =
       parent && parent !== (this.#scene as unknown) ? this.#getValidModelMatrix(parent) : null;
     if (parentMat) {
@@ -527,13 +528,13 @@ export class TransformGizmo {
     this.#dragAxisZ.set(this.#hitAxisZ);
 
     this.#dragTargets = targets.map((t) => {
-      const parent = (t.mesh as unknown as { parent?: unknown }).parent;
+      const parent = getNodeParent(t.mesh);
       const parentMat =
         parent && parent !== (this.#scene as unknown) ? this.#getValidModelMatrix(parent) : null;
       const invParentWorld = new Float32Array(16);
       const hasInvParentWorld = parentMat ? invertMat4ColMajor(parentMat, invParentWorld) : false;
 
-      const initial = captureTransform(t.mesh as unknown as TransformSnapshot);
+      const initial = captureTransform(asTransformTarget(t.mesh));
       const initialWorldPos = new Float32Array(3);
       this.#readMeshWorldPosition(t.mesh, initialWorldPos);
       const initialWorldRot = new Float32Array(9);
@@ -728,7 +729,7 @@ export class TransformGizmo {
 
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
-        const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        const prev = captureTransform(asTransformTarget(entry.mesh));
         let localDx = dx;
         let localDy = dy;
         let localDz = dz;
@@ -751,7 +752,7 @@ export class TransformGizmo {
           z: entry.initial.z + localDz,
         };
         batchItems.push({
-          target: entry.mesh as unknown as TransformSnapshot,
+          target: asTransformTarget(entry.mesh),
           targetId: entry.id,
           prev,
           next,
@@ -785,7 +786,7 @@ export class TransformGizmo {
       const shouldOrbit = this.#dragTargets.length > 1;
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
-        const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        const prev = captureTransform(asTransformTarget(entry.mesh));
 
         multiplyMat3ColMajor(this.#rotDeltaMat3, entry.initialWorldRot, this.#rotWorldMat3);
         if (entry.hasInvParentRot) {
@@ -835,7 +836,7 @@ export class TransformGizmo {
           rotationZ: this.#rotEulerScratch[2],
         };
         batchItems.push({
-          target: entry.mesh as unknown as TransformSnapshot,
+          target: asTransformTarget(entry.mesh),
           targetId: entry.id,
           prev,
           next,
@@ -854,7 +855,7 @@ export class TransformGizmo {
 
       for (let i = 0; i < this.#dragTargets.length; i += 1) {
         const entry = this.#dragTargets[i];
-        const prev = captureTransform(entry.mesh as unknown as TransformSnapshot);
+        const prev = captureTransform(asTransformTarget(entry.mesh));
         const uniformLock = axis !== GIZMO_AXIS.XYZ && Boolean(this.#isScaleLocked?.(entry.mesh));
         let scaleX = entry.initial.scaleX;
         let scaleY = entry.initial.scaleY;
@@ -900,7 +901,7 @@ export class TransformGizmo {
           scaleZ,
         };
         batchItems.push({
-          target: entry.mesh as unknown as TransformSnapshot,
+          target: asTransformTarget(entry.mesh),
           targetId: entry.id,
           prev,
           next,

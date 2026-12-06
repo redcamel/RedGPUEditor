@@ -3,6 +3,7 @@ import { EditorDebuggerColorMaterial } from './EditorDebuggerColorMaterial';
 import { markEditorInternal } from '../../core/EditorInternalTag';
 import type { GizmoMode } from '../../core/EditorEventBus';
 import { GIZMO_MODE } from '../../core/EditorState';
+import { asRedGPUMesh } from '../redgpuInternalTypes';
 import { GIZMO_AXIS, GIZMO_COLORS, type GizmoAxis } from './GizmoTypes';
 
 const RAD_TO_DEG = 180 / Math.PI;
@@ -58,16 +59,16 @@ export class GizmoVisuals {
     this.#rotateGroup = markEditorInternal(new RedGPU.Display.Group3D('GizmoRotate'));
     this.#scaleGroup = markEditorInternal(new RedGPU.Display.Group3D('GizmoScale'));
 
-    this.#rootGroup.addChild(this.#translateGroup as unknown as RedGPU.Display.Mesh);
-    this.#rootGroup.addChild(this.#rotateGroup as unknown as RedGPU.Display.Mesh);
-    this.#rootGroup.addChild(this.#scaleGroup as unknown as RedGPU.Display.Mesh);
+    this.#rootGroup.addChild(asRedGPUMesh(this.#translateGroup));
+    this.#rootGroup.addChild(asRedGPUMesh(this.#rotateGroup));
+    this.#rootGroup.addChild(asRedGPUMesh(this.#scaleGroup));
 
     this.#buildTranslateHandles();
     this.#buildRotateHandles();
     this.#buildScaleHandles();
     this.#buildDragGuideLines();
 
-    this.#scene.addChild(this.#rootGroup as unknown as RedGPU.Display.Mesh);
+    this.#scene.addChild(asRedGPUMesh(this.#rootGroup));
   }
 
   setRootVisible(visible: boolean): void {
@@ -199,7 +200,7 @@ export class GizmoVisuals {
   }
 
   dispose(): void {
-    this.#scene.removeChild(this.#rootGroup as unknown as RedGPU.Display.Mesh);
+    this.#scene.removeChild(asRedGPUMesh(this.#rootGroup));
     this.#axisMaterials.clear();
   }
 
@@ -361,7 +362,7 @@ export class GizmoVisuals {
     this.#rotateFullX = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, fullGeoX, matX));
     holderX.addChild(this.#rotateArcX);
     holderX.addChild(this.#rotateFullX);
-    this.#rotateGroup.addChild(holderX as unknown as RedGPU.Display.Mesh);
+    this.#rotateGroup.addChild(asRedGPUMesh(holderX));
 
     // Y-axis rotation ring (XZ plane, normal = +Y)
     const matY = this.#getOrCreateMaterial(GIZMO_AXIS.Y, GIZMO_COLORS.Y);
@@ -370,7 +371,7 @@ export class GizmoVisuals {
     this.#rotateFullY = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, fullGeoY, matY));
     holderY.addChild(this.#rotateArcY);
     holderY.addChild(this.#rotateFullY);
-    this.#rotateGroup.addChild(holderY as unknown as RedGPU.Display.Mesh);
+    this.#rotateGroup.addChild(asRedGPUMesh(holderY));
 
     // Z-axis rotation ring (XY plane, normal = +Z): holder rotationX = 90 maps local +Y->+Z, +X->+X, +Z->-Y
     const matZ = this.#getOrCreateMaterial(GIZMO_AXIS.Z, GIZMO_COLORS.Z);
@@ -380,7 +381,7 @@ export class GizmoVisuals {
     this.#rotateFullZ = this.#configureHandleMesh(new RedGPU.Display.Mesh(this.#ctx, fullGeoZ, matZ));
     holderZ.addChild(this.#rotateArcZ);
     holderZ.addChild(this.#rotateFullZ);
-    this.#rotateGroup.addChild(holderZ as unknown as RedGPU.Display.Mesh);
+    this.#rotateGroup.addChild(asRedGPUMesh(holderZ));
 
     // Camera-facing outer silhouette ring for clear spherical depth perception
     const silhouetteMat = new EditorDebuggerColorMaterial(this.#ctx, ROTATE_SILHOUETTE_COLOR);
@@ -400,7 +401,7 @@ export class GizmoVisuals {
     );
     silhouetteRing.rotationX = 90;
     silhouetteYaw.addChild(silhouetteRing);
-    this.#rotateGroup.addChild(silhouetteYaw as unknown as RedGPU.Display.Mesh);
+    this.#rotateGroup.addChild(asRedGPUMesh(silhouetteYaw));
     this.#rotateSilhouetteYaw = silhouetteYaw;
     this.#rotateSilhouetteRing = silhouetteRing;
 

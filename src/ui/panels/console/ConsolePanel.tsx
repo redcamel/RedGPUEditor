@@ -3,6 +3,8 @@ import {
   CONSOLE_LEVEL,
   type ConsoleLevel,
 } from '../../../editor/core/RenderDiagnosticsTypes';
+import { FilterChip } from '../../components/FilterChip';
+import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useConsoleRevision } from '../../hooks/useEditorState';
 import styles from './ConsolePanel.module.css';
@@ -58,41 +60,36 @@ export function ConsolePanel() {
     <div className={styles.root} data-testid="console-panel">
       <div className={styles.toolbar}>
         <div className={styles.filterGroup}>
-          <button
-            type="button"
-            className={`${styles.filterBtn} ${filterLevel === 'all' ? styles.filterBtnActive : ''}`}
-            onClick={() => setFilterLevel('all')}
-          >
+          <FilterChip active={filterLevel === 'all'} onClick={() => setFilterLevel('all')}>
             All ({totalCount})
-          </button>
-          <button
-            type="button"
-            className={`${styles.filterBtn} ${filterLevel === CONSOLE_LEVEL.INFO ? styles.filterBtnActive : ''}`}
+          </FilterChip>
+          <FilterChip
+            active={filterLevel === CONSOLE_LEVEL.INFO}
             onClick={() => setFilterLevel(CONSOLE_LEVEL.INFO)}
           >
             Info ({infoCount})
-          </button>
-          <button
-            type="button"
-            className={`${styles.filterBtn} ${filterLevel === CONSOLE_LEVEL.WARN ? styles.filterBtnWarnActive : ''}`}
+          </FilterChip>
+          <FilterChip
+            active={filterLevel === CONSOLE_LEVEL.WARN}
+            tone="warn"
             onClick={() => setFilterLevel(CONSOLE_LEVEL.WARN)}
           >
             Warn ({warnCount})
-          </button>
-          <button
-            type="button"
-            className={`${styles.filterBtn} ${filterLevel === CONSOLE_LEVEL.ERROR ? styles.filterBtnErrActive : ''}`}
+          </FilterChip>
+          <FilterChip
+            active={filterLevel === CONSOLE_LEVEL.ERROR}
+            tone="error"
             onClick={() => setFilterLevel(CONSOLE_LEVEL.ERROR)}
           >
             Error ({errorCount})
-          </button>
+          </FilterChip>
         </div>
-        <input
-          type="text"
-          className={styles.searchInput}
-          placeholder="Filter console..."
+        <PanelSearchInput
           value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
+          onChange={setSearchText}
+          placeholder="Filter console..."
+          ariaLabel="Filter console"
+          clearAriaLabel="Clear console filter"
         />
         <button
           type="button"

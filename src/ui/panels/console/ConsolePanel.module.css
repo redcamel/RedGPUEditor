@@ -25,59 +25,6 @@
   gap: 2px;
 }
 
-.filterBtn {
-  height: var(--ed-control-height);
-  padding: 0 var(--ed-space-2);
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background: var(--ed-bg-1);
-  color: var(--ed-text-secondary);
-  font-size: var(--ed-text-sm);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.filterBtn:hover {
-  border-color: var(--ed-border-strong);
-  color: var(--ed-text-primary);
-}
-
-.filterBtnActive {
-  background: var(--ed-bg-3);
-  border-color: var(--ed-accent-secondary);
-  color: var(--ed-text-primary);
-}
-
-.filterBtnWarnActive {
-  background: var(--ed-bg-3);
-  border-color: var(--ed-status-warn);
-  color: var(--ed-status-warn);
-}
-
-.filterBtnErrActive {
-  background: var(--ed-bg-3);
-  border-color: var(--ed-status-err);
-  color: var(--ed-status-err);
-}
-
-.searchInput {
-  flex: 1;
-  min-width: 110px;
-  height: var(--ed-control-height);
-  padding: 0 var(--ed-space-2);
-  border: 1px solid var(--ed-border);
-  border-radius: var(--ed-radius-sm);
-  background: var(--ed-bg-0);
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-sm);
-  outline: none;
-}
-
-.searchInput:focus {
-  border-color: var(--ed-accent-secondary);
-}
-
 .clearBtn {
   height: var(--ed-control-height);
   padding: 0 var(--ed-space-2);

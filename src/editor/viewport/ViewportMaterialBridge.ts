@@ -1,4 +1,5 @@
 import * as RedGPU from 'redgpu';
+import { asMeshRenderStateHost } from './redgpuInternalTypes';
 import {
   createDefaultPBRMaterialSnapshot,
   isClearedTextureId,
@@ -844,13 +845,7 @@ export function captureLiveMeshRenderState(
   subnodes: Map<string, RedGPU.Display.Mesh> | undefined,
   savedWireCastShadow: WeakMap<object, boolean>
 ): MeshRenderStateSnapshot {
-  const rawMesh = mesh as unknown as {
-    castShadow?: boolean;
-    receiveShadow?: boolean;
-    ignoreFrustumCulling?: boolean;
-    material?: { transparent?: boolean };
-    primitiveState?: { cullMode?: string };
-  };
+  const rawMesh = asMeshRenderStateHost(mesh);
   let sampleMat = rawMesh.material;
   let samplePrimitive = rawMesh.primitiveState;
   if (
@@ -860,10 +855,7 @@ export function captureLiveMeshRenderState(
     subnodes
   ) {
     for (const sub of subnodes.values()) {
-      const s = sub as unknown as {
-        material?: { transparent?: boolean };
-        primitiveState?: { cullMode?: string };
-      };
+      const s = asMeshRenderStateHost(sub);
       if (!sampleMat && s.material) sampleMat = s.material;
       if (!samplePrimitive && s.primitiveState) samplePrimitive = s.primitiveState;
       if (sampleMat && samplePrimitive) break;
@@ -897,13 +889,7 @@ export function applyRenderStateToSingleMesh(
   shadingMode: ShadingMode,
   savedWireCastShadow: WeakMap<object, boolean>
 ): void {
-  const raw = target as unknown as {
-    castShadow?: boolean;
-    receiveShadow?: boolean;
-    ignoreFrustumCulling?: boolean;
-    material?: { transparent?: boolean };
-    primitiveState?: { cullMode?: string };
-  };
+  const raw = asMeshRenderStateHost(target);
   raw.receiveShadow = state.receiveShadow;
   raw.ignoreFrustumCulling = state.ignoreFrustumCulling;
   if (shadingMode === SHADING_MODE.WIREFRAME) {

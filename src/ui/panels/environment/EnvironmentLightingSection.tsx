@@ -6,8 +6,8 @@ import {
   estimateShadowVramMb,
 } from '../../../editor/core/EnvironmentPresets';
 import {
+  DEFAULT_ENVIRONMENT_SNAPSHOT,
   SHADOW_MAP_SIZES,
-  createDefaultEnvironmentSnapshot,
   type EnvironmentSnapshot,
   type ShadowMapSize,
 } from '../../../editor/core/LookDevTypes';
@@ -20,7 +20,7 @@ import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { SliderInput } from '../../components/SliderInput';
 import styles from './EnvironmentPanel.module.css';
 
-const DEFAULT_ENV = Object.freeze(createDefaultEnvironmentSnapshot());
+const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;
 
 const RESOLUTION_OPTIONS: SelectOption<string>[] = SHADOW_MAP_SIZES.map((size) => ({
   value: String(size),

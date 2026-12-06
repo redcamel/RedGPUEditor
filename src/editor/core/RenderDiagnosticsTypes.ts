@@ -299,6 +299,16 @@ export function createDefaultPostEffectSnapshot(): PostEffectSnapshot {
   };
 }
 
+/**
+ * Deeply frozen read-only default post-effect snapshot for UI diff/reset comparisons.
+ * Core/persistence code that mutates state MUST call `createDefaultPostEffectSnapshot()`.
+ */
+export const DEFAULT_POST_EFFECT_SNAPSHOT: PostEffectSnapshot = (() => {
+  const snapshot = createDefaultPostEffectSnapshot();
+  Object.freeze(snapshot.generalEffects);
+  return Object.freeze(snapshot);
+})();
+
 export function clonePostEffectSnapshot(src: PostEffectSnapshot): PostEffectSnapshot {
   const defaults = createDefaultPostEffectSnapshot();
   const minEV100 = Number.isFinite(src.autoExposureMinEV100)

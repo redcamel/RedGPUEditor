@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
+import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import { FilterChip } from '../../components/FilterChip';
@@ -30,6 +31,7 @@ const FILTER_MODE = Object.freeze({
   TEXTURES: 'textures',
   HDR: 'hdr',
   MATERIALS: 'materials',
+  UNUSED: 'unused',
 } as const);
 
 type FilterMode = (typeof FILTER_MODE)[keyof typeof FILTER_MODE];
@@ -124,6 +126,7 @@ export function AssetBrowserPanel() {
       if (filterMode === FILTER_MODE.TEXTURES && entry.kind !== ASSET_KIND.TEXTURE) return false;
       if (filterMode === FILTER_MODE.HDR && entry.kind !== ASSET_KIND.HDR) return false;
       if (filterMode === FILTER_MODE.MATERIALS && entry.kind !== ASSET_KIND.MATERIAL) return false;
+      if (filterMode === FILTER_MODE.UNUSED && entry.refCount > 0) return false;
       if (normalizedQuery && !entry.name.toLowerCase().includes(normalizedQuery)) {
         return false;
       }
@@ -190,6 +193,37 @@ export function AssetBrowserPanel() {
           onSelect: () => {
             app.duplicateSharedMaterial(entry.id);
           },
+        },
+        {
+          id: 'material-backdrop',
+          label: 'Preview Backdrop',
+          icon: <Image size={13} />,
+          children: [
+            {
+              id: 'backdrop-checker',
+              label: 'Checkerboard',
+              checked: app.getSharedMaterialBackdrop(entry.id) === PREVIEW_BACKDROP.CHECKER,
+              onSelect: () => {
+                app.setSharedMaterialBackdrop(entry.id, PREVIEW_BACKDROP.CHECKER);
+              },
+            },
+            {
+              id: 'backdrop-black',
+              label: 'Black',
+              checked: app.getSharedMaterialBackdrop(entry.id) === PREVIEW_BACKDROP.BLACK,
+              onSelect: () => {
+                app.setSharedMaterialBackdrop(entry.id, PREVIEW_BACKDROP.BLACK);
+              },
+            },
+            {
+              id: 'backdrop-white',
+              label: 'White',
+              checked: app.getSharedMaterialBackdrop(entry.id) === PREVIEW_BACKDROP.WHITE,
+              onSelect: () => {
+                app.setSharedMaterialBackdrop(entry.id, PREVIEW_BACKDROP.WHITE);
+              },
+            },
+          ],
         },
         { type: 'divider', id: 'div-mat' }
       );
@@ -347,6 +381,13 @@ export function AssetBrowserPanel() {
           >
             Materials
           </FilterChip>
+          <FilterChip
+            active={filterMode === FILTER_MODE.UNUSED}
+            tone="accent"
+            onClick={() => setFilterMode(FILTER_MODE.UNUSED)}
+          >
+            Unused ({unusedCount})
+          </FilterChip>
         </div>
 
         <PanelSearchInput
@@ -358,21 +399,6 @@ export function AssetBrowserPanel() {
           minWidth={140}
           maxWidth={240}
         />
-
-        <div className={styles.toolbarRight}>
-          <button
-            type="button"
-            className={styles.actionButton}
-            disabled={unusedCount === 0}
-            onClick={() => {
-              void app.purgeUnusedAssets();
-            }}
-            title="Release unused GPU/Blob assets (refCount === 0)"
-          >
-            <Trash2 size={14} />
-            <span>Purge Unused ({unusedCount})</span>
-          </button>
-        </div>
       </div>
 
       <div className={styles.gridArea}>

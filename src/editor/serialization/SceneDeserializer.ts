@@ -129,6 +129,7 @@ export function deserializeScene<TNode>(
         id: entry.id,
         name: entry.name,
         pbr: clonePBRMaterialSnapshot(entry.pbr),
+        ...(entry.previewBackdrop ? { previewBackdrop: entry.previewBackdrop } : {}),
       });
     }
   }

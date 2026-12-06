@@ -130,7 +130,13 @@ export function migrateSchema(raw: unknown): SerializedScene {
       const pbr = item.pbr
         ? clonePBRMaterialSnapshot(item.pbr)
         : createDefaultPBRMaterialSnapshot();
-      normalizedShared[id] = { id, name, pbr };
+      const previewBackdrop =
+        item.previewBackdrop === 'checker' ||
+        item.previewBackdrop === 'black' ||
+        item.previewBackdrop === 'white'
+          ? item.previewBackdrop
+          : undefined;
+      normalizedShared[id] = previewBackdrop ? { id, name, pbr, previewBackdrop } : { id, name, pbr };
     }
     if (Object.keys(normalizedShared).length > 0) {
       result.sharedMaterials = normalizedShared;

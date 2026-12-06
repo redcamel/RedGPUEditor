@@ -7,6 +7,10 @@ import {
   type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
+import {
+  PREVIEW_BACKDROP,
+  type PreviewBackdrop,
+} from '../../../../editor/viewport/OffscreenPreviewRenderer';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { MaterialPreviewSphere } from '../../../components/MaterialPreviewSphere';
 import { PropertyRow } from '../../../components/PropertyRow';
@@ -67,6 +71,8 @@ interface InspectorMaterialSectionProps {
   onSaveAsSharedMaterial?: () => void;
   onRenderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
   onRenderPresetPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
+  previewBackdrop?: PreviewBackdrop;
+  onChangePreviewBackdrop?: (mode: PreviewBackdrop) => void;
   previewRevision?: string | number;
 }
 
@@ -91,6 +97,8 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   onSaveAsSharedMaterial,
   onRenderPreview,
   onRenderPresetPreview,
+  previewBackdrop = PREVIEW_BACKDROP.CHECKER,
+  onChangePreviewBackdrop,
   previewRevision = 0,
 }: InspectorMaterialSectionProps) {
   const [activeTab, setActiveTabState] = useState<MaterialTab>(() => loadSavedMaterialTab());
@@ -200,6 +208,8 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
           actions={sharedAction}
           onExtensionTagClick={handleJumpToExtensions}
           renderPreview={onRenderPreview}
+          previewBackdrop={previewBackdrop}
+          onChangePreviewBackdrop={onChangePreviewBackdrop}
           previewRevision={`${targetId}:${previewRevision}`}
         />
 

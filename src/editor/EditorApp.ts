@@ -59,6 +59,7 @@ import {
   saveViewportPrefs,
   type ViewportPrefsSnapshot,
 } from './serialization/ViewportPrefsStore';
+import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/OffscreenPreviewRenderer';
 import { ViewportBridge } from './viewport/ViewportBridge';
 
 export class EditorApp {
@@ -173,10 +174,21 @@ export class EditorApp {
         const entry = this.#assetRegistry.get(id);
         const pbr = this.#materials.getSharedMaterialPbrState(id);
         if (!entry || !pbr) return null;
-        return { id: entry.id, name: entry.name, pbr };
+        const previewBackdrop = this.#materials.getSharedMaterialBackdrop(id);
+        return {
+          id: entry.id,
+          name: entry.name,
+          pbr,
+          ...(previewBackdrop !== PREVIEW_BACKDROP.CHECKER ? { previewBackdrop } : {}),
+        };
       },
       restoreSharedMaterial: (material) => {
-        this.#materials.createSharedMaterial(material.name, material.pbr, material.id);
+        this.#materials.createSharedMaterial(
+          material.name,
+          material.pbr,
+          material.id,
+          material.previewBackdrop
+        );
       },
     });
 
@@ -385,7 +397,8 @@ export class EditorApp {
     const entry = this.assetRegistry.get(sharedMaterialId);
     const pbr = this.#materials.getSharedMaterialPbrState(sharedMaterialId);
     if (!entry || !pbr) return null;
-    return this.#materials.createSharedMaterial(`${entry.name}_Copy`, pbr);
+    const backdrop = this.#materials.getSharedMaterialBackdrop(sharedMaterialId);
+    return this.#materials.createSharedMaterial(`${entry.name}_Copy`, pbr, undefined, backdrop);
   }
 
   renameAsset(assetId: string, nextName: string): boolean {
@@ -443,15 +456,27 @@ export class EditorApp {
     return this.#materials.getMaterialName(nodeId);
   }
 
+  getSharedMaterialBackdrop(sharedMaterialId: string): PreviewBackdrop {
+    return this.#materials.getSharedMaterialBackdrop(sharedMaterialId);
+  }
+
+  setSharedMaterialBackdrop(sharedMaterialId: string, backdrop: PreviewBackdrop): boolean {
+    return this.#materials.setSharedMaterialBackdrop(sharedMaterialId, backdrop);
+  }
+
   renderMaterialPreview(
     state: PBRMaterialSnapshot,
     nodeId?: string | null,
-    sharedMaterialId?: string | null
+    sharedMaterialId?: string | null,
+    backdrop?: PreviewBackdrop
   ): Promise<string | null> {
     const sourceNode = nodeId ? this.idMap.getObject(nodeId) ?? null : null;
     const sharedId =
       sharedMaterialId ?? (nodeId ? this.#materials.getNodeSharedMaterialId(nodeId) : null);
-    return this.viewport.renderMaterialPreview(state, sourceNode).then((dataUrl) => {
+    const effectiveBackdrop =
+      backdrop ??
+      (sharedId ? this.#materials.getSharedMaterialBackdrop(sharedId) : PREVIEW_BACKDROP.CHECKER);
+    return this.viewport.renderMaterialPreview(state, sourceNode, effectiveBackdrop).then((dataUrl) => {
       if (dataUrl && sharedId) {
         this.#materials.applySharedMaterialThumbnail(sharedId, dataUrl);
       }

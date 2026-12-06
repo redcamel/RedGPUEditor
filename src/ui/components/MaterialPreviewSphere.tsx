@@ -1,6 +1,29 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
+import {
+  PREVIEW_BACKDROP,
+  type PreviewBackdrop,
+} from '../../editor/viewport/OffscreenPreviewRenderer';
+import { EditorContextMenu, type ContextMenuEntry } from './ContextMenu';
 import styles from './MaterialPreviewSphere.module.css';
+
+const BACKDROP_CYCLE: PreviewBackdrop[] = [
+  PREVIEW_BACKDROP.CHECKER,
+  PREVIEW_BACKDROP.BLACK,
+  PREVIEW_BACKDROP.WHITE,
+];
+
+function getBackdropShortLabel(mode: PreviewBackdrop): string {
+  if (mode === PREVIEW_BACKDROP.BLACK) return 'Black';
+  if (mode === PREVIEW_BACKDROP.WHITE) return 'White';
+  return 'Checker';
+}
+
+function getBackdropSwatchClass(mode: PreviewBackdrop): string {
+  if (mode === PREVIEW_BACKDROP.BLACK) return styles.backdropSwatchBlack;
+  if (mode === PREVIEW_BACKDROP.WHITE) return styles.backdropSwatchWhite;
+  return styles.backdropSwatchChecker;
+}
 
 function arePbrSnapshotsEqual(
   a: PBRMaterialSnapshot | null,
@@ -27,6 +50,8 @@ export interface MaterialPreviewSphereProps {
   actions?: ReactNode;
   onExtensionTagClick?: () => void;
   renderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
+  previewBackdrop?: PreviewBackdrop;
+  onChangePreviewBackdrop?: (mode: PreviewBackdrop) => void;
   previewRevision?: string | number;
 }
 
@@ -41,6 +66,8 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   actions,
   onExtensionTagClick,
   renderPreview,
+  previewBackdrop = PREVIEW_BACKDROP.CHECKER,
+  onChangePreviewBackdrop,
   previewRevision = 0,
 }: MaterialPreviewSphereProps) {
   const renderPreviewRef = useRef(renderPreview);
@@ -102,6 +129,11 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   if (pbr.unlit && !mixedFields?.unlit) activeTags.push('Unlit');
   if (pbr.useClearcoat && !mixedFields?.useClearcoat) activeTags.push('Clearcoat');
   if (pbr.useTransmission && !mixedFields?.useTransmission) activeTags.push('Transmission');
+  if (pbr.useVolume && !mixedFields?.useVolume) activeTags.push('Volume');
+  if (pbr.dispersion > 0.0001 && !mixedFields?.dispersion) activeTags.push('Dispersion');
+  if (pbr.useDiffuseTransmission && !mixedFields?.useDiffuseTransmission) {
+    activeTags.push('Diffuse Trans.');
+  }
   if (pbr.useSheen && !mixedFields?.useSheen) activeTags.push('Sheen');
   if (pbr.useIridescence && !mixedFields?.useIridescence) activeTags.push('Iridescence');
   if (pbr.useSpecular && !mixedFields?.useSpecular) activeTags.push('Specular');
@@ -111,55 +143,118 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   const roughnessText = mixedFields?.roughnessFactor ? '—' : pbr.roughnessFactor.toFixed(2);
   const iorText = mixedFields?.ior ? '—' : pbr.ior.toFixed(2);
 
+  const backdropContextMenu = useMemo<ContextMenuEntry[]>(() => {
+    if (!onChangePreviewBackdrop) return [];
+    return [
+      { type: 'label', id: 'backdrop-label', label: 'Preview Backdrop' },
+      {
+        id: 'preview-backdrop-checker',
+        label: 'Checkerboard',
+        checked: previewBackdrop === PREVIEW_BACKDROP.CHECKER,
+        onSelect: () => onChangePreviewBackdrop(PREVIEW_BACKDROP.CHECKER),
+      },
+      {
+        id: 'preview-backdrop-black',
+        label: 'Black',
+        checked: previewBackdrop === PREVIEW_BACKDROP.BLACK,
+        onSelect: () => onChangePreviewBackdrop(PREVIEW_BACKDROP.BLACK),
+      },
+      {
+        id: 'preview-backdrop-white',
+        label: 'White',
+        checked: previewBackdrop === PREVIEW_BACKDROP.WHITE,
+        onSelect: () => onChangePreviewBackdrop(PREVIEW_BACKDROP.WHITE),
+      },
+    ];
+  }, [onChangePreviewBackdrop, previewBackdrop]);
+
+  const handleCycleBackdrop = () => {
+    if (!onChangePreviewBackdrop) return;
+    const idx = BACKDROP_CYCLE.indexOf(previewBackdrop);
+    const next = BACKDROP_CYCLE[(idx + 1) % BACKDROP_CYCLE.length];
+    onChangePreviewBackdrop(next);
+  };
+
+  const previewBox = (
+    <div className={styles.canvasWrap}>
+      {gpuPreviewUrl ? (
+        <img
+          src={gpuPreviewUrl}
+          alt={resolvedTitle}
+          width={PREVIEW_SIZE}
+          height={PREVIEW_SIZE}
+          className={styles.canvas}
+          draggable={false}
+          data-testid="material-preview-3d"
+        />
+      ) : (
+        <div className={styles.fallbackWrap} data-testid="material-preview-fallback" />
+      )}
+      {hasVisualMixed ? <span className={styles.mixedOverlay}>Mixed</span> : null}
+    </div>
+  );
+
   return (
     <div className={styles.card}>
-      <div className={styles.canvasWrap}>
-        {gpuPreviewUrl ? (
-          <img
-            src={gpuPreviewUrl}
-            alt={resolvedTitle}
-            width={PREVIEW_SIZE}
-            height={PREVIEW_SIZE}
-            className={styles.canvas}
-            data-testid="material-preview-3d"
-          />
+      <div className={styles.topRow}>
+        {onChangePreviewBackdrop ? (
+          <EditorContextMenu entries={backdropContextMenu}>{previewBox}</EditorContextMenu>
         ) : (
-          <div className={styles.fallbackWrap} data-testid="material-preview-fallback" />
+          previewBox
         )}
-        {hasVisualMixed ? <span className={styles.mixedOverlay}>Mixed</span> : null}
-      </div>
-      <div className={styles.summary}>
-        <div className={styles.titleRow}>
-          <span className={styles.title}>{resolvedTitle}</span>
-          {badge}
-          {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
-          {actions ? <span className={styles.titleActions}>{actions}</span> : null}
-        </div>
-        <div className={styles.meta}>
-          M {metallicText} · R {roughnessText} · IOR {iorText}
-        </div>
-        {activeTags.length > 0 ? (
-          <div className={styles.tags}>
-            {activeTags.map((tag) =>
-              onExtensionTagClick ? (
-                <button
-                  key={tag}
-                  type="button"
-                  className={`${styles.tag} ${styles.tagButton}`}
-                  title={`Jump to Extensions (${tag})`}
-                  onClick={onExtensionTagClick}
-                >
-                  {tag}
-                </button>
-              ) : (
-                <span key={tag} className={styles.tag}>
-                  {tag}
-                </span>
-              )
-            )}
+        <div className={styles.summary}>
+          <div className={styles.titleRow}>
+            <span className={styles.title}>{resolvedTitle}</span>
+            {badge}
+            {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
           </div>
-        ) : null}
+          <div className={styles.meta}>
+            M {metallicText} · R {roughnessText} · IOR {iorText}
+          </div>
+          {onChangePreviewBackdrop || actions ? (
+            <div className={styles.actionRow}>
+              {onChangePreviewBackdrop ? (
+                <button
+                  type="button"
+                  className={styles.backdropButton}
+                  title={`Preview Backdrop: ${getBackdropShortLabel(previewBackdrop)} (Click to cycle · Right-click to choose)`}
+                  aria-label={`Cycle preview backdrop (current: ${getBackdropShortLabel(previewBackdrop)})`}
+                  data-testid="preview-backdrop-toggle"
+                  onClick={handleCycleBackdrop}
+                >
+                  <span
+                    className={`${styles.backdropSwatch} ${getBackdropSwatchClass(previewBackdrop)}`}
+                    aria-hidden="true"
+                  />
+                  <span>{getBackdropShortLabel(previewBackdrop)}</span>
+                </button>
+              ) : null}
+              {actions}
+            </div>
+          ) : null}
+        </div>
       </div>
+      {activeTags.length > 0 ? (
+        <div className={styles.tags}>
+          {activeTags.map((tag) =>
+            onExtensionTagClick ? (
+              <button
+                key={tag}
+                type="button"
+                className={`${styles.tag} ${styles.tagButton}`}
+                title={`Jump to Extensions (${tag})`}
+                onClick={onExtensionTagClick}
+              >
+                {tag}
+              </button>
+            ) : (
+              <span key={tag} className={styles.tag}>
+                {tag}
+              </span>
+            )
+          )}
+        </div>
+      ) : null}
     </div>
   );
 });

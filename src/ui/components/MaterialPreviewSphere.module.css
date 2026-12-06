@@ -1,30 +1,89 @@
 .card {
   display: flex;
-  align-items: center;
-  gap: var(--ed-space-2);
-  padding: var(--ed-space-2);
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
   background-color: var(--ed-bg-2);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .canvasWrap {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   flex-shrink: 0;
+}
+
+.backdropButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-1);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+
+.backdropButton:hover {
+  border-color: var(--ed-border-strong);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.backdropButton:focus-visible {
+  border-color: var(--ed-accent-secondary);
+}
+
+.backdropSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+}
+
+.backdropSwatchChecker {
+  background-image: conic-gradient(
+    #a8b3c4 25%,
+    #454e60 0 50%,
+    #a8b3c4 0 75%,
+    #454e60 0
+  );
+  background-size: 4px 4px;
+}
+
+.backdropSwatchBlack {
+  background-color: #10131a;
+}
+
+.backdropSwatchWhite {
+  background-color: #f0f3f8;
 }
 
 .canvas {
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);
 }
 
 .fallbackWrap {
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-0);
@@ -57,12 +116,12 @@
   min-width: 0;
 }
 
-.titleActions {
-  margin-left: auto;
-  display: inline-flex;
+.actionRow {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .mixedBadge {
@@ -107,19 +166,25 @@
 .tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
-  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ed-border) 60%, transparent);
 }
 
 .tag {
-  padding: 1px 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 7px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);
   background-color: var(--ed-bg-3);
   color: var(--ed-accent-secondary);
   font-size: var(--ed-text-2xs);
   font-weight: 600;
-  line-height: var(--ed-leading-tight);
+  line-height: 1;
 }
 
 .tagButton {

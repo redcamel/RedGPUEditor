@@ -19,6 +19,10 @@ import type {
   LakeSnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
+import {
+  PREVIEW_BACKDROP,
+  type PreviewBackdrop,
+} from '../../../editor/viewport/OffscreenPreviewRenderer';
 import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlot';
 import { useEditorApp } from '../../EditorAppContext';
 import {
@@ -93,6 +97,7 @@ export function InspectorPanel() {
   const selectedAssetRevision = usePropertyRevision(selectedAssetId);
   const assetsRevision = useAssetsRevision();
   const envRevision = useEnvironmentRevision();
+  const [inlineBackdrops, setInlineBackdrops] = useState<Record<string, PreviewBackdrop>>({});
 
   const textureAssets = useMemo(() => {
     void assetsRevision;
@@ -137,8 +142,16 @@ export function InspectorPanel() {
   }, [app]);
 
   const handleRenderPreview = useCallback(
-    (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, targetId),
-    [app, targetId]
+    (state: PBRMaterialSnapshot) => {
+      const sid = targetId ? app.getNodeSharedMaterialId(targetId) : null;
+      const mode = sid
+        ? app.getSharedMaterialBackdrop(sid)
+        : targetId
+          ? (inlineBackdrops[targetId] ?? PREVIEW_BACKDROP.CHECKER)
+          : PREVIEW_BACKDROP.CHECKER;
+      return app.renderMaterialPreview(state, targetId, sid, mode);
+    },
+    [app, targetId, inlineBackdrops]
   );
 
   const handleRenderPresetPreview = useCallback(
@@ -171,6 +184,8 @@ export function InspectorPanel() {
       );
     }
 
+    const standaloneBackdrop = app.getSharedMaterialBackdrop(selectedAssetId);
+
     return (
       <div className={styles.panel} data-testid="inspector-panel">
         <div className={styles.objectHeader} data-testid="inspector-material-asset-header">
@@ -196,7 +211,11 @@ export function InspectorPanel() {
           onUpdatePbr={handleUpdateStandaloneMaterial}
           onRenderPreview={handleRenderStandalonePreview}
           onRenderPresetPreview={handleRenderPresetPreview}
-          previewRevision={envRevision}
+          previewBackdrop={standaloneBackdrop}
+          onChangePreviewBackdrop={(mode) =>
+            app.setSharedMaterialBackdrop(selectedAssetId, mode)
+          }
+          previewRevision={`${envRevision}:${standaloneBackdrop}`}
         />
       </div>
     );
@@ -424,6 +443,19 @@ export function InspectorPanel() {
     ? activeInspectorTab
     : INSPECTOR_TAB.OBJECT;
 
+  const objectMaterialBackdrop: PreviewBackdrop =
+    sharedMaterialId && !sharedMaterialMixed
+      ? app.getSharedMaterialBackdrop(sharedMaterialId)
+      : (inlineBackdrops[targetId] ?? PREVIEW_BACKDROP.CHECKER);
+
+  const handleChangeObjectMaterialBackdrop = (mode: PreviewBackdrop) => {
+    if (sharedMaterialId && !sharedMaterialMixed) {
+      app.setSharedMaterialBackdrop(sharedMaterialId, mode);
+    } else {
+      setInlineBackdrops((prev) => ({ ...prev, [targetId]: mode }));
+    }
+  };
+
   return (
     <div
       className={styles.panel}
@@ -592,7 +624,9 @@ export function InspectorPanel() {
           onSaveAsSharedMaterial={handleSaveAsSharedMaterial}
           onRenderPreview={handleRenderPreview}
           onRenderPresetPreview={handleRenderPresetPreview}
-          previewRevision={envRevision}
+          previewBackdrop={objectMaterialBackdrop}
+          onChangePreviewBackdrop={handleChangeObjectMaterialBackdrop}
+          previewRevision={`${envRevision}:${objectMaterialBackdrop}`}
         />
       ) : null}
     </div>

@@ -50,13 +50,6 @@
   gap: 2px;
 }
 
-.toolbarRight {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ed-space-1);
-}
-
 .hiddenInput {
   display: none;
 }

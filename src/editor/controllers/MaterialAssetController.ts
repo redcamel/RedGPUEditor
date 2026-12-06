@@ -23,7 +23,22 @@ import {
   SetSharedMaterialPropertyCommand,
   type AssignSharedMaterialItem,
 } from '../core/commands/SharedMaterialCommands';
+import {
+  PREVIEW_BACKDROP,
+  type PreviewBackdrop,
+} from '../viewport/OffscreenPreviewRenderer';
 import type { EditorControllerContext } from './EditorControllerContext';
+
+function normalizePreviewBackdrop(value: unknown): PreviewBackdrop {
+  if (
+    value === PREVIEW_BACKDROP.BLACK ||
+    value === PREVIEW_BACKDROP.WHITE ||
+    value === PREVIEW_BACKDROP.CHECKER
+  ) {
+    return value;
+  }
+  return PREVIEW_BACKDROP.CHECKER;
+}
 
 export class MaterialAssetController {
   #ctx: EditorControllerContext;
@@ -58,18 +73,58 @@ export class MaterialAssetController {
     return clonePBRMaterialSnapshot(entry.resource);
   }
 
+  getSharedMaterialBackdrop(sharedMaterialId: string): PreviewBackdrop {
+    const entry = this.#ctx.assetRegistry.get(sharedMaterialId);
+    if (!entry || entry.kind !== ASSET_KIND.MATERIAL || entry.metadata?.shared !== true) {
+      return PREVIEW_BACKDROP.CHECKER;
+    }
+    return normalizePreviewBackdrop(entry.metadata?.previewBackdrop);
+  }
+
+  setSharedMaterialBackdrop(sharedMaterialId: string, backdrop: PreviewBackdrop): boolean {
+    const entry = this.#ctx.assetRegistry.get<PBRMaterialSnapshot>(sharedMaterialId);
+    if (!entry || entry.kind !== ASSET_KIND.MATERIAL || entry.metadata?.shared !== true) {
+      return false;
+    }
+    const nextBackdrop = normalizePreviewBackdrop(backdrop);
+    if (normalizePreviewBackdrop(entry.metadata?.previewBackdrop) === nextBackdrop) {
+      return false;
+    }
+    entry.metadata = {
+      ...entry.metadata,
+      previewBackdrop: nextBackdrop,
+    };
+    this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, {
+      reason: 'update',
+      assetId: sharedMaterialId,
+    });
+    this.#ctx.eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+      targetId: sharedMaterialId,
+      property: 'previewBackdrop',
+      source: 'inspector',
+    });
+    this.#scheduleSharedMaterialThumbnail(sharedMaterialId, clonePBRMaterialSnapshot(entry.resource), 0);
+    return true;
+  }
+
   createSharedMaterial(
     name?: string,
     initialPbr?: PBRMaterialSnapshot,
-    explicitId?: string
+    explicitId?: string,
+    previewBackdrop?: PreviewBackdrop
   ): AssetEntry {
+    const resolvedBackdrop = normalizePreviewBackdrop(previewBackdrop);
     if (explicitId) {
       const existing = this.#ctx.assetRegistry.get(explicitId);
       if (existing && existing.kind === ASSET_KIND.MATERIAL && existing.metadata?.shared === true) {
         if (initialPbr) {
           const cloned = clonePBRMaterialSnapshot(initialPbr);
           existing.resource = cloned as unknown as typeof existing.resource;
-          existing.metadata = { ...existing.metadata, baseColorHex: cloned.baseColorHex };
+          existing.metadata = {
+            ...existing.metadata,
+            baseColorHex: cloned.baseColorHex,
+            ...(previewBackdrop ? { previewBackdrop: resolvedBackdrop } : {}),
+          };
           this.#scheduleSharedMaterialThumbnail(existing.id, cloned);
         }
         return existing;
@@ -89,6 +144,7 @@ export class MaterialAssetController {
       metadata: {
         shared: true,
         baseColorHex: pbr.baseColorHex,
+        previewBackdrop: resolvedBackdrop,
       },
     });
     const entry = this.#ctx.assetRegistry.get(id);
@@ -268,7 +324,8 @@ export class MaterialAssetController {
         const entry = sharedList[i];
         const pbr = this.getSharedMaterialPbrState(entry.id);
         if (!pbr) continue;
-        let dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr);
+        const backdrop = this.getSharedMaterialBackdrop(entry.id);
+        let dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr, null, backdrop);
         if (
           !dataUrl &&
           !this.#disposed &&
@@ -279,7 +336,7 @@ export class MaterialAssetController {
           if (this.#disposed || this.#batchRefreshToken !== token || !this.#ctx.viewport.isReady) {
             return;
           }
-          dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr);
+          dataUrl = await this.#ctx.viewport.renderMaterialPreview(pbr, null, backdrop);
         }
         if (this.#disposed || this.#batchRefreshToken !== token) {
           return;
@@ -291,21 +348,26 @@ export class MaterialAssetController {
     })();
   }
 
-  #scheduleSharedMaterialThumbnail(assetId: string, pbr: PBRMaterialSnapshot): void {
+  #scheduleSharedMaterialThumbnail(
+    assetId: string,
+    pbr: PBRMaterialSnapshot,
+    delayMs: number = 180
+  ): void {
     const prevTimer = this.#thumbTimerByAssetId.get(assetId);
     if (prevTimer !== undefined) {
       clearTimeout(prevTimer);
     }
     const timer = setTimeout(() => {
       this.#thumbTimerByAssetId.delete(assetId);
-      void this.#ctx.viewport.renderMaterialPreview(pbr).then((dataUrl) => {
+      const backdrop = this.getSharedMaterialBackdrop(assetId);
+      void this.#ctx.viewport.renderMaterialPreview(pbr, null, backdrop).then((dataUrl) => {
         if (dataUrl) {
           this.applySharedMaterialThumbnail(assetId, dataUrl);
         } else {
           this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
         }
       });
-    }, 180);
+    }, delayMs);
     this.#thumbTimerByAssetId.set(assetId, timer);
   }
 

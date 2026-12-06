@@ -173,6 +173,7 @@ function serializeNode(
           id: sharedInfo.id,
           name: sharedInfo.name,
           pbr: clonedPbr,
+          ...(sharedInfo.previewBackdrop ? { previewBackdrop: sharedInfo.previewBackdrop } : {}),
         };
         for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
           const texId = clonedPbr[PBR_TEXTURE_CHANNELS[i]];
@@ -246,6 +247,7 @@ export function serializeScene(
           id: info.id,
           name: info.name,
           pbr: clonedPbr,
+          ...(info.previewBackdrop ? { previewBackdrop: info.previewBackdrop } : {}),
         };
         for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
           const texId = clonedPbr[PBR_TEXTURE_CHANNELS[c]];

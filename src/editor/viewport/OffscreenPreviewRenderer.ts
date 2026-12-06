@@ -3,6 +3,14 @@ import { clonePBRMaterialSnapshot, type PBRMaterialSnapshot } from '../core/Look
 import { CoalescingPreviewQueue } from './CoalescingPreviewQueue';
 import { applyPBRStateToMaterial } from './ViewportMaterialBridge';
 
+export const PREVIEW_BACKDROP = Object.freeze({
+  CHECKER: 'checker',
+  BLACK: 'black',
+  WHITE: 'white',
+} as const);
+
+export type PreviewBackdrop = (typeof PREVIEW_BACKDROP)[keyof typeof PREVIEW_BACKDROP];
+
 const RENDER_SIZE = 512;
 const OUTPUT_SIZE = 256;
 const BYTES_PER_ROW = RENDER_SIZE * 4;
@@ -37,6 +45,7 @@ interface PreviewRenderJob {
   state: PBRMaterialSnapshot;
   acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null;
   liveMaterial?: unknown;
+  backdrop: PreviewBackdrop;
 }
 
 export class OffscreenPreviewRenderer {
@@ -50,8 +59,10 @@ export class OffscreenPreviewRenderer {
   #material: RedGPU.Material.PBRMaterial | null = null;
   #studioIbl: RedGPU.Resource.IBL | null = null;
   #backdropTexture: RedGPU.Resource.BitmapTexture | null = null;
-  #backdropMaterial: RedGPU.Material.PBRMaterial | null = null;
-  #backdropMesh: RedGPU.Display.Mesh | null = null;
+  #backdropMaterials: Record<PreviewBackdrop, RedGPU.Material.PBRMaterial> | null = null;
+  #backdropMeshes: Record<PreviewBackdrop, RedGPU.Display.Mesh> | null = null;
+  #activeBackdropMesh: RedGPU.Display.Mesh | null = null;
+  #appliedBackdropMode: PreviewBackdrop | null = null;
   #studioAssetsReady: boolean = false;
   #readbackBuffer: GPUBuffer | null = null;
   #sourceCanvas: HTMLCanvasElement | null = null;
@@ -75,12 +86,14 @@ export class OffscreenPreviewRenderer {
   renderMaterialPreview(
     state: PBRMaterialSnapshot,
     acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
-    liveMaterial?: unknown
+    liveMaterial?: unknown,
+    backdrop: PreviewBackdrop = PREVIEW_BACKDROP.CHECKER
   ): Promise<string | null> {
     return this.#queue.enqueue({
       state: clonePBRMaterialSnapshot(state),
       acquireBitmapTexture,
       liveMaterial: liveMaterial ?? null,
+      backdrop,
     });
   }
 
@@ -106,16 +119,23 @@ export class OffscreenPreviewRenderer {
     if (this.#view) {
       this.#view.ibl = null as unknown as RedGPU.Resource.IBL;
     }
-    if (this.#backdropMesh) {
-      try {
-        this.#scene?.removeChild(this.#backdropMesh);
-        this.#backdropMesh.geometry = null as unknown as RedGPU.Primitive.Plane;
-        this.#backdropMesh.material = null as unknown as RedGPU.Material.PBRMaterial;
-        this.#backdropMesh.destroy();
-      } catch {
-        // ignore teardown errors
+    if (this.#backdropMeshes) {
+      const meshes = Object.values(this.#backdropMeshes);
+      for (let i = 0; i < meshes.length; i += 1) {
+        const mesh = meshes[i];
+        try {
+          if (this.#activeBackdropMesh === mesh) {
+            this.#scene?.removeChild(mesh);
+          }
+          mesh.geometry = null as unknown as RedGPU.Primitive.Plane;
+          mesh.material = null as unknown as RedGPU.Material.PBRMaterial;
+          mesh.destroy();
+        } catch {
+          // ignore teardown errors
+        }
       }
-      this.#backdropMesh = null;
+      this.#backdropMeshes = null;
+      this.#activeBackdropMesh = null;
     }
     try {
       this.#renderTarget?.destroy();
@@ -137,10 +157,16 @@ export class OffscreenPreviewRenderer {
     } catch {
       // ignore teardown errors
     }
-    try {
-      this.#backdropMaterial?.destroy();
-    } catch {
-      // ignore teardown errors
+    if (this.#backdropMaterials) {
+      const mats = Object.values(this.#backdropMaterials);
+      for (let i = 0; i < mats.length; i += 1) {
+        try {
+          mats[i].destroy();
+        } catch {
+          // ignore teardown errors
+        }
+      }
+      this.#backdropMaterials = null;
     }
     try {
       this.#backdropTexture?.destroy();
@@ -153,8 +179,8 @@ export class OffscreenPreviewRenderer {
     this.#sphereGeometry = null;
     this.#material = null;
     this.#studioIbl = null;
-    this.#backdropMaterial = null;
     this.#backdropTexture = null;
+    this.#appliedBackdropMode = null;
     this.#studioAssetsReady = false;
     this.#view = null;
     this.#boundContext = null;
@@ -205,17 +231,44 @@ export class OffscreenPreviewRenderer {
       ctx,
       createStudioCheckerBackdropUrl()
     );
-    const backdropMaterial = new RedGPU.Material.PBRMaterial(ctx);
-    backdropMaterial.baseColorTexture = backdropTexture;
-    backdropMaterial.roughnessFactor = 0.92;
-    backdropMaterial.metallicFactor = 0;
-    const backdropMesh = new RedGPU.Display.Mesh(
-      ctx,
-      new RedGPU.Primitive.Plane(ctx, 6.4, 6.4),
-      backdropMaterial
-    );
-    backdropMesh.setPosition(0, 0, -2.2);
-    scene.addChild(backdropMesh);
+    const backdropPlane = new RedGPU.Primitive.Plane(ctx, 6.4, 6.4);
+
+    const checkerMat = new RedGPU.Material.PBRMaterial(ctx);
+    checkerMat.baseColorTexture = backdropTexture;
+    checkerMat.roughnessFactor = 0.95;
+    checkerMat.metallicFactor = 0;
+
+    const blackMat = new RedGPU.Material.PBRMaterial(ctx);
+    blackMat.baseColorFactor = [0.008, 0.01, 0.014, 1];
+    blackMat.emissiveFactor = [0.006, 0.008, 0.012];
+    (blackMat as unknown as { emissiveStrength: number }).emissiveStrength = 1;
+    blackMat.roughnessFactor = 1;
+    blackMat.metallicFactor = 0;
+
+    const whiteMat = new RedGPU.Material.PBRMaterial(ctx);
+    whiteMat.baseColorFactor = [0.92, 0.94, 0.96, 1];
+    whiteMat.emissiveFactor = [0.88, 0.9, 0.93];
+    (whiteMat as unknown as { emissiveStrength: number }).emissiveStrength = 0.95;
+    whiteMat.roughnessFactor = 1;
+    whiteMat.metallicFactor = 0;
+
+    const checkerMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, checkerMat);
+    checkerMesh.setPosition(0, 0, -2.2);
+    const blackMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, blackMat);
+    blackMesh.setPosition(0, 0, -2.2);
+    const whiteMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, whiteMat);
+    whiteMesh.setPosition(0, 0, -2.2);
+
+    const backdropMaterials: Record<PreviewBackdrop, RedGPU.Material.PBRMaterial> = {
+      [PREVIEW_BACKDROP.CHECKER]: checkerMat,
+      [PREVIEW_BACKDROP.BLACK]: blackMat,
+      [PREVIEW_BACKDROP.WHITE]: whiteMat,
+    };
+    const backdropMeshes: Record<PreviewBackdrop, RedGPU.Display.Mesh> = {
+      [PREVIEW_BACKDROP.CHECKER]: checkerMesh,
+      [PREVIEW_BACKDROP.BLACK]: blackMesh,
+      [PREVIEW_BACKDROP.WHITE]: whiteMesh,
+    };
 
     const geometry = new RedGPU.Primitive.Sphere(ctx, 0.86, 64, 48);
     const material = new RedGPU.Material.PBRMaterial(ctx);
@@ -257,7 +310,9 @@ export class OffscreenPreviewRenderer {
         readbackBuffer.destroy();
         material.destroy();
         studioIbl.destroy();
-        backdropMaterial.destroy();
+        checkerMat.destroy();
+        blackMat.destroy();
+        whiteMat.destroy();
         backdropTexture.destroy();
         return false;
       }
@@ -278,10 +333,28 @@ export class OffscreenPreviewRenderer {
     this.#material = material;
     this.#studioIbl = studioIbl;
     this.#backdropTexture = backdropTexture;
-    this.#backdropMaterial = backdropMaterial;
-    this.#backdropMesh = backdropMesh;
+    this.#backdropMaterials = backdropMaterials;
+    this.#backdropMeshes = backdropMeshes;
+    this.#activeBackdropMesh = null;
     this.#readbackBuffer = readbackBuffer;
+    this.#appliedBackdropMode = null;
+    this.#syncBackdropMaterial(PREVIEW_BACKDROP.CHECKER);
     return true;
+  }
+
+  #syncBackdropMaterial(mode: PreviewBackdrop): void {
+    const scene = this.#scene;
+    const meshes = this.#backdropMeshes;
+    if (!scene || !meshes || this.#appliedBackdropMode === mode) return;
+    const nextMesh = meshes[mode] ?? meshes[PREVIEW_BACKDROP.CHECKER];
+    if (this.#activeBackdropMesh && this.#activeBackdropMesh !== nextMesh) {
+      scene.removeChild(this.#activeBackdropMesh);
+    }
+    if (this.#activeBackdropMesh !== nextMesh) {
+      scene.addChild(nextMesh);
+      this.#activeBackdropMesh = nextMesh;
+    }
+    this.#appliedBackdropMode = mode;
   }
 
   async #waitForStudioAssetsReady(): Promise<void> {
@@ -354,6 +427,8 @@ export class OffscreenPreviewRenderer {
     if (this.#queue.isDisposed || ctx.destroyed) {
       return null;
     }
+
+    this.#syncBackdropMaterial(job.backdrop);
 
     const liveMat =
       job.liveMaterial && !(job.liveMaterial as { destroyed?: boolean }).destroyed

@@ -39,7 +39,11 @@ import type { BatchTransformItem } from '../core/commands/BatchTransformCommand'
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { EditorCameraController } from './EditorCameraController';
-import { OffscreenPreviewRenderer } from './OffscreenPreviewRenderer';
+import {
+  OffscreenPreviewRenderer,
+  PREVIEW_BACKDROP,
+  type PreviewBackdrop,
+} from './OffscreenPreviewRenderer';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { ViewportCameraManager } from './ViewportCameraManager';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
@@ -699,7 +703,8 @@ export class ViewportBridge {
 
   renderMaterialPreview(
     state: PBRMaterialSnapshot,
-    sourceNode?: object | null
+    sourceNode?: object | null,
+    backdrop: PreviewBackdrop = PREVIEW_BACKDROP.CHECKER
   ): Promise<string | null> {
     if (!this.#redGPUContext || !this.#renderer || this.#redGPUContext.destroyed) {
       return Promise.resolve(null);
@@ -717,7 +722,8 @@ export class ViewportBridge {
     return this.#offscreenPreview.renderMaterialPreview(
       state,
       (assetId) => this.#nodeFactory.acquireBitmapTexture(assetId),
-      liveMaterial
+      liveMaterial,
+      backdrop
     );
   }
 

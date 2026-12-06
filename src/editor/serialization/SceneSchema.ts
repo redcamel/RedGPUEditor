@@ -54,6 +54,7 @@ export interface SerializedSharedMaterial {
   id: string;
   name: string;
   pbr: PBRMaterialSnapshot;
+  previewBackdrop?: 'checker' | 'black' | 'white';
 }
 
 export interface SerializedNode {

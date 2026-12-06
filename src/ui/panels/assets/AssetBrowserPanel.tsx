@@ -331,7 +331,6 @@ export function AssetBrowserPanel() {
           data-testid="new-shared-material-btn"
           onClick={() => {
             app.createSharedMaterial();
-            setFilterMode(FILTER_MODE.MATERIALS);
           }}
           title="Create new shared PBR Material asset"
         >

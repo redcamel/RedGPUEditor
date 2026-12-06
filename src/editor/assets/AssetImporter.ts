@@ -261,6 +261,26 @@ export class AssetImporter {
       }
 
       const bufferCopy = record.buffer.slice(0);
+      let thumbnailDataUrl = record.thumbnailDataUrl;
+      if (
+        record.kind === ASSET_KIND.HDR &&
+        (!thumbnailDataUrl || thumbnailDataUrl.startsWith('data:image/png'))
+      ) {
+        const upgraded = await this.#thumbnailGenerator.generate({
+          kind: record.kind,
+          name: record.name,
+          mimeType: record.mimeType,
+          buffer: bufferCopy,
+        });
+        if (upgraded && upgraded !== thumbnailDataUrl) {
+          thumbnailDataUrl = upgraded;
+          await this.#blobStore.save({
+            ...record,
+            thumbnailDataUrl: upgraded,
+          });
+        }
+      }
+
       const resourceDescriptor = {
         kind: record.kind,
         name: record.name,
@@ -281,7 +301,7 @@ export class AssetImporter {
           mimeType: record.mimeType,
           byteLength: record.byteLength,
           contentKey: record.contentKey,
-          thumbnailDataUrl: record.thumbnailDataUrl,
+          thumbnailDataUrl,
           source: 'imported',
         },
       });

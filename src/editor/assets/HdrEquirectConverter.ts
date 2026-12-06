@@ -118,8 +118,8 @@ export function parseRadianceHdr(buffer: ArrayBuffer): ParsedHdrImage | null {
 
 export function renderHdrPreviewDataUrl(
   buffer: ArrayBuffer,
-  previewW: number = 128,
-  previewH: number = 64
+  previewW: number = 768,
+  previewH: number = 384
 ): string | null {
   if (typeof document === 'undefined') return null;
   const parsed = parseRadianceHdr(buffer);
@@ -134,22 +134,54 @@ export function renderHdrPreviewDataUrl(
   const imgData = ctx.createImageData(previewW, previewH);
   const out = imgData.data;
   const { width, height, data } = parsed;
+  const maxY = height - 1;
 
   for (let py = 0; py < previewH; py += 1) {
-    const sy = Math.min(height - 1, Math.floor((py / previewH) * height));
+    const fy = ((py + 0.5) / previewH) * height - 0.5;
+    const y0 = fy < 0 ? 0 : fy > maxY ? maxY : Math.floor(fy);
+    const y1 = y0 < maxY ? y0 + 1 : maxY;
+    const wy = fy - y0;
+    const ty = wy < 0 ? 0 : wy > 1 ? 1 : wy;
+    const ity = 1 - ty;
+    const row0 = y0 * width;
+    const row1 = y1 * width;
+
     for (let px = 0; px < previewW; px += 1) {
-      const sx = Math.min(width - 1, Math.floor((px / previewW) * width));
-      const src = (sy * width + sx) * 3;
+      const fx = ((px + 0.5) / previewW) * width - 0.5;
+      const x0Raw = Math.floor(fx);
+      const wx = fx - x0Raw;
+      const tx = wx < 0 ? 0 : wx > 1 ? 1 : wx;
+      const itx = 1 - tx;
+      // Horizontal wrap across equirectangular seam
+      const x0 = ((x0Raw % width) + width) % width;
+      const x1 = (x0 + 1) % width;
+
+      const i00 = (row0 + x0) * 3;
+      const i10 = (row0 + x1) * 3;
+      const i01 = (row1 + x0) * 3;
+      const i11 = (row1 + x1) * 3;
+
+      const w00 = itx * ity;
+      const w10 = tx * ity;
+      const w01 = itx * ty;
+      const w11 = tx * ty;
+
+      const r = data[i00] * w00 + data[i10] * w10 + data[i01] * w01 + data[i11] * w11;
+      const g =
+        data[i00 + 1] * w00 + data[i10 + 1] * w10 + data[i01 + 1] * w01 + data[i11 + 1] * w11;
+      const b =
+        data[i00 + 2] * w00 + data[i10 + 2] * w10 + data[i01 + 2] * w01 + data[i11 + 2] * w11;
+
       const dst = (py * previewW + px) * 4;
-      out[dst] = tonemapToByte(data[src]);
-      out[dst + 1] = tonemapToByte(data[src + 1]);
-      out[dst + 2] = tonemapToByte(data[src + 2]);
+      out[dst] = tonemapToByte(r);
+      out[dst + 1] = tonemapToByte(g);
+      out[dst + 2] = tonemapToByte(b);
       out[dst + 3] = 255;
     }
   }
 
   ctx.putImageData(imgData, 0, 0);
-  const url = canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/jpeg', 0.88);
   canvas.width = 0;
   canvas.height = 0;
   return url;

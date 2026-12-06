@@ -17,8 +17,10 @@ export interface CompassDialProps {
 
 const DIAL_SIZE = 76;
 const CENTER = DIAL_SIZE / 2;
-const RADIUS = 32;
-const TICK_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
+const RADIUS = 33.5;
+const CARDINAL_RADIUS = 25;
+const NEEDLE_RADIUS = 18.5;
+const INTERCARDINAL_ANGLES = [45, 135, 225, 315] as const;
 
 export function CompassDial({
   angle,
@@ -34,8 +36,8 @@ export function CompassDial({
   const normalized = Math.round(normalizeAngle360(angle));
   const dirLabel = getCompassDirectionLabel(normalized);
   const unit = compassAngleToUnitXY(normalized);
-  const tipX = CENTER + unit.x * (RADIUS - 8);
-  const tipY = CENTER + unit.y * (RADIUS - 8);
+  const tipX = CENTER + unit.x * NEEDLE_RADIUS;
+  const tipY = CENTER + unit.y * NEEDLE_RADIUS;
 
   const updateFromPointer = (clientX: number, clientY: number, shiftKey: boolean) => {
     const el = dialRef.current;
@@ -104,11 +106,10 @@ export function CompassDial({
       >
         <svg viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`} className={styles.svg} aria-hidden="true">
           <circle cx={CENTER} cy={CENTER} r={RADIUS} className={styles.ring} />
-          {TICK_ANGLES.map((deg) => {
-            const isMajor = deg % 90 === 0;
+          {INTERCARDINAL_ANGLES.map((deg) => {
             const u = compassAngleToUnitXY(deg);
             const rOuter = RADIUS;
-            const rInner = isMajor ? RADIUS - 5 : RADIUS - 3;
+            const rInner = RADIUS - 3.5;
             return (
               <line
                 key={deg}
@@ -116,24 +117,28 @@ export function CompassDial({
                 y1={CENTER + u.y * rInner}
                 x2={CENTER + u.x * rOuter}
                 y2={CENTER + u.y * rOuter}
-                className={isMajor ? styles.tickMajor : styles.tick}
+                className={styles.tick}
               />
             );
           })}
-          <text x={CENTER} y={13} className={styles.cardinal}>
+          <text
+            x={CENTER}
+            y={CENTER - CARDINAL_RADIUS}
+            className={`${styles.cardinal} ${styles.cardinalNorth}`}
+          >
             N
           </text>
-          <text x={DIAL_SIZE - 12} y={CENTER} className={styles.cardinal}>
+          <text x={CENTER + CARDINAL_RADIUS} y={CENTER} className={styles.cardinal}>
             E
           </text>
-          <text x={CENTER} y={DIAL_SIZE - 12} className={styles.cardinal}>
+          <text x={CENTER} y={CENTER + CARDINAL_RADIUS} className={styles.cardinal}>
             S
           </text>
-          <text x={12} y={CENTER} className={styles.cardinal}>
+          <text x={CENTER - CARDINAL_RADIUS} y={CENTER} className={styles.cardinal}>
             W
           </text>
           <line x1={CENTER} y1={CENTER} x2={tipX} y2={tipY} className={styles.needleLine} />
-          <circle cx={tipX} cy={tipY} r={3} className={styles.needleHead} />
+          <circle cx={tipX} cy={tipY} r={2.75} className={styles.needleHead} />
           <circle cx={CENTER} cy={CENTER} r={2} className={styles.centerDot} />
         </svg>
       </div>

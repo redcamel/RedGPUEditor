@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TEXTURE_SAMPLER_CONFIG,
+  MATERIAL_TYPE,
   PBR_SAMPLER_CHANNEL,
   PBR_TEXTURE_CHANNELS,
   PBR_TEXTURE_NONE,
+  clonePBRMaterialSnapshot,
   createDefaultPBRMaterialSnapshot,
+  normalizeMaterialType,
   type PBRMaterialSnapshot,
 } from '../../../src/editor/core/LookDevTypes';
-import { PBR_PRESETS, buildPbrPresetPatch } from '../../../src/editor/core/PbrPresets';
+import {
+  PBR_PRESETS,
+  STANDARD_MATERIAL_PRESETS,
+  buildPbrPresetPatch,
+} from '../../../src/editor/core/PbrPresets';
 
 describe('PbrPresets', () => {
   it('provides unique preset IDs and complete PBR snapshots for every preset', () => {
@@ -145,5 +152,29 @@ describe('PbrPresets', () => {
     for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
       expect(multiPatch?.[PBR_TEXTURE_CHANNELS[i]]).toBe(PBR_TEXTURE_NONE);
     }
+  });
+
+  it('defines all 4 standard material types (PBR, Phong, Color, Bitmap) and normalizes snapshots', () => {
+    const types = STANDARD_MATERIAL_PRESETS.map((item) => item.materialType);
+    expect(types).toEqual([
+      MATERIAL_TYPE.PBR,
+      MATERIAL_TYPE.PHONG,
+      MATERIAL_TYPE.COLOR,
+      MATERIAL_TYPE.BITMAP,
+    ]);
+
+    expect(normalizeMaterialType('phong')).toBe(MATERIAL_TYPE.PHONG);
+    expect(normalizeMaterialType('color')).toBe(MATERIAL_TYPE.COLOR);
+    expect(normalizeMaterialType('bitmap')).toBe(MATERIAL_TYPE.BITMAP);
+    expect(normalizeMaterialType('unknown')).toBe(MATERIAL_TYPE.PBR);
+    expect(normalizeMaterialType(undefined)).toBe(MATERIAL_TYPE.PBR);
+
+    const phong = clonePBRMaterialSnapshot({ materialType: MATERIAL_TYPE.PHONG, shininess: 999 });
+    expect(phong.materialType).toBe(MATERIAL_TYPE.PHONG);
+    expect(phong.shininess).toBe(256);
+
+    const legacy = clonePBRMaterialSnapshot({ baseColorHex: '#ff0000' });
+    expect(legacy.materialType).toBe(MATERIAL_TYPE.PBR);
+    expect(legacy.shininess).toBe(32);
   });
 });

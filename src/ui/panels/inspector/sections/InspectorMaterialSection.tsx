@@ -2,8 +2,11 @@ import { Share2, Unlink2 } from 'lucide-react';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
+  MATERIAL_TYPE,
   countActivePbrExtensions,
+  normalizeMaterialType,
   type EmbeddedPbrTextureLabels,
+  type MaterialType,
   type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
@@ -20,9 +23,17 @@ import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import { InspectorMaterialBaseTab } from './InspectorMaterialBaseTab';
 import { InspectorMaterialMapsTab } from './InspectorMaterialMapsTab';
+import { InspectorNonPbrTabs } from './InspectorNonPbrTabs';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
 import { resolvePbrDependencyState } from './pbrDependencyRules';
 import { usePresetThumbnails } from '../../../hooks/usePresetThumbnails';
+
+const MATERIAL_TYPE_OPTIONS: SelectOption[] = [
+  { value: MATERIAL_TYPE.PBR, label: 'PBR (Physically Based)' },
+  { value: MATERIAL_TYPE.PHONG, label: 'Phong (Classic Lighting)' },
+  { value: MATERIAL_TYPE.COLOR, label: 'Color (Unlit Solid)' },
+  { value: MATERIAL_TYPE.BITMAP, label: 'Bitmap (Unlit Texture)' },
+];
 
 const MATERIAL_TAB = {
   BASE: 'base',
@@ -233,117 +244,145 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
             </PropertyRow>
           ) : null}
 
-          <PropertyRow label="Preset">
+          <PropertyRow label="Type">
             <SelectInput
-              value=""
-              placeholder="Apply Preset..."
-              ariaLabel="Material PBR Preset"
-              title="Apply PBR Material Preset"
+              value={normalizeMaterialType(pbrState.materialType)}
+              ariaLabel="Material Type"
+              title="Material Shader Type"
               disabled={isLocked}
-              options={presetOptions}
-              dataTestId="pbr-preset-select"
-              onOpenChange={handlePresetOpenChange}
-              onChange={(presetId) => {
-                const patch = buildPbrPresetPatch(presetId, {
-                  embeddedTextures,
-                  clearAllEmbedded: targetId === 'multi' && !allowSharedMaterial,
-                });
-                if (patch) {
-                  onUpdatePbr(patch);
-                }
+              options={MATERIAL_TYPE_OPTIONS}
+              dataTestId="material-type-select"
+              onChange={(nextType) => {
+                onUpdatePbr({ materialType: nextType as MaterialType });
               }}
             />
           </PropertyRow>
+
+          {normalizeMaterialType(pbrState.materialType) === MATERIAL_TYPE.PBR ? (
+            <PropertyRow label="Preset">
+              <SelectInput
+                value=""
+                placeholder="Apply Preset..."
+                ariaLabel="Material PBR Preset"
+                title="Apply PBR Material Preset"
+                disabled={isLocked}
+                options={presetOptions}
+                dataTestId="pbr-preset-select"
+                onOpenChange={handlePresetOpenChange}
+                onChange={(presetId) => {
+                  const patch = buildPbrPresetPatch(presetId, {
+                    embeddedTextures,
+                    clearAllEmbedded: targetId === 'multi' && !allowSharedMaterial,
+                  });
+                  if (patch) {
+                    onUpdatePbr(patch);
+                  }
+                }}
+              />
+            </PropertyRow>
+          ) : null}
         </div>
       </div>
 
-      <div className={styles.materialTabBar} role="tablist" aria-label="Material Property Groups">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === MATERIAL_TAB.BASE}
-          data-testid="material-tab-base"
-          className={`${styles.materialTab} ${
-            activeTab === MATERIAL_TAB.BASE ? styles.materialTabActive : ''
-          }`}
-          onClick={() => setActiveTab(MATERIAL_TAB.BASE)}
-        >
-          <span>Base</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === MATERIAL_TAB.MAPS}
-          data-testid="material-tab-maps"
-          className={`${styles.materialTab} ${
-            activeTab === MATERIAL_TAB.MAPS ? styles.materialTabActive : ''
-          }`}
-          onClick={() => setActiveTab(MATERIAL_TAB.MAPS)}
-        >
-          <span>Maps</span>
-          {activeMapCount > 0 ? (
-            <span className={`${styles.materialTabCount} ${styles.materialTabCountActive}`}>
-              {activeMapCount}
-            </span>
-          ) : null}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === MATERIAL_TAB.EXTENSIONS}
-          data-testid="material-tab-extensions"
-          className={`${styles.materialTab} ${
-            activeTab === MATERIAL_TAB.EXTENSIONS ? styles.materialTabActive : ''
-          }`}
-          onClick={() => setActiveTab(MATERIAL_TAB.EXTENSIONS)}
-        >
-          <span>Extensions</span>
-          {activeExtCount > 0 ? (
-            <span className={`${styles.materialTabCount} ${styles.materialTabCountActive}`}>
-              {activeExtCount}
-            </span>
-          ) : null}
-        </button>
-      </div>
-
-      {activeTab === MATERIAL_TAB.BASE ? (
-        <InspectorMaterialBaseTab
+      {normalizeMaterialType(pbrState.materialType) !== MATERIAL_TYPE.PBR ? (
+        <InspectorNonPbrTabs
           targetId={targetId}
           pbrState={pbrState}
-          mixedFields={mixedFields}
-          deps={deps}
-          isLocked={isLocked}
-          onUpdatePbr={onUpdatePbr}
-        />
-      ) : null}
-
-      {activeTab === MATERIAL_TAB.MAPS ? (
-        <InspectorMaterialMapsTab
-          targetId={targetId}
-          pbrState={pbrState}
-          mixedFields={mixedFields}
-          embeddedTextures={embeddedTextures}
-          deps={deps}
           textureAssets={textureAssets}
           isLocked={isLocked}
           onUpdatePbr={onUpdatePbr}
         />
-      ) : null}
+      ) : (
+        <>
+          <div className={styles.materialTabBar} role="tablist" aria-label="Material Property Groups">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === MATERIAL_TAB.BASE}
+              data-testid="material-tab-base"
+              className={`${styles.materialTab} ${
+                activeTab === MATERIAL_TAB.BASE ? styles.materialTabActive : ''
+              }`}
+              onClick={() => setActiveTab(MATERIAL_TAB.BASE)}
+            >
+              <span>Base</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === MATERIAL_TAB.MAPS}
+              data-testid="material-tab-maps"
+              className={`${styles.materialTab} ${
+                activeTab === MATERIAL_TAB.MAPS ? styles.materialTabActive : ''
+              }`}
+              onClick={() => setActiveTab(MATERIAL_TAB.MAPS)}
+            >
+              <span>Maps</span>
+              {activeMapCount > 0 ? (
+                <span className={`${styles.materialTabCount} ${styles.materialTabCountActive}`}>
+                  {activeMapCount}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === MATERIAL_TAB.EXTENSIONS}
+              data-testid="material-tab-extensions"
+              className={`${styles.materialTab} ${
+                activeTab === MATERIAL_TAB.EXTENSIONS ? styles.materialTabActive : ''
+              }`}
+              onClick={() => setActiveTab(MATERIAL_TAB.EXTENSIONS)}
+            >
+              <span>Extensions</span>
+              {activeExtCount > 0 ? (
+                <span className={`${styles.materialTabCount} ${styles.materialTabCountActive}`}>
+                  {activeExtCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
 
-      {activeTab === MATERIAL_TAB.EXTENSIONS ? (
-        <div className={styles.materialTabPanel} role="tabpanel">
-          <InspectorPbrExtensionsSection
-            targetId={targetId}
-            pbrState={pbrState}
-            mixedFields={mixedFields}
-            embeddedTextures={embeddedTextures}
-            deps={deps}
-            textureAssets={textureAssets}
-            isLocked={isLocked}
-            onUpdatePbr={onUpdatePbr}
-          />
-        </div>
-      ) : null}
+          {activeTab === MATERIAL_TAB.BASE ? (
+            <InspectorMaterialBaseTab
+              targetId={targetId}
+              pbrState={pbrState}
+              mixedFields={mixedFields}
+              deps={deps}
+              isLocked={isLocked}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
+
+          {activeTab === MATERIAL_TAB.MAPS ? (
+            <InspectorMaterialMapsTab
+              targetId={targetId}
+              pbrState={pbrState}
+              mixedFields={mixedFields}
+              embeddedTextures={embeddedTextures}
+              deps={deps}
+              textureAssets={textureAssets}
+              isLocked={isLocked}
+              onUpdatePbr={onUpdatePbr}
+            />
+          ) : null}
+
+          {activeTab === MATERIAL_TAB.EXTENSIONS ? (
+            <div className={styles.materialTabPanel} role="tabpanel">
+              <InspectorPbrExtensionsSection
+                targetId={targetId}
+                pbrState={pbrState}
+                mixedFields={mixedFields}
+                embeddedTextures={embeddedTextures}
+                deps={deps}
+                textureAssets={textureAssets}
+                isLocked={isLocked}
+                onUpdatePbr={onUpdatePbr}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 });

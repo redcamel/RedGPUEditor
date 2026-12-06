@@ -183,7 +183,29 @@ export const DEFAULT_TEXTURE_SAMPLER_CONFIG: TextureSamplerConfig = Object.freez
 
 export type PbrSamplerOverrides = Partial<Record<PbrSamplerChannel, TextureSamplerConfig>>;
 
+export const MATERIAL_TYPE = Object.freeze({
+  PBR: 'pbr',
+  PHONG: 'phong',
+  COLOR: 'color',
+  BITMAP: 'bitmap',
+} as const);
+
+export type MaterialType = (typeof MATERIAL_TYPE)[keyof typeof MATERIAL_TYPE];
+
+export function normalizeMaterialType(value: unknown): MaterialType {
+  if (
+    value === MATERIAL_TYPE.PHONG ||
+    value === MATERIAL_TYPE.COLOR ||
+    value === MATERIAL_TYPE.BITMAP
+  ) {
+    return value;
+  }
+  return MATERIAL_TYPE.PBR;
+}
+
 export interface PBRMaterialSnapshot {
+  materialType: MaterialType;
+  shininess: number;
   baseColorHex: string;
   opacity: number;
   metallicFactor: number;
@@ -369,9 +391,12 @@ export function linearRgb01ToSrgbHex(rgb: number[]): string {
 }
 
 export function createDefaultPBRMaterialSnapshot(
-  baseColorHex: string = '#5b8def'
+  baseColorHex: string = '#5b8def',
+  materialType: MaterialType = MATERIAL_TYPE.PBR
 ): PBRMaterialSnapshot {
   return {
+    materialType: normalizeMaterialType(materialType),
+    shininess: 32,
     baseColorHex: normalizeHexColor(baseColorHex, '#5b8def'),
     opacity: 1,
     metallicFactor: 0,
@@ -477,8 +502,13 @@ export function clonePBRMaterialSnapshot(
     }
   }
   return {
-    ...createDefaultPBRMaterialSnapshot(src.baseColorHex),
+    ...createDefaultPBRMaterialSnapshot(src.baseColorHex, src.materialType),
     ...src,
+    materialType: normalizeMaterialType(src.materialType),
+    shininess:
+      typeof src.shininess === 'number' && Number.isFinite(src.shininess)
+        ? Math.max(1, Math.min(256, src.shininess))
+        : 32,
     ...(clonedOverrides ? { samplerOverrides: clonedOverrides } : { samplerOverrides: undefined }),
   };
 }

@@ -52,12 +52,15 @@ import {
   type InstantiateGltfParams,
 } from './ViewportGltfManager';
 import {
-  applyPBRStateToMaterial,
+  applyMaterialStateToRedGPUMaterial,
   applyRenderStateToSingleMesh,
   buildEmbeddedPbrTextureLabels,
   captureLiveMeshRenderState,
   captureLivePBRMaterialState,
+  createRedGPUMaterialForType,
+  isMatchingRedGPUMaterialType,
   normalizeCullMode,
+  type EditableRedGPUMaterial,
 } from './ViewportMaterialBridge';
 import { ViewportTextureCache } from './ViewportTextureCache';
 
@@ -384,13 +387,13 @@ export class ViewportNodeFactory {
     const normalized = Object.isFrozen(nextState)
       ? nextState
       : Object.freeze(clonePBRMaterialSnapshot(nextState));
-    let material: RedGPU.Material.PBRMaterial;
+    let material: EditableRedGPUMaterial;
     let replacedMaterial = false;
-    if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
+    if (isMatchingRedGPUMaterialType(mesh.material, normalized.materialType)) {
       material = mesh.material;
     } else {
       const prevMaterial = getNodeMaterialRaw(mesh);
-      material = new RedGPU.Material.PBRMaterial(ctx);
+      material = createRedGPUMaterialForType(ctx, normalized.materialType, normalized.baseColorHex);
       mesh.material = material;
       replacedMaterial = true;
       if (
@@ -403,7 +406,7 @@ export class ViewportNodeFactory {
     }
 
     const embeddedFallback = this.#gltf.getEmbeddedTextures(mesh);
-    applyPBRStateToMaterial(
+    applyMaterialStateToRedGPUMaterial(
       material,
       normalized,
       (assetId) => this.#textureCache.acquire(assetId),
@@ -706,8 +709,10 @@ export class ViewportNodeFactory {
       ? clonePBRMaterialSnapshot(options.pbrState)
       : createDefaultPBRMaterialSnapshot(options?.colorHex ?? defaultColor);
     const colorHex = pbrState.baseColorHex;
-    const material = new RedGPU.Material.PBRMaterial(ctx);
-    applyPBRStateToMaterial(material, pbrState, (assetId) => this.#textureCache.acquire(assetId));
+    const material = createRedGPUMaterialForType(ctx, pbrState.materialType, colorHex);
+    applyMaterialStateToRedGPUMaterial(material, pbrState, (assetId) =>
+      this.#textureCache.acquire(assetId)
+    );
 
     const geometryAssetId = this.#deps.assetRegistry.register(ASSET_KIND.GEOMETRY, geometry, {
       name: `${defaultName}Geometry`,

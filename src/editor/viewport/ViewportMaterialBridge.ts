@@ -1,7 +1,9 @@
 import * as RedGPU from 'redgpu';
 import {
+  MATERIAL_TYPE,
   isClearedTextureId,
   normalizeHexColor,
+  type MaterialType,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
@@ -20,6 +22,22 @@ export {
 } from './ViewportMaterialExtractor';
 
 let scratchColorRgb: RedGPU.Color.ColorRGB | null = null;
+const DEFAULT_BITMAP_TEXTURE_URL = `${import.meta.env.BASE_URL}textures/default_bitmap_uv.png`;
+const defaultBitmapTextureCache = new WeakMap<
+  RedGPU.Context.RedGPUContext,
+  RedGPU.Resource.BitmapTexture
+>();
+
+export function getDefaultBitmapTexture(
+  ctx: RedGPU.Context.RedGPUContext
+): RedGPU.Resource.BitmapTexture {
+  let cached = defaultBitmapTextureCache.get(ctx);
+  if (!cached) {
+    cached = new RedGPU.Resource.BitmapTexture(ctx, DEFAULT_BITMAP_TEXTURE_URL);
+    defaultBitmapTextureCache.set(ctx, cached);
+  }
+  return cached;
+}
 
 function hexToRedGPULinear3(hex: string, fallback: string = '#ffffff'): [number, number, number] {
   if (!scratchColorRgb) {
@@ -452,6 +470,182 @@ function applyPbrTextureChannels(
     material.KHR_anisotropyTexture = resolveTex(
       state.anisotropyTextureId,
       embeddedFallback?.anisotropyTexture
+    );
+  }
+}
+
+export type EditableRedGPUMaterial =
+  | RedGPU.Material.PBRMaterial
+  | RedGPU.Material.PhongMaterial
+  | RedGPU.Material.ColorMaterial
+  | RedGPU.Material.BitmapMaterial;
+
+export function isMatchingRedGPUMaterialType(
+  material: unknown,
+  materialType: MaterialType
+): material is EditableRedGPUMaterial {
+  switch (materialType) {
+    case MATERIAL_TYPE.PHONG:
+      return material instanceof RedGPU.Material.PhongMaterial;
+    case MATERIAL_TYPE.COLOR:
+      return material instanceof RedGPU.Material.ColorMaterial;
+    case MATERIAL_TYPE.BITMAP:
+      return material instanceof RedGPU.Material.BitmapMaterial;
+    default:
+      return material instanceof RedGPU.Material.PBRMaterial;
+  }
+}
+
+export function createRedGPUMaterialForType(
+  ctx: RedGPU.Context.RedGPUContext,
+  materialType: MaterialType,
+  initialColorHex: string = '#5b8def'
+): EditableRedGPUMaterial {
+  switch (materialType) {
+    case MATERIAL_TYPE.PHONG:
+      return new RedGPU.Material.PhongMaterial(
+        ctx,
+        normalizeHexColor(initialColorHex, '#60a5fa')
+      );
+    case MATERIAL_TYPE.COLOR:
+      return new RedGPU.Material.ColorMaterial(
+        ctx,
+        normalizeHexColor(initialColorHex, '#f59e0b')
+      );
+    case MATERIAL_TYPE.BITMAP:
+      return new RedGPU.Material.BitmapMaterial(ctx);
+    default:
+      return new RedGPU.Material.PBRMaterial(ctx);
+  }
+}
+
+function applyCommonBaseTintAndAlpha(
+  material: RedGPU.Material.Core.ABaseMaterial,
+  state: PBRMaterialSnapshot,
+  forceTransparent: boolean
+): void {
+  material.opacity = state.opacity;
+  material.transparent =
+    forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2;
+  material.useTint = state.useTint;
+  if (state.useTint && material.tint) {
+    material.tint.setColorByHEX(normalizeHexColor(state.tintHex, '#ff0000'));
+    material.tint.a = Math.max(0, Math.min(1, state.tintAlpha));
+  }
+}
+
+function applySamplerConfigToSingleSampler(
+  sampler: RedGPU.Resource.Sampler | null | undefined,
+  cfg: {
+    addressModeU: 'clamp-to-edge' | 'repeat' | 'mirror-repeat';
+    addressModeV: 'clamp-to-edge' | 'repeat' | 'mirror-repeat';
+    filter: 'linear' | 'nearest';
+    mipmapFilter: 'linear' | 'nearest';
+    maxAnisotropy: number;
+  } | null | undefined
+): void {
+  if (!sampler || !cfg) return;
+  sampler.addressModeU = cfg.addressModeU;
+  sampler.addressModeV = cfg.addressModeV;
+  sampler.minFilter = cfg.filter;
+  sampler.magFilter = cfg.filter;
+  sampler.mipmapFilter = cfg.mipmapFilter;
+  sampler.maxAnisotropy = cfg.maxAnisotropy;
+}
+
+export function applyMaterialStateToRedGPUMaterial(
+  material: EditableRedGPUMaterial,
+  state: PBRMaterialSnapshot,
+  acquireBitmapTexture: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null,
+  embeddedFallback?: EmbeddedPbrTextures,
+  forceTransparent: boolean = false,
+  prevState?: PBRMaterialSnapshot | null
+): void {
+  if (material instanceof RedGPU.Material.PBRMaterial) {
+    applyPBRStateToMaterial(
+      material,
+      state,
+      acquireBitmapTexture,
+      embeddedFallback,
+      forceTransparent,
+      prevState
+    );
+    return;
+  }
+
+  const resolveTex = (
+    assetId: string | null,
+    fallback: RedGPU.Resource.BitmapTexture | null | undefined
+  ): RedGPU.Resource.BitmapTexture | null => {
+    if (isClearedTextureId(assetId)) return null;
+    if (assetId) return acquireBitmapTexture(assetId);
+    return fallback ?? null;
+  };
+
+  applyCommonBaseTintAndAlpha(material, state, forceTransparent);
+
+  if (material instanceof RedGPU.Material.ColorMaterial) {
+    material.color.setColorByHEX(normalizeHexColor(state.baseColorHex, '#f59e0b'));
+    return;
+  }
+
+  if (material instanceof RedGPU.Material.BitmapMaterial) {
+    const tex = resolveTex(state.baseColorTextureId, embeddedFallback?.baseColorTexture);
+    material.diffuseTexture = tex ?? getDefaultBitmapTexture(material.redGPUContext);
+    material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
+    material.textureScale = [state.textureScaleU, state.textureScaleV];
+    applySamplerConfigToSingleSampler(
+      material.diffuseTextureSampler,
+      state.samplerOverrides?.baseColor
+    );
+    return;
+  }
+
+  if (material instanceof RedGPU.Material.PhongMaterial) {
+    material.color.setColorByHEX(normalizeHexColor(state.baseColorHex, '#60a5fa'));
+    material.shininess = Math.max(1, Math.min(256, state.shininess));
+    material.specularColor.setColorByHEX(normalizeHexColor(state.specularColorHex, '#ffffff'));
+    material.specularStrength = Math.max(0, state.specularFactor);
+    material.emissiveColor.setColorByHEX(normalizeHexColor(state.emissiveHex, '#000000'));
+    material.emissiveStrength = Math.max(0, state.emissiveStrength);
+    material.normalScale = state.normalScale;
+    material.diffuseTexture = resolveTex(
+      state.baseColorTextureId,
+      embeddedFallback?.baseColorTexture
+    ) as RedGPU.Resource.BitmapTexture;
+    material.normalTexture = resolveTex(
+      state.normalTextureId,
+      embeddedFallback?.normalTexture
+    ) as RedGPU.Resource.BitmapTexture;
+    material.specularTexture = resolveTex(
+      state.specularTextureId,
+      embeddedFallback?.specularTexture
+    ) as RedGPU.Resource.BitmapTexture;
+    material.emissiveTexture = resolveTex(
+      state.emissiveTextureId,
+      embeddedFallback?.emissiveTexture
+    ) as RedGPU.Resource.BitmapTexture;
+    material.aoTexture = resolveTex(
+      state.occlusionTextureId,
+      embeddedFallback?.occlusionTexture
+    ) as RedGPU.Resource.BitmapTexture;
+    material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
+    material.textureScale = [state.textureScaleU, state.textureScaleV];
+    applySamplerConfigToSingleSampler(
+      material.diffuseTextureSampler,
+      state.samplerOverrides?.baseColor
+    );
+    applySamplerConfigToSingleSampler(
+      material.normalTextureSampler,
+      state.samplerOverrides?.normal
+    );
+    applySamplerConfigToSingleSampler(
+      material.specularTextureSampler,
+      state.samplerOverrides?.specular
+    );
+    applySamplerConfigToSingleSampler(
+      material.emissiveTextureSampler,
+      state.samplerOverrides?.emissive
     );
   }
 }

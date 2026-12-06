@@ -3,39 +3,33 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom';
 import {
   PBR_PRESETS,
+  STANDARD_MATERIAL_PRESETS,
   buildPbrPresetPatch,
   type PbrPresetBackdrop,
   type PbrPresetDefinition,
 } from '../../../editor/core/PbrPresets';
-import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
 import {
-  DEFAULT_PBR_PRESET_THUMB_ID,
-  usePresetThumbnails,
-} from '../../hooks/usePresetThumbnails';
+  clonePBRMaterialSnapshot,
+  type PBRMaterialSnapshot,
+} from '../../../editor/core/LookDevTypes';
+import { usePresetThumbnails } from '../../hooks/usePresetThumbnails';
 import styles from './AddMaterialPresetMenu.module.css';
 
-type PresetGroupFilter = 'all' | PbrPresetDefinition['group'];
+type PresetGroupFilter = 'all' | 'Standard' | PbrPresetDefinition['group'];
 
 interface MaterialMenuOption {
   id: string;
   label: string;
-  group: 'Blank' | PbrPresetDefinition['group'];
+  group: 'Standard' | PbrPresetDefinition['group'];
   metaTag: string;
   presetId: string | null;
+  standardValues?: Partial<PBRMaterialSnapshot>;
   previewBackdrop: PbrPresetBackdrop;
 }
 
-const DEFAULT_OPTION: MaterialMenuOption = {
-  id: DEFAULT_PBR_PRESET_THUMB_ID,
-  label: 'Default PBR',
-  group: 'Blank',
-  metaTag: 'Standard',
-  presetId: null,
-  previewBackdrop: 'black',
-};
-
 const CATEGORY_TABS: Array<{ id: PresetGroupFilter; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'Standard', label: 'Basic' },
   { id: 'Dielectric', label: 'Matte' },
   { id: 'Metal', label: 'Metal' },
   { id: 'Glass', label: 'Glass' },
@@ -43,14 +37,14 @@ const CATEGORY_TABS: Array<{ id: PresetGroupFilter; label: string }> = [
 ];
 
 const GROUP_ORDER: Array<MaterialMenuOption['group']> = [
-  'Blank',
+  'Standard',
   'Dielectric',
   'Metal',
   'Glass',
   'Coated & Fabric',
 ];
 
-const MENU_WIDTH_PX = 368;
+const MENU_WIDTH_PX = 464;
 
 function resolvePresetMetaTag(preset: PbrPresetDefinition): string {
   const v = preset.values;
@@ -63,7 +57,15 @@ function resolvePresetMetaTag(preset: PbrPresetDefinition): string {
 }
 
 const ALL_OPTIONS: MaterialMenuOption[] = [
-  DEFAULT_OPTION,
+  ...STANDARD_MATERIAL_PRESETS.map((std) => ({
+    id: std.id,
+    label: std.label,
+    group: 'Standard' as const,
+    metaTag: std.metaTag,
+    presetId: null,
+    standardValues: std.values,
+    previewBackdrop: std.previewBackdrop,
+  })),
   ...PBR_PRESETS.map((preset) => ({
     id: preset.id,
     label: preset.label,
@@ -177,12 +179,12 @@ export function AddMaterialPresetMenu({
           ? {
               left: `${leftPos}px`,
               bottom: `${window.innerHeight - rect.top + 6}px`,
-              maxHeight: `${Math.min(520, spaceAbove)}px`,
+              maxHeight: `${Math.min(640, spaceAbove)}px`,
             }
           : {
               left: `${leftPos}px`,
               top: `${rect.bottom + 6}px`,
-              maxHeight: `${Math.min(520, spaceBelow)}px`,
+              maxHeight: `${Math.min(640, spaceBelow)}px`,
             }
       );
     }
@@ -201,6 +203,9 @@ export function AddMaterialPresetMenu({
       } else {
         onCreateMaterial(undefined, undefined, option.previewBackdrop);
       }
+    } else if (option.standardValues) {
+      const snapshot = clonePBRMaterialSnapshot(option.standardValues);
+      onCreateMaterial(option.label, snapshot, option.previewBackdrop);
     } else {
       onCreateMaterial(undefined, undefined, option.previewBackdrop);
     }
@@ -239,12 +244,12 @@ export function AddMaterialPresetMenu({
               data-testid="add-material-preset-menu"
             >
               <div className={styles.searchWrap}>
-                <Search size={12} />
+                <Search size={14} />
                 <input
                   ref={searchInputRef}
                   type="text"
                   className={styles.searchInput}
-                  placeholder={`Search ${PBR_PRESETS.length} presets...`}
+                  placeholder={`Search ${ALL_OPTIONS.length} materials & presets...`}
                   aria-label="Search Material Presets"
                   data-testid="add-material-preset-search"
                   value={searchQuery}
@@ -287,9 +292,7 @@ export function AddMaterialPresetMenu({
                 ) : (
                   filteredGroups.map((entry) => (
                     <div key={entry.group} className={styles.groupSection}>
-                      {entry.group !== 'Blank' ? (
-                        <div className={styles.groupLabel}>{entry.group}</div>
-                      ) : null}
+                      <div className={styles.groupLabel}>{entry.group}</div>
                       <div className={styles.groupGrid}>
                         {entry.items.map((option) => {
                           const thumbUrl = thumbnails[option.id];

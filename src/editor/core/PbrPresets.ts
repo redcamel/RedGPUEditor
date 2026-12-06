@@ -1,12 +1,75 @@
 import {
+  MATERIAL_TYPE,
   PBR_TEXTURE_CHANNELS,
   PBR_TEXTURE_NONE,
   clonePBRMaterialSnapshot,
   type EmbeddedPbrTextureLabels,
+  type MaterialType,
   type PBRMaterialSnapshot,
 } from './LookDevTypes';
 
 export type PbrPresetBackdrop = 'checker' | 'black' | 'white';
+
+export interface StandardMaterialPresetDefinition {
+  id: string;
+  label: string;
+  materialType: MaterialType;
+  metaTag: string;
+  previewBackdrop: PbrPresetBackdrop;
+  values: Partial<PBRMaterialSnapshot>;
+}
+
+export const STANDARD_MATERIAL_PRESETS: StandardMaterialPresetDefinition[] = [
+  {
+    id: 'default-pbr',
+    label: 'PBR Material',
+    materialType: MATERIAL_TYPE.PBR,
+    metaTag: 'PBR',
+    previewBackdrop: 'black',
+    values: {
+      materialType: MATERIAL_TYPE.PBR,
+      baseColorHex: '#5b8def',
+      metallicFactor: 0,
+      roughnessFactor: 0.45,
+    },
+  },
+  {
+    id: 'default-phong',
+    label: 'Phong Material',
+    materialType: MATERIAL_TYPE.PHONG,
+    metaTag: 'Phong',
+    previewBackdrop: 'black',
+    values: {
+      materialType: MATERIAL_TYPE.PHONG,
+      baseColorHex: '#60a5fa',
+      shininess: 32,
+      specularColorHex: '#ffffff',
+      specularFactor: 1,
+    },
+  },
+  {
+    id: 'default-color',
+    label: 'Color Material',
+    materialType: MATERIAL_TYPE.COLOR,
+    metaTag: 'Unlit',
+    previewBackdrop: 'black',
+    values: {
+      materialType: MATERIAL_TYPE.COLOR,
+      baseColorHex: '#f59e0b',
+    },
+  },
+  {
+    id: 'default-bitmap',
+    label: 'Bitmap Material',
+    materialType: MATERIAL_TYPE.BITMAP,
+    metaTag: 'Unlit Map',
+    previewBackdrop: 'black',
+    values: {
+      materialType: MATERIAL_TYPE.BITMAP,
+      baseColorHex: '#ffffff',
+    },
+  },
+];
 
 export interface PbrPresetDefinition {
   id: string;

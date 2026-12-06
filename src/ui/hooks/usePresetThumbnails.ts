@@ -1,18 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  clonePBRMaterialSnapshot,
   createDefaultPBRMaterialSnapshot,
   type PBRMaterialSnapshot,
 } from '../../editor/core/LookDevTypes';
 import {
   PBR_PRESETS,
+  STANDARD_MATERIAL_PRESETS,
   buildPbrPresetPatch,
   type PbrPresetBackdrop,
 } from '../../editor/core/PbrPresets';
 
-export const DEFAULT_PBR_PRESET_THUMB_ID = 'default-pbr';
-
 const cachedThumbnails = new Map<string, string>();
 let activeRunToken = 0;
+
+const PRESET_THUMB_TARGETS: Array<{
+  id: string;
+  backdrop: PbrPresetBackdrop;
+  buildSnapshot: () => PBRMaterialSnapshot | null;
+}> = [
+  ...STANDARD_MATERIAL_PRESETS.map((std) => ({
+    id: std.id,
+    backdrop: std.previewBackdrop,
+    buildSnapshot: () => clonePBRMaterialSnapshot(std.values),
+  })),
+  ...PBR_PRESETS.map((preset) => ({
+    id: preset.id,
+    backdrop: preset.previewBackdrop,
+    buildSnapshot: () => {
+      const patch = buildPbrPresetPatch(preset.id);
+      if (!patch) return null;
+      return {
+        ...createDefaultPBRMaterialSnapshot(patch.baseColorHex),
+        ...patch,
+      };
+    },
+  })),
+];
 
 function cacheKey(id: string, backdrop: PbrPresetBackdrop): string {
   return `${id}:${backdrop}`;
@@ -27,30 +51,6 @@ function snapshotFromCache(): Record<string, string> {
   }
   return out;
 }
-
-const PRESET_THUMB_TARGETS: Array<{
-  id: string;
-  backdrop: PbrPresetBackdrop;
-  buildSnapshot: () => PBRMaterialSnapshot | null;
-}> = [
-  {
-    id: DEFAULT_PBR_PRESET_THUMB_ID,
-    backdrop: 'black',
-    buildSnapshot: () => createDefaultPBRMaterialSnapshot(),
-  },
-  ...PBR_PRESETS.map((preset) => ({
-    id: preset.id,
-    backdrop: preset.previewBackdrop,
-    buildSnapshot: () => {
-      const patch = buildPbrPresetPatch(preset.id);
-      if (!patch) return null;
-      return {
-        ...createDefaultPBRMaterialSnapshot(patch.baseColorHex),
-        ...patch,
-      };
-    },
-  })),
-];
 
 export function usePresetThumbnails(
   renderPresetPreview:

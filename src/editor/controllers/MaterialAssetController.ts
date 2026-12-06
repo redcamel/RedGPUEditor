@@ -123,6 +123,7 @@ export class MaterialAssetController {
           existing.metadata = {
             ...existing.metadata,
             baseColorHex: cloned.baseColorHex,
+            materialType: cloned.materialType,
             ...(previewBackdrop ? { previewBackdrop: resolvedBackdrop } : {}),
           };
           this.#scheduleSharedMaterialThumbnail(existing.id, cloned);
@@ -144,6 +145,7 @@ export class MaterialAssetController {
       metadata: {
         shared: true,
         baseColorHex: pbr.baseColorHex,
+        materialType: pbr.materialType,
         previewBackdrop: resolvedBackdrop,
       },
     });
@@ -158,7 +160,7 @@ export class MaterialAssetController {
         resource: pbr as unknown as AssetEntry['resource'],
         refCount: 0,
         keepAliveWhenUnused: true,
-        metadata: { shared: true, baseColorHex: pbr.baseColorHex },
+        metadata: { shared: true, baseColorHex: pbr.baseColorHex, materialType: pbr.materialType },
       }
     );
   }
@@ -279,6 +281,7 @@ export class MaterialAssetController {
       ...entry.metadata,
       shared: true,
       baseColorHex: cloned.baseColorHex,
+      materialType: cloned.materialType,
     };
     this.#scheduleSharedMaterialThumbnail(sharedMaterialId, cloned);
     return this.#ctx.viewport.syncSharedMaterialToScene(sharedMaterialId, cloned);

@@ -54,7 +54,13 @@ function getKindBadgeLabel(entry: AssetEntry): string {
   if (entry.kind === ASSET_KIND.GLTF) return 'GLTF';
   if (entry.kind === ASSET_KIND.TEXTURE) return 'TEX';
   if (entry.kind === ASSET_KIND.HDR) return 'HDR';
-  if (entry.kind === ASSET_KIND.MATERIAL) return 'MAT';
+  if (entry.kind === ASSET_KIND.MATERIAL) {
+    const matType = entry.metadata?.materialType;
+    if (matType === 'phong') return 'PHONG';
+    if (matType === 'color') return 'COLOR';
+    if (matType === 'bitmap') return 'BMP';
+    return 'PBR';
+  }
   return entry.kind.toUpperCase();
 }
 

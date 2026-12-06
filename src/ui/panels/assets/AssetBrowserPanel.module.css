@@ -91,6 +91,12 @@
   background-color: var(--ed-bg-3);
 }
 
+.cardSelected {
+  border-color: var(--ed-accent);
+  box-shadow: 0 0 0 1px var(--ed-accent);
+  background-color: var(--ed-bg-3);
+}
+
 .thumbBox {
   display: flex;
   align-items: center;
@@ -107,6 +113,8 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
+  user-select: none;
 }
 
 .typeAccentBar {

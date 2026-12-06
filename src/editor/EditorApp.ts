@@ -385,6 +385,26 @@ export class EditorApp {
     return this.#materials.getNodeSharedMaterialId(nodeId);
   }
 
+  getSharedMaterialPbrState(sharedMaterialId: string): PBRMaterialSnapshot | null {
+    return this.#materials.getSharedMaterialPbrState(sharedMaterialId);
+  }
+
+  setSharedMaterialPbrState(
+    sharedMaterialId: string,
+    patch: Partial<PBRMaterialSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#materials.setSharedMaterialPbrState(sharedMaterialId, patch, mergeKey);
+  }
+
+  inspectMaterialAsset(sharedMaterialId: string): boolean {
+    const pbr = this.#materials.getSharedMaterialPbrState(sharedMaterialId);
+    if (!pbr) return false;
+    this.#state.setSelectedAsset(sharedMaterialId);
+    this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'inspector' });
+    return true;
+  }
+
   saveNodesMaterialAsShared(nodeIds: string[], name?: string): string | null {
     return this.#materials.saveNodesMaterialAsShared(nodeIds, name);
   }
@@ -403,10 +423,12 @@ export class EditorApp {
 
   renderMaterialPreview(
     state: PBRMaterialSnapshot,
-    nodeId?: string | null
+    nodeId?: string | null,
+    sharedMaterialId?: string | null
   ): Promise<string | null> {
     const sourceNode = nodeId ? this.idMap.getObject(nodeId) ?? null : null;
-    const sharedId = nodeId ? this.#materials.getNodeSharedMaterialId(nodeId) : null;
+    const sharedId =
+      sharedMaterialId ?? (nodeId ? this.#materials.getNodeSharedMaterialId(nodeId) : null);
     return this.viewport.renderMaterialPreview(state, sourceNode).then((dataUrl) => {
       if (dataUrl && sharedId) {
         this.#materials.applySharedMaterialThumbnail(sharedId, dataUrl);
@@ -732,6 +754,10 @@ export class EditorApp {
     const purgedIds = await this.#assetImporter.purgeUnusedIds();
     if (purgedIds.length > 0) {
       this.#viewport.evictTextureCache(purgedIds);
+      const selectedAssetId = this.#state.selectedAssetId;
+      if (selectedAssetId && purgedIds.includes(selectedAssetId)) {
+        this.#state.setSelectedAsset(null);
+      }
     }
     return purgedIds.length;
   }

@@ -150,6 +150,11 @@ export class SetSharedMaterialPropertyCommand implements EditorCommand {
         source,
       });
     }
+    this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+      targetId: this.#sharedMaterialId,
+      property: 'sharedMaterial',
+      source,
+    });
     if (this.#emitAssetsChanged) {
       this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update' });
     }

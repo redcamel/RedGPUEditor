@@ -7,6 +7,7 @@ import type { PlaybackState } from './RuntimeSimulationTypes';
 
 export const EDITOR_EVENT = Object.freeze({
   SELECTION_CHANGED: 'selectionChanged',
+  ASSET_SELECTION_CHANGED: 'assetSelectionChanged',
   HIERARCHY_CHANGED: 'hierarchyChanged',
   PROPERTY_CHANGED: 'propertyChanged',
   HISTORY_CHANGED: 'historyChanged',
@@ -32,6 +33,7 @@ export type TransformSpace = 'world' | 'local';
 
 export interface EditorEventMap {
   selectionChanged: { selectedIds: string[] };
+  assetSelectionChanged: { selectedAssetId: string | null };
   hierarchyChanged: { reason: 'add' | 'remove' | 'reparent' | 'rename' | 'reset'; targetId?: string };
   propertyChanged: { targetId: string; property: string; source?: string };
   historyChanged: { canUndo: boolean; canRedo: boolean; undoCount: number; redoCount: number };

@@ -305,6 +305,43 @@ export class MaterialAssetController {
     return gltfMatName || null;
   }
 
+  setSharedMaterialPbrState(
+    sharedMaterialId: string,
+    patch: Partial<PBRMaterialSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const prevShared = this.getSharedMaterialPbrState(sharedMaterialId);
+    if (!prevShared) return false;
+
+    const nextShared = clonePBRMaterialSnapshot({ ...prevShared, ...patch });
+    let hasAssetChange = false;
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const channel = PBR_TEXTURE_CHANNELS[i];
+      const texId = nextShared[channel];
+      if (isExternalTextureAssetId(texId)) {
+        const entry = this.#ctx.assetRegistry.get(texId);
+        if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
+      }
+      if (prevShared[channel] !== nextShared[channel]) {
+        hasAssetChange = true;
+      }
+    }
+
+    this.#ctx.history.execute(
+      new SetSharedMaterialPropertyCommand({
+        sharedMaterialId,
+        prev: prevShared,
+        next: nextShared,
+        applySharedState: (id, state) => this.#applySharedMaterialState(id, state),
+        syncAssetUsage: () => this.#ctx.syncAssetUsage(),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+        emitAssetsChanged: hasAssetChange,
+      })
+    );
+    return true;
+  }
+
   setPBRMaterialState(
     nodeId: string,
     patch: Partial<PBRMaterialSnapshot>,
@@ -315,35 +352,7 @@ export class MaterialAssetController {
 
     const sharedId = this.#ctx.viewport.getSharedMaterialId(node);
     if (sharedId) {
-      const prevShared = this.getSharedMaterialPbrState(sharedId);
-      if (prevShared) {
-        const nextShared = clonePBRMaterialSnapshot({ ...prevShared, ...patch });
-        let hasAssetChange = false;
-        for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
-          const channel = PBR_TEXTURE_CHANNELS[i];
-          const texId = nextShared[channel];
-          if (isExternalTextureAssetId(texId)) {
-            const entry = this.#ctx.assetRegistry.get(texId);
-            if (!entry || entry.kind !== ASSET_KIND.TEXTURE) return false;
-          }
-          if (prevShared[channel] !== nextShared[channel]) {
-            hasAssetChange = true;
-          }
-        }
-        this.#ctx.history.execute(
-          new SetSharedMaterialPropertyCommand({
-            sharedMaterialId: sharedId,
-            prev: prevShared,
-            next: nextShared,
-            applySharedState: (id, state) => this.#applySharedMaterialState(id, state),
-            syncAssetUsage: () => this.#ctx.syncAssetUsage(),
-            eventBus: this.#ctx.eventBus,
-            mergeKey,
-            emitAssetsChanged: hasAssetChange,
-          })
-        );
-        return true;
-      }
+      return this.setSharedMaterialPbrState(sharedId, patch, mergeKey);
     }
 
     const prev = this.#ctx.viewport.getPBRMaterialState(node);

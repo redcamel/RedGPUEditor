@@ -59,11 +59,12 @@ interface InspectorMaterialSectionProps {
   canClearSharedMaterial?: boolean;
   sharedMaterialUserCount?: number;
   allowSharedMaterial?: boolean;
+  isStandaloneAsset?: boolean;
   embeddedTextures?: EmbeddedPbrTextureLabels;
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
-  onAssignSharedMaterial: (sharedMaterialId: string | null) => void;
-  onSaveAsSharedMaterial: () => void;
+  onAssignSharedMaterial?: (sharedMaterialId: string | null) => void;
+  onSaveAsSharedMaterial?: () => void;
   onRenderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
   onRenderPresetPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
   previewRevision?: string | number;
@@ -82,6 +83,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   canClearSharedMaterial = Boolean(sharedMaterialId),
   sharedMaterialUserCount = 0,
   allowSharedMaterial = true,
+  isStandaloneAsset = false,
   embeddedTextures,
   isLocked,
   onUpdatePbr,
@@ -142,7 +144,8 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     [ensurePresetThumbnails]
   );
 
-  const isShared = allowSharedMaterial && Boolean(sharedMaterialId) && !sharedMaterialMixed;
+  const isShared =
+    (allowSharedMaterial || isStandaloneAsset) && Boolean(sharedMaterialId) && !sharedMaterialMixed;
   const sharedMaterialName = isShared
     ? sharedMaterials.find((entry) => entry.id === sharedMaterialId)?.name
     : undefined;
@@ -158,31 +161,32 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     </span>
   ) : undefined;
 
-  const sharedAction = !allowSharedMaterial ? undefined : isShared ? (
-    <button
-      type="button"
-      className={styles.sectionActionButton}
-      data-testid="material-make-unique-btn"
-      title="Unlink from Shared Material (Make Unique)"
-      disabled={isLocked}
-      onClick={() => onAssignSharedMaterial(null)}
-    >
-      <Unlink2 size={13} />
-      <span>Make Unique</span>
-    </button>
-  ) : (
-    <button
-      type="button"
-      className={styles.sectionActionButton}
-      data-testid="material-save-shared-btn"
-      title="Promote to Shared Material Asset in Asset Browser"
-      disabled={isLocked}
-      onClick={onSaveAsSharedMaterial}
-    >
-      <Share2 size={13} />
-      <span>Save as Shared</span>
-    </button>
-  );
+  const sharedAction =
+    !allowSharedMaterial || isStandaloneAsset ? undefined : isShared ? (
+      <button
+        type="button"
+        className={styles.sectionActionButton}
+        data-testid="material-make-unique-btn"
+        title="Unlink from Shared Material (Make Unique)"
+        disabled={isLocked}
+        onClick={() => onAssignSharedMaterial?.(null)}
+      >
+        <Unlink2 size={13} />
+        <span>Make Unique</span>
+      </button>
+    ) : (
+      <button
+        type="button"
+        className={styles.sectionActionButton}
+        data-testid="material-save-shared-btn"
+        title="Promote to Shared Material Asset in Asset Browser"
+        disabled={isLocked}
+        onClick={() => onSaveAsSharedMaterial?.()}
+      >
+        <Share2 size={13} />
+        <span>Save as Shared</span>
+      </button>
+    );
 
   return (
     <div className={styles.materialWorkspace} data-testid="inspector-material-workspace">
@@ -200,7 +204,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
         />
 
         <div className={styles.materialSummaryRows}>
-          {allowSharedMaterial ? (
+          {allowSharedMaterial && !isStandaloneAsset && onAssignSharedMaterial ? (
             <PropertyRow label="Shared Asset">
               <AssetSlot
                 acceptKind={ASSET_KIND.MATERIAL}

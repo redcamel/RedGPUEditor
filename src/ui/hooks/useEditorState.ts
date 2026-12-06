@@ -20,6 +20,14 @@ export function useSelectedIds(): string[] {
   );
 }
 
+export function useSelectedAssetId(): string | null {
+  const app = useEditorApp();
+  return useSyncExternalStore(
+    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.ASSET_SELECTION_CHANGED, onStoreChange),
+    () => app.state.selectedAssetId
+  );
+}
+
 export function useGizmoMode(): GizmoMode {
   const app = useEditorApp();
   return useSyncExternalStore(

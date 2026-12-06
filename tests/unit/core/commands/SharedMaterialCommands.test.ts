@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
+import { EDITOR_EVENT, EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
+import { EditorState } from '../../../../src/editor/core/EditorState';
 import { HistoryManager } from '../../../../src/editor/core/HistoryManager';
 import {
   createDefaultPBRMaterialSnapshot,
@@ -111,5 +112,64 @@ describe('SharedMaterialCommands', () => {
     history.undo();
     expect(currentShared.roughnessFactor).toBe(initial.roughnessFactor);
     expect(syncedToNodes.length).toBe(3);
+  });
+
+  it('SetSharedMaterialPropertyCommand emits sharedMaterial PROPERTY_CHANGED even for unused materials', () => {
+    const eventBus = new EditorEventBus();
+    const history = new HistoryManager(eventBus);
+    let currentShared = createDefaultPBRMaterialSnapshot('#5b8def');
+    const emittedTargets: Array<{ targetId: string; property: string }> = [];
+
+    const off = eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+      emittedTargets.push({ targetId: payload.targetId, property: payload.property });
+    });
+
+    const initial = currentShared;
+    history.execute(
+      new SetSharedMaterialPropertyCommand({
+        sharedMaterialId: 'unused-mat-1',
+        prev: initial,
+        next: { ...initial, metallicFactor: 0.9 },
+        applySharedState: (_id, next) => {
+          currentShared = next;
+          return [];
+        },
+        eventBus,
+      })
+    );
+    expect(currentShared.metallicFactor).toBe(0.9);
+    expect(emittedTargets).toEqual([{ targetId: 'unused-mat-1', property: 'sharedMaterial' }]);
+
+    history.undo();
+    expect(currentShared.metallicFactor).toBe(initial.metallicFactor);
+    expect(emittedTargets.length).toBe(2);
+    off();
+  });
+
+  it('EditorState switches cleanly between scene object selection and standalone asset selection', () => {
+    const eventBus = new EditorEventBus();
+    const state = new EditorState(eventBus);
+    const assetEvents: Array<string | null> = [];
+    const off = eventBus.on(EDITOR_EVENT.ASSET_SELECTION_CHANGED, (payload) => {
+      assetEvents.push(payload.selectedAssetId);
+    });
+
+    state.setSelection(['node-1']);
+    expect(state.selectedIds).toEqual(['node-1']);
+    expect(state.selectedAssetId).toBeNull();
+
+    state.setSelectedAsset('mat-1');
+    expect(state.selectedIds).toEqual([]);
+    expect(state.selectedAssetId).toBe('mat-1');
+
+    state.setSelection(['node-1']);
+    expect(state.selectedIds).toEqual(['node-1']);
+    expect(state.selectedAssetId).toBeNull();
+
+    state.setSelectedAsset('mat-2');
+    state.setScene({}, 'scene-2');
+    expect(state.selectedAssetId).toBeNull();
+    expect(assetEvents).toEqual(['mat-1', null, 'mat-2', null]);
+    off();
   });
 });

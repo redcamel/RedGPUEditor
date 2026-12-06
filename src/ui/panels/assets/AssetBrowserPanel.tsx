@@ -5,7 +5,7 @@ import { ASSET_DRAG_MIME, getAssetKindDragMime } from '../../components/AssetSlo
 import { FilterChip } from '../../components/FilterChip';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
-import { useAssetsRevision } from '../../hooks/useEditorState';
+import { useAssetsRevision, useSelectedAssetId } from '../../hooks/useEditorState';
 import styles from './AssetBrowserPanel.module.css';
 
 const FILTER_MODE = Object.freeze({
@@ -60,14 +60,22 @@ function getCardTooltip(entry: AssetEntry, badge: string): string {
     return `${entry.name} (${badge}) — Drag to Inspector > Scene Environment > IBL`;
   }
   if (entry.kind === ASSET_KIND.MATERIAL) {
-    return `${entry.name} (${badge}) — Double-click to assign to selection or drag to Inspector > Shared Asset`;
+    return `${entry.name} (${badge}) — Double-click to inspect Material · Drag to Inspector > Shared Asset to assign`;
   }
   return `${entry.name} (${badge}) — Drag to Inspector > Material > Texture Map`;
+}
+
+function isExternalFileDrag(dt: DataTransfer): boolean {
+  const types = dt.types;
+  if (!types.includes('Files')) return false;
+  if (types.includes(ASSET_DRAG_MIME)) return false;
+  return true;
 }
 
 export function AssetBrowserPanel() {
   const app = useEditorApp();
   const assetsRevision = useAssetsRevision();
+  const selectedAssetId = useSelectedAssetId();
 
   const [filterMode, setFilterMode] = useState<FilterMode>(FILTER_MODE.ALL);
   const [searchQuery, setSearchQuery] = useState('');
@@ -108,10 +116,7 @@ export function AssetBrowserPanel() {
     if (entry.kind === ASSET_KIND.GLTF) {
       void app.instantiateGltfAsset(entry.id);
     } else if (entry.kind === ASSET_KIND.MATERIAL) {
-      const selected = app.state.selectedIds;
-      if (selected.length > 0) {
-        app.assignSharedMaterial(selected, entry.id);
-      }
+      app.inspectMaterialAsset(entry.id);
     }
   };
 
@@ -119,10 +124,12 @@ export function AssetBrowserPanel() {
     <div
       className={styles.panel}
       onDragOver={(event) => {
-        if (event.dataTransfer.types.includes('Files')) {
+        if (isExternalFileDrag(event.dataTransfer)) {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
           if (!isDragOver) setIsDragOver(true);
+        } else if (isDragOver) {
+          setIsDragOver(false);
         }
       }}
       onDragLeave={(event) => {
@@ -130,10 +137,11 @@ export function AssetBrowserPanel() {
         if (isDragOver) setIsDragOver(false);
       }}
       onDrop={(event) => {
+        setIsDragOver(false);
+        if (!isExternalFileDrag(event.dataTransfer)) return;
         if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
           event.preventDefault();
           event.stopPropagation();
-          setIsDragOver(false);
           void app.importAssetFiles(event.dataTransfer.files);
         }
       }}
@@ -265,7 +273,10 @@ export function AssetBrowserPanel() {
               return (
                 <div
                   key={entry.id}
-                  className={styles.card}
+                  className={`${styles.card} ${
+                    selectedAssetId === entry.id ? styles.cardSelected : ''
+                  }`}
+                  data-testid={`asset-card-${entry.id}`}
                   draggable
                   title={getCardTooltip(entry, badge)}
                   onDoubleClick={() => handleActivateAsset(entry)}
@@ -280,7 +291,12 @@ export function AssetBrowserPanel() {
                 >
                   <div className={styles.thumbBox}>
                     {thumbUrl ? (
-                      <img src={thumbUrl} alt={entry.name} className={styles.thumbImg} />
+                      <img
+                        src={thumbUrl}
+                        alt={entry.name}
+                        className={styles.thumbImg}
+                        draggable={false}
+                      />
                     ) : (
                       renderFallbackIcon(entry.kind)
                     )}

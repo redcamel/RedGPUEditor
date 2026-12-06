@@ -23,6 +23,8 @@ import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
   useEnvironmentRevision,
+  usePropertyRevision,
+  useSelectedAssetId,
   useSelectedIds,
   useSelectedPropertiesRevision,
   useViewportConfig,
@@ -84,8 +86,10 @@ export function InspectorPanel() {
     }
   }, []);
   const selectedIds = useSelectedIds();
+  const selectedAssetId = useSelectedAssetId();
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
   const revision = useSelectedPropertiesRevision(selectedIds);
+  const selectedAssetRevision = usePropertyRevision(selectedAssetId);
   const assetsRevision = useAssetsRevision();
   const envRevision = useEnvironmentRevision();
 
@@ -140,6 +144,62 @@ export function InspectorPanel() {
     (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, null),
     [app]
   );
+
+  const handleUpdateStandaloneMaterial = useCallback(
+    (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => {
+      if (!selectedAssetId) return;
+      app.setSharedMaterialPbrState(selectedAssetId, patch, mergeKey);
+    },
+    [app, selectedAssetId]
+  );
+
+  const handleRenderStandalonePreview = useCallback(
+    (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, null, selectedAssetId),
+    [app, selectedAssetId]
+  );
+
+  if (!targetId && selectedAssetId) {
+    void selectedAssetRevision;
+    const assetEntry = app.assetRegistry.get(selectedAssetId);
+    const standalonePbr = app.getSharedMaterialPbrState(selectedAssetId);
+    if (!assetEntry || !standalonePbr) {
+      return (
+        <div className={styles.panel} data-testid="inspector-panel">
+          <div className={styles.empty}>Selected material asset is no longer available.</div>
+        </div>
+      );
+    }
+
+    return (
+      <div className={styles.panel} data-testid="inspector-panel">
+        <div className={styles.objectHeader} data-testid="inspector-material-asset-header">
+          <div className={styles.objectMetaRow}>
+            <div className={styles.objectHeaderRow}>
+              <Palette size={14} />
+              <span className={styles.multiSelectTitle}>{assetEntry.name}</span>
+            </div>
+            <span className={styles.kindBadge}>Material Asset</span>
+          </div>
+        </div>
+        <InspectorMaterialSection
+          targetId={selectedAssetId}
+          pbrState={standalonePbr}
+          materialName={assetEntry.name}
+          textureAssets={textureAssets}
+          sharedMaterials={sharedMaterials}
+          sharedMaterialId={selectedAssetId}
+          sharedMaterialUserCount={assetEntry.refCount}
+          allowSharedMaterial={false}
+          isStandaloneAsset
+          isLocked={false}
+          onUpdatePbr={handleUpdateStandaloneMaterial}
+          onRenderPreview={handleRenderStandalonePreview}
+          onRenderPresetPreview={handleRenderPresetPreview}
+          previewRevision={envRevision}
+        />
+      </div>
+    );
+  }
 
   if (!targetId) {
     return (

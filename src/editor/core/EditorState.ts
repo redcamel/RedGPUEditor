@@ -22,6 +22,7 @@ export class EditorState {
   #scene: unknown = null;
   #sceneId: string = 'default-scene';
   #selectedIds: string[] = [];
+  #selectedAssetId: string | null = null;
   #selectionAnchorId: string | null = null;
   #gizmoMode: GizmoMode = GIZMO_MODE.TRANSLATE;
   #transformSpace: TransformSpace = TRANSFORM_SPACE.WORLD;
@@ -51,6 +52,10 @@ export class EditorState {
     return this.#selectedIds.length > 0 ? this.#selectedIds[0] : null;
   }
 
+  get selectedAssetId(): string | null {
+    return this.#selectedAssetId;
+  }
+
   get gizmoMode(): GizmoMode {
     return this.#gizmoMode;
   }
@@ -69,6 +74,10 @@ export class EditorState {
     if (this.#selectedIds.length > 0) {
       this.#selectedIds = [];
       this.#eventBus.emit(EDITOR_EVENT.SELECTION_CHANGED, { selectedIds: this.#selectedIds });
+    }
+    if (this.#selectedAssetId !== null) {
+      this.#selectedAssetId = null;
+      this.#eventBus.emit(EDITOR_EVENT.ASSET_SELECTION_CHANGED, { selectedAssetId: null });
     }
     this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId });
   }
@@ -89,6 +98,11 @@ export class EditorState {
         uniqueIds.length > 0 ? uniqueIds[uniqueIds.length - 1] : null;
     }
 
+    if (uniqueIds.length > 0 && this.#selectedAssetId !== null) {
+      this.#selectedAssetId = null;
+      this.#eventBus.emit(EDITOR_EVENT.ASSET_SELECTION_CHANGED, { selectedAssetId: null });
+    }
+
     if (
       uniqueIds.length === this.#selectedIds.length &&
       uniqueIds.every((id, index) => id === this.#selectedIds[index])
@@ -98,6 +112,19 @@ export class EditorState {
 
     this.#selectedIds = uniqueIds;
     this.#eventBus.emit(EDITOR_EVENT.SELECTION_CHANGED, { selectedIds: this.#selectedIds });
+  }
+
+  setSelectedAsset(assetId: string | null): void {
+    if (assetId !== null && this.#selectedIds.length > 0) {
+      this.#selectedIds = [];
+      this.#selectionAnchorId = null;
+      this.#eventBus.emit(EDITOR_EVENT.SELECTION_CHANGED, { selectedIds: this.#selectedIds });
+    }
+    if (this.#selectedAssetId === assetId) {
+      return;
+    }
+    this.#selectedAssetId = assetId;
+    this.#eventBus.emit(EDITOR_EVENT.ASSET_SELECTION_CHANGED, { selectedAssetId: assetId });
   }
 
   toggleSelection(id: string): void {

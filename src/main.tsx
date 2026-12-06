@@ -6,6 +6,7 @@ import './ui/tokens.css';
 import { EditorApp } from './editor/EditorApp';
 import { loadAllPresets } from './editor/core/PresetStore';
 import { EditorAppContext } from './ui/EditorAppContext';
+import { EditorTooltipProvider } from './ui/components/EditorTooltip';
 import { applyEditorTheme, loadSavedEditorTheme } from './ui/themes';
 import { WorkspaceShell } from './ui/WorkspaceShell';
 
@@ -25,9 +26,11 @@ const bootTimeout = new Promise<void>((resolve) => {
 void Promise.race([presetsPromise, bootTimeout]).then(() => {
   createRoot(rootElement).render(
     <StrictMode>
-      <EditorAppContext.Provider value={editorApp}>
-        <WorkspaceShell />
-      </EditorAppContext.Provider>
+      <EditorTooltipProvider>
+        <EditorAppContext.Provider value={editorApp}>
+          <WorkspaceShell />
+        </EditorAppContext.Provider>
+      </EditorTooltipProvider>
     </StrictMode>
   );
 });

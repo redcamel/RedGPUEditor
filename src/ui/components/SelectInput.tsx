@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { Select } from 'radix-ui';
 import { Fragment, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './SelectInput.module.css';
 
 export interface SelectOption<T extends string = string> {
@@ -109,17 +110,18 @@ export function SelectInput<T extends string = string>({
         }
       }}
     >
-      <Select.Trigger
-        aria-label={ariaLabel}
-        title={title}
-        data-testid={dataTestId}
-        className={triggerClassName}
-      >
-        <span className={styles.triggerLabel}>{triggerText}</span>
-        <Select.Icon className={styles.chevron}>
-          <ChevronDown size={13} />
-        </Select.Icon>
-      </Select.Trigger>
+      <EditorTooltip content={title} disabled={!title}>
+        <Select.Trigger
+          aria-label={ariaLabel}
+          data-testid={dataTestId}
+          className={triggerClassName}
+        >
+          <span className={styles.triggerLabel}>{triggerText}</span>
+          <Select.Icon className={styles.chevron}>
+            <ChevronDown size={13} />
+          </Select.Icon>
+        </Select.Trigger>
+      </EditorTooltip>
 
       <Select.Portal>
         <Select.Content

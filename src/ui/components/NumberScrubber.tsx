@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseMathExpression } from '../utils/parseMathExpression';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './NumberScrubber.module.css';
 
 export interface NumberScrubberProps {
@@ -85,17 +86,18 @@ export function NumberScrubber({
 
   return (
     <div className={disabled ? `${styles.scrubber} ${styles.scrubberDisabled}` : styles.scrubber}>
-      <span
-        className={styles.axisBadge}
-        style={accentColor ? { backgroundColor: accentColor } : undefined}
-        onPointerDown={handleBadgePointerDown}
-        onPointerMove={handleBadgePointerMove}
-        onPointerUp={handleBadgePointerUp}
-        onPointerCancel={handleBadgePointerUp}
-        title={`Drag to scrub ${label} (Shift for fine control)`}
-      >
-        {label}
-      </span>
+      <EditorTooltip content={`Drag to scrub ${label} (Shift for fine control)`}>
+        <span
+          className={styles.axisBadge}
+          style={accentColor ? { backgroundColor: accentColor } : undefined}
+          onPointerDown={handleBadgePointerDown}
+          onPointerMove={handleBadgePointerMove}
+          onPointerUp={handleBadgePointerUp}
+          onPointerCancel={handleBadgePointerUp}
+        >
+          {label}
+        </span>
+      </EditorTooltip>
       <input
         type="text"
         className={styles.input}

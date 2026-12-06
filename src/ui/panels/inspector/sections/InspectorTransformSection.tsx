@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isVec3Modified } from '../../../components/propertyResetUtils';
 import { VectorInput } from '../../../components/VectorInput';
@@ -397,39 +398,42 @@ export function InspectorTransformSection({
       defaultOpen={true}
       headerActions={
         <>
-          <button
-            type="button"
-            className={styles.sectionActionButton}
-            data-testid="transform-copy-btn"
-            title="Copy Transform"
-            aria-label="Copy Transform"
-            onClick={copyTransform}
-          >
-            <Copy size={13} />
-          </button>
-          <button
-            type="button"
-            className={styles.sectionActionButton}
-            data-testid="transform-paste-btn"
-            title="Paste Transform"
-            aria-label="Paste Transform"
-            disabled={isLocked || !hasCopiedTransform}
-            onClick={pasteTransform}
-          >
-            <ClipboardPaste size={13} />
-          </button>
-          <button
-            type="button"
-            className={styles.sectionActionButton}
-            data-testid="transform-reset-btn"
-            title="Reset Transform (Pos 0, Rot 0, Scale 1)"
-            aria-label="Reset Transform"
-            disabled={isLocked}
-            onClick={resetTransform}
-          >
-            <RotateCcw size={13} />
-            <span>Reset</span>
-          </button>
+          <EditorTooltip content="Copy Transform">
+            <button
+              type="button"
+              className={styles.sectionActionButton}
+              data-testid="transform-copy-btn"
+              aria-label="Copy Transform"
+              onClick={copyTransform}
+            >
+              <Copy size={13} />
+            </button>
+          </EditorTooltip>
+          <EditorTooltip content="Paste Transform">
+            <button
+              type="button"
+              className={styles.sectionActionButton}
+              data-testid="transform-paste-btn"
+              aria-label="Paste Transform"
+              disabled={isLocked || !hasCopiedTransform}
+              onClick={pasteTransform}
+            >
+              <ClipboardPaste size={13} />
+            </button>
+          </EditorTooltip>
+          <EditorTooltip content="Reset Transform (Pos 0, Rot 0, Scale 1)">
+            <button
+              type="button"
+              className={styles.sectionActionButton}
+              data-testid="transform-reset-btn"
+              aria-label="Reset Transform"
+              disabled={isLocked}
+              onClick={resetTransform}
+            >
+              <RotateCcw size={13} />
+              <span>Reset</span>
+            </button>
+          </EditorTooltip>
         </>
       }
     >
@@ -478,22 +482,25 @@ export function InspectorTransformSection({
         resetDisabled={isLocked}
         onReset={() => resetTransformGroup('scale')}
         labelAction={
-          <button
-            type="button"
-            className={
-              scaleLocked
-                ? `${styles.scaleLockButton} ${styles.scaleLockButtonActive}`
-                : styles.scaleLockButton
-            }
-            data-testid="transform-scale-lock-btn"
-            aria-label="Toggle Uniform Scale Lock"
-            aria-pressed={scaleLocked}
-            title={scaleLocked ? 'Uniform Scale Lock (On)' : 'Uniform Scale Lock (Off)'}
-            disabled={isLocked}
-            onClick={toggleScaleLock}
+          <EditorTooltip
+            content={scaleLocked ? 'Uniform Scale Lock (On)' : 'Uniform Scale Lock (Off)'}
           >
-            {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
-          </button>
+            <button
+              type="button"
+              className={
+                scaleLocked
+                  ? `${styles.scaleLockButton} ${styles.scaleLockButtonActive}`
+                  : styles.scaleLockButton
+              }
+              data-testid="transform-scale-lock-btn"
+              aria-label="Toggle Uniform Scale Lock"
+              aria-pressed={scaleLocked}
+              disabled={isLocked}
+              onClick={toggleScaleLock}
+            >
+              {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
+            </button>
+          </EditorTooltip>
         }
       >
         <VectorInput

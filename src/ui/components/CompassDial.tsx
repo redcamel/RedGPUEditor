@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import styles from './CompassDial.module.css';
+import { EditorTooltip } from './EditorTooltip';
 import {
   compassAngleToUnitXY,
   getCompassDirectionLabel,
@@ -51,17 +52,17 @@ export function CompassDial({
 
   return (
     <div className={styles.wrap}>
-      <div
-        ref={dialRef}
-        role="slider"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={ariaLabel}
-        aria-valuemin={0}
-        aria-valuemax={360}
-        aria-valuenow={normalized}
-        aria-valuetext={`${normalized}° (${dirLabel})`}
-        title="Drag to rotate (Shift: 15° snap)"
-        className={[
+      <EditorTooltip content="Drag to rotate (Shift: 15° snap)" disabled={isDragging}>
+        <div
+          ref={dialRef}
+          role="slider"
+          tabIndex={disabled ? -1 : 0}
+          aria-label={ariaLabel}
+          aria-valuemin={0}
+          aria-valuemax={360}
+          aria-valuenow={normalized}
+          aria-valuetext={`${normalized}° (${dirLabel})`}
+          className={[
           styles.dial,
           isDragging ? styles.dialDragging : '',
           disabled ? styles.dialDisabled : '',
@@ -142,6 +143,7 @@ export function CompassDial({
           <circle cx={CENTER} cy={CENTER} r={2} className={styles.centerDot} />
         </svg>
       </div>
+      </EditorTooltip>
 
       <div className={styles.readout}>
         <span className={styles.angleText}>{normalized}°</span>

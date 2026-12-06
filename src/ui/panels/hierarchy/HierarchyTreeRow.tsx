@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Unlock } from 'lucide-rea
 import type { DragEvent, MouseEvent, RefObject } from 'react';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import { EditorTooltip } from '../../components/EditorTooltip';
 import { renderHierarchyNodeIcon, type HierarchyTreeEntry } from './HierarchyTypes';
 import styles from './HierarchyPanel.module.css';
 
@@ -164,71 +165,37 @@ export function HierarchyTreeRow({
           <span className={styles.nodeName}>
             <span className={styles.nodeNameText}>{entry.name}</span>
             {entry.subLabel ? (
-              <span className={styles.subLabelBadge} title={entry.subLabel}>
-                {entry.subLabel}
-              </span>
+              <EditorTooltip content={entry.subLabel}>
+                <span className={styles.subLabelBadge}>{entry.subLabel}</span>
+              </EditorTooltip>
             ) : null}
           </span>
         )}
 
         <div className={styles.rowFlags}>
-          <button
-            type="button"
-            className={[
-              styles.flagButton,
-              entry.visible ? styles.flagButtonVisible : styles.flagButtonHidden,
-              entry.inheritedHidden ? styles.flagButtonInherited : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            title={
+          <EditorTooltip
+            content={
               entry.inheritedHidden
                 ? 'Hidden by parent'
                 : entry.visible
                   ? 'Hide Node'
                   : 'Show Node'
             }
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              event.stopPropagation();
-              event.preventDefault();
-              onFlagPointerDown('visible');
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                event.stopPropagation();
-                onToggleVisibility();
-              }
-            }}
           >
-            {entry.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-          </button>
-          {!entry.isGltfSubnode ? (
             <button
               type="button"
               className={[
                 styles.flagButton,
-                entry.locked || entry.inheritedLocked ? styles.flagButtonLocked : '',
-                entry.inheritedLocked && !entry.locked ? styles.flagButtonInherited : '',
+                entry.visible ? styles.flagButtonVisible : styles.flagButtonHidden,
+                entry.inheritedHidden ? styles.flagButtonInherited : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
-              title={
-                entry.inheritedLocked && !entry.locked
-                  ? 'Locked by parent'
-                  : entry.locked
-                    ? 'Unlock Node'
-                    : 'Lock Node'
-              }
               onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 event.stopPropagation();
                 event.preventDefault();
-                onFlagPointerDown('locked');
+                onFlagPointerDown('visible');
               }}
               onClick={(event) => {
                 event.stopPropagation();
@@ -237,12 +204,52 @@ export function HierarchyTreeRow({
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   event.stopPropagation();
-                  onToggleLocked();
+                  onToggleVisibility();
                 }
               }}
             >
-              {entry.locked || entry.inheritedLocked ? <Lock size={14} /> : <Unlock size={14} />}
+              {entry.visible ? <Eye size={14} /> : <EyeOff size={14} />}
             </button>
+          </EditorTooltip>
+          {!entry.isGltfSubnode ? (
+            <EditorTooltip
+              content={
+                entry.inheritedLocked && !entry.locked
+                  ? 'Locked by parent'
+                  : entry.locked
+                    ? 'Unlock Node'
+                    : 'Lock Node'
+              }
+            >
+              <button
+                type="button"
+                className={[
+                  styles.flagButton,
+                  entry.locked || entry.inheritedLocked ? styles.flagButtonLocked : '',
+                  entry.inheritedLocked && !entry.locked ? styles.flagButtonInherited : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  event.stopPropagation();
+                  event.preventDefault();
+                  onFlagPointerDown('locked');
+                }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onToggleLocked();
+                  }
+                }}
+              >
+                {entry.locked || entry.inheritedLocked ? <Lock size={14} /> : <Unlock size={14} />}
+              </button>
+            </EditorTooltip>
           ) : null}
         </div>
       </div>

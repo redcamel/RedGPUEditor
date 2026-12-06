@@ -2,6 +2,7 @@ import { Play, Square } from 'lucide-react';
 import { useMemo } from 'react';
 import type { GltfInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput } from '../../../components/SelectInput';
 import styles from '../InspectorPanel.module.css';
@@ -128,15 +129,18 @@ export function InspectorGltfRootSection({
               );
 
               return selectable ? (
-                <button
+                <EditorTooltip
                   key={`${mat.index}-${mat.name}`}
-                  type="button"
-                  className={styles.infoItemButton}
-                  title={`Select ${mat.submeshNodeIds.length} submesh(es) using "${mat.name}"`}
-                  onClick={() => onSelectSubnodes(mat.submeshNodeIds)}
+                  content={`Select ${mat.submeshNodeIds.length} submesh(es) using "${mat.name}"`}
                 >
-                  {content}
-                </button>
+                  <button
+                    type="button"
+                    className={styles.infoItemButton}
+                    onClick={() => onSelectSubnodes(mat.submeshNodeIds)}
+                  >
+                    {content}
+                  </button>
+                </EditorTooltip>
               ) : (
                 <div key={`${mat.index}-${mat.name}`} className={styles.infoItemRow}>
                   {content}
@@ -154,14 +158,14 @@ export function InspectorGltfRootSection({
             const label = submeshDisplayLabels[idx] ?? sub.name;
             const rowContent = (
               <>
-                <span className={styles.gltfSubmeshName} title={label}>
-                  {label}
-                </span>
+                <EditorTooltip content={label}>
+                  <span className={styles.gltfSubmeshName}>{label}</span>
+                </EditorTooltip>
                 <span className={styles.gltfSubmeshRight}>
                   {sub.materialName ? (
-                    <span className={styles.gltfMatTag} title={sub.materialName}>
-                      {sub.materialName}
-                    </span>
+                    <EditorTooltip content={sub.materialName}>
+                      <span className={styles.gltfMatTag}>{sub.materialName}</span>
+                    </EditorTooltip>
                   ) : null}
                   <span className={styles.infoMeta}>{sub.triangleCount.toLocaleString()} tri</span>
                 </span>

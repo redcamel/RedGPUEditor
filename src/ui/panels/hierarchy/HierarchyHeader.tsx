@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import styles from './HierarchyPanel.module.css';
+import { EditorTooltip } from '../../components/EditorTooltip';
 
 export interface HierarchyHeaderProps {
   searchQuery: string;
@@ -71,23 +72,24 @@ export function HierarchyHeader({
   return (
     <div className={styles.header} data-testid="hierarchy-header">
       <div ref={createMenuRef} className={styles.createDropdown}>
-        <button
-          type="button"
-          className={
-            isCreateMenuOpen
-              ? `${styles.addTrigger} ${styles.addTriggerOpen}`
-              : styles.addTrigger
-          }
-          data-testid="hierarchy-add-menu"
-          aria-label="Add Scene Object"
-          aria-expanded={isCreateMenuOpen}
-          aria-haspopup="menu"
-          title="Add Scene Object"
-          onClick={() => setIsCreateMenuOpen((prev) => !prev)}
-        >
-          <Plus size={14} />
-          <ChevronDown size={13} />
-        </button>
+        <EditorTooltip content="Add Scene Object" disabled={isCreateMenuOpen}>
+          <button
+            type="button"
+            className={
+              isCreateMenuOpen
+                ? `${styles.addTrigger} ${styles.addTriggerOpen}`
+                : styles.addTrigger
+            }
+            data-testid="hierarchy-add-menu"
+            aria-label="Add Scene Object"
+            aria-expanded={isCreateMenuOpen}
+            aria-haspopup="menu"
+            onClick={() => setIsCreateMenuOpen((prev) => !prev)}
+          >
+            <Plus size={14} />
+            <ChevronDown size={13} />
+          </button>
+        </EditorTooltip>
 
         {isCreateMenuOpen ? (
           <div className={styles.createMenu} role="menu" aria-label="Create Scene Object">
@@ -193,26 +195,28 @@ export function HierarchyHeader({
       />
 
       <div className={styles.iconTools}>
-        <button
-          type="button"
-          className={styles.iconButton}
-          disabled={!hasMutableUserSelection}
-          onClick={onDuplicateSelected}
-          aria-label="Duplicate Selected"
-          title="Duplicate Selected (Ctrl+D)"
-        >
-          <Copy size={14} />
-        </button>
-        <button
-          type="button"
-          className={`${styles.iconButton} ${styles.iconButtonDanger}`}
-          disabled={!hasMutableUserSelection}
-          onClick={onRemoveSelected}
-          aria-label="Delete Selected"
-          title="Delete Selected (Del)"
-        >
-          <Trash2 size={14} />
-        </button>
+        <EditorTooltip content="Duplicate Selected (Ctrl+D)">
+          <button
+            type="button"
+            className={styles.iconButton}
+            disabled={!hasMutableUserSelection}
+            onClick={onDuplicateSelected}
+            aria-label="Duplicate Selected"
+          >
+            <Copy size={14} />
+          </button>
+        </EditorTooltip>
+        <EditorTooltip content="Delete Selected (Del)">
+          <button
+            type="button"
+            className={`${styles.iconButton} ${styles.iconButtonDanger}`}
+            disabled={!hasMutableUserSelection}
+            onClick={onRemoveSelected}
+            aria-label="Delete Selected"
+          >
+            <Trash2 size={14} />
+          </button>
+        </EditorTooltip>
       </div>
     </div>
   );

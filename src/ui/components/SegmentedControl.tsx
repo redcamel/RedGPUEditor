@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './SegmentedControl.module.css';
 
 export interface SegmentedOption<T extends string | number> {
@@ -41,19 +42,19 @@ export function SegmentedControl<T extends string | number>({
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <button
-            key={String(opt.value)}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            title={opt.title}
-            disabled={disabled || opt.disabled}
-            data-testid={opt.dataTestId}
-            className={active ? `${styles.button} ${styles.buttonActive}` : styles.button}
-            onClick={() => onChange(opt.value)}
-          >
-            {opt.label}
-          </button>
+          <EditorTooltip key={String(opt.value)} content={opt.title} disabled={!opt.title}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={disabled || opt.disabled}
+              data-testid={opt.dataTestId}
+              className={active ? `${styles.button} ${styles.buttonActive}` : styles.button}
+              onClick={() => onChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          </EditorTooltip>
         );
       })}
     </div>

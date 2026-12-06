@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EditorContextMenu, type ContextMenuEntry } from './ContextMenu';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './PropertyRow.module.css';
 
 export interface PropertyRowProps {
@@ -31,15 +32,15 @@ export function PropertyRow({
 
   const labelElement = labelAction ? (
     <div className={styles.labelGroup}>
-      <span className={labelClassName} title={labelTitle}>
-        {label}
-      </span>
+      <EditorTooltip content={labelTitle} side="left" sideOffset={28}>
+        <span className={labelClassName}>{label}</span>
+      </EditorTooltip>
       {labelAction}
     </div>
   ) : (
-    <span className={labelClassName} title={labelTitle}>
-      {label}
-    </span>
+    <EditorTooltip content={labelTitle} side="left" sideOffset={28}>
+      <span className={labelClassName}>{label}</span>
+    </EditorTooltip>
   );
 
   const menuEntries: ContextMenuEntry[] | null = onReset
@@ -67,9 +68,9 @@ export function PropertyRow({
       <div className={styles.content}>
         {children}
         {disabledReason ? (
-          <div className={styles.disabledReason} title={disabledReason}>
-            {disabledReason}
-          </div>
+          <EditorTooltip content={disabledReason}>
+            <div className={styles.disabledReason}>{disabledReason}</div>
+          </EditorTooltip>
         ) : null}
       </div>
     </div>

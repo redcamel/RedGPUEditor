@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NODE_KIND, type NodeKind } from '../../../../editor/core/PrimitiveTypes';
 import type { GltfSubnodeInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from '../InspectorPanel.module.css';
 
@@ -86,7 +87,6 @@ export function InspectorObjectHeader({
         <div
           className={styles.breadcrumbBar}
           data-testid="gltf-subnode-breadcrumb"
-          title={gltfSubnodeInfo.breadcrumbs.map((c) => c.name).join(' › ')}
         >
           {gltfSubnodeInfo.breadcrumbs.map((crumb, idx) => {
             const isLast = idx === gltfSubnodeInfo.breadcrumbs.length - 1;
@@ -94,18 +94,19 @@ export function InspectorObjectHeader({
               <span key={crumb.id} className={styles.breadcrumbChunk}>
                 {idx > 0 ? <span className={styles.breadcrumbSep}>›</span> : null}
                 {isLast ? (
-                  <span className={styles.breadcrumbCurrent} title={crumb.name}>
-                    {crumb.name}
-                  </span>
+                  <EditorTooltip content={crumb.name}>
+                    <span className={styles.breadcrumbCurrent}>{crumb.name}</span>
+                  </EditorTooltip>
                 ) : (
-                  <button
-                    type="button"
-                    className={styles.breadcrumbItem}
-                    title={crumb.name}
-                    onClick={() => onSelectBreadcrumb(crumb.id)}
-                  >
-                    {crumb.name}
-                  </button>
+                  <EditorTooltip content={crumb.name}>
+                    <button
+                      type="button"
+                      className={styles.breadcrumbItem}
+                      onClick={() => onSelectBreadcrumb(crumb.id)}
+                    >
+                      {crumb.name}
+                    </button>
+                  </EditorTooltip>
                 )}
               </span>
             );
@@ -153,21 +154,22 @@ export function InspectorObjectHeader({
         {isMultiSelect ? (
           <span className={styles.objectUuid}>{selectedCount} items selected</span>
         ) : (
-          <span className={styles.objectUuid} title={targetId}>
-            ID {targetId.slice(0, 13)}
-          </span>
+          <EditorTooltip content={targetId}>
+            <span className={styles.objectUuid}>ID {targetId.slice(0, 13)}</span>
+          </EditorTooltip>
         )}
         <div className={styles.objectMetaActions}>
           {!isMultiSelect && gltfSubnodeInfo ? (
-            <button
-              type="button"
-              className={styles.sectionActionButton}
-              data-testid="gltf-select-root-btn"
-              title={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}
-              onClick={onSelectGltfRoot}
-            >
-              <span>Select Root</span>
-            </button>
+            <EditorTooltip content={`Select GLTF Root (${gltfSubnodeInfo.rootName})`}>
+              <button
+                type="button"
+                className={styles.sectionActionButton}
+                data-testid="gltf-select-root-btn"
+                onClick={onSelectGltfRoot}
+              >
+                <span>Select Root</span>
+              </button>
+            </EditorTooltip>
           ) : null}
           <ToggleInput
             checked={isVisible}

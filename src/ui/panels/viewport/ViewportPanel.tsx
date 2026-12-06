@@ -4,6 +4,7 @@ import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { VIEWPORT_LAYOUT } from '../../../editor/core/RenderDiagnosticsTypes';
 import { PLAYBACK_STATE } from '../../../editor/core/RuntimeSimulationTypes';
+import { EditorTooltip } from '../../components/EditorTooltip';
 import { ViewportToolbar } from '../../components/ViewportToolbar';
 import { ViewportViewCube } from './ViewportViewCube';
 import { useEditorApp } from '../../EditorAppContext';
@@ -267,44 +268,47 @@ export function ViewportPanel() {
         ) : null}
         {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
           <div className={styles.quadOverlay} data-testid="quad-viewport-overlay">
-            <div
-              className={styles.quadDividerH}
-              style={{ top: `${(quadSplit.y * 100).toFixed(3)}%` }}
-              title="Drag to resize horizontal split"
-              onPointerDown={(event) => startQuadSplitDrag('y', event)}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                applyQuadSplit(quadSplit.x, 0.5);
-              }}
-            />
-            <div
-              className={styles.quadDividerV}
-              style={{ left: `${(quadSplit.x * 100).toFixed(3)}%` }}
-              title="Drag to resize vertical split"
-              onPointerDown={(event) => startQuadSplitDrag('x', event)}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                applyQuadSplit(0.5, quadSplit.y);
-              }}
-            />
-            <button
-              type="button"
-              className={styles.quadCenterHandle}
-              style={{
-                left: `${(quadSplit.x * 100).toFixed(3)}%`,
-                top: `${(quadSplit.y * 100).toFixed(3)}%`,
-              }}
-              data-testid="quad-split-center-handle"
-              title="Drag to resize 4-View split (Double-click to reset 50/50)"
-              aria-label="Resize 4-View split"
-              onPointerDown={(event) => startQuadSplitDrag('both', event)}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                applyQuadSplit(0.5, 0.5);
-              }}
-            >
-              <Move size={10} />
-            </button>
+            <EditorTooltip content="Drag to resize horizontal split">
+              <div
+                className={styles.quadDividerH}
+                style={{ top: `${(quadSplit.y * 100).toFixed(3)}%` }}
+                onPointerDown={(event) => startQuadSplitDrag('y', event)}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  applyQuadSplit(quadSplit.x, 0.5);
+                }}
+              />
+            </EditorTooltip>
+            <EditorTooltip content="Drag to resize vertical split">
+              <div
+                className={styles.quadDividerV}
+                style={{ left: `${(quadSplit.x * 100).toFixed(3)}%` }}
+                onPointerDown={(event) => startQuadSplitDrag('x', event)}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  applyQuadSplit(0.5, quadSplit.y);
+                }}
+              />
+            </EditorTooltip>
+            <EditorTooltip content="Drag to resize 4-View split (Double-click to reset 50/50)">
+              <button
+                type="button"
+                className={styles.quadCenterHandle}
+                style={{
+                  left: `${(quadSplit.x * 100).toFixed(3)}%`,
+                  top: `${(quadSplit.y * 100).toFixed(3)}%`,
+                }}
+                data-testid="quad-split-center-handle"
+                aria-label="Resize 4-View split"
+                onPointerDown={(event) => startQuadSplitDrag('both', event)}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  applyQuadSplit(0.5, 0.5);
+                }}
+              >
+                <Move size={10} />
+              </button>
+            </EditorTooltip>
             <span
               className={styles.quadLabelTL}
               style={{ bottom: `calc(${((1 - quadSplit.y) * 100).toFixed(3)}% + 8px)` }}
@@ -333,19 +337,20 @@ export function ViewportPanel() {
           <div className={styles.pipFrame} data-testid="camera-pip-overlay">
             <div className={styles.pipBadge}>
               <span>PIP: {pipCameraName}</span>
-              <button
-                type="button"
-                className={styles.pipCloseBtn}
-                title="Close Camera Preview"
-                aria-label="Close Camera Preview"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  app.setPipCameraNode(null);
-                }}
-              >
-                ×
-              </button>
+              <EditorTooltip content="Close Camera Preview">
+                <button
+                  type="button"
+                  className={styles.pipCloseBtn}
+                  aria-label="Close Camera Preview"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    app.setPipCameraNode(null);
+                  }}
+                >
+                  ×
+                </button>
+              </EditorTooltip>
             </div>
           </div>
         ) : null}

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import styles from './ElevationDial.module.css';
+import { EditorTooltip } from './EditorTooltip';
 import {
   ELEVATION_MAX_DEG,
   ELEVATION_MIN_DEG,
@@ -92,17 +93,17 @@ export function ElevationDial({
 
   return (
     <div className={styles.wrap}>
-      <div
-        ref={dialRef}
-        role="slider"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={ariaLabel}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={displayDeg}
-        aria-valuetext={`${displayDeg}° (${phaseLabel})`}
-        title="Drag to adjust sun elevation (Shift: 5° snap)"
-        className={[
+      <EditorTooltip content="Drag to adjust sun elevation (Shift: 5° snap)" disabled={isDragging}>
+        <div
+          ref={dialRef}
+          role="slider"
+          tabIndex={disabled ? -1 : 0}
+          aria-label={ariaLabel}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={displayDeg}
+          aria-valuetext={`${displayDeg}° (${phaseLabel})`}
+          className={[
           styles.dial,
           isDragging ? styles.dialDragging : '',
           disabled ? styles.dialDisabled : '',
@@ -191,6 +192,7 @@ export function ElevationDial({
           <circle cx={PIVOT_X} cy={PIVOT_Y} r={2} className={styles.pivotDot} />
         </svg>
       </div>
+      </EditorTooltip>
 
       <div className={styles.readout}>
         <span className={styles.angleText}>{displayDeg.toFixed(1)}°</span>

@@ -7,6 +7,7 @@ import {
   type LightSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../components/ColorInput';
+import { EditorTooltip } from '../../components/EditorTooltip';
 import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
@@ -69,17 +70,18 @@ export const EnvironmentSkyAtmosphereCard = memo(function EnvironmentSkyAtmosphe
       <div className={styles.subSectionHeader}>
         <span className={styles.subSectionHeaderTitle}>Sun Position</span>
         {sunLight && sunLightName ? (
-          <button
-            type="button"
-            className={styles.linkedLightBadge}
-            title={`Linked DirectionalLight: ${sunLightName} (Click to select)`}
-            aria-label={`Select linked DirectionalLight ${sunLightName}`}
-            data-testid="env-sun-linked-light"
-            onClick={onSelectSunLight}
-          >
-            <Sun size={10} />
-            <span className={styles.linkedLightName}>{sunLightName}</span>
-          </button>
+          <EditorTooltip content={`Linked DirectionalLight: ${sunLightName} (Click to select)`}>
+            <button
+              type="button"
+              className={styles.linkedLightBadge}
+              aria-label={`Select linked DirectionalLight ${sunLightName}`}
+              data-testid="env-sun-linked-light"
+              onClick={onSelectSunLight}
+            >
+              <Sun size={10} />
+              <span className={styles.linkedLightName}>{sunLightName}</span>
+            </button>
+          </EditorTooltip>
         ) : null}
       </div>
       {sunLight ? (

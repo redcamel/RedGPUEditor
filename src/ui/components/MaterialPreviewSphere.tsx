@@ -5,6 +5,7 @@ import {
   type PreviewBackdrop,
 } from '../../editor/viewport/OffscreenPreviewRenderer';
 import { EditorContextMenu, type ContextMenuEntry } from './ContextMenu';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './MaterialPreviewSphere.module.css';
 
 const BACKDROP_CYCLE: PreviewBackdrop[] = [
@@ -214,20 +215,23 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
           {onChangePreviewBackdrop || actions ? (
             <div className={styles.actionRow}>
               {onChangePreviewBackdrop ? (
-                <button
-                  type="button"
-                  className={styles.backdropButton}
-                  title={`Preview Backdrop: ${getBackdropShortLabel(previewBackdrop)} (Click to cycle · Right-click to choose)`}
-                  aria-label={`Cycle preview backdrop (current: ${getBackdropShortLabel(previewBackdrop)})`}
-                  data-testid="preview-backdrop-toggle"
-                  onClick={handleCycleBackdrop}
+                <EditorTooltip
+                  content={`Preview Backdrop: ${getBackdropShortLabel(previewBackdrop)} (Click to cycle · Right-click to choose)`}
                 >
-                  <span
-                    className={`${styles.backdropSwatch} ${getBackdropSwatchClass(previewBackdrop)}`}
-                    aria-hidden="true"
-                  />
-                  <span>{getBackdropShortLabel(previewBackdrop)}</span>
-                </button>
+                  <button
+                    type="button"
+                    className={styles.backdropButton}
+                    aria-label={`Cycle preview backdrop (current: ${getBackdropShortLabel(previewBackdrop)})`}
+                    data-testid="preview-backdrop-toggle"
+                    onClick={handleCycleBackdrop}
+                  >
+                    <span
+                      className={`${styles.backdropSwatch} ${getBackdropSwatchClass(previewBackdrop)}`}
+                      aria-hidden="true"
+                    />
+                    <span>{getBackdropShortLabel(previewBackdrop)}</span>
+                  </button>
+                </EditorTooltip>
               ) : null}
               {actions}
             </div>
@@ -238,15 +242,15 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
         <div className={styles.tags}>
           {activeTags.map((tag) =>
             onExtensionTagClick ? (
-              <button
-                key={tag}
-                type="button"
-                className={`${styles.tag} ${styles.tagButton}`}
-                title={`Jump to Extensions (${tag})`}
-                onClick={onExtensionTagClick}
-              >
-                {tag}
-              </button>
+              <EditorTooltip key={tag} content={`Jump to Extensions (${tag})`}>
+                <button
+                  type="button"
+                  className={`${styles.tag} ${styles.tagButton}`}
+                  onClick={onExtensionTagClick}
+                >
+                  {tag}
+                </button>
+              </EditorTooltip>
             ) : (
               <span key={tag} className={styles.tag}>
                 {tag}

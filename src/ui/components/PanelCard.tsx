@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './PanelCard.module.css';
 import { usePanelCardOpen } from './panelCardStateStore';
 import { ToggleInput } from './ToggleInput';
@@ -117,18 +118,19 @@ export const PanelCard = memo(function PanelCard({
           <div className={styles.headerTrail}>
             {typeof meta === 'string' ? <span className={styles.meta}>{meta}</span> : meta}
             {showReset && onReset ? (
-              <button
-                type="button"
-                className={styles.resetBtn}
-                title={resetTitle ?? `Reset ${title}`}
-                aria-label={resetTitle ?? `Reset ${title}`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onReset();
-                }}
-              >
-                <RotateCcw size={12} />
-              </button>
+              <EditorTooltip content={resetTitle ?? `Reset ${title}`}>
+                <button
+                  type="button"
+                  className={styles.resetBtn}
+                  aria-label={resetTitle ?? `Reset ${title}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onReset();
+                  }}
+                >
+                  <RotateCcw size={12} />
+                </button>
+              </EditorTooltip>
             ) : null}
           </div>
         ) : null}

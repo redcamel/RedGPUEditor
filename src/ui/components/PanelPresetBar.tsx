@@ -1,5 +1,6 @@
 import { ChevronsDownUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 import { memo } from 'react';
+import { EditorTooltip } from './EditorTooltip';
 import { setPanelCardsOpenByPrefix, usePanelCardsAnyOpen } from './panelCardStateStore';
 import styles from './PanelPresetBar.module.css';
 import { SelectInput, type SelectOption } from './SelectInput';
@@ -50,25 +51,27 @@ export const PanelPresetBar = memo(function PanelPresetBar({
           onChange={onApplyPreset}
         />
       </div>
-      <button
-        type="button"
-        className={styles.iconBtn}
-        title={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
-        aria-label={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
-        data-testid={toggleAllTestId}
-        onClick={() => setPanelCardsOpenByPrefix(cardStoragePrefix, !anyCardOpen)}
-      >
-        {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
-      </button>
-      <button
-        type="button"
-        className={styles.iconBtn}
-        title={resetTitle}
-        aria-label={resetTitle}
-        onClick={onResetAll}
-      >
-        <RotateCcw size={13} />
-      </button>
+      <EditorTooltip content={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          aria-label={anyCardOpen ? 'Collapse All Cards' : 'Expand All Cards'}
+          data-testid={toggleAllTestId}
+          onClick={() => setPanelCardsOpenByPrefix(cardStoragePrefix, !anyCardOpen)}
+        >
+          {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+        </button>
+      </EditorTooltip>
+      <EditorTooltip content={resetTitle}>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          aria-label={resetTitle}
+          onClick={onResetAll}
+        >
+          <RotateCcw size={13} />
+        </button>
+      </EditorTooltip>
     </div>
   );
 });

@@ -10,6 +10,7 @@ import {
   type SamplerFilterMode,
   type TextureSamplerConfig,
 } from '../../../../editor/core/LookDevTypes';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import styles from './InspectorMaterial.module.css';
@@ -83,26 +84,30 @@ export function ChannelSamplerButton({
   onToggle,
 }: ChannelSamplerButtonProps) {
   return (
-    <button
-      type="button"
-      className={
-        isCustom || isOpen
-          ? `${styles.samplerOverrideBtn} ${styles.samplerOverrideBtnActive}`
-          : styles.samplerOverrideBtn
-      }
-      data-testid={`channel-sampler-btn-${channel}`}
-      aria-label={`${label} Sampler`}
-      aria-expanded={isOpen}
-      title={
+    <EditorTooltip
+      content={
         isCustom
           ? `${label} Sampler: Custom (Click to edit)`
           : `${label} Sampler: Default (Click to edit)`
       }
-      disabled={disabled}
-      onClick={onToggle}
+      disabled={isOpen}
     >
-      <SlidersHorizontal size={12} />
-    </button>
+      <button
+        type="button"
+        className={
+          isCustom || isOpen
+            ? `${styles.samplerOverrideBtn} ${styles.samplerOverrideBtnActive}`
+            : styles.samplerOverrideBtn
+        }
+        data-testid={`channel-sampler-btn-${channel}`}
+        aria-label={`${label} Sampler`}
+        aria-expanded={isOpen}
+        disabled={disabled}
+        onClick={onToggle}
+      >
+        <SlidersHorizontal size={12} />
+      </button>
+    </EditorTooltip>
   );
 }
 

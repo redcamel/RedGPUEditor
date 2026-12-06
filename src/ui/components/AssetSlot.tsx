@@ -10,6 +10,7 @@ import {
   hasDraggedAssetKind,
   readDraggedAsset,
 } from '../utils/assetDragPayload';
+import { EditorTooltip } from './EditorTooltip';
 import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './AssetSlot.module.css';
 
@@ -166,16 +167,17 @@ export function AssetSlot({
       />
 
       {(canClear ?? Boolean(hasExternalAsset || isShowingEmbedded || mixed)) ? (
-        <button
-          type="button"
-          className={styles.clearButton}
-          disabled={disabled}
-          title={embeddedLabel ? 'Clear texture (None)' : 'Clear asset'}
-          aria-label={`Clear ${placeholder}`}
-          onClick={() => onChange(embeddedLabel ? PBR_TEXTURE_NONE : null)}
-        >
-          <X size={13} />
-        </button>
+        <EditorTooltip content={embeddedLabel ? 'Clear texture (None)' : 'Clear asset'}>
+          <button
+            type="button"
+            className={styles.clearButton}
+            disabled={disabled}
+            aria-label={`Clear ${placeholder}`}
+            onClick={() => onChange(embeddedLabel ? PBR_TEXTURE_NONE : null)}
+          >
+            <X size={13} />
+          </button>
+        </EditorTooltip>
       ) : null}
     </div>
   );

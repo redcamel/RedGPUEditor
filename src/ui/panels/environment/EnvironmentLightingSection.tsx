@@ -12,6 +12,7 @@ import {
   type ShadowMapSize,
 } from '../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../components/ColorInput';
+import { EditorTooltip } from '../../components/EditorTooltip';
 import { PanelCard } from '../../components/PanelCard';
 import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
@@ -121,13 +122,11 @@ export const EnvironmentLightingSection = memo(function EnvironmentLightingSecti
         title="Directional Shadows (CSM)"
         storageKey="env:directional-shadows"
         meta={
-          <span
-            className={styles.vramBadge}
-            title="RedGPU 4-Layer depth32float CSM Shadow Map VRAM"
-            data-testid="env-shadow-vram"
-          >
-            {shadowVramMb} MB
-          </span>
+          <EditorTooltip content="RedGPU 4-Layer depth32float CSM Shadow Map VRAM">
+            <span className={styles.vramBadge} data-testid="env-shadow-vram">
+              {shadowVramMb} MB
+            </span>
+          </EditorTooltip>
         }
         showReset={isShadowModified}
         resetTitle="Reset Directional Shadows"

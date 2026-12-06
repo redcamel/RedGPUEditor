@@ -11,6 +11,7 @@ import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { EditorContextMenu } from '../../components/ContextMenu';
+import { EditorTooltip } from '../../components/EditorTooltip';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
 import { useVirtualRows } from '../../hooks/useVirtualRows';
@@ -331,26 +332,28 @@ export function HierarchyPanel() {
           })}
         </div>
         <div className={styles.filterActions}>
-          <button
-            type="button"
-            className={styles.filterActionButton}
-            data-testid="hierarchy-expand-all"
-            title="Expand All"
-            aria-label="Expand All"
-            onClick={expandAll}
-          >
-            <ChevronsUpDown size={13} />
-          </button>
-          <button
-            type="button"
-            className={styles.filterActionButton}
-            data-testid="hierarchy-collapse-all"
-            title="Collapse All"
-            aria-label="Collapse All"
-            onClick={collapseAll}
-          >
-            <ChevronsDownUp size={13} />
-          </button>
+          <EditorTooltip content="Expand All">
+            <button
+              type="button"
+              className={styles.filterActionButton}
+              data-testid="hierarchy-expand-all"
+              aria-label="Expand All"
+              onClick={expandAll}
+            >
+              <ChevronsUpDown size={13} />
+            </button>
+          </EditorTooltip>
+          <EditorTooltip content="Collapse All">
+            <button
+              type="button"
+              className={styles.filterActionButton}
+              data-testid="hierarchy-collapse-all"
+              aria-label="Collapse All"
+              onClick={collapseAll}
+            >
+              <ChevronsDownUp size={13} />
+            </button>
+          </EditorTooltip>
         </div>
       </div>
 

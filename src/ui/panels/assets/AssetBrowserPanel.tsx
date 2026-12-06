@@ -16,6 +16,11 @@ import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/cor
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import {
+  EditorTooltip,
+  StructuredTooltipContent,
+  type TooltipHintItem,
+} from '../../components/EditorTooltip';
 import { FilterChip } from '../../components/FilterChip';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -79,17 +84,26 @@ function getTypeAccentClass(kind: AssetKind): string {
   return styles.typeAccentGltf;
 }
 
-function getCardTooltip(entry: AssetEntry, badge: string): string {
+function getCardTooltipHints(entry: AssetEntry): TooltipHintItem[] {
   if (entry.kind === ASSET_KIND.GLTF) {
-    return `${entry.name} (${badge}) — Double-click or drag to Viewport`;
+    return [
+      { action: 'Double-click', description: 'Add to Scene' },
+      { action: 'Drag', description: 'Place in Viewport' },
+    ];
   }
   if (entry.kind === ASSET_KIND.HDR) {
-    return `${entry.name} (${badge}) — Drag to Inspector > Scene Environment > IBL`;
+    return [
+      { action: 'Double-click', description: 'Apply as Scene IBL' },
+      { action: 'Drag', description: 'Environment > IBL Slot' },
+    ];
   }
   if (entry.kind === ASSET_KIND.MATERIAL) {
-    return `${entry.name} (${badge}) — Double-click to inspect Material · Drag to Inspector > Shared Asset to assign`;
+    return [
+      { action: 'Double-click', description: 'Inspect Material' },
+      { action: 'Drag', description: 'Viewport · Hierarchy · Inspector' },
+    ];
   }
-  return `${entry.name} (${badge}) — Drag to Inspector > Material > Texture Map`;
+  return [{ action: 'Drag', description: 'Inspector > Material Map' }];
 }
 
 export function AssetBrowserPanel() {
@@ -323,15 +337,16 @@ export function AssetBrowserPanel() {
       />
 
       <div className={styles.toolbar}>
-        <button
-          type="button"
-          className={styles.actionButton}
-          onClick={() => fileInputRef.current?.click()}
-          title="Import .glb, .gltf, .png, .jpg, .webp, .hdr"
-        >
-          <Upload size={14} />
-          <span>Import</span>
-        </button>
+        <EditorTooltip content="Import .glb, .gltf, .png, .jpg, .webp, .hdr">
+          <button
+            type="button"
+            className={styles.actionButton}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={14} />
+            <span>Import</span>
+          </button>
+        </EditorTooltip>
 
         <AddMaterialPresetMenu
           onCreateMaterial={(name, initialPbr, previewBackdrop) => {
@@ -422,24 +437,33 @@ export function AssetBrowserPanel() {
                 : null;
               return (
                 <EditorContextMenu key={entry.id} entries={buildAssetContextMenu(entry)}>
-                  <div
-                    className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
-                    data-testid={`asset-card-${entry.id}`}
-                    draggable={!isRenaming}
-                    title={getCardTooltip(entry, badge)}
-                    onDoubleClick={() => {
-                      if (!isRenaming) {
-                        handleActivateAsset(entry);
-                      }
-                    }}
-                    onDragStart={(event) => {
-                      if (isRenaming) {
-                        event.preventDefault();
-                        return;
-                      }
-                      writeDraggedAsset(event.dataTransfer, entry.id, entry.kind);
-                    }}
+                  <EditorTooltip
+                    disabled={isRenaming}
+                    content={
+                      <StructuredTooltipContent
+                        title={entry.name}
+                        badge={badge}
+                        hints={getCardTooltipHints(entry)}
+                      />
+                    }
                   >
+                    <div
+                      className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
+                      data-testid={`asset-card-${entry.id}`}
+                      draggable={!isRenaming}
+                      onDoubleClick={() => {
+                        if (!isRenaming) {
+                          handleActivateAsset(entry);
+                        }
+                      }}
+                      onDragStart={(event) => {
+                        if (isRenaming) {
+                          event.preventDefault();
+                          return;
+                        }
+                        writeDraggedAsset(event.dataTransfer, entry.id, entry.kind);
+                      }}
+                    >
                     <div className={styles.thumbBox}>
                       {compressionBadges && compressionBadges.length > 0 ? (
                         <div className={styles.compressionBadgeRow} aria-hidden="true">
@@ -507,7 +531,8 @@ export function AssetBrowserPanel() {
                         </span>
                       </div>
                     </div>
-                  </div>
+                    </div>
+                  </EditorTooltip>
                 </EditorContextMenu>
               );
             })}

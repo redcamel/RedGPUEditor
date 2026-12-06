@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { CompassDial } from './CompassDial';
+import { EditorTooltip } from './EditorTooltip';
 import { ElevationDial } from './ElevationDial';
 import { isNumberModified } from './propertyResetUtils';
 import styles from './SunDirectionDials.module.css';
@@ -44,16 +45,17 @@ export function SunDirectionDials({
             Azimuth
           </span>
           {isAzimuthModified ? (
-            <button
-              type="button"
-              className={styles.resetBtn}
-              disabled={disabled}
-              title={`Reset Azimuth (${defaultAzimuth}°)`}
-              aria-label="Reset Azimuth"
-              onClick={onResetAzimuth}
-            >
-              <RotateCcw size={11} />
-            </button>
+            <EditorTooltip content={`Reset Azimuth (${defaultAzimuth}°)`}>
+              <button
+                type="button"
+                className={styles.resetBtn}
+                disabled={disabled}
+                aria-label="Reset Azimuth"
+                onClick={onResetAzimuth}
+              >
+                <RotateCcw size={11} />
+              </button>
+            </EditorTooltip>
           ) : null}
         </div>
         <CompassDial
@@ -74,16 +76,17 @@ export function SunDirectionDials({
             Elevation
           </span>
           {isElevationModified ? (
-            <button
-              type="button"
-              className={styles.resetBtn}
-              disabled={disabled}
-              title={`Reset Elevation (${defaultElevation}°)`}
-              aria-label="Reset Elevation"
-              onClick={onResetElevation}
-            >
-              <RotateCcw size={11} />
-            </button>
+            <EditorTooltip content={`Reset Elevation (${defaultElevation}°)`}>
+              <button
+                type="button"
+                className={styles.resetBtn}
+                disabled={disabled}
+                aria-label="Reset Elevation"
+                onClick={onResetElevation}
+              >
+                <RotateCcw size={11} />
+              </button>
+            </EditorTooltip>
           ) : null}
         </div>
         <ElevationDial

@@ -3,6 +3,7 @@ import {
   CONSOLE_LEVEL,
   type ConsoleLevel,
 } from '../../../editor/core/RenderDiagnosticsTypes';
+import { EditorTooltip } from '../../components/EditorTooltip';
 import { FilterChip } from '../../components/FilterChip';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -115,9 +116,9 @@ export function ConsolePanel() {
               <div key={entry.id} className={styles.row} data-level={entry.level}>
                 <span className={styles.timestamp}>{formatTime(entry.timestamp)}</span>
                 <span className={badgeClass}>{entry.level}</span>
-                <span className={styles.source} title={entry.source}>
-                  {entry.source}
-                </span>
+                <EditorTooltip content={entry.source}>
+                  <span className={styles.source}>{entry.source}</span>
+                </EditorTooltip>
                 <span className={styles.message}>{entry.message}</span>
               </div>
             );

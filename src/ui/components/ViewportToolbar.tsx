@@ -31,6 +31,7 @@ import {
   useViewportConfig,
 } from '../hooks/useEditorState';
 import { SelectInput, type SelectOption } from './SelectInput';
+import { EditorTooltip } from './EditorTooltip';
 import styles from './ViewportToolbar.module.css';
 
 const SHADING_MODE_OPTIONS: SelectOption<ShadingMode>[] = [
@@ -78,29 +79,30 @@ export function ViewportToolbar() {
       onClick={(event) => event.stopPropagation()}
     >
       <div className={styles.section}>
-        <button
-          type="button"
-          className={
-            viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
-              ? `${styles.button} ${styles.buttonSecondaryActive}`
-              : styles.button
-          }
-          onClick={() =>
-            app.setViewportLayout(
+        <EditorTooltip content="Toggle Single / 4-View Split">
+          <button
+            type="button"
+            className={
               viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
-                ? VIEWPORT_LAYOUT.SINGLE
-                : VIEWPORT_LAYOUT.QUAD
-            )
-          }
-          title="Toggle Single / 4-View Split"
-        >
-          {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
-            <LayoutGrid size={14} />
-          ) : (
-            <Square size={14} />
-          )}
-          <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
-        </button>
+                ? `${styles.button} ${styles.buttonSecondaryActive}`
+                : styles.button
+            }
+            onClick={() =>
+              app.setViewportLayout(
+                viewportConfig.layout === VIEWPORT_LAYOUT.QUAD
+                  ? VIEWPORT_LAYOUT.SINGLE
+                  : VIEWPORT_LAYOUT.QUAD
+              )
+            }
+          >
+            {viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? (
+              <LayoutGrid size={14} />
+            ) : (
+              <Square size={14} />
+            )}
+            <span>{viewportConfig.layout === VIEWPORT_LAYOUT.QUAD ? '4-View' : '1-View'}</span>
+          </button>
+        </EditorTooltip>
 
         <SelectInput
           variant="compact"
@@ -118,143 +120,152 @@ export function ViewportToolbar() {
         <span className={styles.divider} />
 
         <div className={styles.segmentedGroup} role="group" aria-label="Viewport Overlays">
-          <button
-            type="button"
-            className={
-              viewportConfig.showGrid
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.setShowGrid(!viewportConfig.showGrid)}
-            aria-label="Toggle Grid"
-            aria-pressed={viewportConfig.showGrid}
-            title="Toggle Viewport Grid"
-          >
-            <Grid3x3 size={14} />
-          </button>
+          <EditorTooltip content="Toggle Viewport Grid">
+            <button
+              type="button"
+              className={
+                viewportConfig.showGrid
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.setShowGrid(!viewportConfig.showGrid)}
+              aria-label="Toggle Grid"
+              aria-pressed={viewportConfig.showGrid}
+            >
+              <Grid3x3 size={14} />
+            </button>
+          </EditorTooltip>
 
-          <button
-            type="button"
-            className={
-              viewportConfig.showAxis
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.setShowAxis(!viewportConfig.showAxis)}
-            aria-label="Toggle Axis"
-            aria-pressed={viewportConfig.showAxis}
-            title="Toggle World Axis"
-          >
-            <Axis3d size={14} />
-          </button>
+          <EditorTooltip content="Toggle World Axis">
+            <button
+              type="button"
+              className={
+                viewportConfig.showAxis
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.setShowAxis(!viewportConfig.showAxis)}
+              aria-label="Toggle Axis"
+              aria-pressed={viewportConfig.showAxis}
+            >
+              <Axis3d size={14} />
+            </button>
+          </EditorTooltip>
 
-          <button
-            type="button"
-            className={
-              viewportConfig.showViewCube
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.setShowViewCube(!viewportConfig.showViewCube)}
-            aria-label="Toggle ViewCube"
-            aria-pressed={viewportConfig.showViewCube}
-            title="Toggle ViewCube"
-          >
-            <BoxIcon size={14} />
-          </button>
+          <EditorTooltip content="Toggle ViewCube">
+            <button
+              type="button"
+              className={
+                viewportConfig.showViewCube
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonSecondaryActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.setShowViewCube(!viewportConfig.showViewCube)}
+              aria-label="Toggle ViewCube"
+              aria-pressed={viewportConfig.showViewCube}
+            >
+              <BoxIcon size={14} />
+            </button>
+          </EditorTooltip>
         </div>
       </div>
 
       <div className={styles.section}>
         <div className={styles.segmentedGroup} role="group" aria-label="Transform Gizmo Mode">
-          <button
-            type="button"
-            className={
-              gizmoMode === GIZMO_MODE.SELECT
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.state.setGizmoMode(GIZMO_MODE.SELECT)}
-            aria-label="Select"
-            title="Select (Q)"
-          >
-            <MousePointer2 size={14} />
-          </button>
-          <button
-            type="button"
-            className={
-              gizmoMode === GIZMO_MODE.TRANSLATE
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.state.setGizmoMode(GIZMO_MODE.TRANSLATE)}
-            aria-label="Move"
-            title="Translate (W)"
-          >
-            <Move size={14} />
-          </button>
-          <button
-            type="button"
-            className={
-              gizmoMode === GIZMO_MODE.ROTATE
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.state.setGizmoMode(GIZMO_MODE.ROTATE)}
-            aria-label="Rotate"
-            title="Rotate (E)"
-          >
-            <RotateCw size={14} />
-          </button>
-          <button
-            type="button"
-            className={
-              gizmoMode === GIZMO_MODE.SCALE
-                ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
-                : `${styles.button} ${styles.iconButton}`
-            }
-            onClick={() => app.state.setGizmoMode(GIZMO_MODE.SCALE)}
-            aria-label="Scale"
-            title="Scale (R)"
-          >
-            <Maximize2 size={14} />
-          </button>
+          <EditorTooltip content="Select (Q)">
+            <button
+              type="button"
+              className={
+                gizmoMode === GIZMO_MODE.SELECT
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.state.setGizmoMode(GIZMO_MODE.SELECT)}
+              aria-label="Select"
+            >
+              <MousePointer2 size={14} />
+            </button>
+          </EditorTooltip>
+          <EditorTooltip content="Translate (W)">
+            <button
+              type="button"
+              className={
+                gizmoMode === GIZMO_MODE.TRANSLATE
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.state.setGizmoMode(GIZMO_MODE.TRANSLATE)}
+              aria-label="Move"
+            >
+              <Move size={14} />
+            </button>
+          </EditorTooltip>
+          <EditorTooltip content="Rotate (E)">
+            <button
+              type="button"
+              className={
+                gizmoMode === GIZMO_MODE.ROTATE
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.state.setGizmoMode(GIZMO_MODE.ROTATE)}
+              aria-label="Rotate"
+            >
+              <RotateCw size={14} />
+            </button>
+          </EditorTooltip>
+          <EditorTooltip content="Scale (R)">
+            <button
+              type="button"
+              className={
+                gizmoMode === GIZMO_MODE.SCALE
+                  ? `${styles.button} ${styles.iconButton} ${styles.buttonActive}`
+                  : `${styles.button} ${styles.iconButton}`
+              }
+              onClick={() => app.state.setGizmoMode(GIZMO_MODE.SCALE)}
+              aria-label="Scale"
+            >
+              <Maximize2 size={14} />
+            </button>
+          </EditorTooltip>
         </div>
 
         <span className={styles.divider} />
 
         <div className={styles.group}>
-          <button
-            type="button"
-            className={
-              space === TRANSFORM_SPACE.LOCAL
-                ? `${styles.button} ${styles.buttonSecondaryActive}`
-                : styles.button
-            }
-            onClick={() =>
-              app.state.setTransformSpace(
-                space === TRANSFORM_SPACE.WORLD ? TRANSFORM_SPACE.LOCAL : TRANSFORM_SPACE.WORLD
-              )
-            }
-            title="Toggle World / Local Space"
-          >
-            {space === TRANSFORM_SPACE.WORLD ? <Globe size={14} /> : <BoxIcon size={14} />}
-            <span>{space === TRANSFORM_SPACE.WORLD ? 'World' : 'Local'}</span>
-          </button>
+          <EditorTooltip content="Toggle World / Local Space">
+            <button
+              type="button"
+              className={
+                space === TRANSFORM_SPACE.LOCAL
+                  ? `${styles.button} ${styles.buttonSecondaryActive}`
+                  : styles.button
+              }
+              onClick={() =>
+                app.state.setTransformSpace(
+                  space === TRANSFORM_SPACE.WORLD ? TRANSFORM_SPACE.LOCAL : TRANSFORM_SPACE.WORLD
+                )
+              }
+            >
+              {space === TRANSFORM_SPACE.WORLD ? <Globe size={14} /> : <BoxIcon size={14} />}
+              <span>{space === TRANSFORM_SPACE.WORLD ? 'World' : 'Local'}</span>
+            </button>
+          </EditorTooltip>
 
-          <button
-            type="button"
-            className={
-              snapEnabled
-                ? `${styles.button} ${styles.buttonSecondaryActive}`
-                : styles.button
-            }
-            onClick={() => app.state.setSnapEnabled(!snapEnabled)}
-            title="Toggle Grid Snap (or hold Ctrl while dragging)"
-          >
-            <Magnet size={14} />
-            <span>Snap</span>
-          </button>
+          <EditorTooltip content="Toggle Grid Snap (or hold Ctrl while dragging)">
+            <button
+              type="button"
+              className={
+                snapEnabled
+                  ? `${styles.button} ${styles.buttonSecondaryActive}`
+                  : styles.button
+              }
+              onClick={() => app.state.setSnapEnabled(!snapEnabled)}
+            >
+              <Magnet size={14} />
+              <span>Snap</span>
+            </button>
+          </EditorTooltip>
         </div>
       </div>
     </div>

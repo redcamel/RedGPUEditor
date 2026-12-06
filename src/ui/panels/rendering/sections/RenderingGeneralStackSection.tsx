@@ -21,6 +21,7 @@ import {
   type GeneralPostEffectKind,
   type GeneralPostEffectParamSpec,
 } from '../../../../editor/core/PostEffectCatalog';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput } from '../../../components/SelectInput';
@@ -448,27 +449,28 @@ export function RenderingGeneralStackSection({
                   }}
                   onDragEnd={clearDragState}
                 >
-                  <span
-                    className={styles.dragHandle}
-                    data-testid="general-effect-drag-handle"
-                    title="Drag to reorder"
-                  >
-                    <GripVertical size={14} />
-                  </span>
+                  <EditorTooltip content="Drag to reorder" disabled={draggedEffectId !== null}>
+                    <span className={styles.dragHandle} data-testid="general-effect-drag-handle">
+                      <GripVertical size={14} />
+                    </span>
+                  </EditorTooltip>
                   <span className={styles.effectIndex}>#{index + 1}</span>
-                  <button
-                    type="button"
-                    className={
-                      entry.enabled
-                        ? `${styles.effectIconBtn} ${styles.effectIconBtnActive}`
-                        : styles.effectIconBtn
-                    }
-                    aria-label={`Toggle ${label}`}
-                    title={entry.enabled ? `Disable ${label}` : `Enable ${label}`}
-                    onClick={() => app.toggleGeneralPostEffect(entry.id, !entry.enabled)}
+                  <EditorTooltip
+                    content={entry.enabled ? `Disable ${label}` : `Enable ${label}`}
                   >
-                    {entry.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
-                  </button>
+                    <button
+                      type="button"
+                      className={
+                        entry.enabled
+                          ? `${styles.effectIconBtn} ${styles.effectIconBtnActive}`
+                          : styles.effectIconBtn
+                      }
+                      aria-label={`Toggle ${label}`}
+                      onClick={() => app.toggleGeneralPostEffect(entry.id, !entry.enabled)}
+                    >
+                      {entry.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                  </EditorTooltip>
                   <button
                     type="button"
                     className={styles.effectNameButton}
@@ -479,45 +481,49 @@ export function RenderingGeneralStackSection({
                     <span className={styles.effectNameLabel}>{label}</span>
                   </button>
                   {isEntryModified ? (
+                    <EditorTooltip content={`Reset ${label}`}>
+                      <button
+                        type="button"
+                        className={styles.effectIconBtn}
+                        aria-label={`Reset ${label}`}
+                        onClick={() => app.resetGeneralPostEffect(entry.id)}
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                    </EditorTooltip>
+                  ) : null}
+                  <EditorTooltip content="Move Up">
                     <button
                       type="button"
                       className={styles.effectIconBtn}
-                      aria-label={`Reset ${label}`}
-                      title={`Reset ${label}`}
-                      onClick={() => app.resetGeneralPostEffect(entry.id)}
+                      aria-label="Move Up"
+                      disabled={index === 0}
+                      onClick={() => app.moveGeneralPostEffect(entry.id, -1)}
                     >
-                      <RotateCcw size={12} />
+                      <ChevronUp size={13} />
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={styles.effectIconBtn}
-                    aria-label="Move Up"
-                    title="Move Up"
-                    disabled={index === 0}
-                    onClick={() => app.moveGeneralPostEffect(entry.id, -1)}
-                  >
-                    <ChevronUp size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.effectIconBtn}
-                    aria-label="Move Down"
-                    title="Move Down"
-                    disabled={index === generalEffects.length - 1}
-                    onClick={() => app.moveGeneralPostEffect(entry.id, 1)}
-                  >
-                    <ChevronDown size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.effectIconBtn} ${styles.effectIconBtnDanger}`}
-                    aria-label={`Remove ${label}`}
-                    title={`Remove ${label}`}
-                    onClick={() => app.removeGeneralPostEffect(entry.id)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  </EditorTooltip>
+                  <EditorTooltip content="Move Down">
+                    <button
+                      type="button"
+                      className={styles.effectIconBtn}
+                      aria-label="Move Down"
+                      disabled={index === generalEffects.length - 1}
+                      onClick={() => app.moveGeneralPostEffect(entry.id, 1)}
+                    >
+                      <ChevronDown size={13} />
+                    </button>
+                  </EditorTooltip>
+                  <EditorTooltip content={`Remove ${label}`}>
+                    <button
+                      type="button"
+                      className={`${styles.effectIconBtn} ${styles.effectIconBtnDanger}`}
+                      aria-label={`Remove ${label}`}
+                      onClick={() => app.removeGeneralPostEffect(entry.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </EditorTooltip>
                 </div>
 
                 {!isCollapsed ? (

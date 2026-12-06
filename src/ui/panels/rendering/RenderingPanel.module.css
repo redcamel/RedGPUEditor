@@ -40,6 +40,10 @@
   padding: var(--ed-space-2);
 }
 
+.sectionStack > * {
+  flex-shrink: 0;
+}
+
 .groupHeader {
   display: flex;
   align-items: center;

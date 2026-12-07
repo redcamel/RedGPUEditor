@@ -14,6 +14,7 @@ export interface SliderInputProps {
   precision?: number;
   unit?: string;
   disabled?: boolean;
+  commitOnRelease?: boolean;
   mergeKeyPrefix: string;
   ariaLabel?: string;
   onChange: (nextValue: number, mergeKey?: string) => void;
@@ -58,6 +59,7 @@ export function SliderInput({
   precision = 2,
   unit,
   disabled = false,
+  commitOnRelease = false,
   mergeKeyPrefix,
   ariaLabel,
   onChange,
@@ -66,14 +68,15 @@ export function SliderInput({
     mixed ? '—' : formatNumericWithCommas(value, precision)
   );
   const [isEditing, setIsEditing] = useState(false);
+  const [draftSliderValue, setDraftSliderValue] = useState<number | null>(null);
   const skipBlurRef = useRef(false);
   const dragMergeKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isEditing) {
+    if (!isEditing && draftSliderValue === null) {
       setText(mixed ? '—' : formatNumericWithCommas(value, precision));
     }
-  }, [value, mixed, precision, isEditing]);
+  }, [value, mixed, precision, isEditing, draftSliderValue]);
 
   const effectiveHardMin =
     hardMin !== undefined && Number.isFinite(hardMin) ? Math.min(hardMin, min) : min;
@@ -97,7 +100,11 @@ export function SliderInput({
     }
   };
 
-  const sliderValue = Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
+  const displayedValue = draftSliderValue ?? value;
+  const sliderValue = Math.max(
+    min,
+    Math.min(max, Number.isFinite(displayedValue) ? displayedValue : min)
+  );
 
   return (
     <div className={disabled ? `${styles.wrap} ${styles.wrapDisabled}` : styles.wrap}>
@@ -115,10 +122,25 @@ export function SliderInput({
           const raw = values[0];
           if (raw === undefined) return;
           const next = clampSlider(raw);
+          if (commitOnRelease) {
+            setDraftSliderValue(next);
+            setText(formatNumericWithCommas(next, precision));
+            return;
+          }
           const key = dragMergeKeyRef.current ?? `${mergeKeyPrefix}-key`;
           onChange(next, key);
         }}
-        onValueCommit={() => {
+        onValueCommit={(values) => {
+          if (commitOnRelease) {
+            const raw = values[0];
+            setDraftSliderValue(null);
+            if (raw !== undefined) {
+              const next = clampSlider(raw);
+              if (mixed || next !== value) {
+                onChange(next);
+              }
+            }
+          }
           dragMergeKeyRef.current = null;
         }}
       >

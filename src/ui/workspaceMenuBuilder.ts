@@ -243,6 +243,13 @@ export function buildWorkspaceTopBarSchema(
               app.addNode(NODE_KIND.TEXT_FIELD_3D);
             },
           },
+          {
+            id: 'create-particle-emitter',
+            label: 'Particle Emitter',
+            action: () => {
+              app.addNode(NODE_KIND.PARTICLE_EMITTER);
+            },
+          },
         ],
       },
       {

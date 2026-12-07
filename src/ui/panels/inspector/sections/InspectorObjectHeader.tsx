@@ -19,6 +19,7 @@ const NODE_KIND_LABELS: Record<NodeKind, string> = {
   [NODE_KIND.SPRITE_3D]: 'Sprite 3D',
   [NODE_KIND.SPRITE_SHEET_3D]: 'Sprite Sheet 3D',
   [NODE_KIND.TEXT_FIELD_3D]: 'Text Field 3D',
+  [NODE_KIND.PARTICLE_EMITTER]: 'Particle',
 };
 
 export function formatNodeKindLabel(

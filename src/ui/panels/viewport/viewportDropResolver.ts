@@ -29,6 +29,7 @@ export interface ViewportDropResolverInput {
   isHitLocked: boolean;
   isPbrTarget: boolean;
   isSpriteTarget: boolean;
+  isParticleTarget?: boolean;
   selectedIds: string[];
   isNodeValidForMaterial?: (nodeId: string) => boolean;
   isNodeValidForTexture?: (nodeId: string) => boolean;
@@ -183,7 +184,8 @@ export function resolveViewportDropPreview(
         hudTone: 'danger',
       };
     }
-    if (!input.isSpriteTarget && !input.isPbrTarget) {
+    const isParticleTarget = Boolean(input.isParticleTarget);
+    if (!input.isSpriteTarget && !input.isPbrTarget && !isParticleTarget) {
       return {
         mode: VIEWPORT_DROP_MODE.TARGET_INVALID,
         canDrop: false,
@@ -200,7 +202,11 @@ export function resolveViewportDropPreview(
       input.selectedIds,
       input.isNodeValidForTexture
     );
-    const channelLabel = input.isSpriteTarget ? 'Set Texture' : 'Set BaseColor';
+    const channelLabel = isParticleTarget
+      ? 'Set Particle Texture'
+      : input.isSpriteTarget
+        ? 'Set Texture'
+        : 'Set BaseColor';
     return {
       mode: VIEWPORT_DROP_MODE.TARGET_VALID,
       canDrop: true,

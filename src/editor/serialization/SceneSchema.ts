@@ -13,6 +13,7 @@ import type {
   CameraSnapshot,
   PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
 import type {
   CustomShaderSnapshot,
   GltfSubnodeOverride,
@@ -81,6 +82,7 @@ export interface SerializedNode {
   sprite?: Sprite3DSnapshot;
   spriteSheet?: SpriteSheet3DSnapshot;
   textField?: TextField3DSnapshot;
+  particle?: ParticleEmitterSnapshot;
   customShader?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
   children: SerializedNode[];

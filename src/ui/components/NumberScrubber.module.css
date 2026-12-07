@@ -1,6 +1,9 @@
 .scrubber {
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   height: var(--ed-control-height);
   background-color: var(--ed-bg-0);
   border: 1px solid var(--ed-border);
@@ -26,17 +29,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
+  min-width: 16px;
+  padding: 0 5px;
+  box-sizing: border-box;
   height: 100%;
   font-size: 10px;
   font-weight: 700;
   line-height: var(--ed-leading-tight);
+  white-space: nowrap;
   color: var(--ed-text-on-accent);
   opacity: 0.88;
   cursor: ew-resize;
   user-select: none;
   flex-shrink: 0;
   transition: opacity 120ms ease;
+}
+
+.axisBadgeNeutral {
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  border-right: 1px solid var(--ed-border-subtle);
+  font-weight: 600;
 }
 
 .scrubber:hover .axisBadge {
@@ -55,6 +68,5 @@
   font-family: var(--ed-font-sans);
   font-size: var(--ed-text-xs);
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
 }

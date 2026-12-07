@@ -12,6 +12,7 @@ export {
   type MeshRenderStateSnapshot,
 } from './LookDevTypes';
 import type { CameraSnapshot } from './RenderDiagnosticsTypes';
+import type { ParticleEmitterSnapshot } from './ParticleTypes';
 import type {
   CustomShaderSnapshot,
   LakeSnapshot,
@@ -42,6 +43,7 @@ export const NODE_KIND = Object.freeze({
   SPRITE_3D: 'sprite3D',
   SPRITE_SHEET_3D: 'spriteSheet3D',
   TEXT_FIELD_3D: 'textField3D',
+  PARTICLE_EMITTER: 'particleEmitter',
 } as const);
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
@@ -82,6 +84,7 @@ export interface EditorNodeMetadata {
   spriteState?: Sprite3DSnapshot;
   spriteSheetState?: SpriteSheet3DSnapshot;
   textFieldState?: TextField3DSnapshot;
+  particleState?: ParticleEmitterSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: MeshRenderStateSnapshot;
 }

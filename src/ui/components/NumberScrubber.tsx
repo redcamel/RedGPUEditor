@@ -92,7 +92,9 @@ export function NumberScrubber({
     <div className={disabled ? `${styles.scrubber} ${styles.scrubberDisabled}` : styles.scrubber}>
       <EditorTooltip content={`Drag to scrub ${label} (Shift for fine control)`}>
         <span
-          className={styles.axisBadge}
+          className={
+            accentColor ? styles.axisBadge : `${styles.axisBadge} ${styles.axisBadgeNeutral}`
+          }
           style={accentColor ? { backgroundColor: accentColor } : undefined}
           onPointerDown={handleBadgePointerDown}
           onPointerMove={handleBadgePointerMove}

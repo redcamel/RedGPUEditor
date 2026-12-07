@@ -27,6 +27,10 @@ import {
   type PrimitiveKind,
 } from '../core/PrimitiveTypes';
 import {
+  cloneParticleEmitterSnapshot,
+  type ParticleEmitterSnapshot,
+} from '../core/ParticleTypes';
+import {
   SHADING_MODE,
   cloneCameraSnapshot,
   createDefaultCameraSnapshot,
@@ -70,6 +74,10 @@ import {
   type EditableRedGPUMaterial,
 } from './ViewportMaterialBridge';
 import { ViewportBillboardNodeHelper } from './ViewportBillboardNodeHelper';
+import {
+  ViewportParticleNodeHelper,
+  type ParticlePlaybackAction,
+} from './ViewportParticleNodeHelper';
 import { ViewportTextureCache } from './ViewportTextureCache';
 
 export interface CreateSceneNodeOptions {
@@ -87,6 +95,7 @@ export interface CreateSceneNodeOptions {
   spriteState?: Sprite3DSnapshot;
   spriteSheetState?: SpriteSheet3DSnapshot;
   textFieldState?: TextField3DSnapshot;
+  particleState?: ParticleEmitterSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
 }
@@ -130,6 +139,7 @@ export class ViewportNodeFactory {
   #textureCache: ViewportTextureCache;
   #gltf: ViewportGltfManager;
   #billboard: ViewportBillboardNodeHelper;
+  #particle: ViewportParticleNodeHelper;
 
   constructor(deps: ViewportNodeFactoryDeps) {
     this.#deps = deps;
@@ -147,6 +157,17 @@ export class ViewportNodeFactory {
       getShadingMode: deps.getShadingMode,
       applyShadingToSubtree: deps.applyShadingToSubtree,
       attachClickPicking: (mesh, id) => this.#attachClickPicking(mesh, id),
+      applyInitialFlags: (node, options) => this.#applyInitialFlags(node, options),
+    });
+    this.#particle = new ViewportParticleNodeHelper({
+      idMap: deps.idMap,
+      nodeMetaMap: deps.nodeMetaMap,
+      textureCache: this.#textureCache,
+      getRedGPUContext: deps.getRedGPUContext,
+      getShadingMode: deps.getShadingMode,
+      applyShadingToSubtree: deps.applyShadingToSubtree,
+      attachClickPicking: (mesh, id, lockTarget) =>
+        this.#deps.bindPickingHandler(mesh, lockTarget ?? mesh, () => id),
       applyInitialFlags: (node, options) => this.#applyInitialFlags(node, options),
     });
     this.#gltf = new ViewportGltfManager({
@@ -248,6 +269,10 @@ export class ViewportNodeFactory {
 
     if (kind === NODE_KIND.TEXT_FIELD_3D) {
       return this.#billboard.createTextField3DNode(ctx, options);
+    }
+
+    if (kind === NODE_KIND.PARTICLE_EMITTER) {
+      return this.#particle.createParticleEmitterNode(ctx, options);
     }
 
     let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
@@ -367,6 +392,9 @@ export class ViewportNodeFactory {
         : undefined,
       textFieldState: meta?.textFieldState
         ? cloneTextField3DSnapshot(meta.textFieldState)
+        : undefined,
+      particleState: meta?.particleState
+        ? cloneParticleEmitterSnapshot(meta.particleState)
         : undefined,
       customShaderState: meta?.customShaderState
         ? cloneCustomShaderSnapshot(meta.customShaderState)
@@ -687,6 +715,36 @@ export class ViewportNodeFactory {
     return this.#billboard.getTextField3DPixelSize(mesh);
   }
 
+  getParticleEmitterState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
+    return this.#particle.getParticleEmitterState(mesh);
+  }
+
+  applyParticleEmitterState(
+    mesh: RedGPU.Display.Mesh,
+    nextState: ParticleEmitterSnapshot
+  ): boolean {
+    return this.#particle.applyParticleEmitterState(mesh, nextState);
+  }
+
+  controlParticlePlayback(
+    mesh: RedGPU.Display.Mesh,
+    action: ParticlePlaybackAction
+  ): boolean {
+    return this.#particle.controlParticlePlayback(mesh, action);
+  }
+
+  burstParticleEmitter(mesh: RedGPU.Display.Mesh, count: number): boolean {
+    return this.#particle.burstParticleEmitter(mesh, count);
+  }
+
+  getParticlePlaybackState(mesh: RedGPU.Display.Mesh): boolean | null {
+    return this.#particle.getParticlePlaybackState(mesh);
+  }
+
+  syncParticleGizmoVisibility(selectedMeshes: Set<object>): void {
+    this.#particle.syncGizmoIconVisibility(selectedMeshes);
+  }
+
   syncLibraryAssetRefCounts(): boolean {
     const counts = new Map<string, number>();
 
@@ -716,6 +774,10 @@ export class ViewportNodeFactory {
         const sheetTexId = meta?.spriteSheetState?.textureAssetId ?? null;
         if (isExternalTextureAssetId(sheetTexId)) {
           counts.set(sheetTexId, (counts.get(sheetTexId) ?? 0) + 1);
+        }
+        const particleTexId = meta?.particleState?.textureAssetId ?? null;
+        if (isExternalTextureAssetId(particleTexId)) {
+          counts.set(particleTexId, (counts.get(particleTexId) ?? 0) + 1);
         }
         walk(node);
       }
@@ -752,6 +814,7 @@ export class ViewportNodeFactory {
       asMesh.material.destroy();
     }
     this.#billboard.disposeIfTextField(mesh);
+    this.#particle.disposeIfParticleEmitter(mesh);
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (meta) {
       if (meta.geometryAssetId) {
@@ -774,6 +837,7 @@ export class ViewportNodeFactory {
   resetOnUnmount(): void {
     this.#gltf.resetOnUnmount();
     this.#textureCache.resetOnUnmount();
+    this.#particle.resetOnUnmount();
   }
 
   #createPrimitiveMesh(

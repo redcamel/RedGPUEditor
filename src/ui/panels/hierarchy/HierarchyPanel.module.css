@@ -422,6 +422,11 @@
   color: var(--ed-status-warn);
 }
 
+.particleIcon {
+  flex-shrink: 0;
+  color: #fb7185;
+}
+
 .subnodeIcon {
   flex-shrink: 0;
   color: var(--ed-text-muted);

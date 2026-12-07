@@ -48,6 +48,7 @@ import {
   InspectorSpriteSheet3DSection,
 } from './sections/InspectorSpriteSection';
 import { InspectorTextFieldSection } from './sections/InspectorTextFieldSection';
+import { InspectorParticleSection } from './sections/InspectorParticleSection';
 import { InspectorStandaloneMaterialView } from './sections/InspectorStandaloneMaterialView';
 import { InspectorTransformSection } from './sections/InspectorTransformSection';
 import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
@@ -266,6 +267,11 @@ export function InspectorPanel() {
       ? app.getTextField3DState(targetId)
       : null;
   const textFieldPixelSize = textField3DState ? app.getTextField3DPixelSize(targetId) : null;
+  const particleState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.PARTICLE_EMITTER
+      ? app.getParticleEmitterState(targetId)
+      : null;
+  const particlePlaying = particleState ? (app.getParticlePlaybackState(targetId) ?? true) : false;
   const activeBillboardState = sprite3DState ?? spriteSheet3DState ?? textField3DState;
   const rotationDisabledReason = activeBillboardState?.useBillboard
     ? 'Ignored while Billboard is enabled'
@@ -549,6 +555,32 @@ export function InspectorPanel() {
               runtimePixelSize={textFieldPixelSize}
               isLocked={isLocked}
               onUpdateTextField={updateTextField3D}
+            />
+          ) : null}
+
+          {particleState ? (
+            <InspectorParticleSection
+              targetId={targetId}
+              state={particleState}
+              isPlaying={particlePlaying}
+              isLocked={isLocked}
+              textureAssets={textureAssets}
+              onChange={(patch, mergeKey) => {
+                if (isLocked) return;
+                app.setParticleEmitterState(targetId, patch, mergeKey);
+              }}
+              onApplyPreset={(presetId) => {
+                if (isLocked) return;
+                app.applyParticlePreset(targetId, presetId);
+              }}
+              onPlayback={(action) => {
+                if (isLocked) return;
+                app.controlParticlePlayback(targetId, action);
+              }}
+              onBurst={(count) => {
+                if (isLocked) return;
+                app.burstParticleEmitter(targetId, count);
+              }}
             />
           ) : null}
         </>

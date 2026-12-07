@@ -123,6 +123,7 @@ export class ScenePersistenceController {
           sprite,
           spriteSheet,
           textField,
+          particle,
           customShader,
           meshRenderState,
           modelAssetId,
@@ -171,6 +172,7 @@ export class ScenePersistenceController {
             spriteState: sprite,
             spriteSheetState: spriteSheet,
             textFieldState: textField,
+            particleState: particle,
             customShaderState: customShader,
             meshRenderState,
           });

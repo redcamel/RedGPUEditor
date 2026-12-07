@@ -169,7 +169,9 @@ export class SelectionHighlighter {
     for (const nextMesh of nextSelected) {
       if (!('enableDebugger' in nextMesh)) continue;
 
-      if (this.#isShaderTransformedSprite(nextMesh)) {
+      if ((nextMesh as { isParticleEmitter?: boolean }).isParticleEmitter === true) {
+        nextMesh.enableDebugger = false;
+      } else if (this.#isShaderTransformedSprite(nextMesh)) {
         nextMesh.enableDebugger = false;
         this.#spriteTargets.push(nextMesh as SpriteTargetLike);
       } else if (nextMesh.geometry) {

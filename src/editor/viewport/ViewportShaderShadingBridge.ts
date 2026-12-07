@@ -106,7 +106,7 @@ export class ViewportShaderShadingBridge {
       if (isEditorInternal(node)) return;
 
       const mesh = node as RedGPU.Display.Mesh;
-      if (mesh.geometry && mesh.primitiveState) {
+      if (mesh.geometry && mesh.primitiveState && !(mesh instanceof RedGPU.Display.ParticleEmitter)) {
         if (mode === SHADING_MODE.WIREFRAME) {
           if (!this.#savedWireCastShadow.has(mesh)) {
             this.#savedWireCastShadow.set(mesh, Boolean(mesh.castShadow));
@@ -125,7 +125,8 @@ export class ViewportShaderShadingBridge {
         const isFixedMaterialNode =
           mesh instanceof RedGPU.Display.SpriteSheet3D ||
           mesh instanceof RedGPU.Display.Sprite3D ||
-          mesh instanceof RedGPU.Display.TextField3D;
+          mesh instanceof RedGPU.Display.TextField3D ||
+          mesh instanceof RedGPU.Display.ParticleEmitter;
         if (!isFixedMaterialNode) {
           if (mode === SHADING_MODE.UNLIT) {
             if (!this.#unlitOverrideMaterial) {

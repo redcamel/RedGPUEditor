@@ -23,6 +23,8 @@ import {
   type MeshRenderStateSnapshot,
   type NodeKind,
 } from './core/PrimitiveTypes';
+import type { ParticleEmitterSnapshot } from './core/ParticleTypes';
+import type { ParticlePlaybackAction } from './viewport/ViewportParticleNodeHelper';
 import type {
   CameraSnapshot,
   PerformanceMetricsSnapshot,
@@ -755,6 +757,34 @@ export class EditorApp {
 
   getTextField3DPixelSize(nodeId: string): number | null {
     return this.#lookDev.getTextField3DPixelSize(nodeId);
+  }
+
+  getParticleEmitterState(nodeId: string): ParticleEmitterSnapshot | null {
+    return this.#lookDev.getParticleEmitterState(nodeId);
+  }
+
+  setParticleEmitterState(
+    nodeId: string,
+    patch: Partial<ParticleEmitterSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#lookDev.setParticleEmitterState(nodeId, patch, mergeKey);
+  }
+
+  applyParticlePreset(nodeId: string, presetId: string): boolean {
+    return this.#lookDev.applyParticlePreset(nodeId, presetId);
+  }
+
+  controlParticlePlayback(nodeId: string, action: ParticlePlaybackAction): boolean {
+    return this.#lookDev.controlParticlePlayback(nodeId, action);
+  }
+
+  burstParticleEmitter(nodeId: string, count: number): boolean {
+    return this.#lookDev.burstParticleEmitter(nodeId, count);
+  }
+
+  getParticlePlaybackState(nodeId: string): boolean | null {
+    return this.#lookDev.getParticlePlaybackState(nodeId);
   }
 
   getAssetObjectUrl(assetId: string | null): string | null {

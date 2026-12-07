@@ -91,6 +91,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       const isSpriteTarget = hitNodeId
         ? app.getSprite3DState(hitNodeId) !== null || app.getSpriteSheet3DState(hitNodeId) !== null
         : false;
+      const isParticleTarget = hitNodeId ? app.getParticleEmitterState(hitNodeId) !== null : false;
       const groundPoint =
         needsGround || (pending.isExternalFiles && !hitNodeId)
           ? app.viewport.screenToGroundPoint(pending.clientX, pending.clientY)
@@ -106,6 +107,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
         isHitLocked,
         isPbrTarget,
         isSpriteTarget,
+        isParticleTarget,
         selectedIds: app.state.selectedIds,
         isNodeValidForMaterial: (id) =>
           !app.isNodeEffectivelyLocked(id) && app.getPBRMaterialState(id) !== null,
@@ -113,6 +115,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
           !app.isNodeEffectivelyLocked(id) &&
           (app.getSprite3DState(id) !== null ||
             app.getSpriteSheet3DState(id) !== null ||
+            app.getParticleEmitterState(id) !== null ||
             app.getPBRMaterialState(id) !== null),
         groundPoint,
         snapEnabled: app.state.snapEnabled || pending.ctrlKey,
@@ -258,6 +261,8 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
                 app.setSprite3DState(id, { textureAssetId: payload.id });
               } else if (app.getSpriteSheet3DState(id) !== null) {
                 app.setSpriteSheet3DState(id, { textureAssetId: payload.id });
+              } else if (app.getParticleEmitterState(id) !== null) {
+                app.setParticleEmitterState(id, { textureAssetId: payload.id });
               } else if (app.getPBRMaterialState(id) !== null) {
                 app.setPBRMaterialState(id, { baseColorTextureId: payload.id });
               }
@@ -307,6 +312,9 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
                 appliedTexture = true;
               } else if (app.getSpriteSheet3DState(droppedHitNodeId) !== null) {
                 app.setSpriteSheet3DState(droppedHitNodeId, { textureAssetId: entry.id });
+                appliedTexture = true;
+              } else if (app.getParticleEmitterState(droppedHitNodeId) !== null) {
+                app.setParticleEmitterState(droppedHitNodeId, { textureAssetId: entry.id });
                 appliedTexture = true;
               } else if (app.getPBRMaterialState(droppedHitNodeId) !== null) {
                 app.setPBRMaterialState(droppedHitNodeId, { baseColorTextureId: entry.id });

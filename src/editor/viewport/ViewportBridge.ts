@@ -44,6 +44,9 @@ import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { DropPlacementMarker } from './DropPlacementMarker';
 import { DropTargetHighlighter } from './DropTargetHighlighter';
+import { ParticleShapeVisualizer } from './ParticleShapeVisualizer';
+import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
+import type { ParticlePlaybackAction } from './ViewportParticleNodeHelper';
 import { EditorCameraController } from './EditorCameraController';
 import {
   OffscreenPreviewRenderer,
@@ -92,6 +95,8 @@ export class ViewportBridge {
   #selectionHighlighter: SelectionHighlighter | null = null;
   #dropPlacementMarker: DropPlacementMarker | null = null;
   #dropTargetHighlighter: DropTargetHighlighter | null = null;
+  #particleShapeVisualizer: ParticleShapeVisualizer | null = null;
+  #particleVisUnsubscribers: Array<() => void> = [];
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
@@ -508,6 +513,33 @@ export class ViewportBridge {
           );
           const dropPlacementMarker = new DropPlacementMarker(redGPUContext, scene);
           const dropTargetHighlighter = new DropTargetHighlighter(redGPUContext, scene);
+          const particleShapeVisualizer = new ParticleShapeVisualizer(redGPUContext, scene);
+          const selectedParticleSet = new Set<object>();
+          const syncParticleVisualizer = () => {
+            const targets = this.getSelectedTargets();
+            selectedParticleSet.clear();
+            for (let i = 0; i < targets.length; i += 1) {
+              selectedParticleSet.add(targets[i].mesh);
+            }
+            this.#nodeFactory.syncParticleGizmoVisibility(selectedParticleSet);
+            if (targets.length === 1) {
+              const particleState = this.#nodeFactory.getParticleEmitterState(targets[0].mesh);
+              if (particleState) {
+                particleShapeVisualizer.setTarget(targets[0].mesh, particleState);
+                return;
+              }
+            }
+            particleShapeVisualizer.hide();
+          };
+          this.#particleVisUnsubscribers.push(
+            this.#eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, syncParticleVisualizer),
+            this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+              if (payload.property === 'particle') {
+                syncParticleVisualizer();
+              }
+            })
+          );
+          syncParticleVisualizer();
 
           this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
 
@@ -525,6 +557,7 @@ export class ViewportBridge {
             gizmo.update();
             highlighter.update();
             dropTargetHighlighter.update();
+            particleShapeVisualizer.update();
             this.#cameraManager.notifyCameraOrientationIfChanged();
             this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
           });
@@ -535,6 +568,7 @@ export class ViewportBridge {
           this.#selectionHighlighter = highlighter;
           this.#dropPlacementMarker = dropPlacementMarker;
           this.#dropTargetHighlighter = dropTargetHighlighter;
+          this.#particleShapeVisualizer = particleShapeVisualizer;
           this.#view = view;
           this.#renderer = renderer;
 
@@ -621,6 +655,14 @@ export class ViewportBridge {
     if (this.#dropTargetHighlighter) {
       this.#dropTargetHighlighter.dispose();
       this.#dropTargetHighlighter = null;
+    }
+    for (let i = 0; i < this.#particleVisUnsubscribers.length; i += 1) {
+      this.#particleVisUnsubscribers[i]();
+    }
+    this.#particleVisUnsubscribers.length = 0;
+    if (this.#particleShapeVisualizer) {
+      this.#particleShapeVisualizer.dispose();
+      this.#particleShapeVisualizer = null;
     }
     if (this.#transformGizmo) {
       this.#transformGizmo.dispose();
@@ -830,6 +872,32 @@ export class ViewportBridge {
 
   getTextField3DPixelSize(mesh: RedGPU.Display.Mesh): number | null {
     return this.#nodeFactory.getTextField3DPixelSize(mesh);
+  }
+
+  getParticleEmitterState(mesh: RedGPU.Display.Mesh): ParticleEmitterSnapshot | null {
+    return this.#nodeFactory.getParticleEmitterState(mesh);
+  }
+
+  applyParticleEmitterState(
+    mesh: RedGPU.Display.Mesh,
+    nextState: ParticleEmitterSnapshot
+  ): boolean {
+    return this.#nodeFactory.applyParticleEmitterState(mesh, nextState);
+  }
+
+  controlParticlePlayback(
+    mesh: RedGPU.Display.Mesh,
+    action: ParticlePlaybackAction
+  ): boolean {
+    return this.#nodeFactory.controlParticlePlayback(mesh, action);
+  }
+
+  burstParticleEmitter(mesh: RedGPU.Display.Mesh, count: number): boolean {
+    return this.#nodeFactory.burstParticleEmitter(mesh, count);
+  }
+
+  getParticlePlaybackState(mesh: RedGPU.Display.Mesh): boolean | null {
+    return this.#nodeFactory.getParticlePlaybackState(mesh);
   }
 
   evictTextureCache(assetIds: string[]): void {

@@ -27,6 +27,13 @@ import {
   type PostEffectSnapshot,
 } from '../../../src/editor/core/RenderDiagnosticsTypes';
 import {
+  PARTICLE_BLEND_MODE,
+  PARTICLE_COLLISION_MODE,
+  PARTICLE_RENDER_MODE,
+  PARTICLE_SHAPE_TYPE,
+  createDefaultParticleEmitterSnapshot,
+} from '../../../src/editor/core/ParticleTypes';
+import {
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
@@ -1341,6 +1348,64 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(restored['text-node-1']).toEqual({
       nodeKind: NODE_KIND.TEXT_FIELD_3D,
       textField: textFieldState,
+    });
+  });
+
+  it('preserves ParticleEmitter 6-module state, LUT stops, and textureAssetId across Round-Trip', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+
+    const particleNode = createMockNode('CampfireVFX', { x: 2, y: 0.5, z: -3 });
+    idMap.register(particleNode, 'particle-node-1');
+
+    const particleState = {
+      ...createDefaultParticleEmitterSnapshot(),
+      maxParticles: 3500,
+      renderMode: PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD,
+      blendMode: PARTICLE_BLEND_MODE.ALPHA,
+      softParticleDistance: 0.65,
+      textureAssetId: 'tex-particle-glow',
+      rate: 220,
+      shapeType: PARTICLE_SHAPE_TYPE.CONE,
+      angle: 32,
+      colorOverLifetimeEnabled: true,
+      colorStops: [
+        { time: 0.0, color: [1.0, 0.9, 0.4, 1.0] as [number, number, number, number] },
+        { time: 0.5, color: [1.0, 0.35, 0.05, 0.8] as [number, number, number, number] },
+        { time: 1.0, color: [0.2, 0.02, 0.0, 0.0] as [number, number, number, number] },
+      ],
+      flipbookColumns: 4,
+      flipbookRows: 2,
+      curlNoiseStrength: 1.6,
+      useWind: true,
+      windMultiplier: 0.75,
+      collisionMode: PARTICLE_COLLISION_MODE.PLANE,
+      collisionPlaneY: 0.2,
+      collisionBounce: 0.6,
+    };
+    metaMap.set(particleNode, { nodeKind: NODE_KIND.PARTICLE_EMITTER, particleState });
+
+    const serialized = serializeScene([particleNode], {
+      sceneId: 'particle-v017-scene',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getAssetInfo: (assetId) => ({ name: `${assetId}.png`, mimeType: 'image/png' }),
+    });
+
+    expect(serialized.assets.textures?.['tex-particle-glow']?.name).toBe('tex-particle-glow.png');
+
+    const restored: Record<string, unknown> = {};
+    deserializeScene<MockNode>(JSON.stringify(serialized), {
+      createNode: ({ id, name, nodeKind, particle }) => {
+        restored[id] = { nodeKind, particle };
+        return createMockNode(name);
+      },
+      attachChild: () => {},
+    });
+
+    expect(restored['particle-node-1']).toEqual({
+      nodeKind: NODE_KIND.PARTICLE_EMITTER,
+      particle: particleState,
     });
   });
 });

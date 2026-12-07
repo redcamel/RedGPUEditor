@@ -26,6 +26,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
+import { ParticleIcon } from '../../components/ParticleIcon';
 import type { ContextMenuEntry } from '../../components/ContextMenu';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 
@@ -124,6 +125,12 @@ export function buildCreateSubmenuEntries(
       label: 'Text 3D',
       icon: <Type size={14} />,
       onSelect: () => onAddNode(NODE_KIND.TEXT_FIELD_3D, parentId),
+    },
+    {
+      id: 'create-particle-emitter',
+      label: 'Particle Emitter',
+      icon: <ParticleIcon size={14} />,
+      onSelect: () => onAddNode(NODE_KIND.PARTICLE_EMITTER, parentId),
     },
   ];
 }

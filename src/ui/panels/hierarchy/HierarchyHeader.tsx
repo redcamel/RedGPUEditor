@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import styles from './HierarchyPanel.module.css';
+import { ParticleIcon } from '../../components/ParticleIcon';
 import { EditorTooltip } from '../../components/EditorTooltip';
 
 export interface HierarchyHeaderProps {
@@ -208,6 +209,15 @@ export function HierarchyHeader({
             >
               <Type size={14} />
               <span>Text 3D</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.createMenuItem}
+              onClick={() => handleAdd(NODE_KIND.PARTICLE_EMITTER)}
+            >
+              <ParticleIcon size={14} />
+              <span>Particle Emitter</span>
             </button>
           </div>
         ) : null}

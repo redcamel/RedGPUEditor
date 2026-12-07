@@ -19,6 +19,10 @@ import {
   type CameraSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import {
+  cloneParticleEmitterSnapshot,
+  type ParticleEmitterSnapshot,
+} from '../core/ParticleTypes';
 import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
@@ -62,6 +66,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     sprite?: Sprite3DSnapshot;
     spriteSheet?: SpriteSheet3DSnapshot;
     textField?: TextField3DSnapshot;
+    particle?: ParticleEmitterSnapshot;
     customShader?: CustomShaderSnapshot;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
     modelAssetId?: string;
@@ -112,6 +117,7 @@ function hydrateNode<TNode>(
     sprite: node.sprite ? cloneSprite3DSnapshot(node.sprite) : undefined,
     spriteSheet: node.spriteSheet ? cloneSpriteSheet3DSnapshot(node.spriteSheet) : undefined,
     textField: node.textField ? cloneTextField3DSnapshot(node.textField) : undefined,
+    particle: node.particle ? cloneParticleEmitterSnapshot(node.particle) : undefined,
     customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,
     meshRenderState: node.meshRenderState ? { ...node.meshRenderState } : undefined,
     modelAssetId: node.modelAssetId,

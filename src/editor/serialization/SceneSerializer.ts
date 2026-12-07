@@ -18,6 +18,7 @@ import {
   clonePostEffectSnapshot,
   type PostEffectSnapshot,
 } from '../core/RenderDiagnosticsTypes';
+import { cloneParticleEmitterSnapshot } from '../core/ParticleTypes';
 import {
   cloneGltfSubnodeOverrides,
   computeMeshRenderStateDelta,
@@ -218,6 +219,13 @@ function serializeNode(
   }
   if (meta?.textFieldState) {
     result.textField = cloneTextField3DSnapshot(meta.textFieldState);
+  }
+  if (meta?.particleState) {
+    const cloned = cloneParticleEmitterSnapshot(meta.particleState);
+    result.particle = cloned;
+    if (isExternalTextureAssetId(cloned.textureAssetId)) {
+      registerTextureAsset(cloned.textureAssetId, ctx, assets);
+    }
   }
   if (meta?.customShaderState) {
     result.customShader = cloneCustomShaderSnapshot(meta.customShaderState);

@@ -37,6 +37,13 @@ import {
   type TextField3DSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
+import { resolveParticlePresetSnapshot } from '../core/ParticlePresets';
+import {
+  cloneParticleEmitterSnapshot,
+  type ParticleEmitterSnapshot,
+} from '../core/ParticleTypes';
+import { SetParticleEmitterPropertyCommand } from '../core/commands/SetParticleEmitterPropertyCommand';
+import type { ParticlePlaybackAction } from '../viewport/ViewportParticleNodeHelper';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
 import {
   buildRenderingPresetPostEffect,
@@ -569,6 +576,79 @@ export class LookDevController {
   getTextField3DPixelSize(nodeId: string): number | null {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     return node ? this.#ctx.viewport.getTextField3DPixelSize(node) : null;
+  }
+
+  getParticleEmitterState(nodeId: string): ParticleEmitterSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getParticleEmitterState(node) : null;
+  }
+
+  setParticleEmitterState(
+    nodeId: string,
+    patch: Partial<ParticleEmitterSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getParticleEmitterState(node);
+    if (!prev) return false;
+    const next = cloneParticleEmitterSnapshot({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetParticleEmitterPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => {
+          const ok = this.#ctx.viewport.applyParticleEmitterState(
+            target as RedGPU.Display.Mesh,
+            state
+          );
+          if (ok) {
+            this.#ctx.syncAssetUsage();
+          }
+          return ok;
+        },
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  applyParticlePreset(nodeId: string, presetId: string): boolean {
+    const prev = this.getParticleEmitterState(nodeId);
+    if (!prev) return false;
+    const next = resolveParticlePresetSnapshot(presetId, prev.textureAssetId);
+    if (!next) return false;
+    return this.setParticleEmitterState(nodeId, next);
+  }
+
+  controlParticlePlayback(nodeId: string, action: ParticlePlaybackAction): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return false;
+    const ok = this.#ctx.viewport.controlParticlePlayback(node, action);
+    if (ok) {
+      this.#ctx.eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'particlePlayback',
+        source: 'inspector',
+      });
+    }
+    return ok;
+  }
+
+  burstParticleEmitter(nodeId: string, count: number): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return false;
+    return this.#ctx.viewport.burstParticleEmitter(node, count);
+  }
+
+  getParticlePlaybackState(nodeId: string): boolean | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getParticlePlaybackState(node) : null;
   }
 
   getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {

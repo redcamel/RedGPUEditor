@@ -157,8 +157,12 @@ export class ViewportInteractionController {
           usePixelSize?: boolean;
           renderRatioX?: number;
           renderRatioY?: number;
+          isParticleEmitter?: boolean;
         };
-        if (candidate.useBillboard !== true && candidate.usePixelSize !== true) continue;
+        const isParticle = candidate.isParticleEmitter === true;
+        if (!isParticle && candidate.useBillboard !== true && candidate.usePixelSize !== true) {
+          continue;
+        }
         const m = candidate.modelMatrix;
         const cx = m && m.length >= 16 ? m[12] : candidate.x;
         const cy = m && m.length >= 16 ? m[13] : candidate.y;
@@ -167,7 +171,7 @@ export class ViewportInteractionController {
         const sy = m && m.length >= 16 ? Math.hypot(m[4], m[5], m[6]) : Math.abs(candidate.scaleY);
         const rw = (candidate.renderRatioX ?? 1) * (sx > 1e-4 ? sx : 1);
         const rh = (candidate.renderRatioY ?? 1) * (sy > 1e-4 ? sy : 1);
-        const radius = Math.max(0.25, 0.55 * Math.max(rw, rh));
+        const radius = isParticle ? 0.55 : Math.max(0.25, 0.55 * Math.max(rw, rh));
 
         const lx = cx - ox;
         const ly = cy - oy;

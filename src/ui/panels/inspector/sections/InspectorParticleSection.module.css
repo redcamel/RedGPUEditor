@@ -1,0 +1,180 @@
+.transportRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.actionRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.transportBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: var(--ed-control-height);
+  padding: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.transportBtn:hover:not(:disabled) {
+  background: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  border-color: var(--ed-border-strong);
+}
+
+.transportBtnActive {
+  background: color-mix(in srgb, var(--ed-accent-secondary, #5b8af0) 18%, var(--ed-bg-2));
+  border-color: color-mix(in srgb, var(--ed-accent-secondary, #5b8af0) 60%, transparent);
+  color: var(--ed-text-primary);
+}
+
+.transportBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dualRange {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.vec3Grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.gradientWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+
+.gradientBarHost {
+  position: relative;
+  height: 24px;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border-default);
+  background-image:
+    linear-gradient(45deg, #272c38 25%, transparent 25%),
+    linear-gradient(-45deg, #272c38 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #272c38 75%),
+    linear-gradient(-45deg, transparent 75%, #272c38 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  background-color: #191d26;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.gradientBarFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.gradientStop {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 30px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: var(--ed-bg-1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  cursor: ew-resize;
+  padding: 2px;
+}
+
+.gradientStopSelected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+  z-index: 2;
+}
+
+.gradientStopSwatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1.5px;
+}
+
+.gradientToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gradientHint {
+  font-size: 10px;
+  color: var(--ed-text-muted);
+}
+
+.gradientActions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.smallBtn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.smallBtn:hover:not(:disabled) {
+  background: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.smallBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hintBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-2);
+  border: 1px solid var(--ed-border-subtle);
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  margin-top: 2px;
+}

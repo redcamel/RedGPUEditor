@@ -13,6 +13,7 @@ import { isHexColorModified, isNumberModified } from '../../../components/proper
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { SunDirectionDials } from '../../../components/SunDirectionDials';
+import { SunTimeOfDayControl } from '../../../components/SunTimeOfDayControl';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from '../InspectorPanel.module.css';
 
@@ -79,19 +80,29 @@ export function InspectorLightSection({
         />
       </PropertyRow>
       {lightState.kind === 'directionalLight' ? (
-        <SunDirectionDials
-          azimuth={lightState.azimuth}
-          elevation={lightState.elevation}
-          defaultAzimuth={defaultLight.azimuth}
-          defaultElevation={defaultLight.elevation}
-          disabled={isLocked}
-          azimuthMergeKeyPrefix={`light-azim-${targetId}`}
-          elevationMergeKeyPrefix={`light-elev-${targetId}`}
-          onChangeAzimuth={(deg, mk) => onUpdateLight({ azimuth: deg }, mk)}
-          onChangeElevation={(val, mk) => onUpdateLight({ elevation: val }, mk)}
-          onResetAzimuth={() => onUpdateLight({ azimuth: defaultLight.azimuth })}
-          onResetElevation={() => onUpdateLight({ elevation: defaultLight.elevation })}
-        />
+        <>
+          <SunTimeOfDayControl
+            azimuth={lightState.azimuth}
+            elevation={lightState.elevation}
+            disabled={isLocked}
+            mergeKeyPrefix={`light-tod-${targetId}`}
+            testIdPrefix="inspector-sun-tod"
+            onChangeSun={(patch, mk) => onUpdateLight(patch, mk)}
+          />
+          <SunDirectionDials
+            azimuth={lightState.azimuth}
+            elevation={lightState.elevation}
+            defaultAzimuth={defaultLight.azimuth}
+            defaultElevation={defaultLight.elevation}
+            disabled={isLocked}
+            azimuthMergeKeyPrefix={`light-azim-${targetId}`}
+            elevationMergeKeyPrefix={`light-elev-${targetId}`}
+            onChangeAzimuth={(deg, mk) => onUpdateLight({ azimuth: deg }, mk)}
+            onChangeElevation={(val, mk) => onUpdateLight({ elevation: val }, mk)}
+            onResetAzimuth={() => onUpdateLight({ azimuth: defaultLight.azimuth })}
+            onResetElevation={() => onUpdateLight({ elevation: defaultLight.elevation })}
+          />
+        </>
       ) : (
         <PropertyRow
           label="Radius"

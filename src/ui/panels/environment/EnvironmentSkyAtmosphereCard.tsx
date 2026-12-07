@@ -13,6 +13,7 @@ import { PropertyRow } from '../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
 import { SliderInput } from '../../components/SliderInput';
 import { SunDirectionDials } from '../../components/SunDirectionDials';
+import { SunTimeOfDayControl } from '../../components/SunTimeOfDayControl';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;
@@ -86,6 +87,13 @@ export const EnvironmentSkyAtmosphereCard = memo(function EnvironmentSkyAtmosphe
       </div>
       {sunLight ? (
         <>
+          <SunTimeOfDayControl
+            azimuth={sunLight.azimuth}
+            elevation={sunLight.elevation}
+            mergeKeyPrefix="env-sun-tod"
+            testIdPrefix="env-sun-tod"
+            onChangeSun={(patch, mk) => onUpdateSunLight(patch, mk)}
+          />
           <SunDirectionDials
             azimuth={sunLight.azimuth}
             elevation={sunLight.elevation}

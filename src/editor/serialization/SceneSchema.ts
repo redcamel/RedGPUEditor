@@ -19,6 +19,7 @@ import type {
   LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
+  TextField3DSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 
@@ -79,6 +80,7 @@ export interface SerializedNode {
   lake?: LakeSnapshot;
   sprite?: Sprite3DSnapshot;
   spriteSheet?: SpriteSheet3DSnapshot;
+  textField?: TextField3DSnapshot;
   customShader?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
   children: SerializedNode[];

@@ -34,6 +34,7 @@ import type {
   LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
+  TextField3DSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from '../core/SceneNodeMeta';
@@ -768,6 +769,18 @@ export class ViewportBridge {
     return this.#nodeFactory.getSpriteSheetPlaybackState(mesh);
   }
 
+  getTextField3DState(mesh: RedGPU.Display.Mesh): TextField3DSnapshot | null {
+    return this.#nodeFactory.getTextField3DState(mesh);
+  }
+
+  applyTextField3DState(mesh: RedGPU.Display.Mesh, nextState: TextField3DSnapshot): boolean {
+    return this.#nodeFactory.applyTextField3DState(mesh, nextState);
+  }
+
+  getTextField3DPixelSize(mesh: RedGPU.Display.Mesh): number | null {
+    return this.#nodeFactory.getTextField3DPixelSize(mesh);
+  }
+
   evictTextureCache(assetIds: string[]): void {
     this.#nodeFactory.evictTextureCache(assetIds);
     this.#envSim.evictIblCache(assetIds);
@@ -1001,10 +1014,12 @@ export class ViewportBridge {
         const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
         if (rootNode && this.#nodeMeta.isLocked(rootNode)) continue;
       }
-      const spriteState = meta?.spriteState ?? meta?.spriteSheetState;
-      if (spriteState) {
-        if (gizmoMode === 'rotate' && spriteState.useBillboard) continue;
-        if (gizmoMode === 'scale' && spriteState.useBillboard && spriteState.usePixelSize) continue;
+      const billboardState = meta?.spriteState ?? meta?.spriteSheetState ?? meta?.textFieldState;
+      if (billboardState) {
+        if (gizmoMode === 'rotate' && billboardState.useBillboard) continue;
+        if (gizmoMode === 'scale' && billboardState.useBillboard && billboardState.usePixelSize) {
+          continue;
+        }
       }
       targets.push({ id, mesh });
     }

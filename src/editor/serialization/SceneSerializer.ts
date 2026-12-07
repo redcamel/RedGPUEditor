@@ -27,6 +27,7 @@ import {
   cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
+  cloneTextField3DSnapshot,
   cloneWindSnapshot,
   type GltfSubnodeOverride,
   type WindSnapshot,
@@ -214,6 +215,9 @@ function serializeNode(
     if (isExternalTextureAssetId(cloned.textureAssetId)) {
       registerTextureAsset(cloned.textureAssetId, ctx, assets);
     }
+  }
+  if (meta?.textFieldState) {
+    result.textField = cloneTextField3DSnapshot(meta.textFieldState);
   }
   if (meta?.customShaderState) {
     result.customShader = cloneCustomShaderSnapshot(meta.customShaderState);

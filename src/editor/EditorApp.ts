@@ -37,6 +37,7 @@ import type {
   LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
+  TextField3DSnapshot,
   WindSnapshot,
 } from './core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
@@ -738,6 +739,22 @@ export class EditorApp {
 
   getSpriteSheetPlaybackState(nodeId: string): 'play' | 'pause' | 'stop' | null {
     return this.#lookDev.getSpriteSheetPlaybackState(nodeId);
+  }
+
+  getTextField3DState(nodeId: string): TextField3DSnapshot | null {
+    return this.#lookDev.getTextField3DState(nodeId);
+  }
+
+  setTextField3DState(
+    nodeId: string,
+    patch: Partial<TextField3DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#lookDev.setTextField3DState(nodeId, patch, mergeKey);
+  }
+
+  getTextField3DPixelSize(nodeId: string): number | null {
+    return this.#lookDev.getTextField3DPixelSize(nodeId);
   }
 
   getAssetObjectUrl(assetId: string | null): string | null {

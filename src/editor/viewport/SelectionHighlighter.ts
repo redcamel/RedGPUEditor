@@ -79,7 +79,11 @@ export class SelectionHighlighter {
       this.sync();
     });
     this.#unsubscribeProperty = this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
-      if (payload.property === 'sprite' || payload.property === 'spriteSheet') {
+      if (
+        payload.property === 'sprite' ||
+        payload.property === 'spriteSheet' ||
+        payload.property === 'textField'
+      ) {
         this.sync();
       }
     });

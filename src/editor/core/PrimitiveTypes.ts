@@ -17,6 +17,7 @@ import type {
   LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
+  TextField3DSnapshot,
 } from './RuntimeSimulationTypes';
 
 export const PRIMITIVE_KIND = Object.freeze({
@@ -40,6 +41,7 @@ export const NODE_KIND = Object.freeze({
   WATER_LAKE: 'waterLake',
   SPRITE_3D: 'sprite3D',
   SPRITE_SHEET_3D: 'spriteSheet3D',
+  TEXT_FIELD_3D: 'textField3D',
 } as const);
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
@@ -79,6 +81,7 @@ export interface EditorNodeMetadata {
   lakeState?: LakeSnapshot;
   spriteState?: Sprite3DSnapshot;
   spriteSheetState?: SpriteSheet3DSnapshot;
+  textFieldState?: TextField3DSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: MeshRenderStateSnapshot;
 }

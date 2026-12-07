@@ -14,6 +14,7 @@ import type {
   LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
+  TextField3DSnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
 import {
   PREVIEW_BACKDROP,
@@ -46,6 +47,7 @@ import {
   InspectorSprite3DSection,
   InspectorSpriteSheet3DSection,
 } from './sections/InspectorSpriteSection';
+import { InspectorTextFieldSection } from './sections/InspectorTextFieldSection';
 import { InspectorStandaloneMaterialView } from './sections/InspectorStandaloneMaterialView';
 import { InspectorTransformSection } from './sections/InspectorTransformSection';
 import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
@@ -259,12 +261,17 @@ export function InspectorPanel() {
   const spriteSheetPlaybackState = spriteSheet3DState
     ? app.getSpriteSheetPlaybackState(targetId)
     : null;
-  const activeSpriteState = sprite3DState ?? spriteSheet3DState;
-  const rotationDisabledReason = activeSpriteState?.useBillboard
+  const textField3DState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.TEXT_FIELD_3D
+      ? app.getTextField3DState(targetId)
+      : null;
+  const textFieldPixelSize = textField3DState ? app.getTextField3DPixelSize(targetId) : null;
+  const activeBillboardState = sprite3DState ?? spriteSheet3DState ?? textField3DState;
+  const rotationDisabledReason = activeBillboardState?.useBillboard
     ? 'Ignored while Billboard is enabled'
     : null;
   const scaleDisabledReason =
-    activeSpriteState?.useBillboard && activeSpriteState?.usePixelSize
+    activeBillboardState?.useBillboard && activeBillboardState?.usePixelSize
       ? 'Ignored while Billboard + Pixel Size is enabled'
       : null;
   const gltfInfo =
@@ -318,6 +325,11 @@ export function InspectorPanel() {
 
   const controlSpriteSheetPlayback = (action: 'play' | 'pause' | 'stop') => {
     app.controlSpriteSheetPlayback(targetId, action);
+  };
+
+  const updateTextField3D = (patch: Partial<TextField3DSnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setTextField3DState(targetId, patch, mergeKey);
   };
 
   const hasMaterialTab = Boolean(isPbrTarget && pbrState);
@@ -527,6 +539,16 @@ export function InspectorPanel() {
               isLocked={isLocked}
               onUpdateSheet={updateSpriteSheet3D}
               onControlPlayback={controlSpriteSheetPlayback}
+            />
+          ) : null}
+
+          {textField3DState ? (
+            <InspectorTextFieldSection
+              targetId={targetId}
+              textFieldState={textField3DState}
+              runtimePixelSize={textFieldPixelSize}
+              isLocked={isLocked}
+              onUpdateTextField={updateTextField3D}
             />
           ) : null}
         </>

@@ -124,7 +124,8 @@ export class ViewportShaderShadingBridge {
 
         const isFixedMaterialNode =
           mesh instanceof RedGPU.Display.SpriteSheet3D ||
-          mesh instanceof RedGPU.Display.Sprite3D;
+          mesh instanceof RedGPU.Display.Sprite3D ||
+          mesh instanceof RedGPU.Display.TextField3D;
         if (!isFixedMaterialNode) {
           if (mode === SHADING_MODE.UNLIT) {
             if (!this.#unlitOverrideMaterial) {

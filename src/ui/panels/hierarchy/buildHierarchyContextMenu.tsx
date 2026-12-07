@@ -20,6 +20,7 @@ import {
   Square,
   Sun,
   Trash2,
+  Type,
   Unlock,
   Video,
   Waves,
@@ -117,6 +118,12 @@ export function buildCreateSubmenuEntries(
       label: 'Sprite Sheet 3D',
       icon: <Film size={14} />,
       onSelect: () => onAddNode(NODE_KIND.SPRITE_SHEET_3D, parentId),
+    },
+    {
+      id: 'create-text-field-3d',
+      label: 'Text 3D',
+      icon: <Type size={14} />,
+      onSelect: () => onAddNode(NODE_KIND.TEXT_FIELD_3D, parentId),
     },
   ];
 }

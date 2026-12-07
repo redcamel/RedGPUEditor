@@ -122,6 +122,7 @@ export class ScenePersistenceController {
           lake,
           sprite,
           spriteSheet,
+          textField,
           customShader,
           meshRenderState,
           modelAssetId,
@@ -169,6 +170,7 @@ export class ScenePersistenceController {
             lakeState: lake,
             spriteState: sprite,
             spriteSheetState: spriteSheet,
+            textFieldState: textField,
             customShaderState: customShader,
             meshRenderState,
           });

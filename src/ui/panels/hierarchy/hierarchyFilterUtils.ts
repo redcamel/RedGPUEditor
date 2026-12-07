@@ -34,7 +34,8 @@ function matchesHierarchyTypeFilter(
       entry.nodeKind === NODE_KIND.GLTF_MODEL ||
       entry.nodeKind === NODE_KIND.WATER_LAKE ||
       entry.nodeKind === NODE_KIND.SPRITE_3D ||
-      entry.nodeKind === NODE_KIND.SPRITE_SHEET_3D
+      entry.nodeKind === NODE_KIND.SPRITE_SHEET_3D ||
+      entry.nodeKind === NODE_KIND.TEXT_FIELD_3D
     );
   }
   if (filter === HIERARCHY_FILTER.LIGHT) {

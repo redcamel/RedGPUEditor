@@ -32,6 +32,7 @@ import {
   createDefaultLakeSnapshot,
   createDefaultSprite3DSnapshot,
   createDefaultSpriteSheet3DSnapshot,
+  createDefaultTextField3DSnapshot,
   createDefaultWindSnapshot,
   type WindSnapshot,
 } from '../../../src/editor/core/RuntimeSimulationTypes';
@@ -1293,6 +1294,53 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       nodeKind: NODE_KIND.SPRITE_SHEET_3D,
       sprite: undefined,
       spriteSheet: spriteSheetState,
+    });
+  });
+
+  it('preserves TextField3D multiline text and typography styles across Round-Trip', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+
+    const textNode = createMockNode('PoiLabel', { x: 0, y: 2.5, z: -1 });
+    idMap.register(textNode, 'text-node-1');
+
+    const textFieldState = {
+      ...createDefaultTextField3DSnapshot(),
+      text: 'Zone A\n<Gate 01> & Info',
+      fontSize: 44,
+      fontStyle: 'italic' as const,
+      color: '#f8fafc',
+      background: '#0f172a',
+      backgroundOpacity: 0.85,
+      padding: 16,
+      borderRadius: 12,
+      letterSpacing: 1.5,
+      lineHeight: 1.4,
+      textAlign: 'left' as const,
+      useBillboard: false,
+      usePixelSize: true,
+      worldSize: 2.0,
+    };
+    metaMap.set(textNode, { nodeKind: NODE_KIND.TEXT_FIELD_3D, textFieldState });
+
+    const serialized = serializeScene([textNode], {
+      sceneId: 'textfield-v015-scene',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+    });
+
+    const restored: Record<string, unknown> = {};
+    deserializeScene<MockNode>(JSON.stringify(serialized), {
+      createNode: ({ id, name, nodeKind, textField }) => {
+        restored[id] = { nodeKind, textField };
+        return createMockNode(name);
+      },
+      attachChild: () => {},
+    });
+
+    expect(restored['text-node-1']).toEqual({
+      nodeKind: NODE_KIND.TEXT_FIELD_3D,
+      textField: textFieldState,
     });
   });
 });

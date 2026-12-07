@@ -25,12 +25,14 @@ import {
   cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
+  cloneTextField3DSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type GltfSubnodeOverride,
   type LakeSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
+  type TextField3DSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type {
@@ -59,6 +61,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     lake?: LakeSnapshot;
     sprite?: Sprite3DSnapshot;
     spriteSheet?: SpriteSheet3DSnapshot;
+    textField?: TextField3DSnapshot;
     customShader?: CustomShaderSnapshot;
     meshRenderState?: Partial<MeshRenderStateSnapshot>;
     modelAssetId?: string;
@@ -108,6 +111,7 @@ function hydrateNode<TNode>(
     lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
     sprite: node.sprite ? cloneSprite3DSnapshot(node.sprite) : undefined,
     spriteSheet: node.spriteSheet ? cloneSpriteSheet3DSnapshot(node.spriteSheet) : undefined,
+    textField: node.textField ? cloneTextField3DSnapshot(node.textField) : undefined,
     customShader: node.customShader ? cloneCustomShaderSnapshot(node.customShader) : undefined,
     meshRenderState: node.meshRenderState ? { ...node.meshRenderState } : undefined,
     modelAssetId: node.modelAssetId,

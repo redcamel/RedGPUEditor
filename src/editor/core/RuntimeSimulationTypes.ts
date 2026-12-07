@@ -329,3 +329,120 @@ export function cloneSpriteSheet3DSnapshot(
     frameRate: clampInt(src.frameRate, 0, 240),
   };
 }
+
+export type TextFieldFontWeight = 'normal' | 'bold';
+export type TextFieldFontStyle = 'normal' | 'italic';
+export type TextFieldTextAlign = 'left' | 'center' | 'right';
+
+export interface TextField3DSnapshot {
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: TextFieldFontWeight;
+  fontStyle: TextFieldFontStyle;
+  color: string;
+  background: string;
+  backgroundOpacity: number;
+  padding: number;
+  borderRadius: number;
+  letterSpacing: number;
+  lineHeight: number;
+  textAlign: TextFieldTextAlign;
+  useBillboard: boolean;
+  usePixelSize: boolean;
+  worldSize: number;
+}
+
+function clampNum(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return value < min ? min : value > max ? max : value;
+}
+
+export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
+  return {
+    text: 'Text 3D',
+    fontFamily: 'Arial',
+    fontSize: 24,
+    fontWeight: 'normal',
+    fontStyle: 'normal',
+    color: '#ffffff',
+    background: '#111827',
+    backgroundOpacity: 0,
+    padding: 0,
+    borderRadius: 0,
+    letterSpacing: 0,
+    lineHeight: 1.4,
+    textAlign: 'center',
+    useBillboard: true,
+    usePixelSize: false,
+    worldSize: 1,
+  };
+}
+
+export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DSnapshot {
+  const weight: TextFieldFontWeight = src.fontWeight === 'bold' ? 'bold' : 'normal';
+  const style: TextFieldFontStyle = src.fontStyle === 'italic' ? 'italic' : 'normal';
+  const align: TextFieldTextAlign =
+    src.textAlign === 'left' || src.textAlign === 'right' ? src.textAlign : 'center';
+  return {
+    text: typeof src.text === 'string' ? src.text : 'Text 3D',
+    fontFamily:
+      typeof src.fontFamily === 'string' && src.fontFamily.trim().length > 0
+        ? src.fontFamily.trim()
+        : 'Arial',
+    fontSize: clampInt(src.fontSize, 8, 256),
+    fontWeight: weight,
+    fontStyle: style,
+    color: typeof src.color === 'string' && src.color.trim().length > 0 ? src.color : '#ffffff',
+    background:
+      typeof src.background === 'string' && src.background.trim().length > 0
+        ? src.background
+        : '#111827',
+    backgroundOpacity: clampNum(src.backgroundOpacity, 0, 1, 0),
+    padding: clampInt(src.padding, 0, 128),
+    borderRadius: clampInt(src.borderRadius, 0, 64),
+    letterSpacing: clampNum(src.letterSpacing, -4, 24, 0),
+    lineHeight: clampNum(src.lineHeight, 0.8, 3.0, 1.4),
+    textAlign: align,
+    useBillboard: Boolean(src.useBillboard),
+    usePixelSize: Boolean(src.usePixelSize),
+    worldSize: clampNum(src.worldSize, 0.01, 500, 1),
+  };
+}
+
+export function encodeTextFieldHtml(plainText: string): string {
+  return plainText
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/\r?\n/g, '<br/>');
+}
+
+export function resolveTextFieldBackgroundCss(hex: string, opacity: number): string {
+  const clamped = clampNum(opacity, 0, 1, 0);
+  if (clamped <= 0.001) return 'transparent';
+  const clean = hex.trim().replace(/^#/, '');
+  let r = 17;
+  let g = 24;
+  let b = 39;
+  if (clean.length === 6) {
+    const parsed = Number.parseInt(clean, 16);
+    if (Number.isFinite(parsed)) {
+      r = (parsed >> 16) & 255;
+      g = (parsed >> 8) & 255;
+      b = parsed & 255;
+    }
+  } else if (clean.length === 3) {
+    const rN = Number.parseInt(clean[0] + clean[0], 16);
+    const gN = Number.parseInt(clean[1] + clean[1], 16);
+    const bN = Number.parseInt(clean[2] + clean[2], 16);
+    if (Number.isFinite(rN) && Number.isFinite(gN) && Number.isFinite(bN)) {
+      r = rN;
+      g = gN;
+      b = bN;
+    }
+  }
+  return `rgba(${r}, ${g}, ${b}, ${Number(clamped.toFixed(3))})`;
+}

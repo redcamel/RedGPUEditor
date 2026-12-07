@@ -38,9 +38,13 @@ import {
   cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
+  cloneTextField3DSnapshot,
   createDefaultLakeSnapshot,
   createDefaultSprite3DSnapshot,
   createDefaultSpriteSheet3DSnapshot,
+  createDefaultTextField3DSnapshot,
+  encodeTextFieldHtml,
+  resolveTextFieldBackgroundCss,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
@@ -48,6 +52,7 @@ import {
   type LakeSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
+  type TextField3DSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
@@ -87,6 +92,7 @@ export interface CreateSceneNodeOptions {
   lakeState?: LakeSnapshot;
   spriteState?: Sprite3DSnapshot;
   spriteSheetState?: SpriteSheet3DSnapshot;
+  textFieldState?: TextField3DSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
 }
@@ -129,6 +135,7 @@ export class ViewportNodeFactory {
   #deps: ViewportNodeFactoryDeps;
   #textureCache: ViewportTextureCache;
   #gltf: ViewportGltfManager;
+  #destroyedTextFields: WeakSet<object> = new WeakSet();
 
   constructor(deps: ViewportNodeFactoryDeps) {
     this.#deps = deps;
@@ -301,6 +308,31 @@ export class ViewportNodeFactory {
       return { node: sheet, id, metadata };
     }
 
+    if (kind === NODE_KIND.TEXT_FIELD_3D) {
+      const textFieldState = options?.textFieldState
+        ? cloneTextField3DSnapshot(options.textFieldState)
+        : createDefaultTextField3DSnapshot();
+      const textField = new RedGPU.Display.TextField3D(
+        ctx,
+        encodeTextFieldHtml(textFieldState.text)
+      );
+      textField.name = options?.name ?? `TextField3D_${this.#deps.idMap.size + 1}`;
+      this.#applyTextFieldProps(textField, textFieldState, null, true);
+      const id = this.#deps.idMap.register(textField, options?.id);
+      const metadata: EditorNodeMetadata = {
+        nodeKind: NODE_KIND.TEXT_FIELD_3D,
+        textFieldState,
+      };
+      this.#deps.nodeMetaMap.set(textField, metadata);
+      this.#attachClickPicking(textField, id);
+      const shadingMode = this.#deps.getShadingMode();
+      if (shadingMode !== SHADING_MODE.LIT) {
+        this.#deps.applyShadingToSubtree(textField, shadingMode);
+      }
+      this.#applyInitialFlags(textField, options);
+      return { node: textField, id, metadata };
+    }
+
     let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
     let defaultName = 'Node';
     let defaultColor = '#ffffff';
@@ -415,6 +447,9 @@ export class ViewportNodeFactory {
       spriteState: meta?.spriteState ? cloneSprite3DSnapshot(meta.spriteState) : undefined,
       spriteSheetState: meta?.spriteSheetState
         ? cloneSpriteSheet3DSnapshot(meta.spriteSheetState)
+        : undefined,
+      textFieldState: meta?.textFieldState
+        ? cloneTextField3DSnapshot(meta.textFieldState)
         : undefined,
       customShaderState: meta?.customShaderState
         ? cloneCustomShaderSnapshot(meta.customShaderState)
@@ -806,6 +841,86 @@ export class ViewportNodeFactory {
     return null;
   }
 
+  getTextField3DState(mesh: RedGPU.Display.Mesh): TextField3DSnapshot | null {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (meta?.nodeKind !== NODE_KIND.TEXT_FIELD_3D) return null;
+    if (meta.textFieldState) {
+      return cloneTextField3DSnapshot(meta.textFieldState);
+    }
+    return createDefaultTextField3DSnapshot();
+  }
+
+  applyTextField3DState(mesh: RedGPU.Display.Mesh, nextState: TextField3DSnapshot): boolean {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (meta?.nodeKind !== NODE_KIND.TEXT_FIELD_3D) return false;
+    if (!(mesh instanceof RedGPU.Display.TextField3D)) return false;
+
+    const prev = meta.textFieldState ?? null;
+    const normalized = cloneTextField3DSnapshot(nextState);
+    this.#applyTextFieldProps(mesh, normalized, prev, false);
+    meta.textFieldState = normalized;
+    return true;
+  }
+
+  getTextField3DPixelSize(mesh: RedGPU.Display.Mesh): number | null {
+    if (!(mesh instanceof RedGPU.Display.TextField3D)) return null;
+    const px = mesh.pixelSize;
+    return Number.isFinite(px) ? Math.round(px) : null;
+  }
+
+  #applyTextFieldProps(
+    tf: RedGPU.Display.TextField3D,
+    next: TextField3DSnapshot,
+    prev: TextField3DSnapshot | null,
+    skipTextSetter: boolean
+  ): void {
+    if (!skipTextSetter && (!prev || prev.text !== next.text)) {
+      tf.text = encodeTextFieldHtml(next.text);
+    }
+    if (!prev || prev.fontFamily !== next.fontFamily) {
+      tf.fontFamily = next.fontFamily;
+    }
+    if (!prev || prev.fontSize !== next.fontSize) {
+      tf.fontSize = next.fontSize;
+    }
+    if (!prev || prev.fontWeight !== next.fontWeight) {
+      tf.fontWeight = next.fontWeight;
+    }
+    if (!prev || prev.fontStyle !== next.fontStyle) {
+      tf.fontStyle = next.fontStyle;
+    }
+    if (!prev || prev.color !== next.color) {
+      tf.color = next.color;
+    }
+    if (!prev || prev.background !== next.background || prev.backgroundOpacity !== next.backgroundOpacity) {
+      tf.background = resolveTextFieldBackgroundCss(next.background, next.backgroundOpacity);
+    }
+    if (!prev || prev.padding !== next.padding) {
+      tf.padding = next.padding;
+    }
+    if (!prev || prev.borderRadius !== next.borderRadius) {
+      tf.borderRadius = next.borderRadius;
+    }
+    if (!prev || prev.letterSpacing !== next.letterSpacing) {
+      tf.letterSpacing = next.letterSpacing;
+    }
+    if (!prev || prev.lineHeight !== next.lineHeight) {
+      tf.lineHeight = next.lineHeight;
+    }
+    if (!prev || prev.textAlign !== next.textAlign) {
+      tf.textAlign = next.textAlign;
+    }
+    if (!prev || prev.useBillboard !== next.useBillboard) {
+      tf.useBillboard = next.useBillboard;
+    }
+    if (!prev || prev.usePixelSize !== next.usePixelSize) {
+      tf.usePixelSize = next.usePixelSize;
+    }
+    if (!prev || prev.worldSize !== next.worldSize) {
+      tf.worldSize = next.worldSize;
+    }
+  }
+
   syncLibraryAssetRefCounts(): boolean {
     const counts = new Map<string, number>();
 
@@ -869,6 +984,10 @@ export class ViewportNodeFactory {
     this.#gltf.releaseNode(mesh);
     if (asMesh.material instanceof RedGPU.Material.ShaderMaterial) {
       asMesh.material.destroy();
+    }
+    if (mesh instanceof RedGPU.Display.TextField3D && !this.#destroyedTextFields.has(mesh)) {
+      this.#destroyedTextFields.add(mesh);
+      mesh.destroy();
     }
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (meta) {

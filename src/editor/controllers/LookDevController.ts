@@ -28,11 +28,13 @@ import {
   cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
+  cloneTextField3DSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type LakeSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
+  type TextField3DSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
@@ -54,6 +56,7 @@ import {
   SetSprite3DPropertyCommand,
   SetSpriteSheet3DPropertyCommand,
 } from '../core/commands/SetSpritePropertyCommand';
+import { SetTextField3DPropertyCommand } from '../core/commands/SetTextFieldPropertyCommand';
 import type { EditorControllerContext } from './EditorControllerContext';
 
 export class LookDevController {
@@ -529,6 +532,43 @@ export class LookDevController {
   getSpriteSheetPlaybackState(nodeId: string): 'play' | 'pause' | 'stop' | null {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     return node ? this.#ctx.viewport.getSpriteSheetPlaybackState(node) : null;
+  }
+
+  getTextField3DState(nodeId: string): TextField3DSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getTextField3DState(node) : null;
+  }
+
+  setTextField3DState(
+    nodeId: string,
+    patch: Partial<TextField3DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getTextField3DState(node);
+    if (!prev) return false;
+    const next = cloneTextField3DSnapshot({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetTextField3DPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) =>
+          this.#ctx.viewport.applyTextField3DState(target as RedGPU.Display.Mesh, state),
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getTextField3DPixelSize(nodeId: string): number | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getTextField3DPixelSize(node) : null;
   }
 
   getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {

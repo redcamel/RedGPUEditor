@@ -236,6 +236,13 @@ export function buildWorkspaceTopBarSchema(
               app.addNode(NODE_KIND.SPRITE_SHEET_3D);
             },
           },
+          {
+            id: 'create-text-field-3d',
+            label: 'Text 3D',
+            action: () => {
+              app.addNode(NODE_KIND.TEXT_FIELD_3D);
+            },
+          },
         ],
       },
       {

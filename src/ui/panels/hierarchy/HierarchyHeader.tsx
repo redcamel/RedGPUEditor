@@ -12,6 +12,7 @@ import {
   Square,
   Sun,
   Trash2,
+  Type,
   Video,
   Waves,
 } from 'lucide-react';
@@ -198,6 +199,15 @@ export function HierarchyHeader({
             >
               <Film size={14} />
               <span>Sprite Sheet 3D</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.createMenuItem}
+              onClick={() => handleAdd(NODE_KIND.TEXT_FIELD_3D)}
+            >
+              <Type size={14} />
+              <span>Text 3D</span>
             </button>
           </div>
         ) : null}

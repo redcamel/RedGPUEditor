@@ -33,6 +33,22 @@ function renderKindIcon(kind: AssetKind, size = 13) {
   return <Image size={size} />;
 }
 
+function splitAssetFileName(name: string): { baseName: string; ext: string | null } {
+  const trimmed = name.trim();
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx <= 0 || dotIdx >= trimmed.length - 1) {
+    return { baseName: trimmed, ext: null };
+  }
+  const ext = trimmed.slice(dotIdx + 1).toUpperCase();
+  if (ext.length > 5 || !/^[A-Z0-9]+$/.test(ext)) {
+    return { baseName: trimmed, ext: null };
+  }
+  return {
+    baseName: trimmed.slice(0, dotIdx),
+    ext,
+  };
+}
+
 export function AssetSlot({
   acceptKind,
   assetId,
@@ -263,6 +279,7 @@ export function AssetSlot({
                     typeof entry.metadata?.thumbnailDataUrl === 'string'
                       ? entry.metadata.thumbnailDataUrl
                       : null;
+                  const { baseName, ext } = splitAssetFileName(entry.name);
                   return (
                     <button
                       key={entry.id}
@@ -282,13 +299,14 @@ export function AssetSlot({
                         ) : (
                           renderKindIcon(entry.kind, 22)
                         )}
+                        {ext ? <span className={styles.extBadge}>{ext}</span> : null}
                         {isActive ? (
                           <span className={styles.activeCheck}>
                             <Check size={11} />
                           </span>
                         ) : null}
                       </span>
-                      <span className={styles.cardLabel}>{entry.name}</span>
+                      <span className={styles.cardLabel}>{baseName}</span>
                     </button>
                   );
                 })}

@@ -3,8 +3,10 @@ import {
   ChevronDown,
   Circle,
   Copy,
+  Film,
   Flashlight,
   Folder,
+  Image,
   Lightbulb,
   Plus,
   Square,
@@ -178,6 +180,24 @@ export function HierarchyHeader({
             >
               <Waves size={14} />
               <span>Water (Lake)</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.createMenuItem}
+              onClick={() => handleAdd(NODE_KIND.SPRITE_3D)}
+            >
+              <Image size={14} />
+              <span>Sprite 3D</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.createMenuItem}
+              onClick={() => handleAdd(NODE_KIND.SPRITE_SHEET_3D)}
+            >
+              <Film size={14} />
+              <span>Sprite Sheet 3D</span>
             </button>
           </div>
         ) : null}

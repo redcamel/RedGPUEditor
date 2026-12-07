@@ -32,6 +32,8 @@ import type {
   GltfSubnodeInspectionInfo,
   GltfSubnodeOverride,
   LakeSnapshot,
+  Sprite3DSnapshot,
+  SpriteSheet3DSnapshot,
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from '../core/SceneNodeMeta';
@@ -46,6 +48,7 @@ import {
   type PreviewBackdrop,
 } from './OffscreenPreviewRenderer';
 import { SelectionHighlighter } from './SelectionHighlighter';
+import { SpriteSelectionOutlineFactory } from './SpriteSelectionOutlineFactory';
 import { ViewportCameraManager } from './ViewportCameraManager';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
 import { ViewportInteractionController } from './ViewportInteractionController';
@@ -454,8 +457,15 @@ export class ViewportBridge {
           );
           controller.attach(canvas);
 
-          const highlighter = new SelectionHighlighter(this.#eventBus, () =>
-            this.getSelectedTargets().map((t) => t.mesh)
+          const outlineFactory = new SpriteSelectionOutlineFactory(redGPUContext);
+          const highlighter = new SelectionHighlighter(
+            this.#eventBus,
+            () => this.getSelectedTargets().map((t) => t.mesh),
+            {
+              scene,
+              createSlot: () => outlineFactory.createSlot(),
+              disposeFactory: () => outlineFactory.dispose(),
+            }
           );
 
           this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
@@ -472,6 +482,7 @@ export class ViewportBridge {
             this.#cameraManager.syncPipCameraFromProxy();
             this.#shaderShading.advanceActiveShaderTime(dt);
             gizmo.update();
+            highlighter.update();
             this.#cameraManager.notifyCameraOrientationIfChanged();
             this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
           });
@@ -727,6 +738,36 @@ export class ViewportBridge {
     return this.#nodeFactory.playGltfAnimation(mesh, clipIndex);
   }
 
+  getSprite3DState(mesh: RedGPU.Display.Mesh): Sprite3DSnapshot | null {
+    return this.#nodeFactory.getSprite3DState(mesh);
+  }
+
+  applySprite3DState(mesh: RedGPU.Display.Mesh, nextState: Sprite3DSnapshot): boolean {
+    return this.#nodeFactory.applySprite3DState(mesh, nextState);
+  }
+
+  getSpriteSheet3DState(mesh: RedGPU.Display.Mesh): SpriteSheet3DSnapshot | null {
+    return this.#nodeFactory.getSpriteSheet3DState(mesh);
+  }
+
+  applySpriteSheet3DState(
+    mesh: RedGPU.Display.Mesh,
+    nextState: SpriteSheet3DSnapshot
+  ): boolean {
+    return this.#nodeFactory.applySpriteSheet3DState(mesh, nextState);
+  }
+
+  controlSpriteSheetPlayback(
+    mesh: RedGPU.Display.Mesh,
+    action: 'play' | 'pause' | 'stop'
+  ): boolean {
+    return this.#nodeFactory.controlSpriteSheetPlayback(mesh, action);
+  }
+
+  getSpriteSheetPlaybackState(mesh: RedGPU.Display.Mesh): 'play' | 'pause' | 'stop' | null {
+    return this.#nodeFactory.getSpriteSheetPlaybackState(mesh);
+  }
+
   evictTextureCache(assetIds: string[]): void {
     this.#nodeFactory.evictTextureCache(assetIds);
     this.#envSim.evictIblCache(assetIds);
@@ -948,6 +989,7 @@ export class ViewportBridge {
 
   #getTransformableSelectedTargets(): GizmoTargetEntry[] {
     const selectedIds = this.#state.selectedIds;
+    const gizmoMode = this.#state.gizmoMode;
     const targets: GizmoTargetEntry[] = [];
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
@@ -958,6 +1000,11 @@ export class ViewportBridge {
         if (meta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) continue;
         const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
         if (rootNode && this.#nodeMeta.isLocked(rootNode)) continue;
+      }
+      const spriteState = meta?.spriteState ?? meta?.spriteSheetState;
+      if (spriteState) {
+        if (gizmoMode === 'rotate' && spriteState.useBillboard) continue;
+        if (gizmoMode === 'scale' && spriteState.useBillboard && spriteState.usePixelSize) continue;
       }
       targets.push({ id, mesh });
     }

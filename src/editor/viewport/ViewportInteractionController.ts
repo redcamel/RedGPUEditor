@@ -135,10 +135,56 @@ export class ViewportInteractionController {
     }
 
     let hitId: string | null = null;
+    let bestDist = Infinity;
     if (candidates.length > 0) {
       const hits = this.#raycaster.intersectObjects(candidates, false);
       if (hits.length > 0 && hits[0].object) {
         hitId = this.#deps.idMap.getId(hits[0].object);
+        bestDist = hits[0].distance;
+      }
+
+      // Billboard / pixel-size sprites rotate in the vertex shader, so CPU Plane raycast
+      // can miss from oblique angles. Check ray-vs-bounding-sphere for those sprites.
+      const ox = this.#pickRayOrigin[0];
+      const oy = this.#pickRayOrigin[1];
+      const oz = this.#pickRayOrigin[2];
+      const dx = this.#pickRayDir[0];
+      const dy = this.#pickRayDir[1];
+      const dz = this.#pickRayDir[2];
+      for (let i = 0; i < candidates.length; i += 1) {
+        const candidate = candidates[i] as RedGPU.Display.Mesh & {
+          useBillboard?: boolean;
+          usePixelSize?: boolean;
+          renderRatioX?: number;
+          renderRatioY?: number;
+        };
+        if (candidate.useBillboard !== true && candidate.usePixelSize !== true) continue;
+        const m = candidate.modelMatrix;
+        const cx = m && m.length >= 16 ? m[12] : candidate.x;
+        const cy = m && m.length >= 16 ? m[13] : candidate.y;
+        const cz = m && m.length >= 16 ? m[14] : candidate.z;
+        const sx = m && m.length >= 16 ? Math.hypot(m[0], m[1], m[2]) : Math.abs(candidate.scaleX);
+        const sy = m && m.length >= 16 ? Math.hypot(m[4], m[5], m[6]) : Math.abs(candidate.scaleY);
+        const rw = (candidate.renderRatioX ?? 1) * (sx > 1e-4 ? sx : 1);
+        const rh = (candidate.renderRatioY ?? 1) * (sy > 1e-4 ? sy : 1);
+        const radius = Math.max(0.25, 0.55 * Math.max(rw, rh));
+
+        const lx = cx - ox;
+        const ly = cy - oy;
+        const lz = cz - oz;
+        const tca = lx * dx + ly * dy + lz * dz;
+        if (tca < 0) continue;
+        const d2 = lx * lx + ly * ly + lz * lz - tca * tca;
+        const r2 = radius * radius;
+        if (d2 > r2) continue;
+        const t = Math.max(0, tca - Math.sqrt(r2 - d2));
+        if (t < bestDist) {
+          const cid = this.#deps.idMap.getId(candidate);
+          if (cid) {
+            bestDist = t;
+            hitId = cid;
+          }
+        }
       }
     }
 

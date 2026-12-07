@@ -1,0 +1,498 @@
+import { Pause, Play, Square } from 'lucide-react';
+import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
+import { isExternalTextureAssetId } from '../../../../editor/core/LookDevTypes';
+import {
+  createDefaultSprite3DSnapshot,
+  createDefaultSpriteSheet3DSnapshot,
+  sanitizeSpriteSheetGrid,
+  type Sprite3DSnapshot,
+  type SpriteSheet3DSnapshot,
+} from '../../../../editor/core/RuntimeSimulationTypes';
+import { DEFAULT_BITMAP_TEXTURE_URL } from '../../../../editor/viewport/ViewportMaterialBridge';
+import { AssetSlot } from '../../../components/AssetSlot';
+import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { PropertyRow } from '../../../components/PropertyRow';
+import { isNumberModified } from '../../../components/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
+import { SliderInput } from '../../../components/SliderInput';
+import { SpriteSheetGridPreview } from '../../../components/SpriteSheetGridPreview';
+import { ToggleInput } from '../../../components/ToggleInput';
+import styles from './InspectorSpriteSection.module.css';
+
+const DEFAULT_SPRITE_3D = Object.freeze(createDefaultSprite3DSnapshot());
+const DEFAULT_SPRITE_SHEET_3D = Object.freeze(createDefaultSpriteSheet3DSnapshot());
+
+type SpriteSizeMode = 'world' | 'pixel';
+
+const SIZE_MODE_OPTIONS: SegmentedOption<SpriteSizeMode>[] = [
+  { value: 'world', label: 'World', title: 'World-space unit height (scales with distance)' },
+  { value: 'pixel', label: 'Pixel', title: 'Screen-fixed pixel height' },
+];
+
+function resolvePreviewUrl(textureAssetId: string | null, textureAssets: AssetEntry[]): string {
+  if (isExternalTextureAssetId(textureAssetId)) {
+    const asset = textureAssets.find((entry) => entry.id === textureAssetId);
+    if (asset && typeof asset.metadata?.thumbnailDataUrl === 'string') {
+      return asset.metadata.thumbnailDataUrl;
+    }
+  }
+  return DEFAULT_BITMAP_TEXTURE_URL;
+}
+
+export interface InspectorSprite3DSectionProps {
+  targetId: string;
+  spriteState: Sprite3DSnapshot;
+  textureAssets: AssetEntry[];
+  isLocked: boolean;
+  onUpdateSprite: (patch: Partial<Sprite3DSnapshot>, mergeKey?: string) => void;
+}
+
+export function InspectorSprite3DSection({
+  targetId,
+  spriteState,
+  textureAssets,
+  isLocked,
+  onUpdateSprite,
+}: InspectorSprite3DSectionProps) {
+  const sizeMode: SpriteSizeMode = spriteState.usePixelSize ? 'pixel' : 'world';
+
+  return (
+    <CollapsibleSection title="Sprite 3D" defaultOpen={true}>
+      <PropertyRow
+        label="Texture"
+        isModified={spriteState.textureAssetId !== DEFAULT_SPRITE_3D.textureAssetId}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSprite({ textureAssetId: DEFAULT_SPRITE_3D.textureAssetId })}
+      >
+        <AssetSlot
+          acceptKind={ASSET_KIND.TEXTURE}
+          assetId={spriteState.textureAssetId}
+          assets={textureAssets}
+          placeholder="Default UV Texture"
+          disabled={isLocked}
+          onChange={(nextId) => onUpdateSprite({ textureAssetId: nextId })}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Billboard"
+        isModified={spriteState.useBillboard !== DEFAULT_SPRITE_3D.useBillboard}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSprite({ useBillboard: DEFAULT_SPRITE_3D.useBillboard })}
+      >
+        <ToggleInput
+          checked={spriteState.useBillboard}
+          disabled={isLocked}
+          ariaLabel="Sprite 3D Billboard"
+          onChange={(checked) => onUpdateSprite({ useBillboard: checked })}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Size Mode"
+        isModified={spriteState.usePixelSize !== DEFAULT_SPRITE_3D.usePixelSize}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSprite({ usePixelSize: DEFAULT_SPRITE_3D.usePixelSize })}
+      >
+        <SegmentedControl
+          value={sizeMode}
+          options={SIZE_MODE_OPTIONS}
+          ariaLabel="Sprite 3D Size Mode"
+          disabled={isLocked}
+          dataTestId="sprite3d-size-mode"
+          onChange={(mode) => onUpdateSprite({ usePixelSize: mode === 'pixel' })}
+        />
+      </PropertyRow>
+
+      {spriteState.usePixelSize ? (
+        <PropertyRow
+          label="Pixel Size"
+          isModified={isNumberModified(spriteState.pixelSize, DEFAULT_SPRITE_3D.pixelSize)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateSprite({ pixelSize: DEFAULT_SPRITE_3D.pixelSize })}
+        >
+          <SliderInput
+            value={spriteState.pixelSize}
+            min={8}
+            max={1024}
+            hardMin={1}
+            hardMax={4096}
+            step={1}
+            precision={0}
+            unit="px"
+            disabled={isLocked}
+            mergeKeyPrefix={`sprite3d-px-${targetId}`}
+            ariaLabel="Sprite 3D Pixel Size"
+            onChange={(val, mk) => onUpdateSprite({ pixelSize: Math.max(1, val) }, mk)}
+          />
+        </PropertyRow>
+      ) : (
+        <PropertyRow
+          label="World Size"
+          isModified={isNumberModified(spriteState.worldSize, DEFAULT_SPRITE_3D.worldSize)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateSprite({ worldSize: DEFAULT_SPRITE_3D.worldSize })}
+        >
+          <SliderInput
+            value={spriteState.worldSize}
+            min={0.05}
+            max={50}
+            hardMin={0.01}
+            hardMax={500}
+            step={0.05}
+            precision={2}
+            unit="m"
+            disabled={isLocked}
+            mergeKeyPrefix={`sprite3d-world-${targetId}`}
+            ariaLabel="Sprite 3D World Size"
+            onChange={(val, mk) => onUpdateSprite({ worldSize: Math.max(0.01, val) }, mk)}
+          />
+        </PropertyRow>
+      )}
+    </CollapsibleSection>
+  );
+}
+
+export interface InspectorSpriteSheet3DSectionProps {
+  targetId: string;
+  sheetState: SpriteSheet3DSnapshot;
+  playbackState: 'play' | 'pause' | 'stop' | null;
+  textureAssets: AssetEntry[];
+  previewImageUrl?: string | null;
+  isLocked: boolean;
+  onUpdateSheet: (patch: Partial<SpriteSheet3DSnapshot>, mergeKey?: string) => void;
+  onControlPlayback: (action: 'play' | 'pause' | 'stop') => void;
+}
+
+export function InspectorSpriteSheet3DSection({
+  targetId,
+  sheetState,
+  playbackState,
+  textureAssets,
+  previewImageUrl = null,
+  isLocked,
+  onUpdateSheet,
+  onControlPlayback,
+}: InspectorSpriteSheet3DSectionProps) {
+  const sizeMode: SpriteSizeMode = sheetState.usePixelSize ? 'pixel' : 'world';
+  const maxFrames = Math.max(1, sheetState.segmentW * sheetState.segmentH);
+  const maxStartIndex = Math.max(0, sheetState.totalFrame - 1);
+  const previewUrl =
+    previewImageUrl ?? resolvePreviewUrl(sheetState.textureAssetId, textureAssets);
+
+  const updateGrid = (
+    nextW: number,
+    nextH: number,
+    nextTotal: number,
+    nextStart: number,
+    mergeKey?: string
+  ) => {
+    const sanitized = sanitizeSpriteSheetGrid(nextW, nextH, nextTotal, nextStart);
+    onUpdateSheet(sanitized, mergeKey);
+  };
+
+  return (
+    <CollapsibleSection title="Sprite Sheet 3D" defaultOpen={true}>
+      <PropertyRow
+        label="Sheet Texture"
+        isModified={sheetState.textureAssetId !== DEFAULT_SPRITE_SHEET_3D.textureAssetId}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSheet({ textureAssetId: DEFAULT_SPRITE_SHEET_3D.textureAssetId })}
+      >
+        <AssetSlot
+          acceptKind={ASSET_KIND.TEXTURE}
+          assetId={sheetState.textureAssetId}
+          assets={textureAssets}
+          placeholder="Default UV Texture"
+          disabled={isLocked}
+          onChange={(nextId) => onUpdateSheet({ textureAssetId: nextId })}
+        />
+      </PropertyRow>
+
+      <SpriteSheetGridPreview
+        imageUrl={previewUrl}
+        segmentW={sheetState.segmentW}
+        segmentH={sheetState.segmentH}
+        totalFrame={sheetState.totalFrame}
+        startIndex={sheetState.startIndex}
+        playbackState={playbackState}
+        disabled={isLocked}
+        onSelectStartIndex={(idx) => onUpdateSheet({ startIndex: idx })}
+      />
+
+      <PropertyRow label="Playback">
+        <div className={styles.transportRow}>
+          <button
+            type="button"
+            className={
+              playbackState === 'play'
+                ? `${styles.transportBtn} ${styles.transportBtnActive}`
+                : styles.transportBtn
+            }
+            data-testid="sprite-sheet-play"
+            aria-label="Play Sprite Sheet"
+            onClick={() => onControlPlayback('play')}
+          >
+            <Play size={12} />
+            <span>Play</span>
+          </button>
+          <button
+            type="button"
+            className={
+              playbackState === 'pause'
+                ? `${styles.transportBtn} ${styles.transportBtnActive}`
+                : styles.transportBtn
+            }
+            data-testid="sprite-sheet-pause"
+            aria-label="Pause Sprite Sheet"
+            onClick={() => onControlPlayback('pause')}
+          >
+            <Pause size={12} />
+            <span>Pause</span>
+          </button>
+          <button
+            type="button"
+            className={
+              playbackState === 'stop'
+                ? `${styles.transportBtn} ${styles.transportBtnActive}`
+                : styles.transportBtn
+            }
+            data-testid="sprite-sheet-stop"
+            aria-label="Stop Sprite Sheet"
+            onClick={() => onControlPlayback('stop')}
+          >
+            <Square size={11} />
+            <span>Stop</span>
+          </button>
+        </div>
+      </PropertyRow>
+
+      <PropertyRow
+        label="FPS"
+        isModified={isNumberModified(sheetState.frameRate, DEFAULT_SPRITE_SHEET_3D.frameRate)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSheet({ frameRate: DEFAULT_SPRITE_SHEET_3D.frameRate })}
+      >
+        <SliderInput
+          value={sheetState.frameRate}
+          min={0}
+          max={60}
+          hardMin={0}
+          hardMax={240}
+          step={1}
+          precision={0}
+          unit="fps"
+          disabled={isLocked}
+          mergeKeyPrefix={`sheet-fps-${targetId}`}
+          ariaLabel="Sprite Sheet FPS"
+          onChange={(val, mk) => onUpdateSheet({ frameRate: Math.max(0, Math.round(val)) }, mk)}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Loop"
+        isModified={sheetState.loop !== DEFAULT_SPRITE_SHEET_3D.loop}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSheet({ loop: DEFAULT_SPRITE_SHEET_3D.loop })}
+      >
+        <ToggleInput
+          checked={sheetState.loop}
+          disabled={isLocked}
+          ariaLabel="Sprite Sheet Loop"
+          onChange={(checked) => onUpdateSheet({ loop: checked })}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Columns (W)"
+        isModified={isNumberModified(sheetState.segmentW, DEFAULT_SPRITE_SHEET_3D.segmentW)}
+        resetDisabled={isLocked}
+        onReset={() =>
+          updateGrid(
+            DEFAULT_SPRITE_SHEET_3D.segmentW,
+            sheetState.segmentH,
+            DEFAULT_SPRITE_SHEET_3D.segmentW * sheetState.segmentH,
+            sheetState.startIndex
+          )
+        }
+      >
+        <SliderInput
+          value={sheetState.segmentW}
+          min={1}
+          max={16}
+          hardMin={1}
+          hardMax={32}
+          step={1}
+          precision={0}
+          disabled={isLocked}
+          mergeKeyPrefix={`sheet-segw-${targetId}`}
+          ariaLabel="Sprite Sheet Columns"
+          onChange={(val, mk) => {
+            const nextW = Math.max(1, Math.round(val));
+            updateGrid(nextW, sheetState.segmentH, nextW * sheetState.segmentH, sheetState.startIndex, mk);
+          }}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Rows (H)"
+        isModified={isNumberModified(sheetState.segmentH, DEFAULT_SPRITE_SHEET_3D.segmentH)}
+        resetDisabled={isLocked}
+        onReset={() =>
+          updateGrid(
+            sheetState.segmentW,
+            DEFAULT_SPRITE_SHEET_3D.segmentH,
+            sheetState.segmentW * DEFAULT_SPRITE_SHEET_3D.segmentH,
+            sheetState.startIndex
+          )
+        }
+      >
+        <SliderInput
+          value={sheetState.segmentH}
+          min={1}
+          max={16}
+          hardMin={1}
+          hardMax={32}
+          step={1}
+          precision={0}
+          disabled={isLocked}
+          mergeKeyPrefix={`sheet-segh-${targetId}`}
+          ariaLabel="Sprite Sheet Rows"
+          onChange={(val, mk) => {
+            const nextH = Math.max(1, Math.round(val));
+            updateGrid(sheetState.segmentW, nextH, sheetState.segmentW * nextH, sheetState.startIndex, mk);
+          }}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Total Frames"
+        isModified={isNumberModified(sheetState.totalFrame, DEFAULT_SPRITE_SHEET_3D.totalFrame)}
+        resetDisabled={isLocked}
+        onReset={() =>
+          updateGrid(
+            sheetState.segmentW,
+            sheetState.segmentH,
+            maxFrames,
+            sheetState.startIndex
+          )
+        }
+      >
+        <SliderInput
+          value={sheetState.totalFrame}
+          min={1}
+          max={maxFrames}
+          hardMin={1}
+          hardMax={maxFrames}
+          step={1}
+          precision={0}
+          disabled={isLocked}
+          mergeKeyPrefix={`sheet-total-${targetId}`}
+          ariaLabel="Sprite Sheet Total Frames"
+          onChange={(val, mk) =>
+            updateGrid(sheetState.segmentW, sheetState.segmentH, val, sheetState.startIndex, mk)
+          }
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Start Index"
+        isModified={isNumberModified(sheetState.startIndex, DEFAULT_SPRITE_SHEET_3D.startIndex)}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSheet({ startIndex: DEFAULT_SPRITE_SHEET_3D.startIndex })}
+      >
+        <SliderInput
+          value={sheetState.startIndex}
+          min={0}
+          max={Math.max(1, maxStartIndex)}
+          hardMin={0}
+          hardMax={maxStartIndex}
+          step={1}
+          precision={0}
+          disabled={isLocked || maxStartIndex === 0}
+          mergeKeyPrefix={`sheet-start-${targetId}`}
+          ariaLabel="Sprite Sheet Start Index"
+          onChange={(val, mk) =>
+            updateGrid(sheetState.segmentW, sheetState.segmentH, sheetState.totalFrame, val, mk)
+          }
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Billboard"
+        isModified={sheetState.useBillboard !== DEFAULT_SPRITE_SHEET_3D.useBillboard}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSheet({ useBillboard: DEFAULT_SPRITE_SHEET_3D.useBillboard })}
+      >
+        <ToggleInput
+          checked={sheetState.useBillboard}
+          disabled={isLocked}
+          ariaLabel="Sprite Sheet Billboard"
+          onChange={(checked) => onUpdateSheet({ useBillboard: checked })}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Size Mode"
+        isModified={sheetState.usePixelSize !== DEFAULT_SPRITE_SHEET_3D.usePixelSize}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateSheet({ usePixelSize: DEFAULT_SPRITE_SHEET_3D.usePixelSize })}
+      >
+        <SegmentedControl
+          value={sizeMode}
+          options={SIZE_MODE_OPTIONS}
+          ariaLabel="Sprite Sheet Size Mode"
+          disabled={isLocked}
+          dataTestId="spritesheet3d-size-mode"
+          onChange={(mode) => onUpdateSheet({ usePixelSize: mode === 'pixel' })}
+        />
+      </PropertyRow>
+
+      {sheetState.usePixelSize ? (
+        <PropertyRow
+          label="Pixel Size"
+          isModified={isNumberModified(sheetState.pixelSize, DEFAULT_SPRITE_SHEET_3D.pixelSize)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateSheet({ pixelSize: DEFAULT_SPRITE_SHEET_3D.pixelSize })}
+        >
+          <SliderInput
+            value={sheetState.pixelSize}
+            min={8}
+            max={1024}
+            hardMin={1}
+            hardMax={4096}
+            step={1}
+            precision={0}
+            unit="px"
+            disabled={isLocked}
+            mergeKeyPrefix={`sheet-px-${targetId}`}
+            ariaLabel="Sprite Sheet Pixel Size"
+            onChange={(val, mk) => onUpdateSheet({ pixelSize: Math.max(1, val) }, mk)}
+          />
+        </PropertyRow>
+      ) : (
+        <PropertyRow
+          label="World Size"
+          isModified={isNumberModified(sheetState.worldSize, DEFAULT_SPRITE_SHEET_3D.worldSize)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateSheet({ worldSize: DEFAULT_SPRITE_SHEET_3D.worldSize })}
+        >
+          <SliderInput
+            value={sheetState.worldSize}
+            min={0.05}
+            max={50}
+            hardMin={0.01}
+            hardMax={500}
+            step={0.05}
+            precision={2}
+            unit="m"
+            disabled={isLocked}
+            mergeKeyPrefix={`sheet-world-${targetId}`}
+            ariaLabel="Sprite Sheet World Size"
+            onChange={(val, mk) => onUpdateSheet({ worldSize: Math.max(0.01, val) }, mk)}
+          />
+        </PropertyRow>
+      )}
+    </CollapsibleSection>
+  );
+}

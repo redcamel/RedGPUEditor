@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { EDITOR_EVENT, EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
+import { HistoryManager } from '../../../../src/editor/core/HistoryManager';
+import {
+  createDefaultSprite3DSnapshot,
+  createDefaultSpriteSheet3DSnapshot,
+  sanitizeSpriteSheetGrid,
+  type Sprite3DSnapshot,
+  type SpriteSheet3DSnapshot,
+} from '../../../../src/editor/core/RuntimeSimulationTypes';
+import {
+  SetSprite3DPropertyCommand,
+  SetSpriteSheet3DPropertyCommand,
+} from '../../../../src/editor/core/commands/SetSpritePropertyCommand';
+
+describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
+  it('sanitizeSpriteSheetGrid clamps invalid grid dimensions and startIndex safely', () => {
+    expect(sanitizeSpriteSheetGrid(0, -2, 50, 10)).toEqual({
+      segmentW: 1,
+      segmentH: 1,
+      totalFrame: 1,
+      startIndex: 0,
+    });
+    expect(sanitizeSpriteSheetGrid(4, 3, 20, 15)).toEqual({
+      segmentW: 4,
+      segmentH: 3,
+      totalFrame: 12,
+      startIndex: 11,
+    });
+    expect(sanitizeSpriteSheetGrid(5, 3, 10, -3)).toEqual({
+      segmentW: 5,
+      segmentH: 3,
+      totalFrame: 10,
+      startIndex: 0,
+    });
+  });
+
+  it('SetSprite3DPropertyCommand executes, merges by mergeKey, and undoes/redoes cleanly', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+    const node = {};
+    let live: Sprite3DSnapshot = createDefaultSprite3DSnapshot();
+    const events: string[] = [];
+    bus.on(EDITOR_EVENT.PROPERTY_CHANGED, (e) => events.push(`${e.property}:${e.source}`));
+
+    const next1: Sprite3DSnapshot = { ...live, worldSize: 2.5 };
+    const next2: Sprite3DSnapshot = { ...live, worldSize: 4.0, usePixelSize: true };
+
+    history.execute(
+      new SetSprite3DPropertyCommand({
+        node,
+        nodeId: 'sprite-1',
+        prev: live,
+        next: next1,
+        applyFn: (_n, s) => {
+          live = s;
+          return true;
+        },
+        eventBus: bus,
+        mergeKey: 'sprite-size-1',
+      })
+    );
+    history.execute(
+      new SetSprite3DPropertyCommand({
+        node,
+        nodeId: 'sprite-1',
+        prev: next1,
+        next: next2,
+        applyFn: (_n, s) => {
+          live = s;
+          return true;
+        },
+        eventBus: bus,
+        mergeKey: 'sprite-size-1',
+      })
+    );
+
+    expect(history.undoCount).toBe(1);
+    expect(live.worldSize).toBe(4.0);
+    expect(live.usePixelSize).toBe(true);
+
+    history.undo();
+    expect(live.worldSize).toBe(1);
+    expect(live.usePixelSize).toBe(false);
+
+    history.redo();
+    expect(live.worldSize).toBe(4.0);
+    expect(events).toContain('sprite:inspector');
+    expect(events).toContain('sprite:history');
+  });
+
+  it('SetSpriteSheet3DPropertyCommand sanitizes grid values and supports undo/redo', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+    const node = {};
+    let live: SpriteSheet3DSnapshot = createDefaultSpriteSheet3DSnapshot();
+
+    const next: SpriteSheet3DSnapshot = {
+      ...live,
+      segmentW: 3,
+      segmentH: 2,
+      totalFrame: 99, // clamped to 6
+      startIndex: 10, // clamped to 5
+      frameRate: 24,
+      loop: false,
+    };
+
+    history.execute(
+      new SetSpriteSheet3DPropertyCommand({
+        node,
+        nodeId: 'sheet-1',
+        prev: live,
+        next,
+        applyFn: (_n, s) => {
+          live = s;
+          return true;
+        },
+        eventBus: bus,
+      })
+    );
+
+    expect(live.totalFrame).toBe(6);
+    expect(live.startIndex).toBe(5);
+    expect(live.frameRate).toBe(24);
+    expect(live.loop).toBe(false);
+
+    history.undo();
+    expect(live.segmentW).toBe(4);
+    expect(live.totalFrame).toBe(8);
+    expect(live.loop).toBe(true);
+  });
+});

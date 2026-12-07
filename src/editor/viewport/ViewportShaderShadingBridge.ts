@@ -122,17 +122,22 @@ export class ViewportShaderShadingBridge {
           }
         }
 
-        if (mode === SHADING_MODE.UNLIT) {
-          if (!this.#unlitOverrideMaterial) {
-            this.#unlitOverrideMaterial = new RedGPU.Material.ColorMaterial(ctx, '#cbd5e1');
+        const isFixedMaterialNode =
+          mesh instanceof RedGPU.Display.SpriteSheet3D ||
+          mesh instanceof RedGPU.Display.Sprite3D;
+        if (!isFixedMaterialNode) {
+          if (mode === SHADING_MODE.UNLIT) {
+            if (!this.#unlitOverrideMaterial) {
+              this.#unlitOverrideMaterial = new RedGPU.Material.ColorMaterial(ctx, '#cbd5e1');
+            }
+            if (!this.#savedLitMaterials.has(mesh)) {
+              this.#savedLitMaterials.set(mesh, mesh.material);
+            }
+            mesh.material = this.#unlitOverrideMaterial;
+          } else if (this.#savedLitMaterials.has(mesh)) {
+            mesh.material = this.#savedLitMaterials.get(mesh) as RedGPU.Material.PBRMaterial;
+            this.#savedLitMaterials.delete(mesh);
           }
-          if (!this.#savedLitMaterials.has(mesh)) {
-            this.#savedLitMaterials.set(mesh, mesh.material);
-          }
-          mesh.material = this.#unlitOverrideMaterial;
-        } else if (this.#savedLitMaterials.has(mesh)) {
-          mesh.material = this.#savedLitMaterials.get(mesh) as RedGPU.Material.PBRMaterial;
-          this.#savedLitMaterials.delete(mesh);
         }
 
         if ('enableDebugger' in mesh) {

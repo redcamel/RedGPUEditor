@@ -7,9 +7,11 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  Film,
   Flashlight,
   Folder,
   FolderPlus,
+  Image,
   Lightbulb,
   Lock,
   Pencil,
@@ -103,6 +105,18 @@ export function buildCreateSubmenuEntries(
       label: 'Water (Lake)',
       icon: <Waves size={14} />,
       onSelect: () => onAddNode(NODE_KIND.WATER_LAKE, parentId),
+    },
+    {
+      id: 'create-sprite-3d',
+      label: 'Sprite 3D',
+      icon: <Image size={14} />,
+      onSelect: () => onAddNode(NODE_KIND.SPRITE_3D, parentId),
+    },
+    {
+      id: 'create-sprite-sheet-3d',
+      label: 'Sprite Sheet 3D',
+      icon: <Film size={14} />,
+      onSelect: () => onAddNode(NODE_KIND.SPRITE_SHEET_3D, parentId),
     },
   ];
 }

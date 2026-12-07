@@ -236,3 +236,96 @@ export function cloneCustomShaderSnapshot(src: CustomShaderSnapshot): CustomShad
     })),
   };
 }
+
+export interface Sprite3DSnapshot {
+  textureAssetId: string | null;
+  useBillboard: boolean;
+  usePixelSize: boolean;
+  worldSize: number;
+  pixelSize: number;
+}
+
+export interface SpriteSheet3DSnapshot {
+  textureAssetId: string | null;
+  segmentW: number;
+  segmentH: number;
+  totalFrame: number;
+  startIndex: number;
+  loop: boolean;
+  frameRate: number;
+  useBillboard: boolean;
+  usePixelSize: boolean;
+  worldSize: number;
+  pixelSize: number;
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  const rounded = Math.round(value);
+  return rounded < min ? min : rounded > max ? max : rounded;
+}
+
+export function sanitizeSpriteSheetGrid(
+  segmentW: number,
+  segmentH: number,
+  totalFrame: number,
+  startIndex: number
+): { segmentW: number; segmentH: number; totalFrame: number; startIndex: number } {
+  const safeW = clampInt(segmentW, 1, 32);
+  const safeH = clampInt(segmentH, 1, 32);
+  const maxFrames = safeW * safeH;
+  const safeTotal = clampInt(totalFrame, 1, maxFrames);
+  const safeStart = clampInt(startIndex, 0, Math.max(0, safeTotal - 1));
+  return {
+    segmentW: safeW,
+    segmentH: safeH,
+    totalFrame: safeTotal,
+    startIndex: safeStart,
+  };
+}
+
+export function createDefaultSprite3DSnapshot(): Sprite3DSnapshot {
+  return {
+    textureAssetId: null,
+    useBillboard: true,
+    usePixelSize: false,
+    worldSize: 1,
+    pixelSize: 128,
+  };
+}
+
+export function cloneSprite3DSnapshot(src: Sprite3DSnapshot): Sprite3DSnapshot {
+  return { ...src };
+}
+
+export function createDefaultSpriteSheet3DSnapshot(): SpriteSheet3DSnapshot {
+  return {
+    textureAssetId: null,
+    segmentW: 4,
+    segmentH: 2,
+    totalFrame: 8,
+    startIndex: 0,
+    loop: true,
+    frameRate: 12,
+    useBillboard: true,
+    usePixelSize: false,
+    worldSize: 1,
+    pixelSize: 128,
+  };
+}
+
+export function cloneSpriteSheet3DSnapshot(
+  src: SpriteSheet3DSnapshot
+): SpriteSheet3DSnapshot {
+  const grid = sanitizeSpriteSheetGrid(
+    src.segmentW,
+    src.segmentH,
+    src.totalFrame,
+    src.startIndex
+  );
+  return {
+    ...src,
+    ...grid,
+    frameRate: clampInt(src.frameRate, 0, 240),
+  };
+}

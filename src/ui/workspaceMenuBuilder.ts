@@ -221,6 +221,21 @@ export function buildWorkspaceTopBarSchema(
               app.addNode(NODE_KIND.WATER_LAKE);
             },
           },
+          {
+            id: 'create-sprite-3d',
+            label: 'Sprite 3D',
+            dividerBefore: true,
+            action: () => {
+              app.addNode(NODE_KIND.SPRITE_3D);
+            },
+          },
+          {
+            id: 'create-sprite-sheet-3d',
+            label: 'Sprite Sheet 3D',
+            action: () => {
+              app.addNode(NODE_KIND.SPRITE_SHEET_3D);
+            },
+          },
         ],
       },
       {

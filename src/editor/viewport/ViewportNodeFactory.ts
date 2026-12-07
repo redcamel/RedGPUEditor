@@ -36,12 +36,19 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
+  cloneSprite3DSnapshot,
+  cloneSpriteSheet3DSnapshot,
   createDefaultLakeSnapshot,
+  createDefaultSprite3DSnapshot,
+  createDefaultSpriteSheet3DSnapshot,
+  sanitizeSpriteSheetGrid,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
   type GltfSubnodeOverride,
   type LakeSnapshot,
+  type Sprite3DSnapshot,
+  type SpriteSheet3DSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
@@ -53,12 +60,14 @@ import {
   type InstantiateGltfParams,
 } from './ViewportGltfManager';
 import {
+  DEFAULT_BITMAP_TEXTURE_URL,
   applyMaterialStateToRedGPUMaterial,
   applyRenderStateToSingleMesh,
   buildEmbeddedPbrTextureLabels,
   captureLiveMeshRenderState,
   captureLivePBRMaterialState,
   createRedGPUMaterialForType,
+  getDefaultBitmapTexture,
   isMatchingRedGPUMaterialType,
   normalizeCullMode,
   type EditableRedGPUMaterial,
@@ -77,6 +86,8 @@ export interface CreateSceneNodeOptions {
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
   lakeState?: LakeSnapshot;
+  spriteState?: Sprite3DSnapshot;
+  spriteSheetState?: SpriteSheet3DSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
 }
@@ -216,6 +227,91 @@ export class ViewportNodeFactory {
       return { node: lake, id, metadata };
     }
 
+    if (kind === NODE_KIND.SPRITE_3D) {
+      const spriteState = options?.spriteState
+        ? cloneSprite3DSnapshot(options.spriteState)
+        : createDefaultSprite3DSnapshot();
+      const texture =
+        this.#textureCache.acquire(spriteState.textureAssetId) ?? getDefaultBitmapTexture(ctx);
+      const material = new RedGPU.Material.BitmapMaterial(ctx, texture);
+      const materialAssetId = this.#deps.assetRegistry.register(ASSET_KIND.MATERIAL, material, {
+        name: 'Sprite3DMaterial',
+        initialRefCount: 1,
+        metadata: { nodeKind: kind },
+      });
+      const sprite = new RedGPU.Display.Sprite3D(ctx, material);
+      sprite.name = options?.name ?? `Sprite3D_${this.#deps.idMap.size + 1}`;
+      sprite.useBillboard = spriteState.useBillboard;
+      sprite.usePixelSize = spriteState.usePixelSize;
+      sprite.worldSize = spriteState.worldSize;
+      sprite.pixelSize = spriteState.pixelSize;
+      const id = this.#deps.idMap.register(sprite, options?.id);
+      const metadata: EditorNodeMetadata = {
+        nodeKind: NODE_KIND.SPRITE_3D,
+        materialAssetId,
+        spriteState,
+      };
+      this.#deps.nodeMetaMap.set(sprite, metadata);
+      this.#attachClickPicking(sprite, id);
+      const shadingMode = this.#deps.getShadingMode();
+      if (shadingMode !== SHADING_MODE.LIT) {
+        this.#deps.applyShadingToSubtree(sprite, shadingMode);
+      }
+      this.#applyInitialFlags(sprite, options);
+      return { node: sprite, id, metadata };
+    }
+
+    if (kind === NODE_KIND.SPRITE_SHEET_3D) {
+      const rawSheetState = options?.spriteSheetState
+        ? cloneSpriteSheet3DSnapshot(options.spriteSheetState)
+        : createDefaultSpriteSheet3DSnapshot();
+      const grid = sanitizeSpriteSheetGrid(
+        rawSheetState.segmentW,
+        rawSheetState.segmentH,
+        rawSheetState.totalFrame,
+        rawSheetState.startIndex
+      );
+      const spriteSheetState: SpriteSheet3DSnapshot = {
+        ...rawSheetState,
+        ...grid,
+      };
+      const resolvedUrl =
+        this.#textureCache.resolveSourceUrl(spriteSheetState.textureAssetId) ??
+        DEFAULT_BITMAP_TEXTURE_URL;
+      const info = new RedGPU.Display.SpriteSheetInfo(
+        ctx,
+        resolvedUrl,
+        spriteSheetState.segmentW,
+        spriteSheetState.segmentH,
+        spriteSheetState.totalFrame,
+        spriteSheetState.startIndex,
+        spriteSheetState.loop,
+        spriteSheetState.frameRate
+      );
+      const sheet = new RedGPU.Display.SpriteSheet3D(ctx, info);
+      sheet.name = options?.name ?? `SpriteSheet3D_${this.#deps.idMap.size + 1}`;
+      // ASpriteSheet setter resets loop to true internally; reapply configured playback props.
+      sheet.loop = spriteSheetState.loop;
+      sheet.frameRate = spriteSheetState.frameRate;
+      sheet.useBillboard = spriteSheetState.useBillboard;
+      sheet.usePixelSize = spriteSheetState.usePixelSize;
+      sheet.worldSize = spriteSheetState.worldSize;
+      sheet.pixelSize = spriteSheetState.pixelSize;
+      const id = this.#deps.idMap.register(sheet, options?.id);
+      const metadata: EditorNodeMetadata = {
+        nodeKind: NODE_KIND.SPRITE_SHEET_3D,
+        spriteSheetState,
+      };
+      this.#deps.nodeMetaMap.set(sheet, metadata);
+      this.#attachClickPicking(sheet, id);
+      const shadingMode = this.#deps.getShadingMode();
+      if (shadingMode !== SHADING_MODE.LIT) {
+        this.#deps.applyShadingToSubtree(sheet, shadingMode);
+      }
+      this.#applyInitialFlags(sheet, options);
+      return { node: sheet, id, metadata };
+    }
+
     let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
     let defaultName = 'Node';
     let defaultColor = '#ffffff';
@@ -327,6 +423,10 @@ export class ViewportNodeFactory {
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
       lakeState: meta?.lakeState ? cloneLakeSnapshot(meta.lakeState) : undefined,
+      spriteState: meta?.spriteState ? cloneSprite3DSnapshot(meta.spriteState) : undefined,
+      spriteSheetState: meta?.spriteSheetState
+        ? cloneSpriteSheet3DSnapshot(meta.spriteSheetState)
+        : undefined,
       customShaderState: meta?.customShaderState
         ? cloneCustomShaderSnapshot(meta.customShaderState)
         : undefined,
@@ -604,6 +704,129 @@ export class ViewportNodeFactory {
     return this.#gltf.playAnimation(mesh, clipIndex);
   }
 
+  getSprite3DState(mesh: RedGPU.Display.Mesh): Sprite3DSnapshot | null {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (meta?.nodeKind !== NODE_KIND.SPRITE_3D) return null;
+    if (meta.spriteState) {
+      return cloneSprite3DSnapshot(meta.spriteState);
+    }
+    return createDefaultSprite3DSnapshot();
+  }
+
+  applySprite3DState(mesh: RedGPU.Display.Mesh, nextState: Sprite3DSnapshot): boolean {
+    const ctx = this.#deps.getRedGPUContext();
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (!ctx || meta?.nodeKind !== NODE_KIND.SPRITE_3D) return false;
+    if (!(mesh instanceof RedGPU.Display.Sprite3D)) return false;
+
+    const prev = meta.spriteState ?? null;
+    const normalized = cloneSprite3DSnapshot(nextState);
+    mesh.useBillboard = normalized.useBillboard;
+    mesh.usePixelSize = normalized.usePixelSize;
+    mesh.worldSize = normalized.worldSize;
+    mesh.pixelSize = normalized.pixelSize;
+
+    const textureChanged = !prev || prev.textureAssetId !== normalized.textureAssetId;
+    if (textureChanged && mesh.material instanceof RedGPU.Material.BitmapMaterial) {
+      mesh.material.diffuseTexture =
+        this.#textureCache.acquire(normalized.textureAssetId) ?? getDefaultBitmapTexture(ctx);
+    }
+
+    meta.spriteState = normalized;
+    return true;
+  }
+
+  getSpriteSheet3DState(mesh: RedGPU.Display.Mesh): SpriteSheet3DSnapshot | null {
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (meta?.nodeKind !== NODE_KIND.SPRITE_SHEET_3D) return null;
+    if (meta.spriteSheetState) {
+      return cloneSpriteSheet3DSnapshot(meta.spriteSheetState);
+    }
+    return createDefaultSpriteSheet3DSnapshot();
+  }
+
+  applySpriteSheet3DState(
+    mesh: RedGPU.Display.Mesh,
+    nextState: SpriteSheet3DSnapshot
+  ): boolean {
+    const ctx = this.#deps.getRedGPUContext();
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    if (!ctx || meta?.nodeKind !== NODE_KIND.SPRITE_SHEET_3D) return false;
+    if (!(mesh instanceof RedGPU.Display.SpriteSheet3D)) return false;
+
+    const prev = meta.spriteSheetState ?? null;
+    const cloned = cloneSpriteSheet3DSnapshot(nextState);
+    const grid = sanitizeSpriteSheetGrid(
+      cloned.segmentW,
+      cloned.segmentH,
+      cloned.totalFrame,
+      cloned.startIndex
+    );
+    const normalized: SpriteSheet3DSnapshot = {
+      ...cloned,
+      ...grid,
+    };
+
+    const textureChanged = !prev || prev.textureAssetId !== normalized.textureAssetId;
+    const gridChanged =
+      !prev ||
+      prev.segmentW !== normalized.segmentW ||
+      prev.segmentH !== normalized.segmentH ||
+      prev.totalFrame !== normalized.totalFrame ||
+      prev.startIndex !== normalized.startIndex;
+
+    if (textureChanged || gridChanged) {
+      const resolvedUrl =
+        this.#textureCache.resolveSourceUrl(normalized.textureAssetId) ??
+        DEFAULT_BITMAP_TEXTURE_URL;
+      const nextInfo = new RedGPU.Display.SpriteSheetInfo(
+        ctx,
+        resolvedUrl,
+        normalized.segmentW,
+        normalized.segmentH,
+        normalized.totalFrame,
+        normalized.startIndex,
+        normalized.loop,
+        normalized.frameRate
+      );
+      mesh.spriteSheetInfo = nextInfo;
+    }
+
+    mesh.loop = normalized.loop;
+    mesh.frameRate = normalized.frameRate;
+    mesh.useBillboard = normalized.useBillboard;
+    mesh.usePixelSize = normalized.usePixelSize;
+    mesh.worldSize = normalized.worldSize;
+    mesh.pixelSize = normalized.pixelSize;
+
+    meta.spriteSheetState = normalized;
+    return true;
+  }
+
+  controlSpriteSheetPlayback(
+    mesh: RedGPU.Display.Mesh,
+    action: 'play' | 'pause' | 'stop'
+  ): boolean {
+    if (!(mesh instanceof RedGPU.Display.SpriteSheet3D)) return false;
+    if (action === 'play') {
+      mesh.play();
+    } else if (action === 'pause') {
+      mesh.pause();
+    } else {
+      mesh.stop();
+    }
+    return true;
+  }
+
+  getSpriteSheetPlaybackState(mesh: RedGPU.Display.Mesh): 'play' | 'pause' | 'stop' | null {
+    if (!(mesh instanceof RedGPU.Display.SpriteSheet3D)) return null;
+    const state = mesh.state;
+    if (state === 'play' || state === 'pause' || state === 'stop') {
+      return state;
+    }
+    return null;
+  }
+
   syncLibraryAssetRefCounts(): boolean {
     const counts = new Map<string, number>();
 
@@ -625,6 +848,14 @@ export class ViewportNodeFactory {
               counts.set(texId, (counts.get(texId) ?? 0) + 1);
             }
           }
+        }
+        const spriteTexId = meta?.spriteState?.textureAssetId ?? null;
+        if (isExternalTextureAssetId(spriteTexId)) {
+          counts.set(spriteTexId, (counts.get(spriteTexId) ?? 0) + 1);
+        }
+        const sheetTexId = meta?.spriteSheetState?.textureAssetId ?? null;
+        if (isExternalTextureAssetId(sheetTexId)) {
+          counts.set(sheetTexId, (counts.get(sheetTexId) ?? 0) + 1);
         }
         walk(node);
       }

@@ -1,10 +1,12 @@
 import {
   Box,
   Circle,
+  Film,
   Flashlight,
   Folder,
   GitCommitHorizontal,
   Hexagon,
+  Image,
   Layers,
   Lightbulb,
   Package,
@@ -71,6 +73,8 @@ export function formatHierarchyTypeLabel(entry: HierarchyTreeEntry): string {
   if (kind === NODE_KIND.SPOT_LIGHT) return 'Spot Light';
   if (kind === NODE_KIND.CAMERA) return 'Camera';
   if (kind === NODE_KIND.WATER_LAKE) return 'Water';
+  if (kind === NODE_KIND.SPRITE_3D) return 'Sprite';
+  if (kind === NODE_KIND.SPRITE_SHEET_3D) return 'Sheet';
   if (kind === NODE_KIND.GLTF_MODEL) return 'GLTF';
   return 'Object';
 }
@@ -102,6 +106,8 @@ export function renderHierarchyNodeIcon(entry: HierarchyTreeEntry) {
   if (kind === NODE_KIND.SPOT_LIGHT) return <Flashlight size={14} className={styles.lightIcon} />;
   if (kind === NODE_KIND.CAMERA) return <Video size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.WATER_LAKE) return <Waves size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.SPRITE_3D) return <Image size={14} className={styles.nodeIcon} />;
+  if (kind === NODE_KIND.SPRITE_SHEET_3D) return <Film size={14} className={styles.nodeIcon} />;
   if (kind === NODE_KIND.GLTF_MODEL) return <Package size={14} className={styles.gltfRootIcon} />;
   return <Box size={14} className={styles.nodeIcon} />;
 }

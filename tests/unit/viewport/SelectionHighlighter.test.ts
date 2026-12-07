@@ -82,4 +82,40 @@ describe('SelectionHighlighter', () => {
 
     highlighter.dispose();
   });
+
+  it('suppresses OBB debugger for billboard or pixel-size sprites and syncs on sprite property change', () => {
+    const bus = new EditorEventBus();
+    const sprite = {
+      ...createMockNode(true),
+      useBillboard: true,
+      usePixelSize: false,
+    };
+    const selected = [sprite];
+
+    const highlighter = new SelectionHighlighter(
+      bus,
+      () => selected as unknown as RedGPU.Display.Mesh[]
+    );
+
+    expect(sprite.enableDebugger).toBe(false);
+
+    sprite.useBillboard = false;
+    bus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+      targetId: 'sprite-1',
+      property: 'sprite',
+      source: 'inspector',
+    });
+    expect(sprite.enableDebugger).toBe(true);
+    expect(sprite.drawDebugger.debugMode).toBe('OBB');
+
+    sprite.usePixelSize = true;
+    bus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+      targetId: 'sprite-1',
+      property: 'sprite',
+      source: 'inspector',
+    });
+    expect(sprite.enableDebugger).toBe(false);
+
+    highlighter.dispose();
+  });
 });

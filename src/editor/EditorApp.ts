@@ -35,6 +35,8 @@ import type {
   GltfInspectionInfo,
   GltfSubnodeInspectionInfo,
   LakeSnapshot,
+  Sprite3DSnapshot,
+  SpriteSheet3DSnapshot,
   WindSnapshot,
 } from './core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
@@ -704,6 +706,43 @@ export class EditorApp {
 
   setLakeState(nodeId: string, patch: Partial<LakeSnapshot>, mergeKey?: string): boolean {
     return this.#lookDev.setLakeState(nodeId, patch, mergeKey);
+  }
+
+  getSprite3DState(nodeId: string): Sprite3DSnapshot | null {
+    return this.#lookDev.getSprite3DState(nodeId);
+  }
+
+  setSprite3DState(
+    nodeId: string,
+    patch: Partial<Sprite3DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#lookDev.setSprite3DState(nodeId, patch, mergeKey);
+  }
+
+  getSpriteSheet3DState(nodeId: string): SpriteSheet3DSnapshot | null {
+    return this.#lookDev.getSpriteSheet3DState(nodeId);
+  }
+
+  setSpriteSheet3DState(
+    nodeId: string,
+    patch: Partial<SpriteSheet3DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    return this.#lookDev.setSpriteSheet3DState(nodeId, patch, mergeKey);
+  }
+
+  controlSpriteSheetPlayback(nodeId: string, action: 'play' | 'pause' | 'stop'): boolean {
+    return this.#lookDev.controlSpriteSheetPlayback(nodeId, action);
+  }
+
+  getSpriteSheetPlaybackState(nodeId: string): 'play' | 'pause' | 'stop' | null {
+    return this.#lookDev.getSpriteSheetPlaybackState(nodeId);
+  }
+
+  getAssetObjectUrl(assetId: string | null): string | null {
+    if (!assetId) return null;
+    return this.#assetImporter.acquireObjectUrl(assetId)?.rawUrl ?? null;
   }
 
   getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {

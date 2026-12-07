@@ -78,6 +78,25 @@ export function useHierarchyDragDrop(app: EditorApp) {
       }
       return;
     }
+    if (hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.TEXTURE)) {
+      if (
+        !app.isNodeEffectivelyLocked(entry.id) &&
+        (app.getSprite3DState(entry.id) !== null || app.getSpriteSheet3DState(entry.id) !== null)
+      ) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        if (
+          dropIndicator?.targetId !== entry.id ||
+          dropIndicator.placement !== DROP_PLACEMENT.INSIDE
+        ) {
+          setDropIndicator({
+            targetId: entry.id,
+            placement: DROP_PLACEMENT.INSIDE,
+          });
+        }
+      }
+      return;
+    }
     const sourceId =
       draggedIdRef.current ??
       draggedId ??
@@ -118,6 +137,20 @@ export function useHierarchyDragDrop(app: EditorApp) {
             ? selected
             : [entry.id];
         app.assignSharedMaterial(targetIds, payload.id);
+      } else if (payload.kind === ASSET_KIND.TEXTURE) {
+        const selected = app.state.selectedIds;
+        const targetIds =
+          selected.length > 1 && selected.includes(entry.id)
+            ? selected
+            : [entry.id];
+        for (let i = 0; i < targetIds.length; i += 1) {
+          const id = targetIds[i];
+          if (app.getSprite3DState(id) !== null) {
+            app.setSprite3DState(id, { textureAssetId: payload.id });
+          } else if (app.getSpriteSheet3DState(id) !== null) {
+            app.setSpriteSheet3DState(id, { textureAssetId: payload.id });
+          }
+        }
       }
       return;
     }

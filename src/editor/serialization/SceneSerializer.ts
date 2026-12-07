@@ -25,6 +25,8 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
+  cloneSprite3DSnapshot,
+  cloneSpriteSheet3DSnapshot,
   cloneWindSnapshot,
   type GltfSubnodeOverride,
   type WindSnapshot,
@@ -198,6 +200,20 @@ function serializeNode(
   }
   if (meta?.lakeState) {
     result.lake = cloneLakeSnapshot(meta.lakeState);
+  }
+  if (meta?.spriteState) {
+    const cloned = cloneSprite3DSnapshot(meta.spriteState);
+    result.sprite = cloned;
+    if (isExternalTextureAssetId(cloned.textureAssetId)) {
+      registerTextureAsset(cloned.textureAssetId, ctx, assets);
+    }
+  }
+  if (meta?.spriteSheetState) {
+    const cloned = cloneSpriteSheet3DSnapshot(meta.spriteSheetState);
+    result.spriteSheet = cloned;
+    if (isExternalTextureAssetId(cloned.textureAssetId)) {
+      registerTextureAsset(cloned.textureAssetId, ctx, assets);
+    }
   }
   if (meta?.customShaderState) {
     result.customShader = cloneCustomShaderSnapshot(meta.customShaderState);

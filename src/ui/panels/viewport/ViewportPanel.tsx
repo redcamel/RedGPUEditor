@@ -163,7 +163,10 @@ export function ViewportPanel() {
         ref={canvasStageRef}
         className={styles.canvasStage}
         onDragOver={(event) => {
-          if (hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.MATERIAL)) {
+          if (
+            hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.MATERIAL) ||
+            hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.TEXTURE)
+          ) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
             if (isAssetDragOver) {
@@ -209,18 +212,36 @@ export function ViewportPanel() {
                   selected.length > 1 && selected.includes(hitNodeId) ? selected : [hitNodeId];
                 app.assignSharedMaterial(targetIds, payload.id);
               }
+            } else if (payload.kind === ASSET_KIND.TEXTURE) {
+              const hitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
+              if (hitNodeId) {
+                const selected = app.state.selectedIds;
+                const targetIds =
+                  selected.length > 1 && selected.includes(hitNodeId) ? selected : [hitNodeId];
+                for (let i = 0; i < targetIds.length; i += 1) {
+                  const id = targetIds[i];
+                  if (app.getSprite3DState(id) !== null) {
+                    app.setSprite3DState(id, { textureAssetId: payload.id });
+                  } else if (app.getSpriteSheet3DState(id) !== null) {
+                    app.setSpriteSheet3DState(id, { textureAssetId: payload.id });
+                  }
+                }
+              }
             }
             return;
           }
 
           const dropWorldPos = app.viewport.screenToGroundPoint(event.clientX, event.clientY);
+          const droppedHitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
 
           if (droppedFiles && droppedFiles.length > 0) {
             const snapshot = Array.from(droppedFiles);
             void app.importAssetFiles(snapshot).then((entries) => {
               let gltfIdx = 0;
+              let appliedSpriteTex = false;
               for (let i = 0; i < entries.length; i += 1) {
-                if (entries[i].kind === ASSET_KIND.GLTF) {
+                const entry = entries[i];
+                if (entry.kind === ASSET_KIND.GLTF) {
                   const pos = dropWorldPos
                     ? {
                         x: dropWorldPos.x + gltfIdx * 1.5,
@@ -229,7 +250,19 @@ export function ViewportPanel() {
                       }
                     : null;
                   gltfIdx += 1;
-                  void app.instantiateGltfAsset(entries[i].id, pos);
+                  void app.instantiateGltfAsset(entry.id, pos);
+                } else if (
+                  !appliedSpriteTex &&
+                  droppedHitNodeId &&
+                  entry.kind === ASSET_KIND.TEXTURE
+                ) {
+                  if (app.getSprite3DState(droppedHitNodeId) !== null) {
+                    app.setSprite3DState(droppedHitNodeId, { textureAssetId: entry.id });
+                    appliedSpriteTex = true;
+                  } else if (app.getSpriteSheet3DState(droppedHitNodeId) !== null) {
+                    app.setSpriteSheet3DState(droppedHitNodeId, { textureAssetId: entry.id });
+                    appliedSpriteTex = true;
+                  }
                 }
               }
             });

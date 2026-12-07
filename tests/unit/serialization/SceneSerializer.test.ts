@@ -30,6 +30,8 @@ import {
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
+  createDefaultSprite3DSnapshot,
+  createDefaultSpriteSheet3DSnapshot,
   createDefaultWindSnapshot,
   type WindSnapshot,
 } from '../../../src/editor/core/RuntimeSimulationTypes';
@@ -1232,5 +1234,65 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     });
 
     expect(restoredEnv).toEqual(envState);
+  });
+
+  it('preserves Sprite3D and SpriteSheet3D states and registers texture assets across Round-Trip', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const spriteNode = createMockNode('IconSprite', { x: 1, y: 2, z: 3 });
+    const sheetNode = createMockNode('FlameSheet', { x: -2, y: 1, z: 0 });
+    idMap.register(spriteNode, 'sprite-node-1');
+    idMap.register(sheetNode, 'sheet-node-1');
+
+    const spriteState = {
+      ...createDefaultSprite3DSnapshot(),
+      textureAssetId: 'tex-sprite-1',
+      useBillboard: true,
+      usePixelSize: true,
+      pixelSize: 96,
+    };
+    const spriteSheetState = {
+      ...createDefaultSpriteSheet3DSnapshot(),
+      textureAssetId: 'tex-sheet-1',
+      segmentW: 5,
+      segmentH: 3,
+      totalFrame: 15,
+      startIndex: 2,
+      loop: false,
+      frameRate: 24,
+      worldSize: 2.5,
+    };
+    metaMap.set(spriteNode, { nodeKind: NODE_KIND.SPRITE_3D, spriteState });
+    metaMap.set(sheetNode, { nodeKind: NODE_KIND.SPRITE_SHEET_3D, spriteSheetState });
+
+    const serialized = serializeScene([spriteNode, sheetNode], {
+      sceneId: 'sprite-v014-scene',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getAssetInfo: (assetId) => ({ name: `${assetId}.png`, mimeType: 'image/png' }),
+    });
+
+    expect(serialized.assets.textures?.['tex-sprite-1']?.name).toBe('tex-sprite-1.png');
+    expect(serialized.assets.textures?.['tex-sheet-1']?.name).toBe('tex-sheet-1.png');
+
+    const restoredSprites: Record<string, unknown> = {};
+    deserializeScene<MockNode>(JSON.stringify(serialized), {
+      createNode: ({ id, name, nodeKind, sprite, spriteSheet }) => {
+        restoredSprites[id] = { nodeKind, sprite, spriteSheet };
+        return createMockNode(name);
+      },
+      attachChild: () => {},
+    });
+
+    expect(restoredSprites['sprite-node-1']).toEqual({
+      nodeKind: NODE_KIND.SPRITE_3D,
+      sprite: spriteState,
+      spriteSheet: undefined,
+    });
+    expect(restoredSprites['sheet-node-1']).toEqual({
+      nodeKind: NODE_KIND.SPRITE_SHEET_3D,
+      sprite: undefined,
+      spriteSheet: spriteSheetState,
+    });
   });
 });

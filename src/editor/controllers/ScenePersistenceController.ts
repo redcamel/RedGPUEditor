@@ -120,6 +120,8 @@ export class ScenePersistenceController {
           light,
           camera,
           lake,
+          sprite,
+          spriteSheet,
           customShader,
           meshRenderState,
           modelAssetId,
@@ -165,6 +167,8 @@ export class ScenePersistenceController {
             lightState: light,
             cameraState: camera,
             lakeState: lake,
+            spriteState: sprite,
+            spriteSheetState: spriteSheet,
             customShaderState: customShader,
             meshRenderState,
           });

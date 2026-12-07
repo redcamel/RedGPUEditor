@@ -26,9 +26,14 @@ import {
 import {
   cloneCustomShaderSnapshot,
   cloneLakeSnapshot,
+  cloneSprite3DSnapshot,
+  cloneSpriteSheet3DSnapshot,
   cloneWindSnapshot,
+  sanitizeSpriteSheetGrid,
   type CustomShaderSnapshot,
   type LakeSnapshot,
+  type Sprite3DSnapshot,
+  type SpriteSheet3DSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ApplyEnvironmentCommand } from '../core/commands/ApplyEnvironmentCommand';
@@ -46,6 +51,10 @@ import { SetCameraPropertyCommand } from '../core/commands/SetCameraPropertyComm
 import { SetEnvironmentPropertyCommand } from '../core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from '../core/commands/SetLightPropertyCommand';
 import { SetPostEffectPropertyCommand } from '../core/commands/SetPostEffectPropertyCommand';
+import {
+  SetSprite3DPropertyCommand,
+  SetSpriteSheet3DPropertyCommand,
+} from '../core/commands/SetSpritePropertyCommand';
 import type { EditorControllerContext } from './EditorControllerContext';
 
 export class LookDevController {
@@ -425,6 +434,112 @@ export class LookDevController {
       patch,
       mergeKey
     );
+  }
+
+  getSprite3DState(nodeId: string): Sprite3DSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getSprite3DState(node) : null;
+  }
+
+  setSprite3DState(
+    nodeId: string,
+    patch: Partial<Sprite3DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getSprite3DState(node);
+    if (!prev) return false;
+    const next = cloneSprite3DSnapshot({ ...prev, ...patch });
+
+    this.#ctx.history.execute(
+      new SetSprite3DPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => {
+          const ok = this.#ctx.viewport.applySprite3DState(target as RedGPU.Display.Mesh, state);
+          if (ok) {
+            this.#ctx.syncAssetUsage();
+          }
+          return ok;
+        },
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getSpriteSheet3DState(nodeId: string): SpriteSheet3DSnapshot | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getSpriteSheet3DState(node) : null;
+  }
+
+  setSpriteSheet3DState(
+    nodeId: string,
+    patch: Partial<SpriteSheet3DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
+
+    const prev = this.#ctx.viewport.getSpriteSheet3DState(node);
+    if (!prev) return false;
+    const merged = cloneSpriteSheet3DSnapshot({ ...prev, ...patch });
+    const grid = sanitizeSpriteSheetGrid(
+      merged.segmentW,
+      merged.segmentH,
+      merged.totalFrame,
+      merged.startIndex
+    );
+    const next: SpriteSheet3DSnapshot = {
+      ...merged,
+      ...grid,
+    };
+
+    this.#ctx.history.execute(
+      new SetSpriteSheet3DPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => {
+          const ok = this.#ctx.viewport.applySpriteSheet3DState(
+            target as RedGPU.Display.Mesh,
+            state
+          );
+          if (ok) {
+            this.#ctx.syncAssetUsage();
+          }
+          return ok;
+        },
+        eventBus: this.#ctx.eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  controlSpriteSheetPlayback(nodeId: string, action: 'play' | 'pause' | 'stop'): boolean {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    if (!node) return false;
+    const ok = this.#ctx.viewport.controlSpriteSheetPlayback(node, action);
+    if (ok) {
+      this.#ctx.eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'spriteSheetPlayback',
+        source: 'inspector',
+      });
+    }
+    return ok;
+  }
+
+  getSpriteSheetPlaybackState(nodeId: string): 'play' | 'pause' | 'stop' | null {
+    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
+    return node ? this.#ctx.viewport.getSpriteSheetPlaybackState(node) : null;
   }
 
   getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {

@@ -10,7 +10,11 @@ import {
   type MeshRenderStateSnapshot,
 } from '../../../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
-import type { LakeSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
+import type {
+  LakeSnapshot,
+  Sprite3DSnapshot,
+  SpriteSheet3DSnapshot,
+} from '../../../editor/core/RuntimeSimulationTypes';
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
@@ -38,6 +42,10 @@ import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
 import { InspectorMeshRendererSection } from './sections/InspectorMeshRendererSection';
 import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
 import { InspectorLakeSection } from './sections/InspectorSimulationSection';
+import {
+  InspectorSprite3DSection,
+  InspectorSpriteSheet3DSection,
+} from './sections/InspectorSpriteSection';
 import { InspectorStandaloneMaterialView } from './sections/InspectorStandaloneMaterialView';
 import { InspectorTransformSection } from './sections/InspectorTransformSection';
 import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
@@ -240,6 +248,25 @@ export function InspectorPanel() {
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.WATER_LAKE
       ? app.getLakeState(targetId)
       : null;
+  const sprite3DState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPRITE_3D
+      ? app.getSprite3DState(targetId)
+      : null;
+  const spriteSheet3DState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPRITE_SHEET_3D
+      ? app.getSpriteSheet3DState(targetId)
+      : null;
+  const spriteSheetPlaybackState = spriteSheet3DState
+    ? app.getSpriteSheetPlaybackState(targetId)
+    : null;
+  const activeSpriteState = sprite3DState ?? spriteSheet3DState;
+  const rotationDisabledReason = activeSpriteState?.useBillboard
+    ? 'Ignored while Billboard is enabled'
+    : null;
+  const scaleDisabledReason =
+    activeSpriteState?.useBillboard && activeSpriteState?.usePixelSize
+      ? 'Ignored while Billboard + Pixel Size is enabled'
+      : null;
   const gltfInfo =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnode
       ? app.getGltfInspection(targetId)
@@ -279,6 +306,20 @@ export function InspectorPanel() {
     app.setLakeState(targetId, patch, mergeKey);
   };
 
+  const updateSprite3D = (patch: Partial<Sprite3DSnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setSprite3DState(targetId, patch, mergeKey);
+  };
+
+  const updateSpriteSheet3D = (patch: Partial<SpriteSheet3DSnapshot>, mergeKey?: string) => {
+    if (isLocked) return;
+    app.setSpriteSheet3DState(targetId, patch, mergeKey);
+  };
+
+  const controlSpriteSheetPlayback = (action: 'play' | 'pause' | 'stop') => {
+    app.controlSpriteSheetPlayback(targetId, action);
+  };
+
   const hasMaterialTab = Boolean(isPbrTarget && pbrState);
   const effectiveInspectorTab: InspectorTab = hasMaterialTab
     ? activeInspectorTab
@@ -309,15 +350,33 @@ export function InspectorPanel() {
         ) {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
+        } else if (
+          !isLocked &&
+          (Boolean(sprite3DState) || Boolean(spriteSheet3DState)) &&
+          hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.TEXTURE)
+        ) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
         }
       }}
       onDrop={(event) => {
-        if (isLocked || !hasMaterialTab) return;
+        if (isLocked) return;
         const payload = readDraggedAsset(event.dataTransfer);
-        if (payload && payload.kind === ASSET_KIND.MATERIAL) {
+        if (!payload) return;
+        if (hasMaterialTab && payload.kind === ASSET_KIND.MATERIAL) {
           event.preventDefault();
           event.stopPropagation();
           app.assignSharedMaterial(selectedIds, payload.id);
+        } else if (payload.kind === ASSET_KIND.TEXTURE) {
+          if (sprite3DState) {
+            event.preventDefault();
+            event.stopPropagation();
+            updateSprite3D({ textureAssetId: payload.id });
+          } else if (spriteSheet3DState) {
+            event.preventDefault();
+            event.stopPropagation();
+            updateSpriteSheet3D({ textureAssetId: payload.id });
+          }
         }
       }}
     >
@@ -383,6 +442,8 @@ export function InspectorPanel() {
               mixedFields={transformMixed}
               isLocked={isLocked}
               isGltfSubnode={isGltfSubnode}
+              rotationDisabledReason={rotationDisabledReason}
+              scaleDisabledReason={scaleDisabledReason}
             />
           ) : null}
 
@@ -443,6 +504,29 @@ export function InspectorPanel() {
               lakeState={lakeState}
               isLocked={isLocked}
               onUpdateLake={updateLake}
+            />
+          ) : null}
+
+          {sprite3DState ? (
+            <InspectorSprite3DSection
+              targetId={targetId}
+              spriteState={sprite3DState}
+              textureAssets={textureAssets}
+              isLocked={isLocked}
+              onUpdateSprite={updateSprite3D}
+            />
+          ) : null}
+
+          {spriteSheet3DState ? (
+            <InspectorSpriteSheet3DSection
+              targetId={targetId}
+              sheetState={spriteSheet3DState}
+              playbackState={spriteSheetPlaybackState}
+              textureAssets={textureAssets}
+              previewImageUrl={app.getAssetObjectUrl(spriteSheet3DState.textureAssetId)}
+              isLocked={isLocked}
+              onUpdateSheet={updateSpriteSheet3D}
+              onControlPlayback={controlSpriteSheetPlayback}
             />
           ) : null}
         </>

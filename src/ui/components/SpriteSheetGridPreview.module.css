@@ -1,0 +1,156 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 8px;
+}
+
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 96px;
+  max-height: 184px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: var(--ed-radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--ed-border-subtle);
+  background-color: var(--ed-bg-0);
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.04) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.04) 75%);
+  background-size: 14px 14px;
+  background-position:
+    0 0,
+    0 7px,
+    7px -7px,
+    -7px 0;
+}
+
+.imageBox {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  max-height: 170px;
+  line-height: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 170px;
+  width: auto;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cellInteractive {
+  cursor: pointer;
+}
+
+.cellInteractive:hover {
+  fill: rgba(255, 255, 255, 0.14);
+}
+
+.cellDisabled {
+  cursor: default;
+}
+
+.gridLine {
+  stroke: rgba(255, 255, 255, 0.38);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.inactiveCell {
+  fill: rgba(8, 11, 17, 0.72);
+  pointer-events: none;
+}
+
+.startCell {
+  fill: color-mix(in srgb, var(--ed-accent-secondary, #5b8af0) 20%, transparent);
+  stroke: var(--ed-accent-secondary, #5b8af0);
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.startDot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: 4px;
+  border-radius: 999px;
+  background: var(--ed-accent-secondary, #5b8af0);
+  box-shadow:
+    0 0 0 1.5px rgba(9, 12, 18, 0.85),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.startLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.startLegendDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ed-accent-secondary, #5b8af0);
+  flex-shrink: 0;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font-mono);
+}
+
+.metaStats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--ed-bg-2);
+  border: 1px solid var(--ed-border-subtle);
+  color: var(--ed-text-secondary);
+}
+
+.badgePlay {
+  color: var(--ed-accent-secondary, #5b8af0);
+  border-color: color-mix(in srgb, var(--ed-accent-secondary, #5b8af0) 50%, transparent);
+}

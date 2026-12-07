@@ -28,6 +28,8 @@ interface InspectorTransformSectionProps {
   mixedFields?: MixedFieldMap<TransformSnapshot>;
   isLocked: boolean;
   isGltfSubnode: boolean;
+  rotationDisabledReason?: string | null;
+  scaleDisabledReason?: string | null;
 }
 
 export function InspectorTransformSection({
@@ -37,6 +39,8 @@ export function InspectorTransformSection({
   mixedFields,
   isLocked,
   isGltfSubnode,
+  rotationDisabledReason = null,
+  scaleDisabledReason = null,
 }: InspectorTransformSectionProps) {
   const app = useEditorApp();
   const isMultiSelect = selectedIds.length > 1;
@@ -401,7 +405,8 @@ export function InspectorTransformSection({
       <PropertyRow
         label="Rotation"
         isModified={isRotationModified}
-        resetDisabled={isLocked}
+        resetDisabled={isLocked || Boolean(rotationDisabledReason)}
+        disabledReason={rotationDisabledReason}
         onReset={() => resetTransformGroup('rotation')}
       >
         <VectorInput
@@ -412,7 +417,7 @@ export function InspectorTransformSection({
           mixedY={Boolean(mixedFields?.rotationY)}
           mixedZ={Boolean(mixedFields?.rotationZ)}
           step={1}
-          disabled={isLocked}
+          disabled={isLocked || Boolean(rotationDisabledReason)}
           onChange={(axis, value, mergeKey) => {
             const field = axis === 'x' ? 'rotationX' : axis === 'y' ? 'rotationY' : 'rotationZ';
             updateTransformField(field, value, mergeKey);
@@ -422,7 +427,8 @@ export function InspectorTransformSection({
       <PropertyRow
         label="Scale"
         isModified={isScaleModified}
-        resetDisabled={isLocked}
+        resetDisabled={isLocked || Boolean(scaleDisabledReason)}
+        disabledReason={scaleDisabledReason}
         onReset={() => resetTransformGroup('scale')}
         labelAction={
           <EditorTooltip
@@ -438,7 +444,7 @@ export function InspectorTransformSection({
               data-testid="transform-scale-lock-btn"
               aria-label="Toggle Uniform Scale Lock"
               aria-pressed={scaleLocked}
-              disabled={isLocked}
+              disabled={isLocked || Boolean(scaleDisabledReason)}
               onClick={toggleScaleLock}
             >
               {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
@@ -454,7 +460,7 @@ export function InspectorTransformSection({
           mixedY={Boolean(mixedFields?.scaleY)}
           mixedZ={Boolean(mixedFields?.scaleZ)}
           step={0.05}
-          disabled={isLocked}
+          disabled={isLocked || Boolean(scaleDisabledReason)}
           onChange={updateScaleField}
         />
       </PropertyRow>

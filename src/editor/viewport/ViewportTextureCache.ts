@@ -29,6 +29,11 @@ export class ViewportTextureCache {
     }
   }
 
+  resolveSourceUrl(assetId: string | null): string | null {
+    if (!isExternalTextureAssetId(assetId)) return null;
+    return this.#sourceResolver?.(assetId)?.rawUrl ?? null;
+  }
+
   acquire(assetId: string | null): RedGPU.Resource.BitmapTexture | null {
     const ctx = this.#deps.getRedGPUContext();
     if (!isExternalTextureAssetId(assetId) || !ctx) return null;

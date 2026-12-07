@@ -1,12 +1,33 @@
 const MAX_PAREN_DEPTH = 64;
 
 /**
+ * Formats a finite number with ASCII thousand-separator commas on the integer part
+ * (e.g. `80000 -> "80,000"`, `-1234.5 -> "-1,234.5"`).
+ */
+export function formatNumericWithCommas(value: number, precision: number = 3): string {
+  const factor = Math.pow(10, precision);
+  const rounded = Math.round(value * factor) / factor;
+  if (!Number.isFinite(rounded)) return '0';
+  const normalized = Object.is(rounded, -0) ? 0 : rounded;
+  const raw = String(normalized);
+  if (raw.includes('e') || raw.includes('E')) return raw;
+  const dotIdx = raw.indexOf('.');
+  const intPart = dotIdx === -1 ? raw : raw.slice(0, dotIdx);
+  const fracPart = dotIdx === -1 ? '' : raw.slice(dotIdx);
+  const sign = intPart.startsWith('-') ? '-' : '';
+  const digits = sign ? intPart.slice(1) : intPart;
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${sign}${grouped}${fracPart}`;
+}
+
+/**
  * Safely evaluates a basic arithmetic expression (`+`, `-`, `*`, `/`, parentheses,
- * unary sign, scientific notation, and `pi`) without using `eval` or `Function`.
+ * unary sign, scientific notation, thousand-separator commas, and `pi`) without
+ * using `eval` or `Function`.
  * Returns `null` for empty, malformed, or non-finite results (e.g. division by zero).
  */
 export function parseMathExpression(input: string): number | null {
-  const src = input.trim();
+  const src = input.replace(/,/g, '').trim();
   if (src.length === 0) return null;
 
   let pos = 0;

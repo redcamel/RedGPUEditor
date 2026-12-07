@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   createDefaultLightSnapshot,
   type LightSnapshot,
@@ -8,13 +9,22 @@ import {
 } from '../../../../editor/core/RenderDiagnosticsTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
+import { LightKelvinPresets } from '../../../components/LightKelvinPresets';
+import {
+  POINT_LIGHT_PRESETS,
+  SPOT_LIGHT_PRESETS,
+  detectMatchingLightPresetId,
+} from '../../../components/lightDiagramMath';
+import { PointFalloffDiagram } from '../../../components/PointFalloffDiagram';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
+import { SpotConeDiagram } from '../../../components/SpotConeDiagram';
 import { SunDirectionDials } from '../../../components/SunDirectionDials';
 import { SunTimeOfDayControl } from '../../../components/SunTimeOfDayControl';
 import { ToggleInput } from '../../../components/ToggleInput';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import styles from '../InspectorPanel.module.css';
 
 const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] = [
@@ -48,9 +58,47 @@ export function InspectorLightSection({
   isLocked,
   onUpdateLight,
 }: InspectorLightSectionProps) {
+  const presetRevision = usePresetRevision();
   const defaultLight = DEFAULT_LIGHTS[lightState.kind];
+  const matchedPresetId =
+    lightState.kind === 'directionalLight' ? '' : detectMatchingLightPresetId(lightState);
+
+  const presetOptions = useMemo<SelectOption<string>[]>(() => {
+    void presetRevision;
+    const list =
+      lightState.kind === 'spotLight' ? SPOT_LIGHT_PRESETS : POINT_LIGHT_PRESETS;
+    return [
+      { value: '', label: 'Custom' },
+      ...list.map((p) => ({ value: p.id, label: p.label })),
+    ];
+  }, [lightState.kind, presetRevision]);
+
+  const handleSelectLightPreset = (presetId: string) => {
+    if (!presetId) return;
+    if (lightState.kind === 'pointLight') {
+      const found = POINT_LIGHT_PRESETS.find((p) => p.id === presetId);
+      if (found) onUpdateLight(found.patch);
+    } else if (lightState.kind === 'spotLight') {
+      const found = SPOT_LIGHT_PRESETS.find((p) => p.id === presetId);
+      if (found) onUpdateLight(found.patch);
+    }
+  };
+
   return (
     <CollapsibleSection title={LIGHT_SECTION_TITLE[lightState.kind]} defaultOpen={true}>
+      {lightState.kind !== 'directionalLight' ? (
+        <PropertyRow label="Preset">
+          <SelectInput
+            variant="field"
+            disabled={isLocked}
+            value={matchedPresetId}
+            options={presetOptions}
+            ariaLabel="Light Look Preset"
+            dataTestId="light-preset-select"
+            onChange={handleSelectLightPreset}
+          />
+        </PropertyRow>
+      ) : null}
       <PropertyRow
         label="Color"
         isModified={isHexColorModified(lightState.colorHex, defaultLight.colorHex)}
@@ -65,6 +113,12 @@ export function InspectorLightSection({
           onChange={(hex, mk) => onUpdateLight({ colorHex: hex }, mk)}
         />
       </PropertyRow>
+      <LightKelvinPresets
+        colorHex={lightState.colorHex}
+        disabled={isLocked}
+        mergeKeyPrefix={`light-kelvin-${targetId}`}
+        onSelectColor={(hex, mk) => onUpdateLight({ colorHex: hex }, mk)}
+      />
       <PropertyRow
         label={lightState.kind === 'directionalLight' ? 'Lux' : 'Lumen'}
         isModified={isNumberModified(lightState.intensity, defaultLight.intensity)}
@@ -110,29 +164,60 @@ export function InspectorLightSection({
           />
         </>
       ) : (
-        <PropertyRow
-          label="Radius"
-          isModified={isNumberModified(lightState.radius, defaultLight.radius)}
-          resetDisabled={isLocked}
-          onReset={() => onUpdateLight({ radius: defaultLight.radius })}
-        >
-          <SliderInput
-            value={lightState.radius}
-            min={0.5}
-            max={100}
-            hardMax={1000}
-            step={0.5}
-            precision={1}
-            unit="m"
-            disabled={isLocked}
-            mergeKeyPrefix={`light-rad-${targetId}`}
-            ariaLabel="Light Radius"
-            onChange={(val, mk) => onUpdateLight({ radius: val }, mk)}
-          />
-        </PropertyRow>
+        <>
+          {lightState.kind === 'pointLight' ? (
+            <PointFalloffDiagram
+              colorHex={lightState.colorHex}
+              radius={lightState.radius}
+              intensity={lightState.intensity}
+              defaultRadius={defaultLight.radius}
+              disabled={isLocked}
+              mergeKeyPrefix={`light-rad-${targetId}`}
+              onChangeRadius={(val, mk) => onUpdateLight({ radius: val }, mk)}
+              onResetRadius={() => onUpdateLight({ radius: defaultLight.radius })}
+            />
+          ) : null}
+          <PropertyRow
+            label="Radius"
+            isModified={isNumberModified(lightState.radius, defaultLight.radius)}
+            resetDisabled={isLocked}
+            onReset={() => onUpdateLight({ radius: defaultLight.radius })}
+          >
+            <SliderInput
+              value={lightState.radius}
+              min={0.5}
+              max={30}
+              hardMax={1000}
+              step={0.2}
+              precision={1}
+              unit="m"
+              disabled={isLocked}
+              mergeKeyPrefix={`light-rad-${targetId}`}
+              ariaLabel="Light Radius"
+              onChange={(val, mk) => onUpdateLight({ radius: val }, mk)}
+            />
+          </PropertyRow>
+        </>
       )}
       {lightState.kind === 'spotLight' ? (
         <>
+          <SpotConeDiagram
+            colorHex={lightState.colorHex}
+            radius={lightState.radius}
+            innerCutoff={lightState.innerCutoff}
+            outerCutoff={lightState.outerCutoff}
+            defaultInnerCutoff={defaultLight.innerCutoff}
+            defaultOuterCutoff={defaultLight.outerCutoff}
+            disabled={isLocked}
+            mergeKeyPrefix={`light-cone-${targetId}`}
+            onChangeCutoffs={(patch, mk) => onUpdateLight(patch, mk)}
+            onResetCutoffs={() =>
+              onUpdateLight({
+                innerCutoff: defaultLight.innerCutoff,
+                outerCutoff: defaultLight.outerCutoff,
+              })
+            }
+          />
           <PropertyRow
             label="Inner Cut"
             isModified={isNumberModified(lightState.innerCutoff, defaultLight.innerCutoff)}

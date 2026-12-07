@@ -1,8 +1,11 @@
 import type {
   BuiltInEffectModePreset,
   EnvironmentPresetDefinition,
+  LightKelvinPresetDefinition,
   PbrPresetDefinition,
+  PointLightPresetDefinition,
   RenderingPresetDefinition,
+  SpotLightPresetDefinition,
   StandardMaterialPresetDefinition,
 } from './PresetTypes';
 
@@ -30,10 +33,18 @@ export interface RenderingPresetFile {
   };
 }
 
+export interface LightsPresetFile {
+  schemaVersion: number;
+  kelvin: LightKelvinPresetDefinition[];
+  point: PointLightPresetDefinition[];
+  spot: SpotLightPresetDefinition[];
+}
+
 export interface PresetHydrationPayload {
   materials?: MaterialsPresetFile | null;
   environments?: EnvironmentsPresetFile | null;
   rendering?: RenderingPresetFile | null;
+  lights?: LightsPresetFile | null;
 }
 
 export const standardMaterialPresetsStore: StandardMaterialPresetDefinition[] = [];
@@ -44,6 +55,9 @@ export const bloomModePresetsStore: BuiltInEffectModePreset[] = [];
 export const dofModePresetsStore: BuiltInEffectModePreset[] = [];
 export const lensFlareModePresetsStore: BuiltInEffectModePreset[] = [];
 export const filmGrainModePresetsStore: BuiltInEffectModePreset[] = [];
+export const lightKelvinPresetsStore: LightKelvinPresetDefinition[] = [];
+export const pointLightPresetsStore: PointLightPresetDefinition[] = [];
+export const spotLightPresetsStore: SpotLightPresetDefinition[] = [];
 
 let revision = 0;
 const listeners = new Set<() => void>();
@@ -136,6 +150,22 @@ export function hydratePresetStore(payload: PresetHydrationPayload): void {
     changed = true;
   }
 
+  if (payload.lights && isValidSchemaVersion(payload.lights)) {
+    replaceArrayContents(
+      lightKelvinPresetsStore,
+      filterValidEntries<LightKelvinPresetDefinition>(payload.lights.kelvin)
+    );
+    replaceArrayContents(
+      pointLightPresetsStore,
+      filterValidEntries<PointLightPresetDefinition>(payload.lights.point)
+    );
+    replaceArrayContents(
+      spotLightPresetsStore,
+      filterValidEntries<SpotLightPresetDefinition>(payload.lights.spot)
+    );
+    changed = true;
+  }
+
   if (changed) {
     notifyPresetListeners();
   }
@@ -164,15 +194,18 @@ function normalizeBaseUrl(baseUrl: string): string {
 
 export async function loadAllPresets(baseUrl: string = '/'): Promise<void> {
   const prefix = `${normalizeBaseUrl(baseUrl)}presets/`;
-  const [materialsResult, environmentsResult, renderingResult] = await Promise.allSettled([
-    fetchPresetJson<MaterialsPresetFile>(`${prefix}materials.json`),
-    fetchPresetJson<EnvironmentsPresetFile>(`${prefix}environments.json`),
-    fetchPresetJson<RenderingPresetFile>(`${prefix}rendering.json`),
-  ]);
+  const [materialsResult, environmentsResult, renderingResult, lightsResult] =
+    await Promise.allSettled([
+      fetchPresetJson<MaterialsPresetFile>(`${prefix}materials.json`),
+      fetchPresetJson<EnvironmentsPresetFile>(`${prefix}environments.json`),
+      fetchPresetJson<RenderingPresetFile>(`${prefix}rendering.json`),
+      fetchPresetJson<LightsPresetFile>(`${prefix}lights.json`),
+    ]);
 
   hydratePresetStore({
     materials: materialsResult.status === 'fulfilled' ? materialsResult.value : null,
     environments: environmentsResult.status === 'fulfilled' ? environmentsResult.value : null,
     rendering: renderingResult.status === 'fulfilled' ? renderingResult.value : null,
+    lights: lightsResult.status === 'fulfilled' ? lightsResult.value : null,
   });
 }

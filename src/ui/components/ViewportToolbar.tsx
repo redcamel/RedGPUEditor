@@ -17,6 +17,7 @@ import {
   Square,
   Sun,
 } from 'lucide-react';
+import { useRef } from 'react';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../editor/core/EditorState';
 import {
   SHADING_MODE,
@@ -34,35 +35,39 @@ import { SelectInput, type SelectOption } from './SelectInput';
 import { EditorTooltip } from './EditorTooltip';
 import styles from './ViewportToolbar.module.css';
 
-const SHADING_MODE_OPTIONS: SelectOption<ShadingMode>[] = [
-  { value: SHADING_MODE.LIT, label: 'Lit', group: 'Shading', icon: <Sun size={14} /> },
-  { value: SHADING_MODE.UNLIT, label: 'Unlit', group: 'Shading', icon: <Circle size={14} /> },
-  {
-    value: SHADING_MODE.WIREFRAME,
-    label: 'Wireframe',
-    group: 'Shading',
-    icon: <Grid3x3 size={14} />,
-  },
-  { value: SHADING_MODE.BOUNDS, label: 'Bounds', group: 'Shading', icon: <Scan size={14} /> },
-  {
-    value: SHADING_MODE.GBUFFER_NORMAL,
-    label: 'Normal',
-    group: 'G-Buffer Debug',
-    icon: <Compass size={14} />,
-  },
-  {
-    value: SHADING_MODE.GBUFFER_DEPTH,
-    label: 'Depth',
-    group: 'G-Buffer Debug',
-    icon: <Layers size={14} />,
-  },
-  {
-    value: SHADING_MODE.GBUFFER_MOTION,
-    label: 'Motion Vector',
-    group: 'G-Buffer Debug',
-    icon: <Activity size={14} />,
-  },
+type BaseShadingMode =
+  | typeof SHADING_MODE.LIT
+  | typeof SHADING_MODE.UNLIT
+  | typeof SHADING_MODE.WIREFRAME
+  | typeof SHADING_MODE.BOUNDS;
+
+type GBufferSelectValue =
+  | 'off'
+  | typeof SHADING_MODE.GBUFFER_NORMAL
+  | typeof SHADING_MODE.GBUFFER_DEPTH
+  | typeof SHADING_MODE.GBUFFER_MOTION;
+
+const SHADING_MODE_OPTIONS: SelectOption<BaseShadingMode>[] = [
+  { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={14} /> },
+  { value: SHADING_MODE.UNLIT, label: 'Unlit', icon: <Circle size={14} /> },
+  { value: SHADING_MODE.WIREFRAME, label: 'Wireframe', icon: <Grid3x3 size={14} /> },
+  { value: SHADING_MODE.BOUNDS, label: 'Bounds', icon: <Scan size={14} /> },
 ];
+
+const GBUFFER_DEBUG_OPTIONS: SelectOption<GBufferSelectValue>[] = [
+  { value: 'off', label: 'G-Buffer: Off', icon: <Layers size={14} /> },
+  { value: SHADING_MODE.GBUFFER_NORMAL, label: 'Normal', icon: <Compass size={14} /> },
+  { value: SHADING_MODE.GBUFFER_DEPTH, label: 'Depth', icon: <Layers size={14} /> },
+  { value: SHADING_MODE.GBUFFER_MOTION, label: 'Motion Vector', icon: <Activity size={14} /> },
+];
+
+function isGBufferShadingMode(mode: ShadingMode): mode is Exclude<GBufferSelectValue, 'off'> {
+  return (
+    mode === SHADING_MODE.GBUFFER_NORMAL ||
+    mode === SHADING_MODE.GBUFFER_DEPTH ||
+    mode === SHADING_MODE.GBUFFER_MOTION
+  );
+}
 
 export function ViewportToolbar() {
   const app = useEditorApp();
@@ -70,6 +75,18 @@ export function ViewportToolbar() {
   const space = useTransformSpace();
   const snapEnabled = useSnapEnabled();
   const viewportConfig = useViewportConfig();
+  const lastShadingModeRef = useRef<BaseShadingMode>(SHADING_MODE.LIT);
+
+  const currentMode = viewportConfig.shadingMode;
+  const gbufferValue: GBufferSelectValue = isGBufferShadingMode(currentMode)
+    ? currentMode
+    : 'off';
+  if (!isGBufferShadingMode(currentMode)) {
+    lastShadingModeRef.current = currentMode;
+  }
+  const shadingValue: BaseShadingMode = isGBufferShadingMode(currentMode)
+    ? lastShadingModeRef.current
+    : currentMode;
 
   return (
     <div
@@ -106,14 +123,32 @@ export function ViewportToolbar() {
 
         <SelectInput
           variant="compact"
-          menuMinWidth={168}
+          menuMinWidth={136}
           ariaLabel="Shading Mode"
           title="Viewport Shading Mode"
           dataTestId="viewport-shading-select"
-          value={viewportConfig.shadingMode}
+          value={shadingValue}
           options={SHADING_MODE_OPTIONS}
           onChange={(nextMode) => {
+            lastShadingModeRef.current = nextMode;
             app.setShadingMode(nextMode);
+          }}
+        />
+
+        <SelectInput
+          variant="compact"
+          menuMinWidth={152}
+          ariaLabel="G-Buffer Debug View"
+          title="G-Buffer Debug Channel"
+          dataTestId="viewport-gbuffer-select"
+          value={gbufferValue}
+          options={GBUFFER_DEBUG_OPTIONS}
+          onChange={(nextVal) => {
+            if (nextVal === 'off') {
+              app.setShadingMode(lastShadingModeRef.current);
+            } else {
+              app.setShadingMode(nextVal);
+            }
           }}
         />
 

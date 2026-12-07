@@ -1,6 +1,6 @@
 import { Slider } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
-import { parseMathExpression } from '../utils/parseMathExpression';
+import { formatNumericWithCommas, parseMathExpression } from '../utils/parseMathExpression';
 import styles from './SliderInput.module.css';
 
 export interface SliderInputProps {
@@ -63,7 +63,7 @@ export function SliderInput({
   onChange,
 }: SliderInputProps) {
   const [text, setText] = useState(() =>
-    mixed ? '—' : String(roundToPrecision(value, precision))
+    mixed ? '—' : formatNumericWithCommas(value, precision)
   );
   const [isEditing, setIsEditing] = useState(false);
   const skipBlurRef = useRef(false);
@@ -71,7 +71,7 @@ export function SliderInput({
 
   useEffect(() => {
     if (!isEditing) {
-      setText(mixed ? '—' : String(roundToPrecision(value, precision)));
+      setText(mixed ? '—' : formatNumericWithCommas(value, precision));
     }
   }, [value, mixed, precision, isEditing]);
 
@@ -88,12 +88,12 @@ export function SliderInput({
     const parsed = parseMathExpression(text);
     if (parsed !== null) {
       const rounded = clampSliderInputValue(parsed, effectiveHardMin, effectiveHardMax, precision);
-      setText(String(rounded));
+      setText(formatNumericWithCommas(rounded, precision));
       if (mixed || rounded !== value) {
         onChange(rounded);
       }
     } else {
-      setText(mixed ? '—' : String(roundToPrecision(value, precision)));
+      setText(mixed ? '—' : formatNumericWithCommas(value, precision));
     }
   };
 
@@ -140,7 +140,10 @@ export function SliderInput({
             if (mixed) {
               setText('');
             } else {
-              event.currentTarget.select();
+              const raw = String(roundToPrecision(value, precision));
+              setText(raw);
+              const target = event.currentTarget;
+              requestAnimationFrame(() => target.select());
             }
           }}
           onChange={(event) => setText(event.target.value)}
@@ -157,7 +160,7 @@ export function SliderInput({
               event.currentTarget.blur();
             } else if (event.key === 'Escape') {
               skipBlurRef.current = true;
-              setText(mixed ? '—' : String(roundToPrecision(value, precision)));
+              setText(mixed ? '—' : formatNumericWithCommas(value, precision));
               event.currentTarget.blur();
             }
           }}

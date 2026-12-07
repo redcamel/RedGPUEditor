@@ -67,3 +67,32 @@ export interface BuiltInEffectModePreset {
   label: string;
   patch: Partial<PostEffectSnapshot>;
 }
+
+export interface LightKelvinPresetDefinition {
+  id: string;
+  kelvin: number;
+  label: string;
+  hex: string;
+}
+
+export interface PointLightPresetDefinition {
+  id: string;
+  label: string;
+  patch: {
+    colorHex: string;
+    intensity: number;
+    radius: number;
+  };
+}
+
+export interface SpotLightPresetDefinition {
+  id: string;
+  label: string;
+  patch: {
+    colorHex: string;
+    intensity: number;
+    radius: number;
+    innerCutoff: number;
+    outerCutoff: number;
+  };
+}

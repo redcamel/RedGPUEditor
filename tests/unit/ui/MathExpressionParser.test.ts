@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parseMathExpression } from '../../../src/ui/utils/parseMathExpression';
+import {
+  formatNumericWithCommas,
+  parseMathExpression,
+} from '../../../src/ui/utils/parseMathExpression';
 
 describe('parseMathExpression', () => {
   it('evaluates plain numbers, unary signs, decimals, and scientific notation', () => {
@@ -31,5 +34,14 @@ describe('parseMathExpression', () => {
     expect(parseMathExpression('1 + * 2')).toBeNull();
     expect(parseMathExpression('alert(1)')).toBeNull();
     expect(parseMathExpression('12px')).toBeNull();
+  });
+
+  it('parses and formats thousand-separator commas cleanly', () => {
+    expect(parseMathExpression('80,000')).toBe(80000);
+    expect(parseMathExpression('1,250.5 + 750')).toBeCloseTo(2000.5, 6);
+    expect(formatNumericWithCommas(80000, 0)).toBe('80,000');
+    expect(formatNumericWithCommas(-1234.5, 2)).toBe('-1,234.5');
+    expect(formatNumericWithCommas(0.5, 2)).toBe('0.5');
+    expect(formatNumericWithCommas(-0, 2)).toBe('0');
   });
 });

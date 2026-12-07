@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "kelvin": [
+    { "id": "2700k", "kelvin": 2700, "label": "Warm", "hex": "#ffaa64" },
+    { "id": "4000k", "kelvin": 4000, "label": "Studio", "hex": "#ffd9b3" },
+    { "id": "5600k", "kelvin": 5600, "label": "Day", "hex": "#fff4e8" },
+    { "id": "7500k", "kelvin": 7500, "label": "Cool", "hex": "#cfe4ff" }
+  ],
+  "point": [
+    {
+      "id": "point-candle",
+      "label": "Candle / Warm",
+      "patch": { "colorHex": "#ff9d42", "intensity": 350, "radius": 4.0 }
+    },
+    {
+      "id": "point-lamp",
+      "label": "Table Lamp",
+      "patch": { "colorHex": "#ffcf96", "intensity": 900, "radius": 8.0 }
+    },
+    {
+      "id": "point-fill",
+      "label": "Studio Fill",
+      "patch": { "colorHex": "#fff4e8", "intensity": 1800, "radius": 14.0 }
+    },
+    {
+      "id": "point-rim",
+      "label": "Cool Rim",
+      "patch": { "colorHex": "#b8d8ff", "intensity": 2400, "radius": 16.0 }
+    },
+    {
+      "id": "point-neon",
+      "label": "Neon Accent",
+      "patch": { "colorHex": "#ff4fd8", "intensity": 3200, "radius": 12.0 }
+    }
+  ],
+  "spot": [
+    {
+      "id": "spot-stage",
+      "label": "Tight Stage",
+      "patch": {
+        "colorHex": "#fff6e8",
+        "intensity": 4500,
+        "radius": 18.0,
+        "innerCutoff": 8,
+        "outerCutoff": 16
+      }
+    },
+    {
+      "id": "spot-gallery",
+      "label": "Gallery Key",
+      "patch": {
+        "colorHex": "#ffe8cc",
+        "intensity": 2800,
+        "radius": 15.0,
+        "innerCutoff": 16,
+        "outerCutoff": 30
+      }
+    },
+    {
+      "id": "spot-studio",
+      "label": "Soft Studio",
+      "patch": {
+        "colorHex": "#fff4e8",
+        "intensity": 2200,
+        "radius": 16.0,
+        "innerCutoff": 22,
+        "outerCutoff": 46
+      }
+    },
+    {
+      "id": "spot-flashlight",
+      "label": "Flashlight",
+      "patch": {
+        "colorHex": "#e8f2ff",
+        "intensity": 5500,
+        "radius": 24.0,
+        "innerCutoff": 10,
+        "outerCutoff": 24
+      }
+    },
+    {
+      "id": "spot-wash",
+      "label": "Wide Wash",
+      "patch": {
+        "colorHex": "#cfe4ff",
+        "intensity": 3000,
+        "radius": 22.0,
+        "innerCutoff": 35,
+        "outerCutoff": 62
+      }
+    }
+  ]
+}

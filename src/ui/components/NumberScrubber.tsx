@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { parseMathExpression } from '../utils/parseMathExpression';
+import { formatNumericWithCommas, parseMathExpression } from '../utils/parseMathExpression';
 import { EditorTooltip } from './EditorTooltip';
 import styles from './NumberScrubber.module.css';
 
@@ -14,6 +14,10 @@ export interface NumberScrubberProps {
 }
 
 function formatNumber(value: number): string {
+  return formatNumericWithCommas(value, 3);
+}
+
+function formatRawNumber(value: number): string {
   const rounded = Math.round(value * 1000) / 1000;
   return Number.isFinite(rounded) ? String(rounded) : '0';
 }
@@ -108,7 +112,9 @@ export function NumberScrubber({
           if (mixed) {
             setText('');
           } else {
-            event.currentTarget.select();
+            setText(formatRawNumber(value));
+            const target = event.currentTarget;
+            requestAnimationFrame(() => target.select());
           }
         }}
         onChange={(event) => setText(event.target.value)}

@@ -1,0 +1,257 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-1);
+  margin-bottom: 4px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.title {
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  color: var(--ed-text-secondary);
+}
+
+.titleModified {
+  color: var(--ed-text-primary);
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-accent-secondary);
+  cursor: pointer;
+}
+
+.resetBtn:hover:not(:disabled) {
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.resetBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.svgFrame {
+  position: relative;
+  flex: 0 0 auto;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.svgFrameDisabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.svg {
+  display: block;
+}
+
+.handleGroup {
+  cursor: ew-resize;
+}
+
+.handleGroupDragging {
+  cursor: grabbing;
+}
+
+.metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.metricRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--ed-text-xs);
+}
+
+.metricLabel {
+  color: var(--ed-text-muted);
+}
+
+.metricValue {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ed-text-primary);
+}
+
+.hint {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--ed-text-muted);
+}
+
+/* Kelvin Temperature Studio Block (matches SunTimeOfDayControl visual language) */
+.kelvinBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  margin-bottom: 4px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-md);
+  background-color: var(--ed-bg-0);
+}
+
+.kelvinBlockDisabled {
+  opacity: 0.55;
+}
+
+.kelvinHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kelvinTitleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kelvinLabel {
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
+  color: var(--ed-text-secondary);
+}
+
+.kelvinBadge {
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ed-text-primary);
+  padding: 1px 6px;
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  border: 1px solid var(--ed-border-subtle);
+}
+
+.kelvinPresets {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.kelvinChip {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease;
+}
+
+.kelvinChip:hover:not(:disabled) {
+  background-color: var(--ed-bg-3);
+  border-color: var(--ed-accent-secondary);
+  color: var(--ed-text-primary);
+}
+
+.kelvinChipActive {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.kelvinChip:disabled {
+  cursor: not-allowed;
+}
+
+.kelvinSlider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(
+    90deg,
+    #ff8a2b 0%,
+    #ffb974 20%,
+    #ffe3c6 38%,
+    #fff7ef 52%,
+    #dcebff 72%,
+    #a8c8ff 100%
+  );
+  border: 1px solid var(--ed-border);
+}
+
+.kelvinSlider:disabled {
+  cursor: not-allowed;
+}
+
+.kelvinSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--ed-text-on-accent);
+  border: 2px solid var(--ed-accent-secondary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+}
+
+.kelvinSlider:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+}
+
+.kelvinSlider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.1);
+}
+
+.kelvinSlider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--ed-text-on-accent);
+  border: 2px solid var(--ed-accent-secondary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+}

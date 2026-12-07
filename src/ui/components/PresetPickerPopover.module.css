@@ -70,6 +70,11 @@
   animation: presetPickerFadeIn 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.popoverCols3 {
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(520px, calc(var(--radix-popover-content-available-height, 460px) - 8px));
+}
+
 .searchBar {
   display: flex;
   align-items: center;
@@ -178,6 +183,10 @@
   padding: 2px;
 }
 
+.gridCols3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -243,6 +252,21 @@
   height: 56%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.25), rgba(148, 163, 184, 0.08));
+}
+
+.fallbackPreview {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fallbackIcon {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.65));
 }
 
 .groupBadge {

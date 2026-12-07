@@ -1,21 +1,17 @@
-import { ChevronDown, Search, X } from 'lucide-react';
-import { Popover } from 'radix-ui';
-import { memo, useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 import {
   PARTICLE_PRESETS,
   type ParticlePresetDefinition,
 } from '../../../../editor/core/ParticlePresets';
 import type { ParticleColorStopSnapshot } from '../../../../editor/core/ParticleTypes';
 import { ParticleIcon } from '../../../components/ParticleIcon';
+import { PresetPickerPopover, presetPickerStyles } from '../../../components/PresetPickerPopover';
 import { usePresetRevision } from '../../../hooks/usePresetRevision';
-import styles from './ParticlePresetPickerPopover.module.css';
 
 export interface ParticlePresetPickerPopoverProps {
   disabled?: boolean;
   onSelectPreset: (presetId: string) => void;
 }
-
-const ALL_GROUP = 'all';
 
 function resolveThumbnailUrl(thumbnail: string | undefined): string | null {
   if (!thumbnail) return null;
@@ -59,7 +55,6 @@ function buildFallbackVisual(preset: ParticlePresetDefinition): {
     };
   }
 
-  // Pick the most opaque stop as the primary glow hue, and the next stop for the outer halo.
   let coreStop = stops[0];
   for (let i = 1; i < stops.length; i += 1) {
     if (stops[i].color[3] > coreStop.color[3]) {
@@ -84,195 +79,58 @@ export const ParticlePresetPickerPopover = memo(function ParticlePresetPickerPop
   disabled = false,
   onSelectPreset,
 }: ParticlePresetPickerPopoverProps) {
-  const [open, setOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeGroup, setActiveGroup] = useState<string>(ALL_GROUP);
   const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
   const presetRevision = usePresetRevision();
 
-  const groups = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (let i = 0; i < PARTICLE_PRESETS.length; i += 1) {
-      const g = PARTICLE_PRESETS[i].group;
-      if (g && !seen.has(g)) {
-        seen.add(g);
-        list.push(g);
-      }
-    }
-    return list;
-  }, [presetRevision]);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredPresets = useMemo(() => {
-    return PARTICLE_PRESETS.filter((preset) => {
-      if (activeGroup !== ALL_GROUP && preset.group !== activeGroup) return false;
-      if (!normalizedQuery) return true;
-      return (
-        preset.label.toLowerCase().includes(normalizedQuery) ||
-        preset.group.toLowerCase().includes(normalizedQuery) ||
-        preset.description.toLowerCase().includes(normalizedQuery)
-      );
-    });
-  }, [activeGroup, normalizedQuery, presetRevision]);
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (disabled && nextOpen) return;
-    setOpen(nextOpen);
-    if (!nextOpen) {
-      setSearchQuery('');
-      setActiveGroup(ALL_GROUP);
-    }
-  };
-
   return (
-    <Popover.Root open={open} onOpenChange={handleOpenChange}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className={open ? `${styles.trigger} ${styles.triggerOpen}` : styles.trigger}
-          disabled={disabled}
-          data-testid="particle-preset-select"
-          aria-label="Apply particle VFX preset"
-          aria-expanded={open}
-          aria-haspopup="dialog"
-        >
-          <span className={styles.triggerLabel}>Apply VFX Preset...</span>
-          <ChevronDown
-            size={12}
-            className={open ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
-          />
-        </button>
-      </Popover.Trigger>
-
-      <Popover.Portal>
-        <Popover.Content
-          className={styles.popover}
-          side="bottom"
-          align="end"
-          sideOffset={6}
-          collisionPadding={10}
-        >
-          <div className={styles.searchBar}>
-            <Search size={13} className={styles.searchIcon} />
-            <input
-              type="text"
-              className={styles.searchInput}
-              placeholder="Search VFX presets..."
-              aria-label="Search particle VFX presets"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setOpen(false);
-                  setSearchQuery('');
-                }
-              }}
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                className={styles.searchClearBtn}
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-              >
-                <X size={12} />
-              </button>
-            ) : null}
-            <span className={styles.countBadge}>{filteredPresets.length}</span>
-          </div>
-
-          <div className={styles.tabs} role="tablist" aria-label="Particle Preset Categories">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeGroup === ALL_GROUP}
-              className={
-                activeGroup === ALL_GROUP ? `${styles.tab} ${styles.tabActive}` : styles.tab
+    <PresetPickerPopover
+      items={PARTICLE_PRESETS}
+      revision={presetRevision}
+      disabled={disabled}
+      columns={3}
+      triggerLabel="Apply VFX Preset..."
+      triggerAriaLabel="Apply particle VFX preset"
+      triggerTestId="particle-preset-select"
+      searchPlaceholder="Search VFX presets..."
+      searchAriaLabel="Search particle VFX presets"
+      tabsAriaLabel="Particle Preset Categories"
+      listboxAriaLabel="Particle VFX Presets"
+      getCardTestId={(preset) => `particle-preset-${preset.id}`}
+      onSelectPreset={onSelectPreset}
+      renderThumb={(preset) => {
+        const thumbUrl = failedThumbs[preset.id]
+          ? null
+          : resolveThumbnailUrl(preset.thumbnail);
+        if (thumbUrl) {
+          return (
+            <img
+              src={thumbUrl}
+              alt=""
+              className={presetPickerStyles.cardThumbImg}
+              onError={() =>
+                setFailedThumbs((prev) =>
+                  prev[preset.id] ? prev : { ...prev, [preset.id]: true }
+                )
               }
-              onClick={() => setActiveGroup(ALL_GROUP)}
+            />
+          );
+        }
+        const fallback = buildFallbackVisual(preset);
+        return (
+          <span
+            className={presetPickerStyles.fallbackPreview}
+            style={{ background: fallback.background }}
+            aria-hidden="true"
+          >
+            <span
+              className={presetPickerStyles.fallbackIcon}
+              style={{ color: fallback.iconColor }}
             >
-              All
-            </button>
-            {groups.map((group) => (
-              <button
-                key={group}
-                type="button"
-                role="tab"
-                aria-selected={activeGroup === group}
-                className={
-                  activeGroup === group ? `${styles.tab} ${styles.tabActive}` : styles.tab
-                }
-                onClick={() => setActiveGroup(group)}
-              >
-                {group}
-              </button>
-            ))}
-          </div>
-
-          {filteredPresets.length === 0 ? (
-            <div className={styles.emptyState}>No matching presets</div>
-          ) : (
-            <div className={styles.grid} role="listbox" aria-label="Particle VFX Presets">
-              {filteredPresets.map((preset) => {
-                const thumbUrl = failedThumbs[preset.id]
-                  ? null
-                  : resolveThumbnailUrl(preset.thumbnail);
-                const fallback = thumbUrl ? null : buildFallbackVisual(preset);
-
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    role="option"
-                    aria-selected={false}
-                    className={styles.card}
-                    title={preset.description}
-                    data-testid={`particle-preset-${preset.id}`}
-                    onClick={() => {
-                      onSelectPreset(preset.id);
-                      setOpen(false);
-                      setSearchQuery('');
-                    }}
-                  >
-                    <span className={styles.cardThumb}>
-                      {thumbUrl ? (
-                        <img
-                          src={thumbUrl}
-                          alt=""
-                          className={styles.cardThumbImg}
-                          onError={() =>
-                            setFailedThumbs((prev) =>
-                              prev[preset.id] ? prev : { ...prev, [preset.id]: true }
-                            )
-                          }
-                        />
-                      ) : (
-                        <span
-                          className={styles.fallbackPreview}
-                          style={{ background: fallback?.background }}
-                          aria-hidden="true"
-                        >
-                          <span
-                            className={styles.fallbackIcon}
-                            style={{ color: fallback?.iconColor }}
-                          >
-                            <ParticleIcon size={26} />
-                          </span>
-                        </span>
-                      )}
-                      {activeGroup === ALL_GROUP && preset.group ? (
-                        <span className={styles.groupBadge}>{preset.group}</span>
-                      ) : null}
-                    </span>
-                    <span className={styles.cardLabel}>{preset.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+              <ParticleIcon size={26} />
+            </span>
+          </span>
+        );
+      }}
+    />
   );
 });

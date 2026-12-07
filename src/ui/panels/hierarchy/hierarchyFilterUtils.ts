@@ -1,4 +1,5 @@
-import { GLTF_SUBNODE_ROLE, NODE_KIND } from '../../../editor/core/PrimitiveTypes';
+import { GLTF_SUBNODE_ROLE } from '../../../editor/core/PrimitiveTypes';
+import { NODE_KIND_FILTER_CATEGORY, NODE_KIND_UI_META } from '../../nodeKindMeta';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 
 export const HIERARCHY_FILTER = Object.freeze({
@@ -23,32 +24,15 @@ function matchesHierarchyTypeFilter(
   filter: HierarchyFilter
 ): boolean {
   if (filter === HIERARCHY_FILTER.ALL) return true;
-  if (filter === HIERARCHY_FILTER.MESH) {
-    if (entry.isGltfSubnode) {
-      return entry.gltfSubnodeRole === GLTF_SUBNODE_ROLE.MESH;
-    }
+  if (entry.isGltfSubnode) {
     return (
-      entry.nodeKind === NODE_KIND.BOX ||
-      entry.nodeKind === NODE_KIND.SPHERE ||
-      entry.nodeKind === NODE_KIND.PLANE ||
-      entry.nodeKind === NODE_KIND.GLTF_MODEL ||
-      entry.nodeKind === NODE_KIND.WATER_LAKE ||
-      entry.nodeKind === NODE_KIND.SPRITE_3D ||
-      entry.nodeKind === NODE_KIND.SPRITE_SHEET_3D ||
-      entry.nodeKind === NODE_KIND.TEXT_FIELD_3D ||
-      entry.nodeKind === NODE_KIND.PARTICLE_EMITTER
+      filter === HIERARCHY_FILTER.MESH && entry.gltfSubnodeRole === GLTF_SUBNODE_ROLE.MESH
     );
   }
-  if (filter === HIERARCHY_FILTER.LIGHT) {
-    return (
-      entry.nodeKind === NODE_KIND.POINT_LIGHT ||
-      entry.nodeKind === NODE_KIND.SPOT_LIGHT ||
-      entry.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT
-    );
-  }
-  if (filter === HIERARCHY_FILTER.CAMERA) {
-    return entry.nodeKind === NODE_KIND.CAMERA;
-  }
+  const category = entry.nodeKind ? NODE_KIND_UI_META[entry.nodeKind]?.filterCategory : undefined;
+  if (filter === HIERARCHY_FILTER.MESH) return category === NODE_KIND_FILTER_CATEGORY.MESH;
+  if (filter === HIERARCHY_FILTER.LIGHT) return category === NODE_KIND_FILTER_CATEGORY.LIGHT;
+  if (filter === HIERARCHY_FILTER.CAMERA) return category === NODE_KIND_FILTER_CATEGORY.CAMERA;
   return true;
 }
 

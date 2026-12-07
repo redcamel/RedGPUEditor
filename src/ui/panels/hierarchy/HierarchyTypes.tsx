@@ -1,29 +1,15 @@
-import {
-  Box,
-  Circle,
-  Film,
-  Flashlight,
-  Folder,
-  GitCommitHorizontal,
-  Hexagon,
-  Image,
-  Layers,
-  Lightbulb,
-  Package,
-  Square,
-  Sun,
-  Type,
-  Video,
-  Waves,
-} from 'lucide-react';
+import { GitCommitHorizontal, Hexagon, Layers } from 'lucide-react';
 import type * as RedGPU from 'redgpu';
 import {
   GLTF_SUBNODE_ROLE,
-  NODE_KIND,
   type GltfSubnodeRole,
   type NodeKind,
 } from '../../../editor/core/PrimitiveTypes';
-import { ParticleIcon } from '../../components/ParticleIcon';
+import {
+  NODE_KIND_ICON_TONE,
+  NODE_KIND_UI_META,
+  getNodeKindUiMeta,
+} from '../../nodeKindMeta';
 import styles from './HierarchyPanel.module.css';
 
 export type HierarchyTrisSort = 'none' | 'desc' | 'asc';
@@ -66,20 +52,9 @@ export function formatHierarchyTypeLabel(entry: HierarchyTreeEntry): string {
     return 'Node';
   }
   const kind = entry.nodeKind;
-  if (kind === NODE_KIND.BOX) return 'Box';
-  if (kind === NODE_KIND.SPHERE) return 'Sphere';
-  if (kind === NODE_KIND.PLANE) return 'Plane';
-  if (kind === NODE_KIND.GROUP) return 'Group';
-  if (kind === NODE_KIND.DIRECTIONAL_LIGHT) return 'Dir Light';
-  if (kind === NODE_KIND.POINT_LIGHT) return 'Pt Light';
-  if (kind === NODE_KIND.SPOT_LIGHT) return 'Spot Light';
-  if (kind === NODE_KIND.CAMERA) return 'Camera';
-  if (kind === NODE_KIND.WATER_LAKE) return 'Water';
-  if (kind === NODE_KIND.SPRITE_3D) return 'Sprite';
-  if (kind === NODE_KIND.SPRITE_SHEET_3D) return 'Sheet';
-  if (kind === NODE_KIND.TEXT_FIELD_3D) return 'Text 3D';
-  if (kind === NODE_KIND.PARTICLE_EMITTER) return 'Particle';
-  if (kind === NODE_KIND.GLTF_MODEL) return 'GLTF';
+  if (kind && kind in NODE_KIND_UI_META) {
+    return NODE_KIND_UI_META[kind].shortLabel;
+  }
   return 'Object';
 }
 
@@ -101,21 +76,15 @@ export function renderHierarchyNodeIcon(entry: HierarchyTreeEntry) {
     }
     return <Layers size={14} className={styles.subnodeIcon} />;
   }
-  const kind = entry.nodeKind;
-  if (kind === NODE_KIND.SPHERE) return <Circle size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.PLANE) return <Square size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.GROUP) return <Folder size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.DIRECTIONAL_LIGHT) return <Sun size={14} className={styles.lightIcon} />;
-  if (kind === NODE_KIND.POINT_LIGHT) return <Lightbulb size={14} className={styles.lightIcon} />;
-  if (kind === NODE_KIND.SPOT_LIGHT) return <Flashlight size={14} className={styles.lightIcon} />;
-  if (kind === NODE_KIND.CAMERA) return <Video size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.WATER_LAKE) return <Waves size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.SPRITE_3D) return <Image size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.SPRITE_SHEET_3D) return <Film size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.TEXT_FIELD_3D) return <Type size={14} className={styles.nodeIcon} />;
-  if (kind === NODE_KIND.PARTICLE_EMITTER) {
-    return <ParticleIcon size={14} className={styles.particleIcon} />;
-  }
-  if (kind === NODE_KIND.GLTF_MODEL) return <Package size={14} className={styles.gltfRootIcon} />;
-  return <Box size={14} className={styles.nodeIcon} />;
+  const meta = getNodeKindUiMeta(entry.nodeKind);
+  const Icon = meta.icon;
+  const className =
+    meta.iconTone === NODE_KIND_ICON_TONE.LIGHT
+      ? styles.lightIcon
+      : meta.iconTone === NODE_KIND_ICON_TONE.PARTICLE
+        ? styles.particleIcon
+        : meta.iconTone === NODE_KIND_ICON_TONE.GLTF
+          ? styles.gltfRootIcon
+          : styles.nodeIcon;
+  return <Icon size={14} className={className} />;
 }

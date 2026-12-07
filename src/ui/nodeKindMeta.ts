@@ -1,0 +1,159 @@
+import {
+  Box,
+  Circle,
+  Film,
+  Flashlight,
+  Folder,
+  Image,
+  Lightbulb,
+  Package,
+  Square,
+  Sun,
+  Type,
+  Video,
+  Waves,
+} from 'lucide-react';
+import { NODE_KIND, type NodeKind } from '../editor/core/PrimitiveTypes';
+import { ParticleIcon } from './components/ParticleIcon';
+import type { LucidePanelIconComponent } from './utils/renderLucideIconSvg';
+
+export const NODE_KIND_FILTER_CATEGORY = Object.freeze({
+  MESH: 'mesh',
+  LIGHT: 'light',
+  CAMERA: 'camera',
+  GROUP: 'group',
+} as const);
+
+export type NodeKindFilterCategory =
+  (typeof NODE_KIND_FILTER_CATEGORY)[keyof typeof NODE_KIND_FILTER_CATEGORY];
+
+export const NODE_KIND_ICON_TONE = Object.freeze({
+  DEFAULT: 'default',
+  LIGHT: 'light',
+  PARTICLE: 'particle',
+  GLTF: 'gltf',
+} as const);
+
+export type NodeKindIconTone =
+  (typeof NODE_KIND_ICON_TONE)[keyof typeof NODE_KIND_ICON_TONE];
+
+export interface NodeKindUiMeta {
+  label: string;
+  createLabel?: string;
+  shortLabel: string;
+  icon: LucidePanelIconComponent;
+  iconTone: NodeKindIconTone;
+  filterCategory: NodeKindFilterCategory;
+}
+
+export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze({
+  [NODE_KIND.BOX]: {
+    label: 'Box',
+    shortLabel: 'Box',
+    icon: Box,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.SPHERE]: {
+    label: 'Sphere',
+    shortLabel: 'Sphere',
+    icon: Circle,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.PLANE]: {
+    label: 'Plane',
+    shortLabel: 'Plane',
+    icon: Square,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.GROUP]: {
+    label: 'Group',
+    createLabel: 'Empty Group',
+    shortLabel: 'Group',
+    icon: Folder,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.GROUP,
+  },
+  [NODE_KIND.POINT_LIGHT]: {
+    label: 'Point Light',
+    shortLabel: 'Pt Light',
+    icon: Lightbulb,
+    iconTone: NODE_KIND_ICON_TONE.LIGHT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.LIGHT,
+  },
+  [NODE_KIND.SPOT_LIGHT]: {
+    label: 'Spot Light',
+    shortLabel: 'Spot Light',
+    icon: Flashlight,
+    iconTone: NODE_KIND_ICON_TONE.LIGHT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.LIGHT,
+  },
+  [NODE_KIND.DIRECTIONAL_LIGHT]: {
+    label: 'Directional Light',
+    shortLabel: 'Dir Light',
+    icon: Sun,
+    iconTone: NODE_KIND_ICON_TONE.LIGHT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.LIGHT,
+  },
+  [NODE_KIND.CAMERA]: {
+    label: 'Camera',
+    shortLabel: 'Camera',
+    icon: Video,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.CAMERA,
+  },
+  [NODE_KIND.GLTF_MODEL]: {
+    label: 'GLTF Model',
+    shortLabel: 'GLTF',
+    icon: Package,
+    iconTone: NODE_KIND_ICON_TONE.GLTF,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.WATER_LAKE]: {
+    label: 'Water Lake',
+    createLabel: 'Water (Lake)',
+    shortLabel: 'Water',
+    icon: Waves,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.SPRITE_3D]: {
+    label: 'Sprite 3D',
+    shortLabel: 'Sprite',
+    icon: Image,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.SPRITE_SHEET_3D]: {
+    label: 'Sprite Sheet 3D',
+    shortLabel: 'Sheet',
+    icon: Film,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.TEXT_FIELD_3D]: {
+    label: 'Text Field 3D',
+    createLabel: 'Text 3D',
+    shortLabel: 'Text 3D',
+    icon: Type,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.PARTICLE_EMITTER]: {
+    label: 'Particle',
+    createLabel: 'Particle Emitter',
+    shortLabel: 'Particle',
+    icon: ParticleIcon,
+    iconTone: NODE_KIND_ICON_TONE.PARTICLE,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+});
+
+export function getNodeKindUiMeta(kind: NodeKind | undefined): NodeKindUiMeta {
+  if (kind && kind in NODE_KIND_UI_META) {
+    return NODE_KIND_UI_META[kind];
+  }
+  return NODE_KIND_UI_META[NODE_KIND.BOX];
+}

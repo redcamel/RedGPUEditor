@@ -1,26 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { NODE_KIND, type NodeKind } from '../../../../editor/core/PrimitiveTypes';
+import type { NodeKind } from '../../../../editor/core/PrimitiveTypes';
 import type { GltfSubnodeInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
 import { EditorTooltip } from '../../../components/EditorTooltip';
 import { ToggleInput } from '../../../components/ToggleInput';
+import { getNodeKindUiMeta } from '../../../nodeKindMeta';
 import styles from '../InspectorPanel.module.css';
-
-const NODE_KIND_LABELS: Record<NodeKind, string> = {
-  [NODE_KIND.BOX]: 'Box',
-  [NODE_KIND.SPHERE]: 'Sphere',
-  [NODE_KIND.PLANE]: 'Plane',
-  [NODE_KIND.GROUP]: 'Group',
-  [NODE_KIND.POINT_LIGHT]: 'Point Light',
-  [NODE_KIND.SPOT_LIGHT]: 'Spot Light',
-  [NODE_KIND.DIRECTIONAL_LIGHT]: 'Directional Light',
-  [NODE_KIND.CAMERA]: 'Camera',
-  [NODE_KIND.GLTF_MODEL]: 'GLTF Model',
-  [NODE_KIND.WATER_LAKE]: 'Water Lake',
-  [NODE_KIND.SPRITE_3D]: 'Sprite 3D',
-  [NODE_KIND.SPRITE_SHEET_3D]: 'Sprite Sheet 3D',
-  [NODE_KIND.TEXT_FIELD_3D]: 'Text Field 3D',
-  [NODE_KIND.PARTICLE_EMITTER]: 'Particle',
-};
 
 export function formatNodeKindLabel(
   nodeKind: NodeKind | undefined,
@@ -30,7 +14,7 @@ export function formatNodeKindLabel(
     const cap = gltfSubnodeRole.charAt(0).toUpperCase() + gltfSubnodeRole.slice(1);
     return `GLTF ${cap}`;
   }
-  return NODE_KIND_LABELS[nodeKind ?? NODE_KIND.BOX] ?? 'Object';
+  return getNodeKindUiMeta(nodeKind).label;
 }
 
 interface InspectorObjectHeaderProps {

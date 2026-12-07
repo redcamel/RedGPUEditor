@@ -2,6 +2,7 @@ import {
   Check,
   Copy,
   Image,
+  Import,
   Package,
   Paintbrush,
   Palette,
@@ -9,7 +10,6 @@ import {
   Plus,
   Sun,
   Trash2,
-  Upload,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
@@ -342,7 +342,7 @@ export function AssetBrowserPanel() {
           className={styles.actionButton}
           onClick={() => fileInputRef.current?.click()}
         >
-          <Upload size={14} />
+          <Import size={14} />
           <span>Import</span>
         </button>
 

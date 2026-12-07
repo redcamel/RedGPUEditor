@@ -1,5 +1,5 @@
 import { Pause, Play, RotateCcw, Square, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import { PARTICLE_PRESETS } from '../../../../editor/core/ParticlePresets';
 import {
@@ -29,6 +29,7 @@ import { SegmentedControl, type SegmentedOption } from '../../../components/Segm
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
+import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import { ParticleGradientEditor } from './ParticleGradientEditor';
 import styles from './InspectorParticleSection.module.css';
 
@@ -47,11 +48,6 @@ const PARTICLE_TAB_OPTIONS: SegmentedOption<ParticleTab>[] = [
   { value: PARTICLE_TAB.VISUAL, label: 'Visual' },
   { value: PARTICLE_TAB.PHYSICS, label: 'Physics' },
 ];
-
-const VFX_PRESET_OPTIONS: SelectOption<string>[] = PARTICLE_PRESETS.map((preset) => ({
-  value: preset.id,
-  label: preset.label,
-}));
 
 const SIM_SPACE_OPTIONS: SegmentedOption<ParticleSimulationSpace>[] = [
   { value: PARTICLE_SIMULATION_SPACE.WORLD, label: 'World' },
@@ -117,6 +113,15 @@ export function InspectorParticleSection({
   onBurst,
 }: InspectorParticleSectionProps) {
   const [activeTab, setActiveTab] = useState<ParticleTab>(PARTICLE_TAB.EMIT);
+  const presetRevision = usePresetRevision();
+  const vfxPresetOptions = useMemo<SelectOption<string>[]>(
+    () =>
+      PARTICLE_PRESETS.map((preset) => ({
+        value: preset.id,
+        label: preset.label,
+      })),
+    [presetRevision]
+  );
 
   const showRadius =
     state.shapeType === PARTICLE_SHAPE_TYPE.SPHERE ||
@@ -153,7 +158,7 @@ export function InspectorParticleSection({
             value=""
             placeholder="Apply VFX Preset..."
             ariaLabel="Apply particle VFX preset"
-            options={VFX_PRESET_OPTIONS}
+            options={vfxPresetOptions}
             disabled={isLocked}
             dataTestId="particle-preset-select"
             onChange={(presetId) => {

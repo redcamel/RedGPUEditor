@@ -3,6 +3,7 @@ import materialsJson from '../../../public/presets/materials.json';
 import environmentsJson from '../../../public/presets/environments.json';
 import renderingJson from '../../../public/presets/rendering.json';
 import lightsJson from '../../../public/presets/lights.json';
+import particlesJson from '../../../public/presets/particles.json';
 import {
   PRESET_SCHEMA_VERSION,
   getPresetRevision,
@@ -12,6 +13,7 @@ import {
   spotLightPresetsStore,
 } from '../../../src/editor/core/PresetStore';
 import { ENVIRONMENT_PRESETS } from '../../../src/editor/core/EnvironmentPresets';
+import { PARTICLE_PRESETS, resolveParticlePresetSnapshot } from '../../../src/editor/core/ParticlePresets';
 import { PBR_PRESETS, STANDARD_MATERIAL_PRESETS } from '../../../src/editor/core/PbrPresets';
 import {
   BLOOM_MODE_PRESETS,
@@ -22,11 +24,12 @@ import {
 } from '../../../src/editor/core/RenderingPresets';
 
 describe('External JSON Presets (public/presets/*.json)', () => {
-  it('validates schemaVersion and unique IDs for all 4 domain preset JSON files', () => {
+  it('validates schemaVersion and unique IDs for all 5 domain preset JSON files', () => {
     expect(materialsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(environmentsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(renderingJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(lightsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
+    expect(particlesJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
 
     expect(STANDARD_MATERIAL_PRESETS.length).toBe(4);
     expect(PBR_PRESETS.length).toBeGreaterThanOrEqual(10);
@@ -39,6 +42,7 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     expect(lightKelvinPresetsStore.length).toBe(4);
     expect(pointLightPresetsStore.length).toBeGreaterThanOrEqual(5);
     expect(spotLightPresetsStore.length).toBeGreaterThanOrEqual(5);
+    expect(PARTICLE_PRESETS.length).toBeGreaterThanOrEqual(6);
 
     const checkUniqueIds = (items: Array<{ id: string }>) => {
       const seen = new Set<string>();
@@ -58,6 +62,11 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     checkUniqueIds(FILM_GRAIN_MODE_PRESETS);
     checkUniqueIds(lightKelvinPresetsStore);
     checkUniqueIds([...pointLightPresetsStore, ...spotLightPresetsStore]);
+    checkUniqueIds(PARTICLE_PRESETS);
+
+    for (const preset of PARTICLE_PRESETS) {
+      expect(resolveParticlePresetSnapshot(preset.id)).not.toBeNull();
+    }
   });
 
   it('ignores unsupported schemaVersion without corrupting existing presets', () => {

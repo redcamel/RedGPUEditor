@@ -45,7 +45,7 @@ const GROUP_ORDER: Array<MaterialMenuOption['group']> = [
   'Coated & Fabric',
 ];
 
-const MENU_WIDTH_PX = 464;
+const MENU_WIDTH_PX = 620;
 
 function resolvePresetMetaTag(preset: PbrPresetDefinition): string {
   const v = preset.values;
@@ -177,19 +177,20 @@ export function AddMaterialPresetMenu({
       const spaceBelow = Math.max(180, window.innerHeight - rect.bottom - 12);
       const spaceAbove = Math.max(180, rect.top - 12);
       const openUpward = spaceBelow < 360 && spaceAbove > spaceBelow;
-      const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH_PX - 8));
+      const effectiveWidth = Math.min(MENU_WIDTH_PX, window.innerWidth - 24);
+      const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - effectiveWidth - 8));
 
       setMenuStyle(
         openUpward
           ? {
               left: `${leftPos}px`,
               bottom: `${window.innerHeight - rect.top + 6}px`,
-              maxHeight: `${Math.min(640, spaceAbove)}px`,
+              maxHeight: `${Math.min(760, spaceAbove)}px`,
             }
           : {
               left: `${leftPos}px`,
               top: `${rect.bottom + 6}px`,
-              maxHeight: `${Math.min(640, spaceBelow)}px`,
+              maxHeight: `${Math.min(760, spaceBelow)}px`,
             }
       );
     }

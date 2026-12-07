@@ -1,6 +1,6 @@
 import { Keyboard, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { Fragment, memo, useState } from 'react';
+import { Fragment, memo, useId, useState } from 'react';
 import { EditorTooltip } from '../../components/EditorTooltip';
 import styles from './ViewportControlsPopover.module.css';
 
@@ -8,7 +8,7 @@ type MouseButtonKind = 'lmb' | 'mmb' | 'rmb' | 'wheel';
 
 type ShortcutToken =
   | { kind: 'kbd'; text: string }
-  | { kind: 'mouse'; button: MouseButtonKind }
+  | { kind: 'mouse'; button: MouseButtonKind; text: string }
   | { kind: 'gesture'; text: string }
   | { kind: 'sep'; text: '+' | '/' };
 
@@ -22,60 +22,63 @@ interface ControlShortcutGroup {
   items: ControlShortcutItem[];
 }
 
-function MouseButtonIcon({ button }: { button: MouseButtonKind }) {
+function MouseMiniIcon({ button }: { button: MouseButtonKind }) {
+  const isMiddle = button === 'mmb' || button === 'wheel';
+  const clipId = useId();
+
   return (
     <svg
-      className={styles.mouseIcon}
-      viewBox="0 0 16 20"
-      width={18}
-      height={22}
+      className={styles.mouseMiniIcon}
+      viewBox="0 0 20 26"
+      width={24}
+      height={31}
       aria-hidden="true"
     >
-      {/* Mouse body base fill */}
-      <rect className={styles.mouseBody} x={1.5} y={1.5} width={13} height={17} rx={6.5} />
-      {/* Left button highlight */}
-      {button === 'lmb' ? (
-        <path
-          className={styles.mouseHighlight}
-          d="M8 1.5 H7.2 C4.0 1.5 1.5 4.0 1.5 7.2 V9.2 H8 Z"
-        />
-      ) : null}
-      {/* Right button highlight */}
-      {button === 'rmb' ? (
-        <path
-          className={styles.mouseHighlight}
-          d="M8 1.5 H8.8 C12.0 1.5 14.5 4.0 14.5 7.2 V9.2 H8 Z"
-        />
-      ) : null}
-      {/* Button divider lines */}
-      <line className={styles.mouseDivider} x1={1.8} y1={9.2} x2={14.2} y2={9.2} />
-      <line className={styles.mouseDivider} x1={8} y1={1.8} x2={8} y2={9.2} />
-      {/* Outer stroke */}
-      <rect className={styles.mouseOutline} x={1.5} y={1.5} width={13} height={17} rx={6.5} />
-      {/* Scroll wheel */}
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={2} y={1.5} width={16} height={23} rx={8} />
+        </clipPath>
+      </defs>
+
+      {/* Base capsule fill */}
+      <rect className={styles.mouseMiniBody} x={2} y={1.5} width={16} height={23} rx={8} />
+
+      {/* Active L / R quadrant cleanly clipped to capsule */}
+      <g clipPath={`url(#${clipId})`}>
+        {button === 'lmb' ? (
+          <rect className={styles.mouseMiniActive} x={2} y={1.5} width={8} height={10.5} />
+        ) : null}
+        {button === 'rmb' ? (
+          <rect className={styles.mouseMiniActive} x={10} y={1.5} width={8} height={10.5} />
+        ) : null}
+      </g>
+
+      {/* Clean T-divider */}
+      <line className={styles.mouseMiniDivider} x1={2} y1={12} x2={18} y2={12} />
+      <line className={styles.mouseMiniDivider} x1={10} y1={1.5} x2={10} y2={12} />
+
+      {/* Crisp outer capsule stroke */}
+      <rect className={styles.mouseMiniOutline} x={2} y={1.5} width={16} height={23} rx={8} />
+
+      {/* Center scroll wheel */}
       <rect
-        className={
-          button === 'mmb' || button === 'wheel' ? styles.mouseWheelActive : styles.mouseWheel
-        }
-        x={6.5}
-        y={3.6}
-        width={3}
-        height={4.6}
-        rx={1.5}
+        className={isMiddle ? styles.mouseMiniWheelActive : styles.mouseMiniWheel}
+        x={isMiddle ? 7.8 : 8.2}
+        y={isMiddle ? 4 : 4.5}
+        width={isMiddle ? 4.4 : 3.6}
+        height={isMiddle ? 6.4 : 5.6}
+        rx={isMiddle ? 2.2 : 1.8}
       />
-      {/* Up/Down scroll ticks for Wheel */}
-      {button === 'wheel' ? (
-        <>
-          <path className={styles.mouseWheelTick} d="M6.7 2.8 L8 1.9 L9.3 2.8" />
-          <path className={styles.mouseWheelTick} d="M6.7 8.9 L8 9.8 L9.3 8.9" />
-        </>
-      ) : null}
     </svg>
   );
 }
 
 const k = (text: string): ShortcutToken => ({ kind: 'kbd', text });
-const m = (button: MouseButtonKind): ShortcutToken => ({ kind: 'mouse', button });
+const m = (button: MouseButtonKind, text: string): ShortcutToken => ({
+  kind: 'mouse',
+  button,
+  text,
+});
 const g = (text: string): ShortcutToken => ({ kind: 'gesture', text });
 const plus: ShortcutToken = { kind: 'sep', text: '+' };
 const slash: ShortcutToken = { kind: 'sep', text: '/' };
@@ -84,21 +87,21 @@ const CONTROL_GROUPS: ControlShortcutGroup[] = [
   {
     title: 'Camera',
     items: [
-      { desc: 'Orbit Camera', tokens: [k('Alt'), plus, m('lmb'), g('Drag')] },
-      { desc: 'Pan Camera', tokens: [m('mmb'), g('Drag')] },
-      { desc: 'Zoom In / Out', tokens: [m('wheel'), g('Scroll')] },
-      { desc: 'Fly Camera (Shift: Fast)', tokens: [m('rmb'), plus, k('WASD'), slash, k('Q E')] },
+      { desc: 'Orbit Camera', tokens: [k('Alt'), plus, m('lmb', 'LMB'), g('Drag')] },
+      { desc: 'Pan Camera', tokens: [m('mmb', 'MMB'), g('Drag')] },
+      { desc: 'Zoom In / Out', tokens: [m('wheel', 'Wheel')] },
+      { desc: 'Fly Camera (Shift: Fast)', tokens: [m('rmb', 'RMB'), plus, k('WASD'), slash, k('Q E')] },
       { desc: 'Focus Selected', tokens: [k('F')] },
     ],
   },
   {
     title: 'Selection & Gizmo',
     items: [
-      { desc: 'Select / Marquee', tokens: [m('lmb'), g('Click / Drag')] },
-      { desc: 'Multi-Select', tokens: [k('Shift'), slash, k('Ctrl'), plus, m('lmb')] },
+      { desc: 'Select / Marquee', tokens: [m('lmb', 'LMB'), g('Click / Drag')] },
+      { desc: 'Multi-Select', tokens: [k('Shift'), slash, k('Ctrl'), plus, m('lmb', 'LMB')] },
       { desc: 'Gizmo Mode', tokens: [k('Q'), k('W'), k('E'), k('R')] },
-      { desc: 'Grid Snap', tokens: [k('Ctrl'), plus, m('lmb'), g('Drag')] },
-      { desc: 'Duplicate & Move', tokens: [k('Alt'), plus, m('lmb'), g('Gizmo')] },
+      { desc: 'Grid Snap', tokens: [k('Ctrl'), plus, m('lmb', 'LMB'), g('Drag')] },
+      { desc: 'Duplicate & Move', tokens: [k('Alt'), plus, m('lmb', 'LMB'), g('Gizmo')] },
     ],
   },
   {
@@ -167,7 +170,9 @@ export const ViewportControlsPopover = memo(function ViewportControlsPopover() {
                             {token.kind === 'kbd' ? (
                               <kbd className={styles.kbd}>{token.text}</kbd>
                             ) : token.kind === 'mouse' ? (
-                              <MouseButtonIcon button={token.button} />
+                              <span className={styles.mouseWrap} aria-label={token.text}>
+                                <MouseMiniIcon button={token.button} />
+                              </span>
                             ) : token.kind === 'gesture' ? (
                               <span className={styles.gesture}>{token.text}</span>
                             ) : (

@@ -2,8 +2,9 @@ import * as RedGPU from 'redgpu';
 import { markEditorInternal } from '../core/EditorInternalTag';
 import { EditorDebuggerColorMaterial } from './gizmo/EditorDebuggerColorMaterial';
 import {
-  writeQuadBorderVertices,
+  syncSpriteOutlineSlot,
   type SpriteOutlineSlot,
+  type SpriteTargetLike,
 } from './SelectionHighlighter';
 import { SpriteSelectionOutlineFactory } from './SpriteSelectionOutlineFactory';
 
@@ -16,15 +17,6 @@ interface AabbBoxSlot {
   vertexBuffer: RedGPU.Resource.VertexBuffer;
   vertexData: Float32Array;
   attached: boolean;
-}
-
-interface BillboardTargetLike extends RedGPU.Display.Mesh {
-  useBillboard: boolean;
-  usePixelSize: boolean;
-  worldSize: number;
-  pixelSize: number;
-  renderRatioX: number;
-  renderRatioY: number;
 }
 
 function writeBoxVertex(
@@ -92,7 +84,7 @@ export class DropTargetHighlighter {
   #boxTargets: RedGPU.Display.Mesh[] = [];
   #spriteFactory: SpriteSelectionOutlineFactory;
   #spriteSlots: SpriteOutlineSlot[] = [];
-  #spriteTargets: BillboardTargetLike[] = [];
+  #spriteTargets: SpriteTargetLike[] = [];
 
   constructor(ctx: RedGPU.Context.RedGPUContext, scene: RedGPU.Display.Scene) {
     this.#ctx = ctx;
@@ -107,7 +99,7 @@ export class DropTargetHighlighter {
     for (let i = 0; i < meshes.length; i += 1) {
       const mesh = meshes[i];
       if (this.#isBillboardLike(mesh)) {
-        this.#spriteTargets.push(mesh as BillboardTargetLike);
+        this.#spriteTargets.push(mesh as SpriteTargetLike);
       } else {
         this.#boxTargets.push(mesh);
       }
@@ -150,57 +142,7 @@ export class DropTargetHighlighter {
       const target = this.#spriteTargets[i];
       const slot = this.#spriteSlots[i];
       if (!slot || !slot.attached) continue;
-
-      const isRootChild = (target as { parent?: unknown }).parent === this.#scene;
-      const m = isRootChild ? null : target.modelMatrix;
-      let px = target.x;
-      let py = target.y;
-      let pz = target.z;
-      let sx = target.scaleX;
-      let sy = target.scaleY;
-      let sz = target.scaleZ;
-      if (m && m.length >= 16) {
-        px = m[12];
-        py = m[13];
-        pz = m[14];
-        const col0 = Math.hypot(m[0], m[1], m[2]);
-        const col1 = Math.hypot(m[4], m[5], m[6]);
-        const col2 = Math.hypot(m[8], m[9], m[10]);
-        if (col0 > 1e-6 || col1 > 1e-6 || col2 > 1e-6) {
-          sx = col0;
-          sy = col1;
-          sz = col2;
-        }
-      }
-
-      const outline = slot.mesh;
-      outline.x = px;
-      outline.y = py;
-      outline.z = pz;
-      outline.scaleX = sx;
-      outline.scaleY = sy;
-      outline.scaleZ = sz;
-      if (!target.useBillboard) {
-        outline.rotationX = target.rotationX;
-        outline.rotationY = target.rotationY;
-        outline.rotationZ = target.rotationZ;
-      } else {
-        outline.rotationX = 0;
-        outline.rotationY = 0;
-        outline.rotationZ = 0;
-      }
-      if (outline.useBillboard !== target.useBillboard) outline.useBillboard = target.useBillboard;
-      if (outline.usePixelSize !== target.usePixelSize) outline.usePixelSize = target.usePixelSize;
-      if (outline.worldSize !== target.worldSize) outline.worldSize = target.worldSize;
-      if (outline.pixelSize !== target.pixelSize) outline.pixelSize = target.pixelSize;
-
-      const ratioY = target.renderRatioY;
-      const aspect = ratioY > 1e-6 ? target.renderRatioX / ratioY : 1;
-      if (Math.abs(aspect - slot.lastAspect) > 1e-4) {
-        writeQuadBorderVertices(slot.vertexData, aspect);
-        slot.vertexBuffer.updateAllData(slot.vertexData);
-        slot.lastAspect = aspect;
-      }
+      syncSpriteOutlineSlot(slot, target, this.#scene);
     }
   }
 

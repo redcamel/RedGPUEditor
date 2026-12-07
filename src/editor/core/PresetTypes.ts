@@ -9,6 +9,7 @@ import type {
   GeneralPostEffectKind,
   GeneralPostEffectParamValue,
 } from './PostEffectCatalog';
+import type { ParticleEmitterSnapshot } from './ParticleTypes';
 import type { PostEffectSnapshot } from './RenderDiagnosticsTypes';
 
 export interface EnvironmentPresetDefinition {
@@ -95,4 +96,11 @@ export interface SpotLightPresetDefinition {
     innerCutoff: number;
     outerCutoff: number;
   };
+}
+
+export interface ParticlePresetDefinition {
+  id: string;
+  label: string;
+  description: string;
+  patch: Partial<ParticleEmitterSnapshot>;
 }

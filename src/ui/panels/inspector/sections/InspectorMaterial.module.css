@@ -184,21 +184,6 @@
   min-width: 0;
 }
 
-.presetThumb,
-.presetThumbPlaceholder {
-  display: block;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--ed-radius-sm);
-  border: 1px solid var(--ed-border);
-  background-color: var(--ed-bg-0);
-  flex-shrink: 0;
-}
-
-.presetThumb {
-  object-fit: cover;
-}
-
 .mapSlotRow {
   display: flex;
   align-items: center;

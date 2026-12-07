@@ -1,5 +1,5 @@
 import { Share2, Unlink2 } from 'lucide-react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   MATERIAL_TYPE,
@@ -9,7 +9,7 @@ import {
   type MaterialType,
   type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
-import { PBR_PRESETS, buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
+import { buildPbrPresetPatch } from '../../../../editor/core/PbrPresets';
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
@@ -25,8 +25,8 @@ import { InspectorMaterialBaseTab } from './InspectorMaterialBaseTab';
 import { InspectorMaterialMapsTab } from './InspectorMaterialMapsTab';
 import { InspectorNonPbrTabs } from './InspectorNonPbrTabs';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
+import { PbrPresetPickerPopover } from './PbrPresetPickerPopover';
 import { resolvePbrDependencyState } from './pbrDependencyRules';
-import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import { usePresetThumbnails } from '../../../hooks/usePresetThumbnails';
 
 const MATERIAL_TYPE_OPTIONS: SelectOption[] = [
@@ -132,42 +132,8 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     setActiveTab(MATERIAL_TAB.EXTENSIONS);
   }, [setActiveTab]);
 
-  const presetRevision = usePresetRevision();
   const { thumbnails: presetThumbnails, ensureLoaded: ensurePresetThumbnails } =
     usePresetThumbnails(onRenderPresetPreview);
-
-  const presetOptions = useMemo<SelectOption<string>[]>(
-    () =>
-      PBR_PRESETS.map((preset) => {
-        const thumbUrl = presetThumbnails[preset.id];
-        return {
-          value: preset.id,
-          label: preset.label,
-          group: preset.group,
-          icon: thumbUrl ? (
-            <img
-              src={thumbUrl}
-              alt=""
-              width={36}
-              height={36}
-              className={styles.presetThumb}
-            />
-          ) : (
-            <span className={styles.presetThumbPlaceholder} aria-hidden="true" />
-          ),
-        };
-      }),
-    [presetThumbnails, presetRevision]
-  );
-
-  const handlePresetOpenChange = useCallback(
-    (open: boolean) => {
-      if (open) {
-        ensurePresetThumbnails();
-      }
-    },
-    [ensurePresetThumbnails]
-  );
 
   const isShared =
     (allowSharedMaterial || isStandaloneAsset) && Boolean(sharedMaterialId) && !sharedMaterialMixed;
@@ -259,15 +225,11 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
 
           {normalizeMaterialType(pbrState.materialType) === MATERIAL_TYPE.PBR ? (
             <PropertyRow label="Preset">
-              <SelectInput
-                value=""
-                placeholder="Apply Preset..."
-                ariaLabel="Material PBR Preset"
+              <PbrPresetPickerPopover
                 disabled={isLocked}
-                options={presetOptions}
-                dataTestId="pbr-preset-select"
-                onOpenChange={handlePresetOpenChange}
-                onChange={(presetId) => {
+                thumbnails={presetThumbnails}
+                onEnsureThumbnails={ensurePresetThumbnails}
+                onSelectPreset={(presetId) => {
                   const patch = buildPbrPresetPatch(presetId, {
                     embeddedTextures,
                     clearAllEmbedded: targetId === 'multi' && !allowSharedMaterial,

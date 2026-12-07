@@ -3,7 +3,13 @@ import type { DragEvent, MouseEvent, RefObject } from 'react';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import { EditorTooltip } from '../../components/EditorTooltip';
-import { renderHierarchyNodeIcon, type HierarchyTreeEntry } from './HierarchyTypes';
+import {
+  formatCompactTriangles,
+  formatHierarchyTypeLabel,
+  renderHierarchyNodeIcon,
+  type HierarchyColumnsConfig,
+  type HierarchyTreeEntry,
+} from './HierarchyTypes';
 import styles from './HierarchyPanel.module.css';
 
 export interface HierarchyTreeRowProps {
@@ -19,6 +25,7 @@ export interface HierarchyTreeRowProps {
   effectiveHidden: boolean;
   effectiveLocked: boolean;
   activePlacement: DropPlacement | null;
+  columns: HierarchyColumnsConfig;
   contextMenuEntries: ContextMenuEntry[];
   onContextSelect: () => void;
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
@@ -51,6 +58,7 @@ export function HierarchyTreeRow({
   effectiveHidden,
   effectiveLocked,
   activePlacement,
+  columns,
   contextMenuEntries,
   onContextSelect,
   onDragStart,
@@ -164,11 +172,19 @@ export function HierarchyTreeRow({
         ) : (
           <span className={styles.nodeName}>
             <span className={styles.nodeNameText}>{entry.name}</span>
-            {entry.subLabel ? (
+            {columns.showMaterial && entry.subLabel ? (
               <span className={styles.subLabelBadge}>{entry.subLabel}</span>
             ) : null}
           </span>
         )}
+
+        {columns.showType ? (
+          <span className={styles.colType}>{formatHierarchyTypeLabel(entry)}</span>
+        ) : null}
+
+        {columns.showTris ? (
+          <span className={styles.colTris}>{formatCompactTriangles(entry.triangleCount)}</span>
+        ) : null}
 
         <div className={styles.rowFlags}>
           <EditorTooltip
@@ -180,7 +196,7 @@ export function HierarchyTreeRow({
                   : 'Show Node'
             }
             side="right"
-            sideOffset={entry.isGltfSubnode ? 14 : 38}
+            sideOffset={38}
           >
             <button
               type="button"

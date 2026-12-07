@@ -21,6 +21,7 @@ function makeEntry(
     name,
     subLabel: null,
     nodeKind,
+    triangleCount: 0,
     isGltfSubnode: false,
     visible: true,
     locked: false,

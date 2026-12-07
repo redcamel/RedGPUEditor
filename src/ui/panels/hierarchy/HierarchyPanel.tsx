@@ -1,4 +1,13 @@
-import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import {
+  ArrowDownWideNarrow,
+  ArrowUpDown,
+  ArrowUpNarrowWide,
+  Check,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Columns3,
+} from 'lucide-react';
+import { Popover } from 'radix-ui';
 import {
   useEffect,
   useRef,
@@ -24,11 +33,36 @@ import {
 import { HierarchyHeader } from './HierarchyHeader';
 import { HIERARCHY_FILTER, type HierarchyFilter } from './hierarchyFilterUtils';
 import { HierarchyTreeRow } from './HierarchyTreeRow';
-import type { HierarchyTreeEntry } from './HierarchyTypes';
+import {
+  DEFAULT_HIERARCHY_COLUMNS,
+  type HierarchyColumnsConfig,
+  type HierarchyTreeEntry,
+} from './HierarchyTypes';
 import { useHierarchyTreeState } from './useHierarchyTreeState';
 import styles from './HierarchyPanel.module.css';
 
 const HIERARCHY_ROW_HEIGHT = 28;
+const HIERARCHY_COLUMNS_STORAGE_KEY = 'redgpu-editor-hierarchy-columns';
+
+function loadSavedHierarchyColumns(): HierarchyColumnsConfig {
+  if (typeof localStorage === 'undefined') return DEFAULT_HIERARCHY_COLUMNS;
+  try {
+    const raw = localStorage.getItem(HIERARCHY_COLUMNS_STORAGE_KEY);
+    if (!raw) return DEFAULT_HIERARCHY_COLUMNS;
+    const parsed = JSON.parse(raw) as Partial<HierarchyColumnsConfig>;
+    return {
+      showType: typeof parsed.showType === 'boolean' ? parsed.showType : false,
+      showTris: typeof parsed.showTris === 'boolean' ? parsed.showTris : false,
+      showMaterial: typeof parsed.showMaterial === 'boolean' ? parsed.showMaterial : true,
+      trisSort:
+        parsed.trisSort === 'desc' || parsed.trisSort === 'asc' || parsed.trisSort === 'none'
+          ? parsed.trisSort
+          : 'none',
+    };
+  } catch {
+    return DEFAULT_HIERARCHY_COLUMNS;
+  }
+}
 const HIERARCHY_FILTER_CHIPS: Array<{ id: HierarchyFilter; label: string }> = [
   { id: HIERARCHY_FILTER.ALL, label: 'All' },
   { id: HIERARCHY_FILTER.MESH, label: 'Mesh' },
@@ -43,6 +77,43 @@ export function HierarchyPanel() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<HierarchyFilter>(HIERARCHY_FILTER.ALL);
+  const [columns, setColumns] = useState<HierarchyColumnsConfig>(() => loadSavedHierarchyColumns());
+  const [columnsOpen, setColumnsOpen] = useState(false);
+
+  const persistColumns = (next: HierarchyColumnsConfig) => {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(HIERARCHY_COLUMNS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const toggleColumn = (key: 'showType' | 'showTris' | 'showMaterial') => {
+    setColumns((prev) => {
+      const next: HierarchyColumnsConfig = {
+        ...prev,
+        [key]: !prev[key],
+      };
+      persistColumns(next);
+      return next;
+    });
+  };
+
+  const cycleTrisSort = () => {
+    setColumns((prev) => {
+      const nextSort =
+        prev.trisSort === 'none' ? 'desc' : prev.trisSort === 'desc' ? 'asc' : 'none';
+      const next: HierarchyColumnsConfig = {
+        ...prev,
+        trisSort: nextSort,
+        showTris: nextSort !== 'none' ? true : prev.showTris,
+      };
+      persistColumns(next);
+      return next;
+    });
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -78,6 +149,7 @@ export function HierarchyPanel() {
     selectedIds,
     searchQuery,
     typeFilter,
+    trisSort: columns.trisSort,
   });
 
   const virtualRows = useVirtualRows({
@@ -332,6 +404,93 @@ export function HierarchyPanel() {
           })}
         </div>
         <div className={styles.filterActions}>
+          <Popover.Root open={columnsOpen} onOpenChange={setColumnsOpen}>
+            <EditorTooltip content="Outliner Columns" disabled={columnsOpen}>
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  className={
+                    columns.showType || columns.showTris || columns.trisSort !== 'none' || columnsOpen
+                      ? `${styles.filterActionButton} ${styles.filterActionButtonActive}`
+                      : styles.filterActionButton
+                  }
+                  data-testid="hierarchy-columns-btn"
+                  aria-label="Outliner Columns"
+                >
+                  <Columns3 size={13} />
+                </button>
+              </Popover.Trigger>
+            </EditorTooltip>
+            <Popover.Portal>
+              <Popover.Content
+                className={styles.columnsPopover}
+                side="bottom"
+                align="end"
+                sideOffset={6}
+                collisionPadding={8}
+              >
+                <div className={styles.columnsPopoverTitle}>Outliner Columns</div>
+                <button
+                  type="button"
+                  className={styles.columnsOption}
+                  data-testid="hierarchy-col-toggle-type"
+                  onClick={() => toggleColumn('showType')}
+                >
+                  <span className={styles.columnsCheck}>
+                    {columns.showType ? <Check size={12} /> : null}
+                  </span>
+                  <span>Type</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.columnsOption}
+                  data-testid="hierarchy-col-toggle-tris"
+                  onClick={() => toggleColumn('showTris')}
+                >
+                  <span className={styles.columnsCheck}>
+                    {columns.showTris ? <Check size={12} /> : null}
+                  </span>
+                  <span>Triangles</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.columnsOption}
+                  data-testid="hierarchy-col-toggle-material"
+                  onClick={() => toggleColumn('showMaterial')}
+                >
+                  <span className={styles.columnsCheck}>
+                    {columns.showMaterial ? <Check size={12} /> : null}
+                  </span>
+                  <span>Material Badge</span>
+                </button>
+                <div className={styles.columnsDivider} />
+                <button
+                  type="button"
+                  className={styles.columnsOption}
+                  data-testid="hierarchy-col-sort-tris"
+                  onClick={cycleTrisSort}
+                >
+                  <span className={styles.columnsCheck}>
+                    {columns.trisSort !== 'none' ? <Check size={12} /> : null}
+                  </span>
+                  {columns.trisSort === 'desc' ? (
+                    <ArrowDownWideNarrow size={12} />
+                  ) : columns.trisSort === 'asc' ? (
+                    <ArrowUpNarrowWide size={12} />
+                  ) : (
+                    <ArrowUpDown size={12} />
+                  )}
+                  <span>
+                    {columns.trisSort === 'desc'
+                      ? 'Sort by Tris (High → Low)'
+                      : columns.trisSort === 'asc'
+                        ? 'Sort by Tris (Low → High)'
+                        : 'Sort by Tris'}
+                  </span>
+                </button>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
           <EditorTooltip content="Expand All">
             <button
               type="button"
@@ -356,6 +515,34 @@ export function HierarchyPanel() {
           </EditorTooltip>
         </div>
       </div>
+
+      {columns.showType || columns.showTris ? (
+        <div className={styles.columnHeader} data-testid="hierarchy-column-header">
+          <span className={styles.columnHeaderName}>Name</span>
+          {columns.showType ? <span className={styles.columnHeaderType}>Type</span> : null}
+          {columns.showTris ? (
+            <button
+              type="button"
+              className={
+                columns.trisSort !== 'none'
+                  ? `${styles.columnHeaderTrisBtn} ${styles.columnHeaderTrisBtnActive}`
+                  : styles.columnHeaderTrisBtn
+              }
+              onClick={cycleTrisSort}
+            >
+              <span>Tris</span>
+              {columns.trisSort === 'desc' ? (
+                <ArrowDownWideNarrow size={12} className={styles.columnHeaderSortIconActive} />
+              ) : columns.trisSort === 'asc' ? (
+                <ArrowUpNarrowWide size={12} className={styles.columnHeaderSortIconActive} />
+              ) : (
+                <ArrowUpDown size={11} className={styles.columnHeaderSortIcon} />
+              )}
+            </button>
+          ) : null}
+          <span className={styles.columnHeaderFlags} aria-hidden="true" />
+        </div>
+      ) : null}
 
       <EditorContextMenu entries={emptyAreaMenuEntries}>
         <div
@@ -409,6 +596,7 @@ export function HierarchyPanel() {
                       effectiveHidden={effectiveHidden}
                       effectiveLocked={effectiveLocked}
                       activePlacement={activePlacement}
+                      columns={columns}
                       contextMenuEntries={buildHierarchyRowContextMenu(
                         entry,
                         effectiveLocked,

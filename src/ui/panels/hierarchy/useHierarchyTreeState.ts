@@ -15,7 +15,7 @@ import {
   type FlattenedHierarchyRow,
   type HierarchyFilter,
 } from './hierarchyFilterUtils';
-import type { HierarchyTreeEntry } from './HierarchyTypes';
+import type { HierarchyTreeEntry, HierarchyTrisSort } from './HierarchyTypes';
 
 export interface UseHierarchyTreeStateParams {
   app: EditorApp;
@@ -23,6 +23,38 @@ export interface UseHierarchyTreeStateParams {
   selectedIds: string[];
   searchQuery: string;
   typeFilter: HierarchyFilter;
+  trisSort?: HierarchyTrisSort;
+}
+
+function readMeshOwnTriangles(node: RedGPU.Display.Mesh): number {
+  const geom = (
+    node as unknown as {
+      geometry?: {
+        indexBuffer?: { indexCount?: number };
+        vertexBuffer?: { vertexCount?: number };
+      };
+    }
+  ).geometry;
+  if (!geom) return 0;
+  const indices = geom.indexBuffer?.indexCount ?? 0;
+  if (indices > 0) return Math.round(indices / 3);
+  const verts = geom.vertexBuffer?.vertexCount ?? 0;
+  return verts > 0 ? Math.round(verts / 3) : 0;
+}
+
+function sortTreeByTriangles(
+  entries: HierarchyTreeEntry[],
+  direction: 'desc' | 'asc'
+): HierarchyTreeEntry[] {
+  return entries
+    .map((entry) =>
+      entry.children.length > 0
+        ? { ...entry, children: sortTreeByTriangles(entry.children, direction) }
+        : entry
+    )
+    .sort((a, b) =>
+      direction === 'desc' ? b.triangleCount - a.triangleCount : a.triangleCount - b.triangleCount
+    );
 }
 
 export interface UseHierarchyTreeStateResult {
@@ -43,6 +75,7 @@ export function useHierarchyTreeState({
   selectedIds,
   searchQuery,
   typeFilter,
+  trisSort = 'none',
 }: UseHierarchyTreeStateParams): UseHierarchyTreeStateResult {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [materialTick, setMaterialTick] = useState(0);
@@ -109,6 +142,11 @@ export function useHierarchyTreeState({
             : undefined;
           subLabel = sharedMatName || app.getMaterialName(id);
         }
+        const childEntries = buildEntries(children, id, nextAncestorHidden, nextAncestorLocked);
+        let triangleCount = readMeshOwnTriangles(node);
+        for (let c = 0; c < childEntries.length; c += 1) {
+          triangleCount += childEntries[c].triangleCount;
+        }
         result.push({
           node,
           id,
@@ -116,13 +154,14 @@ export function useHierarchyTreeState({
           name: node.name || id.slice(0, 8),
           subLabel,
           nodeKind,
+          triangleCount,
           isGltfSubnode,
           gltfSubnodeRole: meta?.gltfSubnodeRole,
           visible: flags.visible,
           locked: flags.locked,
           inheritedHidden: ancestorHidden,
           inheritedLocked: ancestorLocked,
-          children: buildEntries(children, id, nextAncestorHidden, nextAncestorLocked),
+          children: childEntries,
         });
       }
 
@@ -186,10 +225,10 @@ export function useHierarchyTreeState({
     }
   }, [normalizedQuery, typeFilter]);
 
-  const filteredTree = useMemo(
-    () => filterHierarchyTree(treeEntries, normalizedQuery, typeFilter),
-    [treeEntries, normalizedQuery, typeFilter]
-  );
+  const filteredTree = useMemo(() => {
+    const filtered = filterHierarchyTree(treeEntries, normalizedQuery, typeFilter);
+    return trisSort === 'none' ? filtered : sortTreeByTriangles(filtered, trisSort);
+  }, [treeEntries, normalizedQuery, typeFilter, trisSort]);
 
   const flattenedRows = useMemo(
     () => flattenHierarchyTree(filteredTree, collapsedIds),

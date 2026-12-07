@@ -1,33 +1,21 @@
 import {
-  Box,
   ChevronsDownUp,
   ChevronsUpDown,
-  Circle,
   Copy,
   Crosshair,
   Eye,
   EyeOff,
-  Film,
-  Flashlight,
-  Folder,
   FolderPlus,
-  Image,
-  Lightbulb,
   Lock,
   Pencil,
   Plus,
   RotateCcw,
-  Square,
-  Sun,
   Trash2,
-  Type,
   Unlock,
-  Video,
-  Waves,
 } from 'lucide-react';
-import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
-import { ParticleIcon } from '../../components/ParticleIcon';
+import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
 import type { ContextMenuEntry } from '../../components/ContextMenu';
+import { CREATE_NODE_GROUPS } from '../../createNodeCatalog';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 
 export interface HierarchyContextMenuActions {
@@ -48,91 +36,25 @@ export function buildCreateSubmenuEntries(
   parentId: string | null,
   onAddNode: (kind: NodeKind, parentId: string | null) => void
 ): ContextMenuEntry[] {
-  return [
-    { type: 'label', id: 'lbl-primitives', label: 'Primitives' },
-    {
-      id: 'create-box',
-      label: 'Box',
-      icon: <Box size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.BOX, parentId),
-    },
-    {
-      id: 'create-sphere',
-      label: 'Sphere',
-      icon: <Circle size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.SPHERE, parentId),
-    },
-    {
-      id: 'create-plane',
-      label: 'Plane',
-      icon: <Square size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.PLANE, parentId),
-    },
-    {
-      id: 'create-group',
-      label: 'Empty Group',
-      icon: <Folder size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.GROUP, parentId),
-    },
-    { type: 'divider', id: 'div-lights' },
-    { type: 'label', id: 'lbl-lights', label: 'Lights' },
-    {
-      id: 'create-point-light',
-      label: 'Point Light',
-      icon: <Lightbulb size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.POINT_LIGHT, parentId),
-    },
-    {
-      id: 'create-spot-light',
-      label: 'Spot Light',
-      icon: <Flashlight size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.SPOT_LIGHT, parentId),
-    },
-    {
-      id: 'create-dir-light',
-      label: 'Directional Light',
-      icon: <Sun size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.DIRECTIONAL_LIGHT, parentId),
-    },
-    { type: 'divider', id: 'div-objects' },
-    { type: 'label', id: 'lbl-objects', label: 'Scene Objects' },
-    {
-      id: 'create-camera',
-      label: 'Camera',
-      icon: <Video size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.CAMERA, parentId),
-    },
-    {
-      id: 'create-water',
-      label: 'Water (Lake)',
-      icon: <Waves size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.WATER_LAKE, parentId),
-    },
-    {
-      id: 'create-sprite-3d',
-      label: 'Sprite 3D',
-      icon: <Image size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.SPRITE_3D, parentId),
-    },
-    {
-      id: 'create-sprite-sheet-3d',
-      label: 'Sprite Sheet 3D',
-      icon: <Film size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.SPRITE_SHEET_3D, parentId),
-    },
-    {
-      id: 'create-text-field-3d',
-      label: 'Text 3D',
-      icon: <Type size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.TEXT_FIELD_3D, parentId),
-    },
-    {
-      id: 'create-particle-emitter',
-      label: 'Particle Emitter',
-      icon: <ParticleIcon size={14} />,
-      onSelect: () => onAddNode(NODE_KIND.PARTICLE_EMITTER, parentId),
-    },
-  ];
+  const entries: ContextMenuEntry[] = [];
+  for (let g = 0; g < CREATE_NODE_GROUPS.length; g += 1) {
+    const group = CREATE_NODE_GROUPS[g];
+    if (g > 0) {
+      entries.push({ type: 'divider', id: `div-${group.id}` });
+    }
+    entries.push({ type: 'label', id: `lbl-${group.id}`, label: group.label });
+    for (let i = 0; i < group.items.length; i += 1) {
+      const item = group.items[i];
+      const Icon = item.icon;
+      entries.push({
+        id: item.id,
+        label: item.label,
+        icon: <Icon size={14} />,
+        onSelect: () => onAddNode(item.kind, parentId),
+      });
+    }
+  }
+  return entries;
 }
 
 export function buildHierarchyRowContextMenu(

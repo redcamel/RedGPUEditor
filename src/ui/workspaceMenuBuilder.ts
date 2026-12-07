@@ -5,7 +5,6 @@ import type {
 } from 'reddokia/react';
 import type { EditorApp } from '../editor/EditorApp';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
-import { NODE_KIND } from '../editor/core/PrimitiveTypes';
 import { VIEWPORT_LAYOUT, type ViewportLayout } from '../editor/core/RenderDiagnosticsTypes';
 import {
   WORKSPACE_LAYOUT_PRESET,
@@ -146,108 +145,6 @@ export function buildWorkspaceTopBarSchema(
             danger: true,
             action: () => {
               app.removeSelectedObjects();
-            },
-          },
-        ],
-      },
-      {
-        id: 'create',
-        label: 'Create',
-        items: [
-          {
-            id: 'create-box',
-            label: 'Box',
-            action: () => {
-              app.addNode(NODE_KIND.BOX);
-            },
-          },
-          {
-            id: 'create-sphere',
-            label: 'Sphere',
-            action: () => {
-              app.addNode(NODE_KIND.SPHERE);
-            },
-          },
-          {
-            id: 'create-plane',
-            label: 'Plane',
-            action: () => {
-              app.addNode(NODE_KIND.PLANE);
-            },
-          },
-          {
-            id: 'create-group',
-            label: 'Empty Group',
-            dividerBefore: true,
-            action: () => {
-              app.addNode(NODE_KIND.GROUP);
-            },
-          },
-          {
-            id: 'create-point-light',
-            label: 'Point Light',
-            dividerBefore: true,
-            action: () => {
-              app.addNode(NODE_KIND.POINT_LIGHT);
-            },
-          },
-          {
-            id: 'create-spot-light',
-            label: 'Spot Light',
-            action: () => {
-              app.addNode(NODE_KIND.SPOT_LIGHT);
-            },
-          },
-          {
-            id: 'create-dir-light',
-            label: 'Directional Light',
-            action: () => {
-              app.addNode(NODE_KIND.DIRECTIONAL_LIGHT);
-            },
-          },
-          {
-            id: 'create-camera',
-            label: 'Camera',
-            dividerBefore: true,
-            action: () => {
-              app.addNode(NODE_KIND.CAMERA);
-            },
-          },
-          {
-            id: 'create-water',
-            label: 'Water (Lake)',
-            dividerBefore: true,
-            action: () => {
-              app.addNode(NODE_KIND.WATER_LAKE);
-            },
-          },
-          {
-            id: 'create-sprite-3d',
-            label: 'Sprite 3D',
-            dividerBefore: true,
-            action: () => {
-              app.addNode(NODE_KIND.SPRITE_3D);
-            },
-          },
-          {
-            id: 'create-sprite-sheet-3d',
-            label: 'Sprite Sheet 3D',
-            action: () => {
-              app.addNode(NODE_KIND.SPRITE_SHEET_3D);
-            },
-          },
-          {
-            id: 'create-text-field-3d',
-            label: 'Text 3D',
-            action: () => {
-              app.addNode(NODE_KIND.TEXT_FIELD_3D);
-            },
-          },
-          {
-            id: 'create-particle-emitter',
-            label: 'Particle Emitter',
-            action: () => {
-              app.addNode(NODE_KIND.PARTICLE_EMITTER);
             },
           },
         ],

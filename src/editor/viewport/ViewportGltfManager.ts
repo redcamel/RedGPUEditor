@@ -336,13 +336,27 @@ export class ViewportGltfManager {
     const subnodeMap = new Map<string, RedGPU.Display.Mesh>();
     const wireShadowMap = this.#deps.getSavedWireCastShadowMap();
 
+    // Collect official RedGPU skeleton joint nodes from all skinned meshes (animationInfo.skinInfo.joints).
+    const jointNodes = new Set<object>();
+    const collectJointsFrom = (node: object) => {
+      const joints = asGltfSubnodeCandidate(node).animationInfo?.skinInfo?.joints;
+      if (!Array.isArray(joints)) return;
+      for (let j = 0; j < joints.length; j += 1) {
+        if (joints[j]) jointNodes.add(joints[j]);
+      }
+    };
+    collectJointsFrom(rootNode);
+    for (let i = 0; i < indexed.length; i += 1) {
+      collectJointsFrom(indexed[i].node);
+    }
+
     for (let i = 0; i < indexed.length; i += 1) {
       const entry = indexed[i];
       const subnode = asRedGPUMesh(entry.node);
       this.#internalSubmeshes.add(subnode);
 
       const candidate = asGltfSubnodeCandidate(subnode);
-      const role: GltfSubnodeRole = candidate.isJoint
+      const role: GltfSubnodeRole = jointNodes.has(subnode)
         ? GLTF_SUBNODE_ROLE.JOINT
         : candidate.geometry
           ? GLTF_SUBNODE_ROLE.MESH

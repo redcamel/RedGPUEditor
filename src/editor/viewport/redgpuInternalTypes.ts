@@ -27,7 +27,11 @@ export interface RedGPUInternalNamedChildrenHost {
 }
 
 export interface RedGPUInternalGltfSubnodeCandidate {
-  isJoint?: boolean;
+  animationInfo?: {
+    skinInfo?: {
+      joints?: object[];
+    };
+  };
   geometry?: unknown;
 }
 

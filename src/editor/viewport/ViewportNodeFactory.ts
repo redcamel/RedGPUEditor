@@ -1,6 +1,6 @@
 import * as RedGPU from 'redgpu';
 import { ASSET_KIND, type AssetRegistry } from '../core/AssetRegistry';
-import { asRedGPUMesh, getNodeMaterialRaw } from './redgpuInternalTypes';
+import { asNamedChildrenHost, asRedGPUMesh, getNodeMaterialRaw } from './redgpuInternalTypes';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import {
   PBR_TEXTURE_CHANNELS,
@@ -483,7 +483,7 @@ export class ViewportNodeFactory {
       }
     };
 
-    walk(scene as unknown as { children?: RedGPU.Display.Mesh[] });
+    walk(asNamedChildrenHost(scene));
     return affectedIds;
   }
 

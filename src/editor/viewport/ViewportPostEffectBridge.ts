@@ -11,6 +11,7 @@ import {
   type GBufferDebugChannel,
 } from './GBufferDebugPostEffect';
 import { AA_MODE, type PostEffectSnapshot } from '../core/RenderDiagnosticsTypes';
+import { asRecordHost } from './redgpuInternalTypes';
 
 type RedGPUGeneralPostEffect =
   | RedGPU.PostEffect.Core.ASingleComputePassPostEffect
@@ -332,7 +333,7 @@ export class ViewportPostEffectBridge {
       return;
     }
 
-    const target = instance as unknown as Record<string, unknown>;
+    const target = asRecordHost(instance);
     const params = entry.params;
     for (const key in params) {
       if (key === 'preset') continue;

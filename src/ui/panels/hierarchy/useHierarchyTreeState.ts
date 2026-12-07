@@ -8,6 +8,7 @@ import {
   isGltfSubnodeMetadata,
   type GltfSubnodeRole,
 } from '../../../editor/core/PrimitiveTypes';
+import { getMeshGeometryCounts } from '../../../editor/viewport/redgpuInternalTypes';
 import {
   HIERARCHY_FILTER,
   filterHierarchyTree,
@@ -27,14 +28,7 @@ export interface UseHierarchyTreeStateParams {
 }
 
 function readMeshOwnTriangles(node: RedGPU.Display.Mesh): number {
-  const geom = (
-    node as unknown as {
-      geometry?: {
-        indexBuffer?: { indexCount?: number };
-        vertexBuffer?: { vertexCount?: number };
-      };
-    }
-  ).geometry;
+  const geom = getMeshGeometryCounts(node);
   if (!geom) return 0;
   const indices = geom.indexBuffer?.indexCount ?? 0;
   if (indices > 0) return Math.round(indices / 3);

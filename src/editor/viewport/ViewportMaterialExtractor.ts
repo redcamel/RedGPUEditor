@@ -19,7 +19,11 @@ import {
   type MeshCullMode,
   type MeshRenderStateSnapshot,
 } from '../core/PrimitiveTypes';
-import { asMeshRenderStateHost } from './redgpuInternalTypes';
+import {
+  asMeshRenderStateHost,
+  asRawBitmapTexture,
+  asRecordHost,
+} from './redgpuInternalTypes';
 import { readPbrSamplerState } from './ViewportSamplerBridge';
 
 export interface EmbeddedPbrTextures {
@@ -93,11 +97,7 @@ const EMBEDDED_TEXTURE_CHANNEL_PAIRS: Array<[keyof EmbeddedPbrTextures, PBRTextu
 ];
 
 function formatEmbeddedTextureLabel(tex: RedGPU.Resource.BitmapTexture): string {
-  const raw = tex as unknown as {
-    width?: number;
-    height?: number;
-    gpuTexture?: { width?: number; height?: number } | null;
-  };
+  const raw = asRawBitmapTexture(tex);
   const width =
     typeof raw.width === 'number' && raw.width > 0
       ? raw.width
@@ -143,7 +143,7 @@ export function captureLivePBRMaterialState(
   material: RedGPU.Material.PBRMaterial
 ): PBRMaterialSnapshot {
   const defaults = createDefaultPBRMaterialSnapshot('#ffffff');
-  const raw = material as unknown as {
+  const raw = asRecordHost<{
     baseColorFactor?: number[];
     opacity?: number;
     metallicFactor?: number;
@@ -193,7 +193,7 @@ export function captureLivePBRMaterialState(
     useTint?: boolean;
     tint?: { r?: number; g?: number; b?: number; a?: number; hex?: string };
     tintBlendMode?: string;
-  };
+  }>(material);
 
   const tintHex =
     typeof raw.tint?.hex === 'string'

@@ -8,7 +8,11 @@ import {
 } from '../core/LookDevTypes';
 import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
 import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
-import { asMeshRenderStateHost } from './redgpuInternalTypes';
+import {
+  asMeshRenderStateHost,
+  asNullableBitmapTexture,
+  setPbrEmissiveStrength,
+} from './redgpuInternalTypes';
 import type { EmbeddedPbrTextures } from './ViewportMaterialExtractor';
 import { applyPbrSamplerProps } from './ViewportSamplerBridge';
 
@@ -88,7 +92,7 @@ function applyPbrCoreAndAlphaProps(
     material.emissiveFactor = hexToRedGPULinear3(state.emissiveHex, '#000000');
   }
   if (!prev || state.emissiveStrength !== prev.emissiveStrength) {
-    (material as unknown as { emissiveStrength: number }).emissiveStrength = state.emissiveStrength;
+    setPbrEmissiveStrength(material, state.emissiveStrength);
   }
   if (!prev || state.normalScale !== prev.normalScale) {
     material.normalScale = state.normalScale;
@@ -301,9 +305,11 @@ function applyPbrTextureChannels(
     assetId: string | null,
     fallback: RedGPU.Resource.BitmapTexture | null | undefined
   ) =>
-    (isClearedTextureId(assetId)
-      ? null
-      : (acquireBitmapTexture(assetId) ?? fallback ?? null)) as unknown as RedGPU.Resource.BitmapTexture;
+    asNullableBitmapTexture(
+      isClearedTextureId(assetId)
+        ? null
+        : (acquireBitmapTexture(assetId) ?? fallback ?? null)
+    );
 
   if (!prev || state.baseColorTextureId !== prev.baseColorTextureId) {
     material.baseColorTexture = resolveTex(

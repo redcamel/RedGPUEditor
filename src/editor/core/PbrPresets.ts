@@ -3,29 +3,19 @@ import {
   PBR_TEXTURE_NONE,
   clonePBRMaterialSnapshot,
   type EmbeddedPbrTextureLabels,
-  type MaterialType,
   type PBRMaterialSnapshot,
 } from './LookDevTypes';
 import { pbrPresetsStore, standardMaterialPresetsStore } from './PresetStore';
+import type {
+  PbrPresetDefinition,
+  StandardMaterialPresetDefinition,
+} from './PresetTypes';
 
-export type PbrPresetBackdrop = 'checker' | 'black' | 'white';
-
-export interface StandardMaterialPresetDefinition {
-  id: string;
-  label: string;
-  materialType: MaterialType;
-  metaTag: string;
-  previewBackdrop: PbrPresetBackdrop;
-  values: Partial<PBRMaterialSnapshot>;
-}
-
-export interface PbrPresetDefinition {
-  id: string;
-  label: string;
-  group: 'Dielectric' | 'Metal' | 'Glass' | 'Coated & Fabric';
-  previewBackdrop: PbrPresetBackdrop;
-  values: Partial<PBRMaterialSnapshot>;
-}
+export type {
+  PbrPresetBackdrop,
+  PbrPresetDefinition,
+  StandardMaterialPresetDefinition,
+} from './PresetTypes';
 
 export const STANDARD_MATERIAL_PRESETS: StandardMaterialPresetDefinition[] =
   standardMaterialPresetsStore;

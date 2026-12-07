@@ -10,7 +10,7 @@ import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { TransformGizmo } from './gizmo/TransformGizmo';
 import type { ViewportCameraManager } from './ViewportCameraManager';
 import type { ViewportMarqueeController } from './ViewportMarqueeController';
-import { asGltfSubnodeCandidate } from './redgpuInternalTypes';
+import { asGltfSubnodeCandidate, getGpuUncapturedErrorMessage } from './redgpuInternalTypes';
 
 export interface ViewportInteractionControllerDeps {
   eventBus: EditorEventBus;
@@ -168,8 +168,7 @@ export class ViewportInteractionController {
     redGPUContext.gpuDevice?.addEventListener?.(
       'uncapturederror',
       (event) => {
-        const errEvent = event as unknown as { error?: { message?: string } };
-        const msg = errEvent.error?.message || 'Unknown WebGPU uncaptured error';
+        const msg = getGpuUncapturedErrorMessage(event) || 'Unknown WebGPU uncaptured error';
         this.#deps.getConsoleStore()?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', msg);
       },
       { signal: canvasEvents.signal }

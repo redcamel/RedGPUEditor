@@ -1,15 +1,4 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Eye,
-  EyeOff,
-  GripVertical,
-  Plus,
-  RotateCcw,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   GENERAL_POST_EFFECT_CATEGORY,
@@ -21,7 +10,6 @@ import {
   type GeneralPostEffectKind,
   type GeneralPostEffectParamSpec,
 } from '../../../../editor/core/PostEffectCatalog';
-import { EditorTooltip } from '../../../components/EditorTooltip';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput } from '../../../components/SelectInput';
@@ -29,6 +17,7 @@ import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import { useEditorApp } from '../../../EditorAppContext';
 import styles from '../RenderingPanel.module.css';
+import { GeneralEffectCard } from './GeneralEffectCard';
 
 type AddMenuCategoryFilter = 'all' | GeneralPostEffectCategory;
 
@@ -367,7 +356,6 @@ export function RenderingGeneralStackSection({
         <div className={styles.effectList}>
           {generalEffects.map((entry, index) => {
             const def = getGeneralPostEffectDefinition(entry.kind);
-            const label = def?.label ?? entry.kind;
             const isCollapsed = Boolean(collapsedEffectIds[entry.id]);
             const isDragging = draggedEffectId === entry.id;
             const dropPos =
@@ -376,12 +364,6 @@ export function RenderingGeneralStackSection({
               ? def.params.some((spec) => isParamModified(entry, spec))
               : false;
 
-            const cardClasses = [styles.effectCard];
-            if (!entry.enabled) cardClasses.push(styles.effectCardDisabled);
-            if (isDragging) cardClasses.push(styles.effectCardDragging);
-            if (dropPos === 'before') cardClasses.push(styles.effectCardDropBefore);
-            if (dropPos === 'after') cardClasses.push(styles.effectCardDropAfter);
-
             const clearDragState = () => {
               draggedEffectIdRef.current = null;
               setDraggedEffectId(null);
@@ -389,10 +371,26 @@ export function RenderingGeneralStackSection({
             };
 
             return (
-              <div
+              <GeneralEffectCard
                 key={entry.id}
-                className={cardClasses.join(' ')}
-                data-testid="general-effect-card"
+                entry={entry}
+                index={index}
+                totalCount={generalEffects.length}
+                def={def}
+                isCollapsed={isCollapsed}
+                isDragging={isDragging}
+                anyDragging={draggedEffectId !== null}
+                dropPos={dropPos}
+                isEntryModified={isEntryModified}
+                renderParam={renderGeneralParam}
+                onDragStart={(event) => {
+                  draggedEffectIdRef.current = entry.id;
+                  setDraggedEffectId(entry.id);
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData(GENERAL_EFFECT_DRAG_MIME, entry.id);
+                  event.dataTransfer.setData('text/plain', entry.id);
+                }}
+                onDragEnd={clearDragState}
                 onDragOver={(event) => {
                   const sourceId =
                     draggedEffectIdRef.current ??
@@ -435,107 +433,13 @@ export function RenderingGeneralStackSection({
                   app.reorderGeneralPostEffect(sourceId, entry.id, position);
                   clearDragState();
                 }}
-              >
-                <div
-                  className={styles.effectCardHeader}
-                  data-testid="general-effect-header"
-                  draggable={true}
-                  onDragStart={(event) => {
-                    draggedEffectIdRef.current = entry.id;
-                    setDraggedEffectId(entry.id);
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData(GENERAL_EFFECT_DRAG_MIME, entry.id);
-                    event.dataTransfer.setData('text/plain', entry.id);
-                  }}
-                  onDragEnd={clearDragState}
-                >
-                  <EditorTooltip content="Drag to reorder" disabled={draggedEffectId !== null}>
-                    <span className={styles.dragHandle} data-testid="general-effect-drag-handle">
-                      <GripVertical size={14} />
-                    </span>
-                  </EditorTooltip>
-                  <span className={styles.effectIndex}>#{index + 1}</span>
-                  <EditorTooltip
-                    content={entry.enabled ? `Disable ${label}` : `Enable ${label}`}
-                  >
-                    <button
-                      type="button"
-                      className={
-                        entry.enabled
-                          ? `${styles.effectIconBtn} ${styles.effectIconBtnActive}`
-                          : styles.effectIconBtn
-                      }
-                      aria-label={`Toggle ${label}`}
-                      onClick={() => app.toggleGeneralPostEffect(entry.id, !entry.enabled)}
-                    >
-                      {entry.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
-                    </button>
-                  </EditorTooltip>
-                  <button
-                    type="button"
-                    className={styles.effectNameButton}
-                    aria-expanded={!isCollapsed}
-                    onClick={() => toggleCardCollapsed(entry.id)}
-                  >
-                    {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                    <span className={styles.effectNameLabel}>{label}</span>
-                  </button>
-                  {isEntryModified ? (
-                    <EditorTooltip content={`Reset ${label}`}>
-                      <button
-                        type="button"
-                        className={styles.effectIconBtn}
-                        aria-label={`Reset ${label}`}
-                        onClick={() => app.resetGeneralPostEffect(entry.id)}
-                      >
-                        <RotateCcw size={12} />
-                      </button>
-                    </EditorTooltip>
-                  ) : null}
-                  <EditorTooltip content="Move Up">
-                    <button
-                      type="button"
-                      className={styles.effectIconBtn}
-                      aria-label="Move Up"
-                      disabled={index === 0}
-                      onClick={() => app.moveGeneralPostEffect(entry.id, -1)}
-                    >
-                      <ChevronUp size={13} />
-                    </button>
-                  </EditorTooltip>
-                  <EditorTooltip content="Move Down">
-                    <button
-                      type="button"
-                      className={styles.effectIconBtn}
-                      aria-label="Move Down"
-                      disabled={index === generalEffects.length - 1}
-                      onClick={() => app.moveGeneralPostEffect(entry.id, 1)}
-                    >
-                      <ChevronDown size={13} />
-                    </button>
-                  </EditorTooltip>
-                  <EditorTooltip content={`Remove ${label}`}>
-                    <button
-                      type="button"
-                      className={`${styles.effectIconBtn} ${styles.effectIconBtnDanger}`}
-                      aria-label={`Remove ${label}`}
-                      onClick={() => app.removeGeneralPostEffect(entry.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </EditorTooltip>
-                </div>
-
-                {!isCollapsed ? (
-                  <div className={styles.effectCardBody}>
-                    {!def || def.params.length === 0 ? (
-                      <div className={styles.noParamsNote}>No adjustable parameters.</div>
-                    ) : (
-                      def.params.map((spec) => renderGeneralParam(entry, spec))
-                    )}
-                  </div>
-                ) : null}
-              </div>
+                onToggleEnabled={() => app.toggleGeneralPostEffect(entry.id, !entry.enabled)}
+                onToggleCollapsed={() => toggleCardCollapsed(entry.id)}
+                onReset={() => app.resetGeneralPostEffect(entry.id)}
+                onMoveUp={() => app.moveGeneralPostEffect(entry.id, -1)}
+                onMoveDown={() => app.moveGeneralPostEffect(entry.id, 1)}
+                onRemove={() => app.removeGeneralPostEffect(entry.id)}
+              />
             );
           })}
         </div>

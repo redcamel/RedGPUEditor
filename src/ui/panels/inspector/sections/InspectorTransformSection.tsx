@@ -10,39 +10,16 @@ import { VectorInput } from '../../../components/VectorInput';
 import { useEditorApp } from '../../../EditorAppContext';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
+import {
+  IDENTITY_TRANSFORM,
+  buildGroupResetTransform,
+  computeUniformScaleSnapshot,
+  matchesTransform,
+  roundTransformVal,
+  type TransformGroupKey,
+} from './transformSectionUtils';
 
 let copiedTransformClipboard: TransformSnapshot | null = null;
-
-function roundTransformVal(val: number): number {
-  const rounded = Math.round(val * 1000) / 1000;
-  return Number.isFinite(rounded) ? rounded : 0;
-}
-
-const IDENTITY_TRANSFORM: TransformSnapshot = Object.freeze({
-  x: 0,
-  y: 0,
-  z: 0,
-  rotationX: 0,
-  rotationY: 0,
-  rotationZ: 0,
-  scaleX: 1,
-  scaleY: 1,
-  scaleZ: 1,
-});
-
-function matchesTransform(a: TransformSnapshot, b: TransformSnapshot): boolean {
-  return (
-    a.x === b.x &&
-    a.y === b.y &&
-    a.z === b.z &&
-    a.rotationX === b.rotationX &&
-    a.rotationY === b.rotationY &&
-    a.rotationZ === b.rotationZ &&
-    a.scaleX === b.scaleX &&
-    a.scaleY === b.scaleY &&
-    a.scaleZ === b.scaleZ
-  );
-}
 
 interface InspectorTransformSectionProps {
   targetId: string;
@@ -211,19 +188,7 @@ export function InspectorTransformSection({
       updates.push({
         id,
         prev: itemCurrent,
-        next: hasRatio
-          ? {
-              ...itemCurrent,
-              scaleX: roundTransformVal(itemBaseline.scaleX * ratio),
-              scaleY: roundTransformVal(itemBaseline.scaleY * ratio),
-              scaleZ: roundTransformVal(itemBaseline.scaleZ * ratio),
-            }
-          : {
-              ...itemCurrent,
-              scaleX: roundTransformVal(itemBaseline.scaleX + delta),
-              scaleY: roundTransformVal(itemBaseline.scaleY + delta),
-              scaleZ: roundTransformVal(itemBaseline.scaleZ + delta),
-            },
+        next: computeUniformScaleSnapshot(itemCurrent, itemBaseline, hasRatio, ratio, delta),
       });
     }
 
@@ -301,28 +266,8 @@ export function InspectorTransformSection({
     }
   };
 
-  const resetTransformGroup = (group: 'position' | 'rotation' | 'scale') => {
+  const resetTransformGroup = (group: TransformGroupKey) => {
     if (isLocked) return;
-
-    const buildNext = (current: TransformSnapshot, fallback: TransformSnapshot): TransformSnapshot => {
-      if (group === 'position') {
-        return { ...current, x: fallback.x, y: fallback.y, z: fallback.z };
-      }
-      if (group === 'rotation') {
-        return {
-          ...current,
-          rotationX: fallback.rotationX,
-          rotationY: fallback.rotationY,
-          rotationZ: fallback.rotationZ,
-        };
-      }
-      return {
-        ...current,
-        scaleX: fallback.scaleX,
-        scaleY: fallback.scaleY,
-        scaleZ: fallback.scaleZ,
-      };
-    };
 
     if (!isMultiSelect) {
       const current = app.getObjectTransform(targetId);
@@ -330,7 +275,7 @@ export function InspectorTransformSection({
         ? (app.getInitialGltfSubnodeTransform(targetId) ?? IDENTITY_TRANSFORM)
         : IDENTITY_TRANSFORM;
       if (!current) return;
-      const next = buildNext(current, resetTarget);
+      const next = buildGroupResetTransform(current, resetTarget, group);
       if (matchesTransform(current, next)) return;
       app.setObjectTransform(targetId, current, next, undefined, 'inspector');
       return;
@@ -344,7 +289,7 @@ export function InspectorTransformSection({
         ? (app.getInitialGltfSubnodeTransform(id) ?? IDENTITY_TRANSFORM)
         : IDENTITY_TRANSFORM;
       if (!itemCurrent || app.isNodeEffectivelyLocked(id)) continue;
-      const next = buildNext(itemCurrent, itemTarget);
+      const next = buildGroupResetTransform(itemCurrent, itemTarget, group);
       if (matchesTransform(itemCurrent, next)) continue;
       updates.push({
         id,

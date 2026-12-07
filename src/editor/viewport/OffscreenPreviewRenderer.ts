@@ -262,57 +262,9 @@ export class OffscreenPreviewRenderer {
     camera.setPosition(0, 0.14, 3.0);
     camera.lookAt(0, 0, 0);
 
-    const backdropTexture = new RedGPU.Resource.BitmapTexture(
-      ctx,
-      createStudioCheckerBackdropUrl()
-    );
-    const backdropPlane = new RedGPU.Primitive.Plane(ctx, 6.4, 6.4);
-
-    const checkerMat = new RedGPU.Material.PBRMaterial(ctx);
-    checkerMat.baseColorTexture = backdropTexture;
-    checkerMat.roughnessFactor = 0.95;
-    checkerMat.metallicFactor = 0;
-
-    const blackMat = new RedGPU.Material.PBRMaterial(ctx);
-    blackMat.baseColorFactor = [0.008, 0.01, 0.014, 1];
-    blackMat.emissiveFactor = [0.006, 0.008, 0.012];
-    setPbrEmissiveStrength(blackMat, 1);
-    blackMat.roughnessFactor = 1;
-    blackMat.metallicFactor = 0;
-
-    const whiteMat = new RedGPU.Material.PBRMaterial(ctx);
-    whiteMat.baseColorFactor = [0.92, 0.94, 0.96, 1];
-    whiteMat.emissiveFactor = [0.88, 0.9, 0.93];
-    setPbrEmissiveStrength(whiteMat, 0.95);
-    whiteMat.roughnessFactor = 1;
-    whiteMat.metallicFactor = 0;
-
-    const checkerMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, checkerMat);
-    checkerMesh.setPosition(0, 0, -2.2);
-    const blackMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, blackMat);
-    blackMesh.setPosition(0, 0, -2.2);
-    const whiteMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, whiteMat);
-    whiteMesh.setPosition(0, 0, -2.2);
-
-    const backdropMaterials: Record<PreviewBackdrop, RedGPU.Material.PBRMaterial> = {
-      [PREVIEW_BACKDROP.CHECKER]: checkerMat,
-      [PREVIEW_BACKDROP.BLACK]: blackMat,
-      [PREVIEW_BACKDROP.WHITE]: whiteMat,
-    };
-    const backdropMeshes: Record<PreviewBackdrop, RedGPU.Display.Mesh> = {
-      [PREVIEW_BACKDROP.CHECKER]: checkerMesh,
-      [PREVIEW_BACKDROP.BLACK]: blackMesh,
-      [PREVIEW_BACKDROP.WHITE]: whiteMesh,
-    };
-
-    const geometry = new RedGPU.Primitive.Sphere(ctx, 0.86, 64, 48);
-    const defaultBitmapTex = getDefaultBitmapTexture(ctx);
-    const materials: Record<MaterialType, EditableRedGPUMaterial> = {
-      [MATERIAL_TYPE.PBR]: new RedGPU.Material.PBRMaterial(ctx),
-      [MATERIAL_TYPE.PHONG]: new RedGPU.Material.PhongMaterial(ctx),
-      [MATERIAL_TYPE.COLOR]: new RedGPU.Material.ColorMaterial(ctx),
-      [MATERIAL_TYPE.BITMAP]: new RedGPU.Material.BitmapMaterial(ctx, defaultBitmapTex),
-    };
+    const { backdropTexture, backdropMaterials, backdropMeshes } =
+      this.#createPreviewBackdrops(ctx);
+    const { geometry, materials } = this.#createPreviewMaterials(ctx);
 
     const studioIbl = new RedGPU.Resource.IBL(
       ctx,
@@ -354,9 +306,9 @@ export class OffscreenPreviewRenderer {
         materials[MATERIAL_TYPE.COLOR].destroy();
         materials[MATERIAL_TYPE.BITMAP].destroy();
         studioIbl.destroy();
-        checkerMat.destroy();
-        blackMat.destroy();
-        whiteMat.destroy();
+        backdropMaterials[PREVIEW_BACKDROP.CHECKER].destroy();
+        backdropMaterials[PREVIEW_BACKDROP.BLACK].destroy();
+        backdropMaterials[PREVIEW_BACKDROP.WHITE].destroy();
         backdropTexture.destroy();
         return false;
       }
@@ -384,6 +336,73 @@ export class OffscreenPreviewRenderer {
     this.#appliedBackdropMode = null;
     this.#syncBackdropMaterial(PREVIEW_BACKDROP.CHECKER);
     return true;
+  }
+
+  #createPreviewBackdrops(ctx: RedGPU.Context.RedGPUContext): {
+    backdropTexture: RedGPU.Resource.BitmapTexture;
+    backdropMaterials: Record<PreviewBackdrop, RedGPU.Material.PBRMaterial>;
+    backdropMeshes: Record<PreviewBackdrop, RedGPU.Display.Mesh>;
+  } {
+    const backdropTexture = new RedGPU.Resource.BitmapTexture(
+      ctx,
+      createStudioCheckerBackdropUrl()
+    );
+    const backdropPlane = new RedGPU.Primitive.Plane(ctx, 6.4, 6.4);
+
+    const checkerMat = new RedGPU.Material.PBRMaterial(ctx);
+    checkerMat.baseColorTexture = backdropTexture;
+    checkerMat.roughnessFactor = 0.95;
+    checkerMat.metallicFactor = 0;
+
+    const blackMat = new RedGPU.Material.PBRMaterial(ctx);
+    blackMat.baseColorFactor = [0.008, 0.01, 0.014, 1];
+    blackMat.emissiveFactor = [0.006, 0.008, 0.012];
+    setPbrEmissiveStrength(blackMat, 1);
+    blackMat.roughnessFactor = 1;
+    blackMat.metallicFactor = 0;
+
+    const whiteMat = new RedGPU.Material.PBRMaterial(ctx);
+    whiteMat.baseColorFactor = [0.92, 0.94, 0.96, 1];
+    whiteMat.emissiveFactor = [0.88, 0.9, 0.93];
+    setPbrEmissiveStrength(whiteMat, 0.95);
+    whiteMat.roughnessFactor = 1;
+    whiteMat.metallicFactor = 0;
+
+    const checkerMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, checkerMat);
+    checkerMesh.setPosition(0, 0, -2.2);
+    const blackMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, blackMat);
+    blackMesh.setPosition(0, 0, -2.2);
+    const whiteMesh = new RedGPU.Display.Mesh(ctx, backdropPlane, whiteMat);
+    whiteMesh.setPosition(0, 0, -2.2);
+
+    return {
+      backdropTexture,
+      backdropMaterials: {
+        [PREVIEW_BACKDROP.CHECKER]: checkerMat,
+        [PREVIEW_BACKDROP.BLACK]: blackMat,
+        [PREVIEW_BACKDROP.WHITE]: whiteMat,
+      },
+      backdropMeshes: {
+        [PREVIEW_BACKDROP.CHECKER]: checkerMesh,
+        [PREVIEW_BACKDROP.BLACK]: blackMesh,
+        [PREVIEW_BACKDROP.WHITE]: whiteMesh,
+      },
+    };
+  }
+
+  #createPreviewMaterials(ctx: RedGPU.Context.RedGPUContext): {
+    geometry: RedGPU.Primitive.Sphere;
+    materials: Record<MaterialType, EditableRedGPUMaterial>;
+  } {
+    const geometry = new RedGPU.Primitive.Sphere(ctx, 0.86, 64, 48);
+    const defaultBitmapTex = getDefaultBitmapTexture(ctx);
+    const materials: Record<MaterialType, EditableRedGPUMaterial> = {
+      [MATERIAL_TYPE.PBR]: new RedGPU.Material.PBRMaterial(ctx),
+      [MATERIAL_TYPE.PHONG]: new RedGPU.Material.PhongMaterial(ctx),
+      [MATERIAL_TYPE.COLOR]: new RedGPU.Material.ColorMaterial(ctx),
+      [MATERIAL_TYPE.BITMAP]: new RedGPU.Material.BitmapMaterial(ctx, defaultBitmapTex),
+    };
+    return { geometry, materials };
   }
 
   #syncBackdropMaterial(mode: PreviewBackdrop): void {

@@ -69,7 +69,7 @@ export class KeymapManager {
     target.addEventListener(
       'keydown',
       (event) => {
-        this.handleKeyDown(event as unknown as KeyEventLike);
+        this.handleKeyDown(event as KeyboardEvent);
       },
       { signal: controller.signal }
     );

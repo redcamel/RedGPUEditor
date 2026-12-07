@@ -12,6 +12,8 @@ import {
   type TextureSamplerConfig,
 } from '../core/LookDevTypes';
 
+import { asRecordHost } from './redgpuInternalTypes';
+
 const SAMPLER_ADDRESS_MODE_SET = new Set<string>(Object.values(SAMPLER_ADDRESS_MODE));
 const SAMPLER_FILTER_MODE_SET = new Set<string>(Object.values(SAMPLER_FILTER_MODE));
 const PBR_SAMPLER_CHANNEL_ENTRIES: [PbrSamplerChannel, string][] = [
@@ -105,7 +107,7 @@ function writeSamplerConfig(sampler: RedGPUSamplerLike, cfg: TextureSamplerConfi
 export function readPbrSamplerState(
   material: RedGPU.Material.PBRMaterial
 ): PbrSamplerOverrides | undefined {
-  const rawSamplerMap = material as unknown as Record<string, RedGPUSamplerLike | undefined>;
+  const rawSamplerMap = asRecordHost<Record<string, RedGPUSamplerLike | undefined>>(material);
   let samplerOverrides: PbrSamplerOverrides | undefined;
   for (let i = 0; i < PBR_SAMPLER_CHANNEL_ENTRIES.length; i += 1) {
     const [channel, key] = PBR_SAMPLER_CHANNEL_ENTRIES[i];
@@ -129,9 +131,11 @@ export function applyPbrSamplerProps(
     return;
   }
 
-  const rawMat = material as unknown as Record<string, RedGPUSamplerLike | undefined> & {
-    redGPUContext?: RedGPU.Context.RedGPUContext;
-  };
+  const rawMat = asRecordHost<
+    Record<string, RedGPUSamplerLike | undefined> & {
+      redGPUContext?: RedGPU.Context.RedGPUContext;
+    }
+  >(material);
   const ctx = rawMat.redGPUContext;
 
   for (let i = 0; i < PBR_SAMPLER_CHANNEL_ENTRIES.length; i += 1) {
@@ -141,7 +145,7 @@ export function applyPbrSamplerProps(
       let channelSampler = rawMat[key];
       if (!channelSampler) {
         if (!ctx) continue;
-        channelSampler = new RedGPU.Resource.Sampler(ctx) as unknown as RedGPUSamplerLike;
+        channelSampler = asRecordHost<RedGPUSamplerLike>(new RedGPU.Resource.Sampler(ctx));
         rawMat[key] = channelSampler;
       }
       writeSamplerConfig(channelSampler, overrideCfg);

@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultPBRMaterialSnapshot } from '../../../src/editor/core/LookDevTypes';
 import {
   DEFAULT_MESH_RENDER_STATE,
+  GLTF_SUBNODE_ROLE,
   MESH_CULL_MODE,
+  NODE_KIND,
+  type EditorNodeMetadata,
 } from '../../../src/editor/core/PrimitiveTypes';
 import {
+  aggregateInspectorSelection,
   aggregateMeshRenderMixed,
   aggregatePbrMixed,
   aggregateTransformMixed,
@@ -80,5 +84,53 @@ describe('multiSelectUtils', () => {
     expect(mixed.clearcoatFactor).toBe(true);
     expect(mixed.sheenColorHex).toBeUndefined();
     expect(mixed.metallicFactor).toBeUndefined();
+  });
+
+  it('aggregateInspectorSelection aggregates multi-select flags, joints, and shared materials', () => {
+    const nodeA = { id: 'a' };
+    const nodeB = { id: 'b' };
+    const metaA: EditorNodeMetadata = { nodeKind: NODE_KIND.BOX };
+    const metaB: EditorNodeMetadata = {
+      nodeKind: NODE_KIND.GLTF_MODEL,
+      gltfRootId: 'root-1',
+      gltfNodePath: '0/1',
+      gltfSubnodeRole: GLTF_SUBNODE_ROLE.JOINT,
+    };
+    const pbrA = createDefaultPBRMaterialSnapshot('#ff0000');
+    const pbrB = createDefaultPBRMaterialSnapshot('#00ff00');
+
+    const res = aggregateInspectorSelection(['a', 'b'], 'a', nodeA, metaA, {
+      getNode: (id) => (id === 'a' ? nodeA : id === 'b' ? nodeB : null),
+      getNodeMetadata: (node) => (node === nodeA ? metaA : metaB),
+      isEffectivelyLocked: (id) => id === 'a',
+      isVisible: (node) => node === nodeA,
+      getTransform: (id) => ({
+        x: id === 'a' ? 0 : 2,
+        y: 0,
+        z: 0,
+        rotationX: 0,
+        rotationY: 0,
+        rotationZ: 0,
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+      }),
+      isMeshRenderTarget: () => true,
+      getMeshRenderState: () => ({ ...DEFAULT_MESH_RENDER_STATE }),
+      hasMeshMaterial: () => true,
+      getPBRMaterialState: (id) => (id === 'a' ? pbrA : pbrB),
+      getEmbeddedPbrTextureLabels: () => ({}),
+      getMaterialName: (id) => (id === 'a' ? 'MatA' : 'MatB'),
+      getNodeSharedMaterialId: (id) => (id === 'a' ? 'shared-1' : null),
+    });
+
+    expect(res.isLocked).toBe(false);
+    expect(res.isVisibleMixed).toBe(true);
+    expect(res.anyGltfSubnode).toBe(true);
+    expect(res.anyJointSelected).toBe(true);
+    expect(res.transformMixed?.x).toBe(true);
+    expect(res.sharedMaterialMixed).toBe(true);
+    expect(res.anySharedMaterial).toBe(true);
+    expect(res.materialTitleMixed).toBe(true);
   });
 });

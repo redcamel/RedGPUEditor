@@ -58,6 +58,7 @@ import {
 import { ViewportPerfMonitor } from './ViewportPerfMonitor';
 import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
+import { asSceneContainerLike } from './redgpuInternalTypes';
 
 export type { CreateSceneNodeOptions, MarqueeRectSnapshot };
 
@@ -907,14 +908,14 @@ export class ViewportBridge {
           return container;
         }
         if (Array.isArray(child.children) && child.children.length > 0) {
-          const found = search(child as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+          const found = search(asSceneContainerLike(child));
           if (found) return found;
         }
       }
       return null;
     };
 
-    return search(scene as unknown as SceneContainerLike<RedGPU.Display.Mesh>);
+    return search(asSceneContainerLike(scene));
   }
 
   getUserSceneChildren(container?: { children: RedGPU.Display.Mesh[] }): RedGPU.Display.Mesh[] {

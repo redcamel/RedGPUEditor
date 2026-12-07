@@ -1,9 +1,12 @@
 import type * as RedGPU from 'redgpu';
+import type { DestroyableAsset } from '../core/AssetRegistry';
+import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type {
   GltfJsonDataLike,
   GltfRuntimeNodeLike,
 } from '../core/GltfHierarchyUtils';
+import type { SerializableNodeLike } from '../serialization/SceneSerializer';
 
 export interface RedGPUInternalDestroyable {
   destroy?: () => void;
@@ -105,4 +108,76 @@ export function getGltfLoaderData(loader: unknown): GltfJsonDataLike | undefined
 
 export function asGltfSubnodeCandidate(node: object): RedGPUInternalGltfSubnodeCandidate {
   return node as unknown as RedGPUInternalGltfSubnodeCandidate;
+}
+
+export function asAssetResource(value: object): DestroyableAsset {
+  return value as unknown as DestroyableAsset;
+}
+
+export function getNodeMaterialName(node: object): string | undefined {
+  return (node as unknown as { material?: { name?: string } }).material?.name?.trim();
+}
+
+export function asSerializableNodeList(nodes: object[]): SerializableNodeLike[] {
+  return nodes as unknown as SerializableNodeLike[];
+}
+
+export function asSceneContainerLike(node: object): SceneContainerLike<RedGPU.Display.Mesh> {
+  return node as unknown as SceneContainerLike<RedGPU.Display.Mesh>;
+}
+
+export function asPositionLike(node: unknown): { x?: number; y?: number; z?: number } {
+  return node as unknown as { x?: number; y?: number; z?: number };
+}
+
+export function asObjectKey(value: unknown): object {
+  return value as unknown as object;
+}
+
+export function getGltfClipName(clip: unknown): string | undefined {
+  const c = clip as unknown as { name?: string; clipName?: string } | null | undefined;
+  return c?.name || c?.clipName;
+}
+
+export function getGpuUncapturedErrorMessage(event: Event): string | undefined {
+  return (event as unknown as { error?: { message?: string } }).error?.message;
+}
+
+export function asNullableBitmapTexture(
+  tex: RedGPU.Resource.BitmapTexture | null
+): RedGPU.Resource.BitmapTexture {
+  return tex as unknown as RedGPU.Resource.BitmapTexture;
+}
+
+export interface RedGPURawBitmapTextureLike {
+  width?: number;
+  height?: number;
+  gpuTexture?: { width?: number; height?: number } | null;
+}
+
+export function asRawBitmapTexture(
+  tex: RedGPU.Resource.BitmapTexture
+): RedGPURawBitmapTextureLike {
+  return tex as unknown as RedGPURawBitmapTextureLike;
+}
+
+export function asRecordHost<T = Record<string, unknown>>(target: object): T {
+  return target as unknown as T;
+}
+
+export function getShaderFragmentModule(candidate: object): GPUShaderModule | undefined {
+  return (
+    candidate as unknown as {
+      gpuRenderInfo?: { fragmentShaderModule?: GPUShaderModule };
+    }
+  ).gpuRenderInfo?.fragmentShaderModule;
+}
+
+export interface RedGPUMeshGeometryCountsLike {
+  indexBuffer?: { indexCount?: number };
+  vertexBuffer?: { vertexCount?: number };
+}
+
+export function getMeshGeometryCounts(node: object): RedGPUMeshGeometryCountsLike | undefined {
+  return (node as unknown as { geometry?: RedGPUMeshGeometryCountsLike }).geometry;
 }

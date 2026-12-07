@@ -2,24 +2,15 @@ import { Box, Palette } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
+import type { LightSnapshot, PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
 import {
-  PBR_TEXTURE_CHANNELS,
-  type EmbeddedPbrTextureLabels,
-  type LightSnapshot,
-  type PBRMaterialSnapshot,
-} from '../../../editor/core/LookDevTypes';
-import {
-  GLTF_SUBNODE_ROLE,
   NODE_KIND,
   isGltfSubnodeMetadata,
   isLightNodeKind,
   type MeshRenderStateSnapshot,
 } from '../../../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
-import type {
-  LakeSnapshot,
-} from '../../../editor/core/RuntimeSimulationTypes';
-import type { TransformSnapshot } from '../../../editor/core/commands/SetTransformCommand';
+import type { LakeSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
@@ -36,12 +27,7 @@ import {
 } from '../../hooks/useEditorState';
 import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
 import styles from './InspectorPanel.module.css';
-import {
-  aggregateMeshRenderMixed,
-  aggregatePbrMixed,
-  aggregateTransformMixed,
-  computeMixedBoolean,
-} from './multiSelectUtils';
+import { aggregateInspectorSelection } from './multiSelectUtils';
 import { InspectorGltfRootSection } from './sections/InspectorGltfSection';
 import { InspectorJointSection } from './sections/InspectorJointSection';
 import {
@@ -49,11 +35,12 @@ import {
   InspectorLightSection,
 } from './sections/InspectorLightCameraSection';
 import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
-import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
 import { InspectorMeshRendererSection } from './sections/InspectorMeshRendererSection';
 import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
 import { InspectorLakeSection } from './sections/InspectorSimulationSection';
+import { InspectorStandaloneMaterialView } from './sections/InspectorStandaloneMaterialView';
 import { InspectorTransformSection } from './sections/InspectorTransformSection';
+import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
 
 const INSPECTOR_TAB = {
   OBJECT: 'object',
@@ -62,7 +49,7 @@ const INSPECTOR_TAB = {
 
 type InspectorTab = (typeof INSPECTOR_TAB)[keyof typeof INSPECTOR_TAB];
 
-const INSPECTOR_TAB_STORAGE_KEY = 'redgpu-editor-ui-inspector-tab';
+const INSPECTOR_TAB_STORAGE_KEY = 'redgpu-editor-inspector-tab';
 
 function loadSavedInspectorTab(): InspectorTab {
   if (typeof localStorage === 'undefined') return INSPECTOR_TAB.OBJECT;
@@ -162,65 +149,17 @@ export function InspectorPanel() {
     [app]
   );
 
-  const handleUpdateStandaloneMaterial = useCallback(
-    (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => {
-      if (!selectedAssetId) return;
-      app.setSharedMaterialPbrState(selectedAssetId, patch, mergeKey);
-    },
-    [app, selectedAssetId]
-  );
-
-  const handleRenderStandalonePreview = useCallback(
-    (state: PBRMaterialSnapshot) => app.renderMaterialPreview(state, null, selectedAssetId),
-    [app, selectedAssetId]
-  );
-
   if (!targetId && selectedAssetId) {
-    void selectedAssetRevision;
-    const assetEntry = app.assetRegistry.get(selectedAssetId);
-    const standalonePbr = app.getSharedMaterialPbrState(selectedAssetId);
-    if (!assetEntry || !standalonePbr) {
-      return (
-        <div className={styles.panel} data-testid="inspector-panel">
-          <div className={styles.empty}>Selected material asset is no longer available.</div>
-        </div>
-      );
-    }
-
-    const standaloneBackdrop = app.getSharedMaterialBackdrop(selectedAssetId);
-
     return (
-      <div className={styles.panel} data-testid="inspector-panel">
-        <div className={styles.objectHeader} data-testid="inspector-material-asset-header">
-          <div className={styles.objectMetaRow}>
-            <div className={styles.objectHeaderRow}>
-              <Palette size={14} />
-              <span className={styles.multiSelectTitle}>{assetEntry.name}</span>
-            </div>
-            <span className={styles.kindBadge}>Material Asset</span>
-          </div>
-        </div>
-        <InspectorMaterialSection
-          targetId={selectedAssetId}
-          pbrState={standalonePbr}
-          materialName={assetEntry.name}
-          textureAssets={textureAssets}
-          sharedMaterials={sharedMaterials}
-          sharedMaterialId={selectedAssetId}
-          sharedMaterialUserCount={assetEntry.refCount}
-          allowSharedMaterial={false}
-          isStandaloneAsset
-          isLocked={false}
-          onUpdatePbr={handleUpdateStandaloneMaterial}
-          onRenderPreview={handleRenderStandalonePreview}
-          onRenderPresetPreview={handleRenderPresetPreview}
-          previewBackdrop={standaloneBackdrop}
-          onChangePreviewBackdrop={(mode) =>
-            app.setSharedMaterialBackdrop(selectedAssetId, mode)
-          }
-          previewRevision={`${envRevision}:${standaloneBackdrop}`}
-        />
-      </div>
+      <InspectorStandaloneMaterialView
+        app={app}
+        selectedAssetId={selectedAssetId}
+        selectedAssetRevision={selectedAssetRevision}
+        envRevision={envRevision}
+        textureAssets={textureAssets}
+        sharedMaterials={sharedMaterials}
+        onRenderPresetPreview={handleRenderPresetPreview}
+      />
     );
   }
 
@@ -246,150 +185,42 @@ export function InspectorPanel() {
   const nodeMeta = app.viewport.getNodeMetadata(mesh);
   const isGltfSubnode = !isMultiSelect && isGltfSubnodeMetadata(nodeMeta);
 
-  // Aggregate multi-select states cleanly
-  let isLocked = app.isNodeEffectivelyLocked(targetId);
+  const selection = aggregateInspectorSelection(selectedIds, targetId, mesh, nodeMeta, {
+    getNode: (id) => app.idMap.getObject<RedGPU.Display.Mesh>(id),
+    getNodeMetadata: (node) => app.viewport.getNodeMetadata(node),
+    isEffectivelyLocked: (id) => app.isNodeEffectivelyLocked(id),
+    isVisible: (node) => app.nodeMeta.isVisible(node),
+    getTransform: (id) => app.getObjectTransform(id),
+    isMeshRenderTarget: (id) => app.isMeshRenderTarget(id),
+    getMeshRenderState: (id) => app.getMeshRenderState(id),
+    hasMeshMaterial: (id) => app.hasMeshMaterial(id),
+    getPBRMaterialState: (id) => app.getPBRMaterialState(id),
+    getEmbeddedPbrTextureLabels: (id) => app.getEmbeddedPbrTextureLabels(id),
+    getMaterialName: (id) => app.getMaterialName(id),
+    getNodeSharedMaterialId: (id) => app.getNodeSharedMaterialId(id),
+  });
+
+  const {
+    isLocked,
+    isVisible,
+    isVisibleMixed,
+    transformMixed,
+    isMeshRenderTarget,
+    hasMeshMaterial,
+    meshRenderState,
+    meshRenderMixed,
+    pbrState,
+    pbrMixed,
+    materialName,
+    materialTitleMixed,
+    sharedMaterialId,
+    sharedMaterialMixed,
+    anySharedMaterial,
+    anyGltfSubnode,
+    anyJointSelected,
+    embeddedTextures,
+  } = selection;
   isLockedRef.current = isLocked;
-  let isVisible = app.nodeMeta.isVisible(mesh);
-  let isVisibleMixed = false;
-  let transformMixed = undefined;
-  let isMeshRenderTarget = app.isMeshRenderTarget(targetId);
-  let hasMeshMaterial = isMeshRenderTarget && app.hasMeshMaterial(targetId);
-  let meshRenderState: MeshRenderStateSnapshot | null = isMeshRenderTarget
-    ? app.getMeshRenderState(targetId)
-    : null;
-  let meshRenderMixed = undefined;
-  let pbrState: PBRMaterialSnapshot | null = app.getPBRMaterialState(targetId);
-  let pbrMixed = undefined;
-  let materialName: string | null = app.getMaterialName(targetId);
-  let materialTitleMixed = false;
-  let sharedMaterialId: string | null = app.getNodeSharedMaterialId(targetId);
-  let sharedMaterialMixed = false;
-  let anySharedMaterial = Boolean(sharedMaterialId);
-  let anyGltfSubnode = isGltfSubnodeMetadata(nodeMeta);
-  let anyJointSelected =
-    isGltfSubnodeMetadata(nodeMeta) && nodeMeta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT;
-  let embeddedTextures: EmbeddedPbrTextureLabels = app.getEmbeddedPbrTextureLabels(targetId);
-
-  if (isMultiSelect) {
-    const visibleFlags: boolean[] = [];
-    const transforms: TransformSnapshot[] = [];
-    const renderStates: MeshRenderStateSnapshot[] = [];
-    const pbrStates: PBRMaterialSnapshot[] = [];
-    const embeddedMaps: EmbeddedPbrTextureLabels[] = [];
-    const materialNames: Array<string | null> = [];
-    const sharedIds: Array<string | null> = [];
-    let allLocked = true;
-    let allRenderTargets = true;
-    let anyHasMeshMaterial = false;
-    let allPbrTargets = true;
-    anyGltfSubnode = false;
-    anyJointSelected = false;
-    embeddedTextures = {};
-
-    for (let i = 0; i < selectedIds.length; i += 1) {
-      const id = selectedIds[i];
-      const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
-      if (!itemMesh) continue;
-      const itemMeta = app.viewport.getNodeMetadata(itemMesh);
-      if (isGltfSubnodeMetadata(itemMeta)) {
-        anyGltfSubnode = true;
-        if (itemMeta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) {
-          anyJointSelected = true;
-        }
-      }
-
-      if (!app.isNodeEffectivelyLocked(id)) {
-        allLocked = false;
-      }
-      visibleFlags.push(app.nodeMeta.isVisible(itemMesh));
-
-      const tf = app.getObjectTransform(id);
-      if (tf) transforms.push(tf);
-
-      if (app.isMeshRenderTarget(id)) {
-        const rs = app.getMeshRenderState(id);
-        if (rs) {
-          renderStates.push(rs);
-          if (app.hasMeshMaterial(id)) anyHasMeshMaterial = true;
-        } else {
-          allRenderTargets = false;
-        }
-      } else {
-        allRenderTargets = false;
-      }
-
-      const pbr = app.getPBRMaterialState(id);
-      if (pbr) {
-        pbrStates.push(pbr);
-        embeddedMaps.push(app.getEmbeddedPbrTextureLabels(id));
-        materialNames.push(app.getMaterialName(id));
-        sharedIds.push(app.getNodeSharedMaterialId(id));
-      } else {
-        allPbrTargets = false;
-      }
-    }
-
-    isLocked = allLocked;
-    isLockedRef.current = isLocked;
-    const visAgg = computeMixedBoolean(visibleFlags);
-    isVisible = visAgg.value;
-    isVisibleMixed = visAgg.mixed;
-    transformMixed = aggregateTransformMixed(transforms);
-
-    isMeshRenderTarget = allRenderTargets && renderStates.length > 0;
-    hasMeshMaterial = isMeshRenderTarget && anyHasMeshMaterial;
-    meshRenderState = isMeshRenderTarget ? renderStates[0] : null;
-    meshRenderMixed = isMeshRenderTarget ? aggregateMeshRenderMixed(renderStates) : undefined;
-
-    pbrState = allPbrTargets && pbrStates.length > 0 ? pbrStates[0] : null;
-    pbrMixed = pbrState ? aggregatePbrMixed(pbrStates) : undefined;
-    if (pbrState && embeddedMaps.length > 0) {
-      for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
-        const ch = PBR_TEXTURE_CHANNELS[c];
-        let embeddedCount = 0;
-        let firstLabel: string | undefined;
-        let allSameLabel = true;
-        for (let m = 0; m < embeddedMaps.length; m += 1) {
-          const lbl = embeddedMaps[m][ch];
-          if (lbl) {
-            embeddedCount += 1;
-            if (firstLabel === undefined) {
-              firstLabel = lbl;
-            } else if (firstLabel !== lbl) {
-              allSameLabel = false;
-            }
-          }
-        }
-        if (embeddedCount === embeddedMaps.length && firstLabel) {
-          embeddedTextures[ch] = allSameLabel ? firstLabel : 'Embedded (GLB)';
-        } else if (embeddedCount > 0 && pbrMixed) {
-          pbrMixed[ch] = true;
-        }
-      }
-    }
-    if (sharedIds.length > 0) {
-      const firstShared = sharedIds[0];
-      const allSameSharedAsset =
-        firstShared !== null && sharedIds.every((sid) => sid === firstShared);
-      sharedMaterialId = allSameSharedAsset ? firstShared : null;
-      sharedMaterialMixed = !allSameSharedAsset;
-      anySharedMaterial = sharedIds.some((sid) => sid !== null);
-    } else {
-      sharedMaterialId = null;
-      sharedMaterialMixed = false;
-      anySharedMaterial = false;
-    }
-    if (materialNames.length > 0) {
-      const firstName = materialNames[0];
-      const allSameName =
-        firstName !== null && materialNames.every((name) => name === firstName);
-      materialName = allSameName ? firstName : null;
-      materialTitleMixed = !allSameName && !sharedMaterialId;
-    } else {
-      materialName = null;
-      materialTitleMixed = false;
-    }
-  }
 
   const sharedMaterialUserCount =
     sharedMaterialId && !sharedMaterialMixed

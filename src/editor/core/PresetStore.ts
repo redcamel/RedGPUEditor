@@ -1,12 +1,10 @@
-import type { EnvironmentPresetDefinition } from './EnvironmentPresets';
-import type {
-  PbrPresetDefinition,
-  StandardMaterialPresetDefinition,
-} from './PbrPresets';
 import type {
   BuiltInEffectModePreset,
+  EnvironmentPresetDefinition,
+  PbrPresetDefinition,
   RenderingPresetDefinition,
-} from './RenderingPresets';
+  StandardMaterialPresetDefinition,
+} from './PresetTypes';
 
 export const PRESET_SCHEMA_VERSION = 1 as const;
 

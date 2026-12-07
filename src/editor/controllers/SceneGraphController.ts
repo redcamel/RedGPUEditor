@@ -1,5 +1,6 @@
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../core/AssetRegistry';
+import { asRedGPUMesh } from '../viewport/redgpuInternalTypes';
 import {
   asHierarchyNode,
   asSceneContainer,
@@ -196,7 +197,7 @@ export class SceneGraphController {
           this.#ctx.state.setSelection(ids);
         },
         onPermanentDiscard: (groupNode, groupId) => {
-          const mesh = groupNode as unknown as RedGPU.Display.Mesh;
+          const mesh = asRedGPUMesh(groupNode);
           this.#ctx.viewport.releaseMeshAssets(mesh);
           this.#ctx.unregisterSubtreeIds(mesh, groupId);
         },

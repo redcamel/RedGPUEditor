@@ -1,5 +1,6 @@
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND, type AssetEntry } from '../core/AssetRegistry';
+import { asAssetResource, getNodeMaterialName } from '../viewport/redgpuInternalTypes';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
 import {
   PBR_TEXTURE_CHANNELS,
@@ -119,7 +120,7 @@ export class MaterialAssetController {
       if (existing && existing.kind === ASSET_KIND.MATERIAL && existing.metadata?.shared === true) {
         if (initialPbr) {
           const cloned = clonePBRMaterialSnapshot(initialPbr);
-          existing.resource = cloned as unknown as typeof existing.resource;
+          existing.resource = asAssetResource(cloned);
           existing.metadata = {
             ...existing.metadata,
             baseColorHex: cloned.baseColorHex,
@@ -157,7 +158,7 @@ export class MaterialAssetController {
         id,
         kind: ASSET_KIND.MATERIAL,
         name: resolvedName,
-        resource: pbr as unknown as AssetEntry['resource'],
+        resource: asAssetResource(pbr),
         refCount: 0,
         keepAliveWhenUnused: true,
         metadata: { shared: true, baseColorHex: pbr.baseColorHex, materialType: pbr.materialType },
@@ -383,7 +384,7 @@ export class MaterialAssetController {
   getMaterialName(nodeId: string): string | null {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return null;
-    const matName = (node as unknown as { material?: { name?: string } }).material?.name?.trim();
+    const matName = getNodeMaterialName(node);
     if (matName) return matName;
     const meta = this.#ctx.viewport.getNodeMetadata(node);
     const gltfMatName = meta?.gltfMaterialName?.trim();

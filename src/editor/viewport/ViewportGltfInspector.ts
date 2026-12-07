@@ -12,7 +12,7 @@ import type {
   GltfSubnodeBreadcrumbItem,
   GltfSubnodeInspectionInfo,
 } from '../core/RuntimeSimulationTypes';
-import { asGltfSubnodeCandidate } from './redgpuInternalTypes';
+import { asGltfSubnodeCandidate, asObjectKey, getGltfClipName } from './redgpuInternalTypes';
 import { resolveNodeWorldBounds } from './ViewportMarqueeSelector';
 
 const gltfBoundsScratch = new Float32Array(6);
@@ -27,7 +27,7 @@ export function inspectGltfRoot(
   const matRefToIndex = new Map<object, number>();
   const matNameToIndex = new Map<string, number>();
   const materialNodeIds: string[][] = parsedMats.map((mat, index) => {
-    matRefToIndex.set(mat as unknown as object, index);
+    matRefToIndex.set(asObjectKey(mat), index);
     if (mat.name && !matNameToIndex.has(mat.name)) {
       matNameToIndex.set(mat.name, index);
     }
@@ -65,7 +65,7 @@ export function inspectGltfRoot(
       });
 
       if (nodeId) {
-        let matIndex = m.material ? matRefToIndex.get(m.material as unknown as object) : undefined;
+        let matIndex = m.material ? matRefToIndex.get(asObjectKey(m.material)) : undefined;
         if (matIndex === undefined) {
           matIndex = matNameToIndex.get(materialName);
         }
@@ -107,10 +107,7 @@ export function inspectGltfRoot(
   const parsedAnims = loader.parsingResult?.animations ?? [];
   const animations = parsedAnims.map((clip, index) => ({
     index,
-    name:
-      (clip as unknown as { name?: string }).name ||
-      (clip as unknown as { clipName?: string }).clipName ||
-      `Clip_${index + 1}`,
+    name: getGltfClipName(clip) || `Clip_${index + 1}`,
   }));
 
   const activeClip = loader.activeAnimations?.[0]?.targetGLTFParsedSingleClip;

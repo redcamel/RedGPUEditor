@@ -21,6 +21,7 @@ import {
   type OrthoViewAxis,
 } from './EditorOrthoCameraController';
 import type { GizmoTargetEntry } from './gizmo/GizmoMath';
+import { asGltfSubnodeCandidate, asPositionLike } from './redgpuInternalTypes';
 
 export interface ViewportViewRegion {
   view: RedGPU.Display.View3D | null;
@@ -476,7 +477,7 @@ export class ViewportCameraManager {
 
     for (let i = 0; i < targets.length; i += 1) {
       const m = targets[i].mesh;
-      const mm = (m as unknown as { modelMatrix?: ArrayLike<number> }).modelMatrix;
+      const mm = asGltfSubnodeCandidate(m).modelMatrix;
       const hasWorldMatrix =
         mm &&
         typeof mm.length === 'number' &&
@@ -538,7 +539,7 @@ export class ViewportCameraManager {
     if (rect.width <= 0 || rect.height <= 0) return false;
 
     if (this.#viewportLayout !== VIEWPORT_LAYOUT.QUAD) {
-      const mainCam = mainView.camera as unknown as { x?: number; y?: number; z?: number };
+      const mainCam = asPositionLike(mainView.camera);
       out.view = mainView;
       out.paneLeft = rect.left;
       out.paneTop = rect.top;
@@ -556,7 +557,7 @@ export class ViewportCameraManager {
     const bottomH = rect.height - topH;
     const auxIdx = this.#resolveQuadAuxIndex(clientX, clientY);
     if (auxIdx === -1) {
-      const mainCam = mainView.camera as unknown as { x?: number; y?: number; z?: number };
+      const mainCam = asPositionLike(mainView.camera);
       out.view = mainView;
       out.paneLeft = rect.left;
       out.paneTop = rect.top;
@@ -570,7 +571,7 @@ export class ViewportCameraManager {
 
     const auxView = this.#quadAuxViews[auxIdx];
     if (!auxView) return false;
-    const auxCam = auxView.camera as unknown as { x?: number; y?: number; z?: number };
+    const auxCam = asPositionLike(auxView.camera);
     out.view = auxView;
     out.paneLeft = auxIdx === 1 ? rect.left : rect.left + leftW;
     out.paneTop = auxIdx === 0 ? rect.top : rect.top + topH;

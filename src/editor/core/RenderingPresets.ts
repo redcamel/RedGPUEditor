@@ -1,9 +1,4 @@
-import type { ToneMappingModeValue } from './LookDevTypes';
-import {
-  createGeneralPostEffectEntry,
-  type GeneralPostEffectKind,
-  type GeneralPostEffectParamValue,
-} from './PostEffectCatalog';
+import { createGeneralPostEffectEntry } from './PostEffectCatalog';
 import {
   bloomModePresetsStore,
   dofModePresetsStore,
@@ -11,11 +6,22 @@ import {
   lensFlareModePresetsStore,
   renderingPresetsStore,
 } from './PresetStore';
+import type {
+  BuiltInEffectModePreset,
+  RenderingPresetDefinition,
+} from './PresetTypes';
 import {
   clonePostEffectSnapshot,
   createDefaultPostEffectSnapshot,
   type PostEffectSnapshot,
 } from './RenderDiagnosticsTypes';
+
+export type {
+  BuiltInEffectModePreset,
+  RenderingPresetDefinition,
+  RenderingPresetGeneralSpec,
+  RenderingPresetToneMapping,
+} from './PresetTypes';
 
 export const RENDERING_PRESET_ID = Object.freeze({
   CLEAN_NEUTRAL: 'clean-neutral',
@@ -29,28 +35,6 @@ export const RENDERING_PRESET_ID = Object.freeze({
 } as const);
 
 export type RenderingPresetId = (typeof RENDERING_PRESET_ID)[keyof typeof RENDERING_PRESET_ID];
-
-export interface RenderingPresetToneMapping {
-  toneMappingMode: ToneMappingModeValue;
-  toneMappingContrast: number;
-  toneMappingBrightness: number;
-}
-
-export interface RenderingPresetGeneralSpec {
-  kind: GeneralPostEffectKind;
-  params?: Record<string, GeneralPostEffectParamValue>;
-}
-
-export interface RenderingPresetDefinition {
-  id: string;
-  label: string;
-  group: string;
-  badge: string;
-  description: string;
-  toneMapping: RenderingPresetToneMapping;
-  postEffect: Partial<Omit<PostEffectSnapshot, 'aaMode' | 'generalEffects'>>;
-  generalEffects: RenderingPresetGeneralSpec[];
-}
 
 export const RENDERING_PRESETS: RenderingPresetDefinition[] = renderingPresetsStore;
 
@@ -116,12 +100,6 @@ export function countActivePostEffects(state: PostEffectSnapshot): number {
     }
   }
   return count;
-}
-
-export interface BuiltInEffectModePreset {
-  id: string;
-  label: string;
-  patch: Partial<PostEffectSnapshot>;
 }
 
 export const BLOOM_MODE_PRESETS: BuiltInEffectModePreset[] = bloomModePresetsStore;

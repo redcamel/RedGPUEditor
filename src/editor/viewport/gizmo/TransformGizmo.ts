@@ -671,243 +671,17 @@ export class TransformGizmo {
     const mode = this.#state.gizmoMode;
     const axis = this.#activeAxis;
     const batchItems: BatchTransformItem[] = [];
-    let feedbackLabel = '';
+    let feedbackLabel: string | null = '';
 
     if (mode === GIZMO_MODE.TRANSLATE) {
-      let dx = 0;
-      let dy = 0;
-      let dz = 0;
-
-      if (axis === GIZMO_AXIS.XY || axis === GIZMO_AXIS.YZ || axis === GIZMO_AXIS.XZ) {
-        if (
-          !intersectRayPlane(
-            this.#rayOrigin,
-            this.#rayDir,
-            this.#dragPivotPos,
-            this.#planeNormal,
-            this.#currentHit
-          )
-        ) {
-          return;
-        }
-        dx = applySnap(
-          this.#currentHit[0] - this.#startHit[0],
-          this.#snapConfig.translateStep,
-          useSnap
-        );
-        dy = applySnap(
-          this.#currentHit[1] - this.#startHit[1],
-          this.#snapConfig.translateStep,
-          useSnap
-        );
-        dz = applySnap(
-          this.#currentHit[2] - this.#startHit[2],
-          this.#snapConfig.translateStep,
-          useSnap
-        );
-        if (axis === GIZMO_AXIS.XY) {
-          feedbackLabel = `X ${formatSignedDelta(dx)}  Y ${formatSignedDelta(dy)}`;
-        } else if (axis === GIZMO_AXIS.YZ) {
-          feedbackLabel = `Y ${formatSignedDelta(dy)}  Z ${formatSignedDelta(dz)}`;
-        } else {
-          feedbackLabel = `X ${formatSignedDelta(dx)}  Z ${formatSignedDelta(dz)}`;
-        }
-      } else {
-        const t = closestPointParamOnAxis(
-          this.#rayOrigin,
-          this.#rayDir,
-          this.#dragPivotPos,
-          this.#axisDir
-        );
-        if (t === null) return;
-        const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.translateStep, useSnap);
-        dx = this.#axisDir[0] * delta;
-        dy = this.#axisDir[1] * delta;
-        dz = this.#axisDir[2] * delta;
-        feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(delta)}`;
-      }
-
-      for (let i = 0; i < this.#dragTargets.length; i += 1) {
-        const entry = this.#dragTargets[i];
-        const prev = captureTransform(asTransformTarget(entry.mesh));
-        let localDx = dx;
-        let localDy = dy;
-        let localDz = dz;
-        if (entry.hasInvParentWorld) {
-          transformDirectionByMat4ColMajor(
-            entry.invParentWorld,
-            dx,
-            dy,
-            dz,
-            this.#localDeltaScratch
-          );
-          localDx = this.#localDeltaScratch[0];
-          localDy = this.#localDeltaScratch[1];
-          localDz = this.#localDeltaScratch[2];
-        }
-        const next: TransformSnapshot = {
-          ...entry.initial,
-          x: entry.initial.x + localDx,
-          y: entry.initial.y + localDy,
-          z: entry.initial.z + localDz,
-        };
-        batchItems.push({
-          target: asTransformTarget(entry.mesh),
-          targetId: entry.id,
-          prev,
-          next,
-        });
-      }
+      feedbackLabel = this.#updateTranslateDrag(axis, useSnap, batchItems);
     } else if (mode === GIZMO_MODE.ROTATE) {
-      if (
-        !intersectRayPlane(
-          this.#rayOrigin,
-          this.#rayDir,
-          this.#dragPivotPos,
-          this.#planeNormal,
-          this.#currentHit
-        )
-      ) {
-        return;
-      }
-      this.#currentVec[0] = this.#currentHit[0] - this.#dragPivotPos[0];
-      this.#currentVec[1] = this.#currentHit[1] - this.#dragPivotPos[1];
-      this.#currentVec[2] = this.#currentHit[2] - this.#dragPivotPos[2];
-
-      const rawAngle = computeSignedRotationAngleDeg(
-        this.#planeNormal,
-        this.#startVec,
-        this.#currentVec
-      );
-      const angle = applySnap(rawAngle, this.#snapConfig.rotateStepDeg, useSnap);
-      feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(angle, 1)}°`;
-      composeAxisAngleMat3Deg(this.#planeNormal, angle, this.#rotDeltaMat3);
-
-      const shouldOrbit = this.#dragTargets.length > 1;
-      for (let i = 0; i < this.#dragTargets.length; i += 1) {
-        const entry = this.#dragTargets[i];
-        const prev = captureTransform(asTransformTarget(entry.mesh));
-
-        multiplyMat3ColMajor(this.#rotDeltaMat3, entry.initialWorldRot, this.#rotWorldMat3);
-        if (entry.hasInvParentRot) {
-          multiplyMat3ColMajor(entry.invParentRot, this.#rotWorldMat3, this.#rotLocalMat3);
-          extractEulerDegFromMat3ColMajor(this.#rotLocalMat3, this.#rotEulerScratch);
-        } else {
-          extractEulerDegFromMat3ColMajor(this.#rotWorldMat3, this.#rotEulerScratch);
-        }
-
-        let nextX = entry.initial.x;
-        let nextY = entry.initial.y;
-        let nextZ = entry.initial.z;
-        if (shouldOrbit) {
-          computeOrbitWorldDelta(
-            this.#rotDeltaMat3,
-            entry.initialWorldPos,
-            this.#dragPivotPos,
-            this.#orbitDeltaScratch
-          );
-          let localDx = this.#orbitDeltaScratch[0];
-          let localDy = this.#orbitDeltaScratch[1];
-          let localDz = this.#orbitDeltaScratch[2];
-          if (entry.hasInvParentWorld) {
-            transformDirectionByMat4ColMajor(
-              entry.invParentWorld,
-              localDx,
-              localDy,
-              localDz,
-              this.#localDeltaScratch
-            );
-            localDx = this.#localDeltaScratch[0];
-            localDy = this.#localDeltaScratch[1];
-            localDz = this.#localDeltaScratch[2];
-          }
-          nextX = entry.initial.x + localDx;
-          nextY = entry.initial.y + localDy;
-          nextZ = entry.initial.z + localDz;
-        }
-
-        const next: TransformSnapshot = {
-          ...entry.initial,
-          x: nextX,
-          y: nextY,
-          z: nextZ,
-          rotationX: this.#rotEulerScratch[0],
-          rotationY: this.#rotEulerScratch[1],
-          rotationZ: this.#rotEulerScratch[2],
-        };
-        batchItems.push({
-          target: asTransformTarget(entry.mesh),
-          targetId: entry.id,
-          prev,
-          next,
-        });
-      }
+      feedbackLabel = this.#updateRotateDrag(axis, useSnap, batchItems);
     } else if (mode === GIZMO_MODE.SCALE) {
-      const t = closestPointParamOnAxis(
-        this.#rayOrigin,
-        this.#rayDir,
-        this.#dragPivotPos,
-        this.#axisDir
-      );
-      if (t === null) return;
-      const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.scaleStep, useSnap);
-      feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(delta)}`;
-
-      for (let i = 0; i < this.#dragTargets.length; i += 1) {
-        const entry = this.#dragTargets[i];
-        const prev = captureTransform(asTransformTarget(entry.mesh));
-        const uniformLock = axis !== GIZMO_AXIS.XYZ && Boolean(this.#isScaleLocked?.(entry.mesh));
-        let scaleX = entry.initial.scaleX;
-        let scaleY = entry.initial.scaleY;
-        let scaleZ = entry.initial.scaleZ;
-
-        if (uniformLock) {
-          const initAxis =
-            axis === GIZMO_AXIS.X
-              ? entry.initial.scaleX
-              : axis === GIZMO_AXIS.Y
-                ? entry.initial.scaleY
-                : entry.initial.scaleZ;
-          const nextAxis = clampScale(initAxis + delta);
-          if (Math.abs(initAxis) > 1e-5) {
-            const ratio = nextAxis / initAxis;
-            scaleX = axis === GIZMO_AXIS.X ? nextAxis : clampScale(entry.initial.scaleX * ratio);
-            scaleY = axis === GIZMO_AXIS.Y ? nextAxis : clampScale(entry.initial.scaleY * ratio);
-            scaleZ = axis === GIZMO_AXIS.Z ? nextAxis : clampScale(entry.initial.scaleZ * ratio);
-          } else {
-            scaleX = clampScale(entry.initial.scaleX + delta);
-            scaleY = clampScale(entry.initial.scaleY + delta);
-            scaleZ = clampScale(entry.initial.scaleZ + delta);
-          }
-        } else {
-          scaleX =
-            axis === GIZMO_AXIS.X || axis === GIZMO_AXIS.XYZ
-              ? clampScale(entry.initial.scaleX + delta)
-              : entry.initial.scaleX;
-          scaleY =
-            axis === GIZMO_AXIS.Y || axis === GIZMO_AXIS.XYZ
-              ? clampScale(entry.initial.scaleY + delta)
-              : entry.initial.scaleY;
-          scaleZ =
-            axis === GIZMO_AXIS.Z || axis === GIZMO_AXIS.XYZ
-              ? clampScale(entry.initial.scaleZ + delta)
-              : entry.initial.scaleZ;
-        }
-
-        const next: TransformSnapshot = {
-          ...entry.initial,
-          scaleX,
-          scaleY,
-          scaleZ,
-        };
-        batchItems.push({
-          target: asTransformTarget(entry.mesh),
-          targetId: entry.id,
-          prev,
-          next,
-        });
-      }
+      feedbackLabel = this.#updateScaleDrag(axis, useSnap, batchItems);
     }
+
+    if (feedbackLabel === null) return;
 
     if (batchItems.length > 0) {
       this.#onApplyTransforms(batchItems, this.#dragMergeKey);
@@ -917,6 +691,265 @@ export class TransformGizmo {
       const prefix = this.#dragCloned ? 'Clone · ' : '';
       this.#onDragFeedback(true, clientX, clientY, `${prefix}${feedbackLabel}`);
     }
+  }
+
+  #updateTranslateDrag(
+    axis: GizmoAxis,
+    useSnap: boolean,
+    batchItems: BatchTransformItem[]
+  ): string | null {
+    let dx = 0;
+    let dy = 0;
+    let dz = 0;
+    let feedbackLabel = '';
+
+    if (axis === GIZMO_AXIS.XY || axis === GIZMO_AXIS.YZ || axis === GIZMO_AXIS.XZ) {
+      if (
+        !intersectRayPlane(
+          this.#rayOrigin,
+          this.#rayDir,
+          this.#dragPivotPos,
+          this.#planeNormal,
+          this.#currentHit
+        )
+      ) {
+        return null;
+      }
+      dx = applySnap(
+        this.#currentHit[0] - this.#startHit[0],
+        this.#snapConfig.translateStep,
+        useSnap
+      );
+      dy = applySnap(
+        this.#currentHit[1] - this.#startHit[1],
+        this.#snapConfig.translateStep,
+        useSnap
+      );
+      dz = applySnap(
+        this.#currentHit[2] - this.#startHit[2],
+        this.#snapConfig.translateStep,
+        useSnap
+      );
+      if (axis === GIZMO_AXIS.XY) {
+        feedbackLabel = `X ${formatSignedDelta(dx)}  Y ${formatSignedDelta(dy)}`;
+      } else if (axis === GIZMO_AXIS.YZ) {
+        feedbackLabel = `Y ${formatSignedDelta(dy)}  Z ${formatSignedDelta(dz)}`;
+      } else {
+        feedbackLabel = `X ${formatSignedDelta(dx)}  Z ${formatSignedDelta(dz)}`;
+      }
+    } else {
+      const t = closestPointParamOnAxis(
+        this.#rayOrigin,
+        this.#rayDir,
+        this.#dragPivotPos,
+        this.#axisDir
+      );
+      if (t === null) return null;
+      const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.translateStep, useSnap);
+      dx = this.#axisDir[0] * delta;
+      dy = this.#axisDir[1] * delta;
+      dz = this.#axisDir[2] * delta;
+      feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(delta)}`;
+    }
+
+    for (let i = 0; i < this.#dragTargets.length; i += 1) {
+      const entry = this.#dragTargets[i];
+      const prev = captureTransform(asTransformTarget(entry.mesh));
+      let localDx = dx;
+      let localDy = dy;
+      let localDz = dz;
+      if (entry.hasInvParentWorld) {
+        transformDirectionByMat4ColMajor(
+          entry.invParentWorld,
+          dx,
+          dy,
+          dz,
+          this.#localDeltaScratch
+        );
+        localDx = this.#localDeltaScratch[0];
+        localDy = this.#localDeltaScratch[1];
+        localDz = this.#localDeltaScratch[2];
+      }
+      const next: TransformSnapshot = {
+        ...entry.initial,
+        x: entry.initial.x + localDx,
+        y: entry.initial.y + localDy,
+        z: entry.initial.z + localDz,
+      };
+      batchItems.push({
+        target: asTransformTarget(entry.mesh),
+        targetId: entry.id,
+        prev,
+        next,
+      });
+    }
+
+    return feedbackLabel;
+  }
+
+  #updateRotateDrag(
+    axis: GizmoAxis,
+    useSnap: boolean,
+    batchItems: BatchTransformItem[]
+  ): string | null {
+    if (
+      !intersectRayPlane(
+        this.#rayOrigin,
+        this.#rayDir,
+        this.#dragPivotPos,
+        this.#planeNormal,
+        this.#currentHit
+      )
+    ) {
+      return null;
+    }
+    this.#currentVec[0] = this.#currentHit[0] - this.#dragPivotPos[0];
+    this.#currentVec[1] = this.#currentHit[1] - this.#dragPivotPos[1];
+    this.#currentVec[2] = this.#currentHit[2] - this.#dragPivotPos[2];
+
+    const rawAngle = computeSignedRotationAngleDeg(
+      this.#planeNormal,
+      this.#startVec,
+      this.#currentVec
+    );
+    const angle = applySnap(rawAngle, this.#snapConfig.rotateStepDeg, useSnap);
+    const feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(angle, 1)}°`;
+    composeAxisAngleMat3Deg(this.#planeNormal, angle, this.#rotDeltaMat3);
+
+    const shouldOrbit = this.#dragTargets.length > 1;
+    for (let i = 0; i < this.#dragTargets.length; i += 1) {
+      const entry = this.#dragTargets[i];
+      const prev = captureTransform(asTransformTarget(entry.mesh));
+
+      multiplyMat3ColMajor(this.#rotDeltaMat3, entry.initialWorldRot, this.#rotWorldMat3);
+      if (entry.hasInvParentRot) {
+        multiplyMat3ColMajor(entry.invParentRot, this.#rotWorldMat3, this.#rotLocalMat3);
+        extractEulerDegFromMat3ColMajor(this.#rotLocalMat3, this.#rotEulerScratch);
+      } else {
+        extractEulerDegFromMat3ColMajor(this.#rotWorldMat3, this.#rotEulerScratch);
+      }
+
+      let nextX = entry.initial.x;
+      let nextY = entry.initial.y;
+      let nextZ = entry.initial.z;
+      if (shouldOrbit) {
+        computeOrbitWorldDelta(
+          this.#rotDeltaMat3,
+          entry.initialWorldPos,
+          this.#dragPivotPos,
+          this.#orbitDeltaScratch
+        );
+        let localDx = this.#orbitDeltaScratch[0];
+        let localDy = this.#orbitDeltaScratch[1];
+        let localDz = this.#orbitDeltaScratch[2];
+        if (entry.hasInvParentWorld) {
+          transformDirectionByMat4ColMajor(
+            entry.invParentWorld,
+            localDx,
+            localDy,
+            localDz,
+            this.#localDeltaScratch
+          );
+          localDx = this.#localDeltaScratch[0];
+          localDy = this.#localDeltaScratch[1];
+          localDz = this.#localDeltaScratch[2];
+        }
+        nextX = entry.initial.x + localDx;
+        nextY = entry.initial.y + localDy;
+        nextZ = entry.initial.z + localDz;
+      }
+
+      const next: TransformSnapshot = {
+        ...entry.initial,
+        x: nextX,
+        y: nextY,
+        z: nextZ,
+        rotationX: this.#rotEulerScratch[0],
+        rotationY: this.#rotEulerScratch[1],
+        rotationZ: this.#rotEulerScratch[2],
+      };
+      batchItems.push({
+        target: asTransformTarget(entry.mesh),
+        targetId: entry.id,
+        prev,
+        next,
+      });
+    }
+
+    return feedbackLabel;
+  }
+
+  #updateScaleDrag(
+    axis: GizmoAxis,
+    useSnap: boolean,
+    batchItems: BatchTransformItem[]
+  ): string | null {
+    const t = closestPointParamOnAxis(
+      this.#rayOrigin,
+      this.#rayDir,
+      this.#dragPivotPos,
+      this.#axisDir
+    );
+    if (t === null) return null;
+    const delta = applySnap(t - this.#startAxisParam, this.#snapConfig.scaleStep, useSnap);
+    const feedbackLabel = `${axis.toUpperCase()} ${formatSignedDelta(delta)}`;
+
+    for (let i = 0; i < this.#dragTargets.length; i += 1) {
+      const entry = this.#dragTargets[i];
+      const prev = captureTransform(asTransformTarget(entry.mesh));
+      const uniformLock = axis !== GIZMO_AXIS.XYZ && Boolean(this.#isScaleLocked?.(entry.mesh));
+      let scaleX = entry.initial.scaleX;
+      let scaleY = entry.initial.scaleY;
+      let scaleZ = entry.initial.scaleZ;
+
+      if (uniformLock) {
+        const initAxis =
+          axis === GIZMO_AXIS.X
+            ? entry.initial.scaleX
+            : axis === GIZMO_AXIS.Y
+              ? entry.initial.scaleY
+              : entry.initial.scaleZ;
+        const nextAxis = clampScale(initAxis + delta);
+        if (Math.abs(initAxis) > 1e-5) {
+          const ratio = nextAxis / initAxis;
+          scaleX = axis === GIZMO_AXIS.X ? nextAxis : clampScale(entry.initial.scaleX * ratio);
+          scaleY = axis === GIZMO_AXIS.Y ? nextAxis : clampScale(entry.initial.scaleY * ratio);
+          scaleZ = axis === GIZMO_AXIS.Z ? nextAxis : clampScale(entry.initial.scaleZ * ratio);
+        } else {
+          scaleX = clampScale(entry.initial.scaleX + delta);
+          scaleY = clampScale(entry.initial.scaleY + delta);
+          scaleZ = clampScale(entry.initial.scaleZ + delta);
+        }
+      } else {
+        scaleX =
+          axis === GIZMO_AXIS.X || axis === GIZMO_AXIS.XYZ
+            ? clampScale(entry.initial.scaleX + delta)
+            : entry.initial.scaleX;
+        scaleY =
+          axis === GIZMO_AXIS.Y || axis === GIZMO_AXIS.XYZ
+            ? clampScale(entry.initial.scaleY + delta)
+            : entry.initial.scaleY;
+        scaleZ =
+          axis === GIZMO_AXIS.Z || axis === GIZMO_AXIS.XYZ
+            ? clampScale(entry.initial.scaleZ + delta)
+            : entry.initial.scaleZ;
+      }
+
+      const next: TransformSnapshot = {
+        ...entry.initial,
+        scaleX,
+        scaleY,
+        scaleZ,
+      };
+      batchItems.push({
+        target: asTransformTarget(entry.mesh),
+        targetId: entry.id,
+        prev,
+        next,
+      });
+    }
+
+    return feedbackLabel;
   }
 
   #endDrag(): void {

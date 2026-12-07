@@ -15,12 +15,10 @@ import {
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { AutoSaveStore } from '../serialization/AutoSaveStore';
 import { deserializeScene } from '../serialization/SceneDeserializer';
-import {
-  serializeScene,
-  type SerializableNodeLike,
-} from '../serialization/SceneSerializer';
+import { serializeScene } from '../serialization/SceneSerializer';
 import type { SerializedSharedMaterial } from '../serialization/SceneSchema';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
+import { asSerializableNodeList } from '../viewport/redgpuInternalTypes';
 import type { EditorControllerContext } from './EditorControllerContext';
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
@@ -58,7 +56,7 @@ export class ScenePersistenceController {
   }
 
   exportSceneJson(): string {
-    const children = this.#ctx.viewport.getUserSceneChildren() as unknown as SerializableNodeLike[];
+    const children = asSerializableNodeList(this.#ctx.viewport.getUserSceneChildren());
     const serialized = serializeScene(children, {
       sceneId: this.#ctx.state.sceneId,
       environmentAssetId: this.#ctx.viewport.environmentAssetId,

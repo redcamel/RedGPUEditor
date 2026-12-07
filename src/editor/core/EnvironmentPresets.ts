@@ -6,16 +6,9 @@ import {
   type ShadowMapSize,
 } from './LookDevTypes';
 import { environmentPresetsStore } from './PresetStore';
+import type { EnvironmentPresetDefinition } from './PresetTypes';
 
-export interface EnvironmentPresetDefinition {
-  id: string;
-  label: string;
-  group: 'Studio' | 'Outdoor' | 'Night & Mood';
-  environment: Partial<EnvironmentSnapshot>;
-  directionalLight: Partial<
-    Pick<LightSnapshot, 'colorHex' | 'intensity' | 'elevation' | 'azimuth'>
-  >;
-}
+export type { EnvironmentPresetDefinition } from './PresetTypes';
 
 export const ENVIRONMENT_PRESETS: EnvironmentPresetDefinition[] = environmentPresetsStore;
 

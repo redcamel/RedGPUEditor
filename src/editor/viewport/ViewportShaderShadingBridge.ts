@@ -21,6 +21,7 @@ import {
   type CustomShaderSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
+import { getShaderFragmentModule } from './redgpuInternalTypes';
 import {
   buildRedGpuUniformMap,
   formatWgslCompilationMessages,
@@ -216,11 +217,7 @@ export class ViewportShaderShadingBridge {
         transparent: normalized.transparent,
       });
 
-      const shaderMod = (
-        candidate as unknown as {
-          gpuRenderInfo?: { fragmentShaderModule?: GPUShaderModule };
-        }
-      ).gpuRenderInfo?.fragmentShaderModule;
+      const shaderMod = getShaderFragmentModule(candidate);
 
       if (shaderMod && typeof shaderMod.getCompilationInfo === 'function') {
         const compInfo = await shaderMod.getCompilationInfo();

@@ -15,6 +15,7 @@ import {
 } from '../core/LookDevTypes';
 import {
   DEFAULT_MESH_RENDER_STATE,
+  GLTF_SUBNODE_ROLE,
   NODE_KIND,
   PRIMITIVE_KIND,
   cloneMeshRenderState,
@@ -489,6 +490,9 @@ export class ViewportNodeFactory {
   isMeshRenderTarget(mesh: RedGPU.Display.Mesh): boolean {
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (!meta) return false;
+    if (isGltfSubnodeMetadata(meta)) {
+      return meta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.MESH;
+    }
     return isTextureTargetMetadata(meta) || meta.nodeKind === NODE_KIND.GLTF_MODEL;
   }
 

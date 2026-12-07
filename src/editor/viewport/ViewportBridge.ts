@@ -12,6 +12,7 @@ import {
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import {
+  GLTF_SUBNODE_ROLE,
   isGltfSubnodeMetadata,
   type EditorNodeMetadata,
   type MeshRenderStateSnapshot,
@@ -953,6 +954,7 @@ export class ViewportBridge {
       if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
       const meta = this.#nodeMetaMap.get(mesh);
       if (isGltfSubnodeMetadata(meta)) {
+        if (meta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) continue;
         const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);
         if (rootNode && this.#nodeMeta.isLocked(rootNode)) continue;
       }

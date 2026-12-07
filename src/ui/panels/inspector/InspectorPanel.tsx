@@ -9,6 +9,7 @@ import {
   type PBRMaterialSnapshot,
 } from '../../../editor/core/LookDevTypes';
 import {
+  GLTF_SUBNODE_ROLE,
   NODE_KIND,
   isGltfSubnodeMetadata,
   isLightNodeKind,
@@ -42,6 +43,7 @@ import {
   computeMixedBoolean,
 } from './multiSelectUtils';
 import { InspectorGltfRootSection } from './sections/InspectorGltfSection';
+import { InspectorJointSection } from './sections/InspectorJointSection';
 import {
   InspectorCameraSection,
   InspectorLightSection,
@@ -264,6 +266,8 @@ export function InspectorPanel() {
   let sharedMaterialMixed = false;
   let anySharedMaterial = Boolean(sharedMaterialId);
   let anyGltfSubnode = isGltfSubnodeMetadata(nodeMeta);
+  let anyJointSelected =
+    isGltfSubnodeMetadata(nodeMeta) && nodeMeta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT;
   let embeddedTextures: EmbeddedPbrTextureLabels = app.getEmbeddedPbrTextureLabels(targetId);
 
   if (isMultiSelect) {
@@ -279,14 +283,19 @@ export function InspectorPanel() {
     let anyHasMeshMaterial = false;
     let allPbrTargets = true;
     anyGltfSubnode = false;
+    anyJointSelected = false;
     embeddedTextures = {};
 
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
       const itemMesh = app.idMap.getObject<RedGPU.Display.Mesh>(id);
       if (!itemMesh) continue;
-      if (isGltfSubnodeMetadata(app.viewport.getNodeMetadata(itemMesh))) {
+      const itemMeta = app.viewport.getNodeMetadata(itemMesh);
+      if (isGltfSubnodeMetadata(itemMeta)) {
         anyGltfSubnode = true;
+        if (itemMeta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) {
+          anyJointSelected = true;
+        }
       }
 
       if (!app.isNodeEffectivelyLocked(id)) {
@@ -535,14 +544,16 @@ export function InspectorPanel() {
 
       {effectiveInspectorTab === INSPECTOR_TAB.OBJECT ? (
         <>
-          <InspectorTransformSection
-            targetId={targetId}
-            selectedIds={selectedIds}
-            transform={transform}
-            mixedFields={transformMixed}
-            isLocked={isLocked}
-            isGltfSubnode={isGltfSubnode}
-          />
+          {!anyJointSelected ? (
+            <InspectorTransformSection
+              targetId={targetId}
+              selectedIds={selectedIds}
+              transform={transform}
+              mixedFields={transformMixed}
+              isLocked={isLocked}
+              isGltfSubnode={isGltfSubnode}
+            />
+          ) : null}
 
           {isMeshRenderTarget && meshRenderState ? (
             <InspectorMeshRendererSection
@@ -584,6 +595,14 @@ export function InspectorPanel() {
               onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
               onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
               onSelectSubnodes={(nodeIds) => app.state.setSelection(nodeIds)}
+            />
+          ) : null}
+
+          {gltfSubnodeInfo?.jointInfo ? (
+            <InspectorJointSection
+              jointInfo={gltfSubnodeInfo.jointInfo}
+              onSelectNode={(nodeId) => app.state.setSelection([nodeId])}
+              onStopAnimation={() => app.playGltfAnimation(gltfSubnodeInfo.rootId, null)}
             />
           ) : null}
 

@@ -13,6 +13,7 @@ import {
   GLTF_SUBNODE_ROLE,
   NODE_KIND,
   cloneMeshRenderState,
+  isGltfSubnodeMetadata,
   type EditorNodeMetadata,
   type GltfSubnodeRole,
   type MeshRenderStateSnapshot,
@@ -197,8 +198,17 @@ export class ViewportGltfManager {
   }
 
   getSubnodeInspection(mesh: RedGPU.Display.Mesh): GltfSubnodeInspectionInfo | null {
-    return inspectGltfSubnode(mesh, this.#deps.nodeMetaMap, this.#deps.idMap, (target) =>
-      this.#deps.findParentContainer(target)
+    const meta = this.#deps.nodeMetaMap.get(mesh);
+    const rootNode = isGltfSubnodeMetadata(meta)
+      ? this.#deps.idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId)
+      : null;
+    const loader = rootNode ? this.#loaderMap.get(rootNode) : undefined;
+    return inspectGltfSubnode(
+      mesh,
+      this.#deps.nodeMetaMap,
+      this.#deps.idMap,
+      (target) => this.#deps.findParentContainer(target),
+      loader
     );
   }
 

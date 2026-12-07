@@ -63,12 +63,25 @@ export interface GltfSubnodeBreadcrumbItem {
   name: string;
 }
 
+export interface GltfJointInspectionInfo {
+  jointIndex: number;
+  totalJoints: number;
+  isWeighted: boolean;
+  worldPosition: [number, number, number];
+  boneLength: number | null;
+  parentJoint: GltfSubnodeBreadcrumbItem | null;
+  childJoints: GltfSubnodeBreadcrumbItem[];
+  skinnedMeshes: GltfSubnodeBreadcrumbItem[];
+  activeAnimationName: string | null;
+}
+
 export interface GltfSubnodeInspectionInfo {
   rootId: string;
   rootName: string;
   nodePath: string;
   role: 'group' | 'mesh' | 'joint';
   breadcrumbs: GltfSubnodeBreadcrumbItem[];
+  jointInfo?: GltfJointInspectionInfo;
 }
 
 export interface GltfMaterialInfo {

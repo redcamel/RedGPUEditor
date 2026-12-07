@@ -165,13 +165,15 @@ export function InspectorObjectHeader({
               <span>Select Root</span>
             </button>
           ) : null}
-          <ToggleInput
-            checked={isVisible}
-            mixed={isMultiSelect && isVisibleMixed}
-            disabled={isLocked}
-            label={isVisible ? 'Visible' : 'Hidden'}
-            onChange={onToggleVisibility}
-          />
+          {isMultiSelect || gltfSubnodeInfo?.role !== 'joint' ? (
+            <ToggleInput
+              checked={isVisible}
+              mixed={isMultiSelect && isVisibleMixed}
+              disabled={isLocked}
+              label={isVisible ? 'Visible' : 'Hidden'}
+              onChange={onToggleVisibility}
+            />
+          ) : null}
         </div>
       </div>
     </div>

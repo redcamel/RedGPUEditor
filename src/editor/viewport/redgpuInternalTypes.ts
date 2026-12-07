@@ -30,8 +30,10 @@ export interface RedGPUInternalGltfSubnodeCandidate {
   animationInfo?: {
     skinInfo?: {
       joints?: object[];
+      usedJoints?: number[];
     };
   };
+  modelMatrix?: Float32Array | number[];
   geometry?: unknown;
 }
 

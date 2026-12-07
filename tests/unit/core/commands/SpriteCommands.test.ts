@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EDITOR_EVENT, EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
 import { HistoryManager } from '../../../../src/editor/core/HistoryManager';
 import {
+  cloneSpriteSheet3DSnapshot,
   createDefaultSprite3DSnapshot,
   createDefaultSpriteSheet3DSnapshot,
   sanitizeSpriteSheetGrid,
@@ -33,6 +34,14 @@ describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
       totalFrame: 10,
       startIndex: 0,
     });
+  });
+
+  it('cloneSpriteSheet3DSnapshot clamps frameRate to valid unsigned integer range [0, 240]', () => {
+    const base = createDefaultSpriteSheet3DSnapshot();
+    expect(cloneSpriteSheet3DSnapshot({ ...base, frameRate: 12.7 }).frameRate).toBe(13);
+    expect(cloneSpriteSheet3DSnapshot({ ...base, frameRate: -5 }).frameRate).toBe(0);
+    expect(cloneSpriteSheet3DSnapshot({ ...base, frameRate: 999 }).frameRate).toBe(240);
+    expect(cloneSpriteSheet3DSnapshot({ ...base, frameRate: Number.NaN }).frameRate).toBe(0);
   });
 
   it('SetSprite3DPropertyCommand executes, merges by mergeKey, and undoes/redoes cleanly', () => {

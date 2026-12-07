@@ -27,6 +27,7 @@ export {
 
 let scratchColorRgb: RedGPU.Color.ColorRGB | null = null;
 export const DEFAULT_BITMAP_TEXTURE_URL = `${import.meta.env.BASE_URL}textures/default_bitmap_uv.png`;
+export const DEFAULT_SPRITE_SHEET_TEXTURE_URL = `${import.meta.env.BASE_URL}textures/default_sprite_sheet.png`;
 const defaultBitmapTextureCache = new WeakMap<
   RedGPU.Context.RedGPUContext,
   RedGPU.Resource.BitmapTexture

@@ -41,7 +41,6 @@ import {
   createDefaultLakeSnapshot,
   createDefaultSprite3DSnapshot,
   createDefaultSpriteSheet3DSnapshot,
-  sanitizeSpriteSheetGrid,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
@@ -60,7 +59,7 @@ import {
   type InstantiateGltfParams,
 } from './ViewportGltfManager';
 import {
-  DEFAULT_BITMAP_TEXTURE_URL,
+  DEFAULT_SPRITE_SHEET_TEXTURE_URL,
   applyMaterialStateToRedGPUMaterial,
   applyRenderStateToSingleMesh,
   buildEmbeddedPbrTextureLabels,
@@ -262,22 +261,12 @@ export class ViewportNodeFactory {
     }
 
     if (kind === NODE_KIND.SPRITE_SHEET_3D) {
-      const rawSheetState = options?.spriteSheetState
+      const spriteSheetState = options?.spriteSheetState
         ? cloneSpriteSheet3DSnapshot(options.spriteSheetState)
         : createDefaultSpriteSheet3DSnapshot();
-      const grid = sanitizeSpriteSheetGrid(
-        rawSheetState.segmentW,
-        rawSheetState.segmentH,
-        rawSheetState.totalFrame,
-        rawSheetState.startIndex
-      );
-      const spriteSheetState: SpriteSheet3DSnapshot = {
-        ...rawSheetState,
-        ...grid,
-      };
       const resolvedUrl =
         this.#textureCache.resolveSourceUrl(spriteSheetState.textureAssetId) ??
-        DEFAULT_BITMAP_TEXTURE_URL;
+        DEFAULT_SPRITE_SHEET_TEXTURE_URL;
       const info = new RedGPU.Display.SpriteSheetInfo(
         ctx,
         resolvedUrl,
@@ -755,17 +744,7 @@ export class ViewportNodeFactory {
     if (!(mesh instanceof RedGPU.Display.SpriteSheet3D)) return false;
 
     const prev = meta.spriteSheetState ?? null;
-    const cloned = cloneSpriteSheet3DSnapshot(nextState);
-    const grid = sanitizeSpriteSheetGrid(
-      cloned.segmentW,
-      cloned.segmentH,
-      cloned.totalFrame,
-      cloned.startIndex
-    );
-    const normalized: SpriteSheet3DSnapshot = {
-      ...cloned,
-      ...grid,
-    };
+    const normalized = cloneSpriteSheet3DSnapshot(nextState);
 
     const textureChanged = !prev || prev.textureAssetId !== normalized.textureAssetId;
     const gridChanged =
@@ -778,7 +757,7 @@ export class ViewportNodeFactory {
     if (textureChanged || gridChanged) {
       const resolvedUrl =
         this.#textureCache.resolveSourceUrl(normalized.textureAssetId) ??
-        DEFAULT_BITMAP_TEXTURE_URL;
+        DEFAULT_SPRITE_SHEET_TEXTURE_URL;
       const nextInfo = new RedGPU.Display.SpriteSheetInfo(
         ctx,
         resolvedUrl,

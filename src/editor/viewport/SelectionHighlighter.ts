@@ -131,7 +131,8 @@ export class SelectionHighlighter {
       const slot = this.#spriteOutlines[i];
       if (!slot || !slot.attached) continue;
 
-      const m = target.modelMatrix;
+      const isRootChild = (target as { parent?: unknown }).parent === this.#host.scene;
+      const m = isRootChild ? null : target.modelMatrix;
       let px = target.x;
       let py = target.y;
       let pz = target.z;

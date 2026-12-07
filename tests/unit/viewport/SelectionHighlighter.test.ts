@@ -1,7 +1,13 @@
 import type * as RedGPU from 'redgpu';
 import { describe, expect, it } from 'vitest';
 import { EDITOR_EVENT, EditorEventBus } from '../../../src/editor/core/EditorEventBus';
-import { SelectionHighlighter } from '../../../src/editor/viewport/SelectionHighlighter';
+import {
+  OUTLINE_VERTEX_COUNT,
+  OUTLINE_VERTEX_STRIDE,
+  SelectionHighlighter,
+  writeQuadBorderVertices,
+  type SpriteOutlineSlot,
+} from '../../../src/editor/viewport/SelectionHighlighter';
 
 interface MockMeshNode {
   enableDebugger: boolean;
@@ -117,5 +123,98 @@ describe('SelectionHighlighter', () => {
     expect(sprite.enableDebugger).toBe(false);
 
     highlighter.dispose();
+  });
+
+  it('attaches, updates aspect/transform, detaches, and disposes billboard outline slots cleanly', () => {
+    const bus = new EditorEventBus();
+    const sprite = {
+      ...createMockNode(true),
+      x: 2,
+      y: 3,
+      z: -1,
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      scaleX: 1,
+      scaleY: 1,
+      scaleZ: 1,
+      modelMatrix: null,
+      useBillboard: true,
+      usePixelSize: false,
+      worldSize: 2.5,
+      pixelSize: 128,
+      renderRatioX: 4,
+      renderRatioY: 2,
+    };
+    let selected: Array<typeof sprite> = [sprite];
+
+    const attachedMeshes = new Set<object>();
+    let vertexUploads = 0;
+    let destroyedBuffers = 0;
+    let disposedFactory = false;
+    const createdMeshes: Array<Record<string, unknown>> = [];
+
+    const highlighter = new SelectionHighlighter(
+      bus,
+      () => selected as unknown as RedGPU.Display.Mesh[],
+      {
+        scene: {
+          addChild: (child) => attachedMeshes.add(child),
+          removeChild: (child) => attachedMeshes.delete(child),
+        },
+        createSlot: (): SpriteOutlineSlot => {
+          const outlineMesh = {
+            x: 0,
+            y: 0,
+            z: 0,
+            rotationX: 0,
+            rotationY: 0,
+            rotationZ: 0,
+            scaleX: 1,
+            scaleY: 1,
+            scaleZ: 1,
+            useBillboard: true,
+            usePixelSize: false,
+            worldSize: 1,
+            pixelSize: 128,
+          };
+          createdMeshes.push(outlineMesh);
+          const vertexData = new Float32Array(OUTLINE_VERTEX_COUNT * OUTLINE_VERTEX_STRIDE);
+          writeQuadBorderVertices(vertexData, 1);
+          return {
+            mesh: outlineMesh as unknown as RedGPU.Display.Sprite3D,
+            vertexBuffer: {
+              updateAllData: () => {
+                vertexUploads += 1;
+              },
+              destroy: () => {
+                destroyedBuffers += 1;
+              },
+            } as unknown as RedGPU.Resource.VertexBuffer,
+            vertexData,
+            lastAspect: 1,
+            attached: false,
+          };
+        },
+        disposeFactory: () => {
+          disposedFactory = true;
+        },
+      }
+    );
+
+    expect(attachedMeshes.size).toBe(1);
+    expect(vertexUploads).toBe(1);
+    expect(createdMeshes).toHaveLength(1);
+    expect(createdMeshes[0].x).toBe(2);
+    expect(createdMeshes[0].y).toBe(3);
+    expect(createdMeshes[0].worldSize).toBe(2.5);
+
+    selected = [];
+    bus.emit(EDITOR_EVENT.SELECTION_CHANGED, { selectedIds: [] });
+    expect(attachedMeshes.size).toBe(0);
+
+    highlighter.dispose();
+    expect(destroyedBuffers).toBe(1);
+    expect(disposedFactory).toBe(true);
   });
 });

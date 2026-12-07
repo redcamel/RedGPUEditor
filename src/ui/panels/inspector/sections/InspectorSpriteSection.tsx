@@ -8,7 +8,7 @@ import {
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
 } from '../../../../editor/core/RuntimeSimulationTypes';
-import { DEFAULT_BITMAP_TEXTURE_URL } from '../../../../editor/viewport/ViewportMaterialBridge';
+import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from '../../../../editor/viewport/ViewportMaterialBridge';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { PropertyRow } from '../../../components/PropertyRow';
@@ -36,7 +36,7 @@ function resolvePreviewUrl(textureAssetId: string | null, textureAssets: AssetEn
       return asset.metadata.thumbnailDataUrl;
     }
   }
-  return DEFAULT_BITMAP_TEXTURE_URL;
+  return DEFAULT_SPRITE_SHEET_TEXTURE_URL;
 }
 
 export interface InspectorSprite3DSectionProps {
@@ -203,7 +203,7 @@ export function InspectorSpriteSheet3DSection({
           acceptKind={ASSET_KIND.TEXTURE}
           assetId={sheetState.textureAssetId}
           assets={textureAssets}
-          placeholder="Default UV Texture"
+          placeholder="Default Sprite Sheet"
           disabled={isLocked}
           onChange={(nextId) => onUpdateSheet({ textureAssetId: nextId })}
         />

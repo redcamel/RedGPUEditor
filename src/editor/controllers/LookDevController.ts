@@ -29,7 +29,6 @@ import {
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneWindSnapshot,
-  sanitizeSpriteSheetGrid,
   type CustomShaderSnapshot,
   type LakeSnapshot,
   type Sprite3DSnapshot,
@@ -488,17 +487,7 @@ export class LookDevController {
 
     const prev = this.#ctx.viewport.getSpriteSheet3DState(node);
     if (!prev) return false;
-    const merged = cloneSpriteSheet3DSnapshot({ ...prev, ...patch });
-    const grid = sanitizeSpriteSheetGrid(
-      merged.segmentW,
-      merged.segmentH,
-      merged.totalFrame,
-      merged.startIndex
-    );
-    const next: SpriteSheet3DSnapshot = {
-      ...merged,
-      ...grid,
-    };
+    const next = cloneSpriteSheet3DSnapshot({ ...prev, ...patch });
 
     this.#ctx.history.execute(
       new SetSpriteSheet3DPropertyCommand({

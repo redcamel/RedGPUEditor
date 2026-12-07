@@ -1,4 +1,5 @@
-import { Image, Package, Palette, Sun, X } from 'lucide-react';
+import { Check, ChevronDown, Image, Package, Palette, Search, Sun, X } from 'lucide-react';
+import { Popover } from 'radix-ui';
 import { useMemo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../editor/core/AssetRegistry';
 import {
@@ -11,7 +12,6 @@ import {
   readDraggedAsset,
 } from '../utils/assetDragPayload';
 import { EditorTooltip } from './EditorTooltip';
-import { SelectInput, type SelectOption } from './SelectInput';
 import styles from './AssetSlot.module.css';
 
 export interface AssetSlotProps {
@@ -45,6 +45,8 @@ export function AssetSlot({
   onChange,
 }: AssetSlotProps) {
   const [isDragOver, setIsDragOver] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const isCleared = isClearedTextureId(assetId);
   const hasExternalAsset = isExternalTextureAssetId(assetId);
@@ -56,64 +58,52 @@ export function AssetSlot({
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
       : null;
-  const selectOptions = useMemo<SelectOption<string>[]>(
-    () => [
-      ...(embeddedLabel
-        ? [
-            {
-              value: '',
-              label: embeddedLabel,
-              icon: (
-                <span className={`${styles.optionThumb} ${styles.thumbEmbedded}`}>
-                  <Package size={15} />
-                </span>
-              ),
-            },
-            {
-              value: PBR_TEXTURE_NONE,
-              label: placeholder,
-              icon: <span className={styles.optionThumb}>{renderKindIcon(acceptKind, 15)}</span>,
-            },
-          ]
-        : [
-            {
-              value: '',
-              label: placeholder,
-              icon: <span className={styles.optionThumb}>{renderKindIcon(acceptKind, 15)}</span>,
-            },
-          ]),
-      ...assets.map((entry) => {
-        const entryThumbUrl =
-          typeof entry.metadata?.thumbnailDataUrl === 'string'
-            ? entry.metadata.thumbnailDataUrl
-            : null;
-        return {
-          value: entry.id,
-          label: entry.name,
-          icon: (
-            <span className={styles.optionThumb}>
-              {entryThumbUrl ? (
-                <img
-                  src={entryThumbUrl}
-                  alt=""
-                  width={36}
-                  height={36}
-                  className={styles.optionThumbImg}
-                />
-              ) : (
-                renderKindIcon(entry.kind, 15)
-              )}
-            </span>
-          ),
-        };
-      }),
-    ],
-    [acceptKind, assets, embeddedLabel, placeholder]
-  );
+
+  const currentValue = embeddedLabel ? (assetId ?? '') : isCleared ? '' : (assetId ?? '');
+  const displayLabel = mixed
+    ? '—'
+    : activeAsset
+      ? activeAsset.name
+      : isShowingEmbedded && embeddedLabel
+        ? embeddedLabel
+        : placeholder;
+  const isPlaceholderText = !mixed && !activeAsset && !isShowingEmbedded;
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredAssets = useMemo(() => {
+    if (!normalizedQuery) return assets;
+    return assets.filter((entry) => entry.name.toLowerCase().includes(normalizedQuery));
+  }, [assets, normalizedQuery]);
+
+  const showEmbeddedCard =
+    Boolean(embeddedLabel) &&
+    (!normalizedQuery || (embeddedLabel ?? '').toLowerCase().includes(normalizedQuery));
+  const showNoneCard =
+    !normalizedQuery ||
+    placeholder.toLowerCase().includes(normalizedQuery) ||
+    'none'.includes(normalizedQuery);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (disabled && nextOpen) return;
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setSearchQuery('');
+    }
+  };
+
+  const handleSelect = (nextValue: string) => {
+    onChange(nextValue ? nextValue : null);
+    setOpen(false);
+    setSearchQuery('');
+  };
 
   const slotClasses = [styles.slot];
+  if (open) slotClasses.push(styles.slotOpen);
   if (isDragOver) slotClasses.push(styles.slotDragActive);
   if (disabled) slotClasses.push(styles.slotDisabled);
+
+  const isNoneActive = embeddedLabel ? currentValue === PBR_TEXTURE_NONE : currentValue === '';
+  const isEmbeddedActive = Boolean(embeddedLabel) && currentValue === '';
 
   return (
     <div
@@ -156,15 +146,157 @@ export function AssetSlot({
         )}
       </span>
 
-      <SelectInput
-        variant="inline"
-        disabled={disabled}
-        mixed={mixed}
-        value={embeddedLabel ? (assetId ?? '') : isCleared ? '' : (assetId ?? '')}
-        options={selectOptions}
-        ariaLabel={placeholder}
-        onChange={(next) => onChange(next ? next : null)}
-      />
+      <Popover.Root open={open} onOpenChange={handleOpenChange}>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            className={styles.trigger}
+            disabled={disabled}
+            aria-label={placeholder}
+            aria-expanded={open}
+            aria-haspopup="dialog"
+          >
+            <span
+              className={
+                isPlaceholderText
+                  ? `${styles.triggerLabel} ${styles.triggerPlaceholder}`
+                  : styles.triggerLabel
+              }
+            >
+              {displayLabel}
+            </span>
+            <ChevronDown
+              size={12}
+              className={open ? `${styles.chevron} ${styles.chevronOpen}` : styles.chevron}
+            />
+          </button>
+        </Popover.Trigger>
+
+        <Popover.Portal>
+          <Popover.Content
+            className={styles.popover}
+            side="bottom"
+            align="end"
+            sideOffset={6}
+            collisionPadding={10}
+          >
+            <div className={styles.searchBar}>
+              <Search size={13} className={styles.searchIcon} />
+              <input
+                type="text"
+                className={styles.searchInput}
+                placeholder="Search assets..."
+                aria-label={`Search ${placeholder}`}
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setOpen(false);
+                    setSearchQuery('');
+                  }
+                }}
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  className={styles.searchClearBtn}
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={12} />
+                </button>
+              ) : null}
+              <span className={styles.countBadge}>{filteredAssets.length}</span>
+            </div>
+
+            {!showEmbeddedCard && !showNoneCard && filteredAssets.length === 0 ? (
+              <div className={styles.emptyState}>No matching assets</div>
+            ) : (
+              <div className={styles.grid} role="listbox" aria-label={placeholder}>
+                {showEmbeddedCard && embeddedLabel ? (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isEmbeddedActive}
+                    className={
+                      isEmbeddedActive ? `${styles.card} ${styles.cardActive}` : styles.card
+                    }
+                    onClick={() => handleSelect('')}
+                  >
+                    <span className={`${styles.cardThumb} ${styles.cardThumbEmbedded}`}>
+                      <Package size={24} />
+                      {isEmbeddedActive ? (
+                        <span className={styles.activeCheck}>
+                          <Check size={11} />
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className={styles.cardLabel}>{embeddedLabel}</span>
+                  </button>
+                ) : null}
+
+                {showNoneCard ? (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isNoneActive}
+                    className={isNoneActive ? `${styles.card} ${styles.cardActive}` : styles.card}
+                    onClick={() => handleSelect(embeddedLabel ? PBR_TEXTURE_NONE : '')}
+                  >
+                    <span className={styles.cardThumb}>
+                      {renderKindIcon(acceptKind, 22)}
+                      {isNoneActive ? (
+                        <span className={styles.activeCheck}>
+                          <Check size={11} />
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className={`${styles.cardLabel} ${styles.cardLabelMuted}`}>
+                      {placeholder}
+                    </span>
+                  </button>
+                ) : null}
+
+                {filteredAssets.map((entry) => {
+                  const isActive = !mixed && currentValue === entry.id;
+                  const entryThumbUrl =
+                    typeof entry.metadata?.thumbnailDataUrl === 'string'
+                      ? entry.metadata.thumbnailDataUrl
+                      : null;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      className={isActive ? `${styles.card} ${styles.cardActive}` : styles.card}
+                      onClick={() => handleSelect(entry.id)}
+                    >
+                      <span className={styles.cardThumb}>
+                        {entryThumbUrl ? (
+                          <img
+                            src={entryThumbUrl}
+                            alt=""
+                            className={styles.cardThumbImg}
+                          />
+                        ) : (
+                          renderKindIcon(entry.kind, 22)
+                        )}
+                        {isActive ? (
+                          <span className={styles.activeCheck}>
+                            <Check size={11} />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className={styles.cardLabel}>{entry.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
 
       {(canClear ?? Boolean(hasExternalAsset || isShowingEmbedded || mixed)) ? (
         <EditorTooltip content={embeddedLabel ? 'Clear texture (None)' : 'Clear asset'}>

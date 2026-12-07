@@ -4,6 +4,7 @@
     {
       "id": "fire",
       "label": "Fire",
+      "group": "Elemental",
       "description": "Rising flame with warm additive gradient and soft depth fade",
       "patch": {
         "maxParticles": 1500,
@@ -47,6 +48,7 @@
     {
       "id": "smoke",
       "label": "Smoke",
+      "group": "Elemental",
       "description": "Soft alpha-blended drifting smoke plume with curl turbulence",
       "patch": {
         "maxParticles": 1200,
@@ -89,6 +91,7 @@
     {
       "id": "snow",
       "label": "Snow",
+      "group": "Weather",
       "description": "Gentle snowfall drifting across a wide box volume",
       "patch": {
         "maxParticles": 3000,
@@ -136,6 +139,7 @@
     {
       "id": "sparks",
       "label": "Sparks",
+      "group": "FX",
       "description": "High-speed stretched billboard sparks bouncing off the floor",
       "patch": {
         "maxParticles": 2000,
@@ -183,6 +187,7 @@
     {
       "id": "magic",
       "label": "Magic",
+      "group": "FX",
       "description": "Swirling cyan-to-violet energy emitted from a sphere shell",
       "patch": {
         "maxParticles": 2500,
@@ -224,6 +229,7 @@
     {
       "id": "rain",
       "label": "Rain",
+      "group": "Weather",
       "description": "Fast stretched rain streaks splashing against the ground plane",
       "patch": {
         "maxParticles": 4000,

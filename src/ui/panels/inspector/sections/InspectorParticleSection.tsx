@@ -1,7 +1,6 @@
 import { Pause, Play, RotateCcw, Square, Zap } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
-import { PARTICLE_PRESETS } from '../../../../editor/core/ParticlePresets';
 import {
   PARTICLE_BLEND_MODE,
   PARTICLE_COLLISION_MODE,
@@ -29,8 +28,8 @@ import { SegmentedControl, type SegmentedOption } from '../../../components/Segm
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
-import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import { ParticleGradientEditor } from './ParticleGradientEditor';
+import { ParticlePresetPickerPopover } from './ParticlePresetPickerPopover';
 import styles from './InspectorParticleSection.module.css';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
@@ -113,15 +112,6 @@ export function InspectorParticleSection({
   onBurst,
 }: InspectorParticleSectionProps) {
   const [activeTab, setActiveTab] = useState<ParticleTab>(PARTICLE_TAB.EMIT);
-  const presetRevision = usePresetRevision();
-  const vfxPresetOptions = useMemo<SelectOption<string>[]>(
-    () =>
-      PARTICLE_PRESETS.map((preset) => ({
-        value: preset.id,
-        label: preset.label,
-      })),
-    [presetRevision]
-  );
 
   const showRadius =
     state.shapeType === PARTICLE_SHAPE_TYPE.SPHERE ||
@@ -154,17 +144,7 @@ export function InspectorParticleSection({
         }
       >
         <PropertyRow label="VFX Preset">
-          <SelectInput
-            value=""
-            placeholder="Apply VFX Preset..."
-            ariaLabel="Apply particle VFX preset"
-            options={vfxPresetOptions}
-            disabled={isLocked}
-            dataTestId="particle-preset-select"
-            onChange={(presetId) => {
-              if (presetId) onApplyPreset(presetId);
-            }}
-          />
+          <ParticlePresetPickerPopover disabled={isLocked} onSelectPreset={onApplyPreset} />
         </PropertyRow>
 
         <PropertyRow label="Playback">

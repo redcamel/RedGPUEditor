@@ -65,6 +65,11 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     checkUniqueIds(PARTICLE_PRESETS);
 
     for (const preset of PARTICLE_PRESETS) {
+      expect(preset.group.length).toBeGreaterThan(0);
+      if (preset.thumbnail !== undefined) {
+        expect(typeof preset.thumbnail).toBe('string');
+        expect(preset.thumbnail.trim().length).toBeGreaterThan(0);
+      }
       expect(resolveParticlePresetSnapshot(preset.id)).not.toBeNull();
     }
   });

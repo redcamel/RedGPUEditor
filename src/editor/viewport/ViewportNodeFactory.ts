@@ -164,8 +164,6 @@ export class ViewportNodeFactory {
       nodeMetaMap: deps.nodeMetaMap,
       textureCache: this.#textureCache,
       getRedGPUContext: deps.getRedGPUContext,
-      getShadingMode: deps.getShadingMode,
-      applyShadingToSubtree: deps.applyShadingToSubtree,
       attachClickPicking: (mesh, id, lockTarget) =>
         this.#deps.bindPickingHandler(mesh, lockTarget ?? mesh, () => id),
       applyInitialFlags: (node, options) => this.#applyInitialFlags(node, options),

@@ -89,7 +89,7 @@
   position: relative;
   height: 24px;
   border-radius: var(--ed-radius-sm);
-  border: 1px solid var(--ed-border-default);
+  border: 1px solid var(--ed-border);
   background-image:
     linear-gradient(45deg, #272c38 25%, transparent 25%),
     linear-gradient(-45deg, #272c38 25%, transparent 25%),

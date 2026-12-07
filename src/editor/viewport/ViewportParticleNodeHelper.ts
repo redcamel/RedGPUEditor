@@ -12,7 +12,6 @@ import {
   type ParticleMeshPrimitive,
 } from '../core/ParticleTypes';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
-import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
 import type { ViewportTextureCache } from './ViewportTextureCache';
 
 export type ParticlePlaybackAction = 'play' | 'pause' | 'stop' | 'clear' | 'reset';
@@ -31,8 +30,6 @@ export interface ViewportParticleNodeHelperDeps {
   nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
   textureCache: ViewportTextureCache;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
-  getShadingMode: () => ShadingMode;
-  applyShadingToSubtree: (root: object, mode: ShadingMode) => void;
   attachClickPicking: (mesh: RedGPU.Display.Mesh, id: string, lockTarget?: object) => void;
   applyInitialFlags: (node: object, options?: CreateParticleNodeOptions) => void;
 }
@@ -252,10 +249,6 @@ export class ViewportParticleNodeHelper {
       this.#deps.attachClickPicking(gizmoSprite, id, emitter);
     }
 
-    const shadingMode = this.#deps.getShadingMode();
-    if (shadingMode !== SHADING_MODE.LIT) {
-      this.#deps.applyShadingToSubtree(emitter, shadingMode);
-    }
     this.#deps.applyInitialFlags(emitter, options);
     return { node: emitter, id, metadata };
   }

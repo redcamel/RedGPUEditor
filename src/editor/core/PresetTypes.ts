@@ -101,6 +101,8 @@ export interface SpotLightPresetDefinition {
 export interface ParticlePresetDefinition {
   id: string;
   label: string;
+  group: string;
   description: string;
+  thumbnail?: string;
   patch: Partial<ParticleEmitterSnapshot>;
 }

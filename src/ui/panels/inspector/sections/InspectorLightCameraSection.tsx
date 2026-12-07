@@ -29,6 +29,12 @@ const DEFAULT_LIGHTS = Object.freeze({
   spotLight: Object.freeze(createDefaultLightSnapshot('spotLight')),
 });
 
+const LIGHT_SECTION_TITLE: Record<LightSnapshot['kind'], string> = Object.freeze({
+  directionalLight: 'Directional Light',
+  pointLight: 'Point Light',
+  spotLight: 'Spot Light',
+});
+
 interface InspectorLightSectionProps {
   targetId: string;
   lightState: LightSnapshot;
@@ -44,7 +50,7 @@ export function InspectorLightSection({
 }: InspectorLightSectionProps) {
   const defaultLight = DEFAULT_LIGHTS[lightState.kind];
   return (
-    <CollapsibleSection title="Light" defaultOpen={true}>
+    <CollapsibleSection title={LIGHT_SECTION_TITLE[lightState.kind]} defaultOpen={true}>
       <PropertyRow
         label="Color"
         isModified={isHexColorModified(lightState.colorHex, defaultLight.colorHex)}

@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ASSET_KIND } from '../../../src/editor/core/AssetRegistry';
 import {
   ASSET_DRAG_MIME,
+  clearActiveDraggedAsset,
+  getActiveDraggedAsset,
   getAssetKindDragMime,
   hasDraggedAssetKind,
+  hasExternalImageDragItem,
   isExternalFileDrag,
   readDraggedAsset,
+  setActiveDraggedAsset,
 } from '../../../src/ui/utils/assetDragPayload';
 
 describe('assetDragPayload', () => {
@@ -38,5 +42,31 @@ describe('assetDragPayload', () => {
     expect(isExternalFileDrag({ types: ['Files'] })).toBe(true);
     expect(isExternalFileDrag({ types: ['Files', ASSET_DRAG_MIME] })).toBe(false);
     expect(isExternalFileDrag({ types: ['text/plain'] })).toBe(false);
+  });
+
+  it('tracks activeDraggedAsset metadata and detects external image items', () => {
+    clearActiveDraggedAsset();
+    expect(getActiveDraggedAsset()).toBeNull();
+
+    setActiveDraggedAsset({ id: 'tex-1', kind: ASSET_KIND.TEXTURE, name: 'albedo.png' });
+    expect(getActiveDraggedAsset()).toEqual({
+      id: 'tex-1',
+      kind: ASSET_KIND.TEXTURE,
+      name: 'albedo.png',
+    });
+
+    clearActiveDraggedAsset();
+    expect(getActiveDraggedAsset()).toBeNull();
+
+    expect(
+      hasExternalImageDragItem({
+        items: [{ kind: 'file', type: 'image/png' }] as unknown as DataTransferItemList,
+      })
+    ).toBe(true);
+    expect(
+      hasExternalImageDragItem({
+        items: [{ kind: 'file', type: 'model/gltf-binary' }] as unknown as DataTransferItemList,
+      })
+    ).toBe(false);
   });
 });

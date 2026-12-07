@@ -8,20 +8,22 @@ import {
   type SpriteOutlineSlot,
 } from './SelectionHighlighter';
 
-const OUTLINE_COLOR_HEX = '#ff0000';
+const DEFAULT_OUTLINE_COLOR_HEX = '#ff0000';
 
 export class SpriteSelectionOutlineFactory {
   #ctx: RedGPU.Context.RedGPUContext;
+  #colorHex: string;
   #material: EditorDebuggerColorMaterial | null = null;
   #struct: RedGPU.Resource.VertexInterleavedStruct | null = null;
 
-  constructor(ctx: RedGPU.Context.RedGPUContext) {
+  constructor(ctx: RedGPU.Context.RedGPUContext, colorHex: string = DEFAULT_OUTLINE_COLOR_HEX) {
     this.#ctx = ctx;
+    this.#colorHex = colorHex;
   }
 
   createSlot(): SpriteOutlineSlot {
     if (!this.#material) {
-      this.#material = new EditorDebuggerColorMaterial(this.#ctx, OUTLINE_COLOR_HEX);
+      this.#material = new EditorDebuggerColorMaterial(this.#ctx, this.#colorHex);
     }
     if (!this.#struct) {
       this.#struct = new RedGPU.Resource.VertexInterleavedStruct(

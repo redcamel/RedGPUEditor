@@ -42,6 +42,8 @@ import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
+import { DropPlacementMarker } from './DropPlacementMarker';
+import { DropTargetHighlighter } from './DropTargetHighlighter';
 import { EditorCameraController } from './EditorCameraController';
 import {
   OffscreenPreviewRenderer,
@@ -88,6 +90,8 @@ export class ViewportBridge {
   #controller: EditorCameraController | null = null;
   #transformGizmo: TransformGizmo | null = null;
   #selectionHighlighter: SelectionHighlighter | null = null;
+  #dropPlacementMarker: DropPlacementMarker | null = null;
+  #dropTargetHighlighter: DropTargetHighlighter | null = null;
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
@@ -323,6 +327,40 @@ export class ViewportBridge {
     return this.#interaction.pickNodeAtScreenPoint(clientX, clientY);
   }
 
+  setDropPlacementPreview(
+    point: { x: number; y: number; z: number } | null,
+    snapped: boolean = false
+  ): void {
+    this.#dropTargetHighlighter?.clear();
+    if (!point) {
+      this.#dropPlacementMarker?.hide();
+      return;
+    }
+    this.#dropPlacementMarker?.show(point.x, point.y, point.z, snapped);
+  }
+
+  setDropHoverTargets(nodeIds: string[]): void {
+    this.#dropPlacementMarker?.hide();
+    if (!this.#dropTargetHighlighter) return;
+    if (nodeIds.length === 0) {
+      this.#dropTargetHighlighter.clear();
+      return;
+    }
+    const meshes: RedGPU.Display.Mesh[] = [];
+    for (let i = 0; i < nodeIds.length; i += 1) {
+      const obj = this.#idMap.getObject<RedGPU.Display.Mesh>(nodeIds[i]);
+      if (obj) {
+        meshes.push(obj);
+      }
+    }
+    this.#dropTargetHighlighter.setTargets(meshes);
+  }
+
+  clearDropPreviews(): void {
+    this.#dropPlacementMarker?.hide();
+    this.#dropTargetHighlighter?.clear();
+  }
+
   setTextureSourceResolver(
     resolver: (assetId: string) => { rawUrl: string; mimeType: string } | null
   ): void {
@@ -468,6 +506,8 @@ export class ViewportBridge {
               disposeFactory: () => outlineFactory.dispose(),
             }
           );
+          const dropPlacementMarker = new DropPlacementMarker(redGPUContext, scene);
+          const dropTargetHighlighter = new DropTargetHighlighter(redGPUContext, scene);
 
           this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
 
@@ -484,6 +524,7 @@ export class ViewportBridge {
             this.#shaderShading.advanceActiveShaderTime(dt);
             gizmo.update();
             highlighter.update();
+            dropTargetHighlighter.update();
             this.#cameraManager.notifyCameraOrientationIfChanged();
             this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
           });
@@ -492,6 +533,8 @@ export class ViewportBridge {
           this.#controller = controller;
           this.#transformGizmo = gizmo;
           this.#selectionHighlighter = highlighter;
+          this.#dropPlacementMarker = dropPlacementMarker;
+          this.#dropTargetHighlighter = dropTargetHighlighter;
           this.#view = view;
           this.#renderer = renderer;
 
@@ -570,6 +613,14 @@ export class ViewportBridge {
     if (this.#selectionHighlighter) {
       this.#selectionHighlighter.dispose();
       this.#selectionHighlighter = null;
+    }
+    if (this.#dropPlacementMarker) {
+      this.#dropPlacementMarker.dispose();
+      this.#dropPlacementMarker = null;
+    }
+    if (this.#dropTargetHighlighter) {
+      this.#dropTargetHighlighter.dispose();
+      this.#dropTargetHighlighter = null;
     }
     if (this.#transformGizmo) {
       this.#transformGizmo.dispose();

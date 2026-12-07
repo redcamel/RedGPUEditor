@@ -34,20 +34,77 @@
   text-align: center;
 }
 
-.dropOverlay {
+.hdrDropFrame {
   position: absolute;
-  inset: var(--ed-space-2);
+  inset: 6px;
   z-index: var(--ed-z-floating);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed var(--ed-accent-secondary);
+  border: 2px dashed #f59e0b;
   border-radius: var(--ed-radius-md);
-  background-color: var(--ed-drop-bg-subtle);
-  color: var(--ed-text-primary);
-  font-size: var(--ed-text-sm);
-  font-weight: 600;
+  background-color: rgba(245, 158, 11, 0.06);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.dropHud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--ed-z-tooltip);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 9px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-surface-floating);
+  color: var(--ed-text-primary);
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+  box-shadow: var(--ed-shadow-dropdown);
+  will-change: transform, opacity;
+}
+
+.dropHud[data-tone='accent'] {
+  border-color: var(--ed-accent-secondary);
+}
+
+.dropHud[data-tone='cyan'] {
+  border-color: #38bdf8;
+}
+
+.dropHud[data-tone='amber'] {
+  border-color: #f59e0b;
+}
+
+.dropHud[data-tone='danger'] {
+  border-color: var(--ed-status-err);
+}
+
+.dropHudTitle {
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  color: var(--ed-text-primary);
+}
+
+.dropHudDetail {
+  font-size: 11px;
+  font-family: var(--ed-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ed-text-secondary);
+}
+
+.dropHud[data-tone='cyan'] .dropHudDetail {
+  color: #38bdf8;
+}
+
+.dropHud[data-tone='amber'] .dropHudDetail {
+  color: #fbbf24;
+}
+
+.dropHud[data-tone='danger'] .dropHudDetail {
+  color: var(--ed-status-err);
 }
 
 .quadOverlay {
@@ -239,7 +296,6 @@
   color: var(--ed-text-primary);
   font-size: var(--ed-text-xs);
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;

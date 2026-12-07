@@ -29,7 +29,11 @@ import {
   useSelectedAssetId,
   useSelectedIds,
 } from '../../hooks/useEditorState';
-import { isExternalFileDrag, writeDraggedAsset } from '../../utils/assetDragPayload';
+import {
+  clearActiveDraggedAsset,
+  isExternalFileDrag,
+  writeDraggedAsset,
+} from '../../utils/assetDragPayload';
 import { AddMaterialPresetMenu } from './AddMaterialPresetMenu';
 import styles from './AssetBrowserPanel.module.css';
 
@@ -459,7 +463,10 @@ export function AssetBrowserPanel() {
                           event.preventDefault();
                           return;
                         }
-                        writeDraggedAsset(event.dataTransfer, entry.id, entry.kind);
+                        writeDraggedAsset(event.dataTransfer, entry.id, entry.kind, entry.name);
+                      }}
+                      onDragEnd={() => {
+                        clearActiveDraggedAsset();
                       }}
                     >
                     <div className={styles.thumbBox}>

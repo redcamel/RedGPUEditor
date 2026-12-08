@@ -64,6 +64,10 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     checkUniqueIds([...pointLightPresetsStore, ...spotLightPresetsStore]);
     checkUniqueIds(PARTICLE_PRESETS);
 
+    for (const preset of [...pointLightPresetsStore, ...spotLightPresetsStore]) {
+      expect(preset.group.length).toBeGreaterThan(0);
+    }
+
     for (const preset of PARTICLE_PRESETS) {
       expect(preset.group.length).toBeGreaterThan(0);
       if (preset.thumbnail !== undefined) {

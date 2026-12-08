@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import {
   createDefaultLightSnapshot,
   type LightSnapshot,
@@ -24,8 +23,8 @@ import { SpotConeDiagram } from '../../../components/SpotConeDiagram';
 import { SunDirectionDials } from '../../../components/SunDirectionDials';
 import { SunTimeOfDayControl } from '../../../components/SunTimeOfDayControl';
 import { ToggleInput } from '../../../components/ToggleInput';
-import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import styles from '../InspectorPanel.module.css';
+import { LightPresetPickerPopover } from './LightPresetPickerPopover';
 
 const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] = [
   { value: 'perspective', label: 'Perspective' },
@@ -58,20 +57,9 @@ export function InspectorLightSection({
   isLocked,
   onUpdateLight,
 }: InspectorLightSectionProps) {
-  const presetRevision = usePresetRevision();
   const defaultLight = DEFAULT_LIGHTS[lightState.kind];
   const matchedPresetId =
     lightState.kind === 'directionalLight' ? '' : detectMatchingLightPresetId(lightState);
-
-  const presetOptions = useMemo<SelectOption<string>[]>(() => {
-    void presetRevision;
-    const list =
-      lightState.kind === 'spotLight' ? SPOT_LIGHT_PRESETS : POINT_LIGHT_PRESETS;
-    return [
-      { value: '', label: 'Custom' },
-      ...list.map((p) => ({ value: p.id, label: p.label })),
-    ];
-  }, [lightState.kind, presetRevision]);
 
   const handleSelectLightPreset = (presetId: string) => {
     if (!presetId) return;
@@ -88,14 +76,11 @@ export function InspectorLightSection({
     <CollapsibleSection title={LIGHT_SECTION_TITLE[lightState.kind]} defaultOpen={true}>
       {lightState.kind !== 'directionalLight' ? (
         <PropertyRow label="Preset">
-          <SelectInput
-            variant="field"
+          <LightPresetPickerPopover
+            kind={lightState.kind}
+            matchedPresetId={matchedPresetId}
             disabled={isLocked}
-            value={matchedPresetId}
-            options={presetOptions}
-            ariaLabel="Light Look Preset"
-            dataTestId="light-preset-select"
-            onChange={handleSelectLightPreset}
+            onSelectPreset={handleSelectLightPreset}
           />
         </PropertyRow>
       ) : null}

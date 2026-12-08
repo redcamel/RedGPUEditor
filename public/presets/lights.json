@@ -10,26 +10,36 @@
     {
       "id": "point-candle",
       "label": "Candle / Warm",
+      "group": "Warm",
+      "description": "Soft amber candle glow (4m)",
       "patch": { "colorHex": "#ff9d42", "intensity": 350, "radius": 4.0 }
     },
     {
       "id": "point-lamp",
       "label": "Table Lamp",
+      "group": "Warm",
+      "description": "Cozy warm interior lamp (8m)",
       "patch": { "colorHex": "#ffcf96", "intensity": 900, "radius": 8.0 }
     },
     {
       "id": "point-fill",
       "label": "Studio Fill",
+      "group": "Studio",
+      "description": "Neutral daylight fill light (14m)",
       "patch": { "colorHex": "#fff4e8", "intensity": 1800, "radius": 14.0 }
     },
     {
       "id": "point-rim",
       "label": "Cool Rim",
+      "group": "Studio",
+      "description": "Crisp cool blue-white rim (16m)",
       "patch": { "colorHex": "#b8d8ff", "intensity": 2400, "radius": 16.0 }
     },
     {
       "id": "point-neon",
       "label": "Neon Accent",
+      "group": "Accent",
+      "description": "Vibrant magenta neon accent (12m)",
       "patch": { "colorHex": "#ff4fd8", "intensity": 3200, "radius": 12.0 }
     }
   ],
@@ -37,6 +47,8 @@
     {
       "id": "spot-stage",
       "label": "Tight Stage",
+      "group": "Stage",
+      "description": "Focused dramatic spotlight (8° / 16°)",
       "patch": {
         "colorHex": "#fff6e8",
         "intensity": 4500,
@@ -48,6 +60,8 @@
     {
       "id": "spot-gallery",
       "label": "Gallery Key",
+      "group": "Studio",
+      "description": "Warm museum accent beam (16° / 30°)",
       "patch": {
         "colorHex": "#ffe8cc",
         "intensity": 2800,
@@ -59,6 +73,8 @@
     {
       "id": "spot-studio",
       "label": "Soft Studio",
+      "group": "Studio",
+      "description": "Soft feathered studio key (22° / 46°)",
       "patch": {
         "colorHex": "#fff4e8",
         "intensity": 2200,
@@ -70,6 +86,8 @@
     {
       "id": "spot-flashlight",
       "label": "Flashlight",
+      "group": "Utility",
+      "description": "Long-throw cool torch beam (10° / 24°)",
       "patch": {
         "colorHex": "#e8f2ff",
         "intensity": 5500,
@@ -81,6 +99,8 @@
     {
       "id": "spot-wash",
       "label": "Wide Wash",
+      "group": "Stage",
+      "description": "Broad cool floodlight wash (35° / 62°)",
       "patch": {
         "colorHex": "#cfe4ff",
         "intensity": 3000,

@@ -79,6 +79,8 @@ export interface LightKelvinPresetDefinition {
 export interface PointLightPresetDefinition {
   id: string;
   label: string;
+  group: string;
+  description?: string;
   patch: {
     colorHex: string;
     intensity: number;
@@ -89,6 +91,8 @@ export interface PointLightPresetDefinition {
 export interface SpotLightPresetDefinition {
   id: string;
   label: string;
+  group: string;
+  description?: string;
   patch: {
     colorHex: string;
     intensity: number;

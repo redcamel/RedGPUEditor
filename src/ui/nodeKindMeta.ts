@@ -31,6 +31,7 @@ export const NODE_KIND_ICON_TONE = Object.freeze({
   DEFAULT: 'default',
   LIGHT: 'light',
   PARTICLE: 'particle',
+  CAMERA: 'camera',
   GLTF: 'gltf',
 } as const);
 
@@ -101,7 +102,7 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     label: 'Camera',
     shortLabel: 'Camera',
     icon: Video,
-    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    iconTone: NODE_KIND_ICON_TONE.CAMERA,
     filterCategory: NODE_KIND_FILTER_CATEGORY.CAMERA,
   },
   [NODE_KIND.GLTF_MODEL]: {

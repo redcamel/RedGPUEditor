@@ -428,7 +428,12 @@
 
 .particleIcon {
   flex-shrink: 0;
-  color: var(--ed-accent-secondary);
+  color: var(--ed-node-particle);
+}
+
+.cameraIcon {
+  flex-shrink: 0;
+  color: var(--ed-node-camera);
 }
 
 .subnodeIcon {

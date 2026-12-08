@@ -564,8 +564,37 @@ export class TransformGizmo {
     this.#dragAxisX.set(this.#hitAxisX);
     this.#dragAxisY.set(this.#hitAxisY);
     this.#dragAxisZ.set(this.#hitAxisZ);
+    this.#dragTargets = this.#captureDragTargets(targets);
 
-    this.#dragTargets = targets.map((t) => {
+    if (!this.#computeMouseRay(clientX, clientY)) {
+      this.#dragTargets = [];
+      return;
+    }
+
+    // Freeze drag pivot at drag start so moving the target never causes feedback jitter
+    this.#dragPivotPos[0] = this.#pivotPos[0];
+    this.#dragPivotPos[1] = this.#pivotPos[1];
+    this.#dragPivotPos[2] = this.#pivotPos[2];
+
+    const mode = this.#state.gizmoMode;
+    if (!this.#initDragAnchor(mode, axis)) {
+      this.#dragTargets = [];
+      return;
+    }
+
+    this.#isDragging = true;
+    this.#lockDragViewRegion();
+    this.#activeAxis = axis;
+    this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
+    this.#visuals.setHoveredAxis(axis);
+    this.#visuals.syncRotateVisualState(mode, true, axis, this.#currentAxisMask);
+    this.#visuals.syncDragGuideLines(true, axis);
+
+    this.#canvas.style.cursor = 'grabbing';
+  }
+
+  #captureDragTargets(targets: GizmoTargetEntry[]): DragTargetSnapshot[] {
+    return targets.map((t) => {
       const parent = getNodeParent(t.mesh);
       const parentMat =
         parent && parent !== (this.#scene as unknown) ? this.#getValidModelMatrix(parent) : null;
@@ -606,18 +635,9 @@ export class TransformGizmo {
         invParentRot,
       };
     });
+  }
 
-    if (!this.#computeMouseRay(clientX, clientY)) {
-      this.#dragTargets = [];
-      return;
-    }
-
-    // Freeze drag pivot at drag start so moving the target never causes feedback jitter
-    this.#dragPivotPos[0] = this.#pivotPos[0];
-    this.#dragPivotPos[1] = this.#pivotPos[1];
-    this.#dragPivotPos[2] = this.#pivotPos[2];
-
-    const mode = this.#state.gizmoMode;
+  #initDragAnchor(mode: GizmoMode, axis: GizmoAxis): boolean {
     if (mode === GIZMO_MODE.ROTATE) {
       this.#resolvePlaneNormal(axis, this.#planeNormal);
       if (
@@ -629,57 +649,44 @@ export class TransformGizmo {
           this.#startHit
         )
       ) {
-        this.#dragTargets = [];
-        return;
+        return false;
       }
       this.#startVec[0] = this.#startHit[0] - this.#dragPivotPos[0];
       this.#startVec[1] = this.#startHit[1] - this.#dragPivotPos[1];
       this.#startVec[2] = this.#startHit[2] - this.#dragPivotPos[2];
-    } else if (axis === GIZMO_AXIS.XY || axis === GIZMO_AXIS.YZ || axis === GIZMO_AXIS.XZ) {
+      return true;
+    }
+
+    if (axis === GIZMO_AXIS.XY || axis === GIZMO_AXIS.YZ || axis === GIZMO_AXIS.XZ) {
       this.#resolvePlaneNormal(axis, this.#planeNormal);
-      if (
-        !intersectRayPlane(
-          this.#rayOrigin,
-          this.#rayDir,
-          this.#dragPivotPos,
-          this.#planeNormal,
-          this.#startHit
-        )
-      ) {
-        this.#dragTargets = [];
-        return;
-      }
-    } else if (axis === GIZMO_AXIS.XYZ) {
+      return intersectRayPlane(
+        this.#rayOrigin,
+        this.#rayDir,
+        this.#dragPivotPos,
+        this.#planeNormal,
+        this.#startHit
+      );
+    }
+
+    if (axis === GIZMO_AXIS.XYZ) {
       this.#axisDir[0] = 0;
       this.#axisDir[1] = 1;
       this.#axisDir[2] = 0;
-      const t = closestPointParamOnAxis(
-        this.#rayOrigin,
-        this.#rayDir,
-        this.#dragPivotPos,
-        this.#axisDir
-      );
-      if (t === null) {
-        this.#dragTargets = [];
-        return;
-      }
-      this.#startAxisParam = t;
     } else {
       this.#resolveAxisVector(axis, this.#axisDir);
-      const t = closestPointParamOnAxis(
-        this.#rayOrigin,
-        this.#rayDir,
-        this.#dragPivotPos,
-        this.#axisDir
-      );
-      if (t === null) {
-        this.#dragTargets = [];
-        return;
-      }
-      this.#startAxisParam = t;
     }
+    const t = closestPointParamOnAxis(
+      this.#rayOrigin,
+      this.#rayDir,
+      this.#dragPivotPos,
+      this.#axisDir
+    );
+    if (t === null) return false;
+    this.#startAxisParam = t;
+    return true;
+  }
 
-    this.#isDragging = true;
+  #lockDragViewRegion(): void {
     if (this.#hoverViewRegion.view) {
       this.#dragViewRegion.view = this.#hoverViewRegion.view;
       this.#dragViewRegion.paneLeft = this.#hoverViewRegion.paneLeft;
@@ -693,13 +700,6 @@ export class TransformGizmo {
     } else {
       this.#hasDragViewRegion = false;
     }
-    this.#activeAxis = axis;
-    this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
-    this.#visuals.setHoveredAxis(axis);
-    this.#visuals.syncRotateVisualState(mode, true, axis, this.#currentAxisMask);
-    this.#visuals.syncDragGuideLines(true, axis);
-
-    this.#canvas.style.cursor = 'grabbing';
   }
 
   #updateDrag(clientX: number, clientY: number, ctrlSnap: boolean): void {

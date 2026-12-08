@@ -250,21 +250,7 @@ export class ViewportNodeFactory {
     }
 
     if (kind === NODE_KIND.WATER_LAKE) {
-      const lakeState = options?.lakeState
-        ? cloneLakeSnapshot(options.lakeState)
-        : createDefaultLakeSnapshot();
-      const lake = new RedGPU.Water.Lake(ctx, lakeState.width, lakeState.height, 32, 32);
-      lake.name = options?.name ?? `WaterLake_${this.#deps.idMap.size + 1}`;
-      const id = this.#deps.idMap.register(lake, options?.id);
-      const metadata: EditorNodeMetadata = {
-        nodeKind: NODE_KIND.WATER_LAKE,
-        lakeState,
-      };
-      this.#deps.nodeMetaMap.set(lake, metadata);
-      this.#deps.applyLakeState(lake, lakeState);
-      this.#attachClickPicking(lake, id);
-      this.#applyInitialFlags(lake, options);
-      return { node: lake, id, metadata };
+      return this.#createWaterLakeNode(ctx, options);
     }
 
     if (kind === NODE_KIND.SPRITE_3D) {
@@ -283,6 +269,36 @@ export class ViewportNodeFactory {
       return this.#particle.createParticleEmitterNode(ctx, options);
     }
 
+    return this.#createLightOrCameraProxyNode(ctx, scene, kind, options);
+  }
+
+  #createWaterLakeNode(
+    ctx: RedGPU.Context.RedGPUContext,
+    options?: CreateSceneNodeOptions
+  ): { node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } {
+    const lakeState = options?.lakeState
+      ? cloneLakeSnapshot(options.lakeState)
+      : createDefaultLakeSnapshot();
+    const lake = new RedGPU.Water.Lake(ctx, lakeState.width, lakeState.height, 32, 32);
+    lake.name = options?.name ?? `WaterLake_${this.#deps.idMap.size + 1}`;
+    const id = this.#deps.idMap.register(lake, options?.id);
+    const metadata: EditorNodeMetadata = {
+      nodeKind: NODE_KIND.WATER_LAKE,
+      lakeState,
+    };
+    this.#deps.nodeMetaMap.set(lake, metadata);
+    this.#deps.applyLakeState(lake, lakeState);
+    this.#attachClickPicking(lake, id);
+    this.#applyInitialFlags(lake, options);
+    return { node: lake, id, metadata };
+  }
+
+  #createLightOrCameraProxyNode(
+    ctx: RedGPU.Context.RedGPUContext,
+    scene: RedGPU.Display.Scene,
+    kind: NodeKind,
+    options?: CreateSceneNodeOptions
+  ): { node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } {
     let defaultName = 'Node';
     let defaultColor = '#ffffff';
     let gizmoIconKind: GizmoIconKind = GIZMO_ICON_KIND.CAMERA;

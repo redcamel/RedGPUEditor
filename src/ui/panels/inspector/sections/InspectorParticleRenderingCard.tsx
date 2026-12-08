@@ -1,0 +1,203 @@
+import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
+import {
+  PARTICLE_BLEND_MODE,
+  PARTICLE_MESH_PRIMITIVE,
+  PARTICLE_RENDER_MODE,
+  createDefaultParticleEmitterSnapshot,
+  type ParticleBlendMode,
+  type ParticleEmitterSnapshot,
+  type ParticleMeshPrimitive,
+  type ParticleRenderMode,
+} from '../../../../editor/core/ParticleTypes';
+import { AssetSlot } from '../../../components/AssetSlot';
+import { PanelCard } from '../../../components/PanelCard';
+import { PropertyDivider } from '../../../components/PropertyDivider';
+import { PropertyRow } from '../../../components/PropertyRow';
+import { isNumberModified } from '../../../components/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/SelectInput';
+import { SliderInput } from '../../../components/SliderInput';
+
+const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
+
+const RENDER_MODE_OPTIONS: SelectOption<ParticleRenderMode>[] = [
+  { value: PARTICLE_RENDER_MODE.BILLBOARD, label: 'Billboard' },
+  { value: PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD, label: 'Stretched Billboard' },
+  { value: PARTICLE_RENDER_MODE.MESH, label: '3D Mesh' },
+];
+
+const BLEND_MODE_OPTIONS: SelectOption<ParticleBlendMode>[] = [
+  { value: PARTICLE_BLEND_MODE.ADDITIVE, label: 'Additive' },
+  { value: PARTICLE_BLEND_MODE.ALPHA, label: 'Alpha' },
+  { value: PARTICLE_BLEND_MODE.PREMULTIPLIED, label: 'Premultiplied' },
+];
+
+export const MESH_PRIMITIVE_OPTIONS: SelectOption<ParticleMeshPrimitive>[] = [
+  { value: PARTICLE_MESH_PRIMITIVE.BOX, label: 'Box' },
+  { value: PARTICLE_MESH_PRIMITIVE.SPHERE, label: 'Sphere' },
+  { value: PARTICLE_MESH_PRIMITIVE.CYLINDER, label: 'Cylinder' },
+  { value: PARTICLE_MESH_PRIMITIVE.TORUS, label: 'Torus' },
+];
+
+export interface InspectorParticleRenderingCardProps {
+  targetId: string;
+  state: ParticleEmitterSnapshot;
+  isLocked: boolean;
+  textureAssets: AssetEntry[];
+  onChange: (patch: Partial<ParticleEmitterSnapshot>, mergeKey?: string) => void;
+}
+
+export function InspectorParticleRenderingCard({
+  targetId,
+  state,
+  isLocked,
+  textureAssets,
+  onChange,
+}: InspectorParticleRenderingCardProps) {
+  const renderLabel =
+    RENDER_MODE_OPTIONS.find((opt) => opt.value === state.renderMode)?.label ?? state.renderMode;
+  const blendLabel =
+    BLEND_MODE_OPTIONS.find((opt) => opt.value === state.blendMode)?.label ?? state.blendMode;
+
+  return (
+    <PanelCard
+      storageKey="inspector.particle.renderState"
+      title="Rendering"
+      defaultOpen
+      meta={`${renderLabel} · ${blendLabel}`}
+    >
+      <PropertyRow
+        label="Render Mode"
+        isModified={state.renderMode !== DEFAULT_PARTICLE.renderMode}
+        onReset={() => onChange({ renderMode: DEFAULT_PARTICLE.renderMode })}
+      >
+        <SelectInput
+          value={state.renderMode}
+          options={RENDER_MODE_OPTIONS}
+          ariaLabel="Render mode"
+          disabled={isLocked}
+          onChange={(renderMode) => onChange({ renderMode })}
+        />
+      </PropertyRow>
+
+      {state.renderMode === PARTICLE_RENDER_MODE.MESH && (
+        <PropertyRow
+          label="Mesh Primitive"
+          isModified={state.meshPrimitive !== DEFAULT_PARTICLE.meshPrimitive}
+          onReset={() => onChange({ meshPrimitive: DEFAULT_PARTICLE.meshPrimitive })}
+        >
+          <SelectInput
+            value={state.meshPrimitive}
+            options={MESH_PRIMITIVE_OPTIONS}
+            ariaLabel="Mesh primitive"
+            disabled={isLocked}
+            onChange={(meshPrimitive) => onChange({ meshPrimitive })}
+          />
+        </PropertyRow>
+      )}
+
+      {state.renderMode === PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD && (
+        <>
+          <PropertyRow
+            label="Stretch Length"
+            isModified={isNumberModified(
+              state.stretchLengthScale,
+              DEFAULT_PARTICLE.stretchLengthScale
+            )}
+            onReset={() => onChange({ stretchLengthScale: DEFAULT_PARTICLE.stretchLengthScale })}
+          >
+            <SliderInput
+              value={state.stretchLengthScale}
+              min={0}
+              max={5}
+              hardMax={20}
+              step={0.05}
+              precision={2}
+              disabled={isLocked}
+              mergeKeyPrefix={`particle:${targetId}:stretchLen`}
+              onChange={(stretchLengthScale, mergeKey) =>
+                onChange({ stretchLengthScale }, mergeKey)
+              }
+            />
+          </PropertyRow>
+          <PropertyRow
+            label="Stretch Speed"
+            isModified={isNumberModified(
+              state.stretchSpeedScale,
+              DEFAULT_PARTICLE.stretchSpeedScale
+            )}
+            onReset={() => onChange({ stretchSpeedScale: DEFAULT_PARTICLE.stretchSpeedScale })}
+          >
+            <SliderInput
+              value={state.stretchSpeedScale}
+              min={0}
+              max={2}
+              hardMax={10}
+              step={0.05}
+              precision={2}
+              disabled={isLocked}
+              mergeKeyPrefix={`particle:${targetId}:stretchSpd`}
+              onChange={(stretchSpeedScale, mergeKey) =>
+                onChange({ stretchSpeedScale }, mergeKey)
+              }
+            />
+          </PropertyRow>
+        </>
+      )}
+
+      <PropertyRow
+        label="Blend Mode"
+        isModified={state.blendMode !== DEFAULT_PARTICLE.blendMode}
+        onReset={() => onChange({ blendMode: DEFAULT_PARTICLE.blendMode })}
+      >
+        <SelectInput
+          value={state.blendMode}
+          options={BLEND_MODE_OPTIONS}
+          ariaLabel="Blend mode"
+          disabled={isLocked}
+          onChange={(blendMode) => onChange({ blendMode })}
+        />
+      </PropertyRow>
+
+      <PropertyDivider />
+
+      <PropertyRow
+        label="Texture"
+        isModified={state.textureAssetId !== null}
+        onReset={() => onChange({ textureAssetId: null })}
+      >
+        <AssetSlot
+          acceptKind={ASSET_KIND.TEXTURE}
+          assetId={state.textureAssetId}
+          assets={textureAssets}
+          placeholder="Default Soft Glow"
+          disabled={isLocked}
+          onChange={(textureAssetId) => onChange({ textureAssetId })}
+        />
+      </PropertyRow>
+
+      <PropertyRow
+        label="Soft Edge"
+        isModified={isNumberModified(
+          state.softParticleDistance,
+          DEFAULT_PARTICLE.softParticleDistance
+        )}
+        onReset={() => onChange({ softParticleDistance: DEFAULT_PARTICLE.softParticleDistance })}
+      >
+        <SliderInput
+          value={state.softParticleDistance}
+          min={0}
+          max={5}
+          hardMax={50}
+          step={0.05}
+          precision={2}
+          unit="m"
+          disabled={isLocked}
+          mergeKeyPrefix={`particle:${targetId}:softDist`}
+          onChange={(softParticleDistance, mergeKey) =>
+            onChange({ softParticleDistance }, mergeKey)
+          }
+        />
+      </PropertyRow>
+    </PanelCard>
+  );
+}

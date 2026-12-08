@@ -85,8 +85,10 @@ export function renderHierarchyNodeIcon(entry: HierarchyTreeEntry) {
         ? styles.particleIcon
         : meta.iconTone === NODE_KIND_ICON_TONE.CAMERA
           ? styles.cameraIcon
-          : meta.iconTone === NODE_KIND_ICON_TONE.GLTF
-            ? styles.gltfRootIcon
-            : styles.nodeIcon;
+          : meta.iconTone === NODE_KIND_ICON_TONE.DISPLAY
+            ? styles.displayIcon
+            : meta.iconTone === NODE_KIND_ICON_TONE.GLTF
+              ? styles.gltfRootIcon
+              : styles.nodeIcon;
   return <Icon size={14} className={className} />;
 }

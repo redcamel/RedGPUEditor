@@ -32,6 +32,7 @@ export const NODE_KIND_ICON_TONE = Object.freeze({
   LIGHT: 'light',
   PARTICLE: 'particle',
   CAMERA: 'camera',
+  DISPLAY: 'display',
   GLTF: 'gltf',
 } as const);
 
@@ -124,14 +125,14 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     label: 'Sprite 3D',
     shortLabel: 'Sprite',
     icon: Image,
-    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
     filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
   },
   [NODE_KIND.SPRITE_SHEET_3D]: {
     label: 'Sprite Sheet 3D',
     shortLabel: 'Sheet',
     icon: Film,
-    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
     filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
   },
   [NODE_KIND.TEXT_FIELD_3D]: {
@@ -139,7 +140,7 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     createLabel: 'Text 3D',
     shortLabel: 'Text 3D',
     icon: Type,
-    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
     filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
   },
   [NODE_KIND.PARTICLE_EMITTER]: {

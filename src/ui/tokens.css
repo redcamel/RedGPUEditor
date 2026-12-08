@@ -41,6 +41,7 @@
   /* Node Kind Accents */
   --ed-node-particle: #c084fc;
   --ed-node-camera: #34d399;
+  --ed-node-display: #fb7185;
 
   /* Typography */
   --ed-font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -113,6 +114,7 @@
   /* Node Kind Accents */
   --ed-node-particle: #9333ea;
   --ed-node-camera: #059669;
+  --ed-node-display: #e11d48;
 }
 
 *,

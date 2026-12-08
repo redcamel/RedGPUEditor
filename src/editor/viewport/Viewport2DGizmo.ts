@@ -7,6 +7,7 @@ import {
   HANDLE_KEYS,
   HANDLE_SIGNS_X,
   HANDLE_SIGNS_Y,
+  computeGroupLocalBounds2D,
   computeHandleResize2D,
   computeTargetsScreenBounds2D,
   computeWorld2DMatrix,
@@ -102,10 +103,18 @@ export class Viewport2DGizmo {
   #dragStartWidth: number = 100;
   #dragStartHeight: number = 100;
   #dragStartAngleRad: number = 0;
+  #dragStartGizmoRotRad: number = 0;
   #dragPivotCssX: number = 0;
   #dragPivotCssY: number = 0;
   #dragStartWorldX: number = 0;
   #dragStartWorldY: number = 0;
+  #dragStartWorldScaleX: number = 1;
+  #dragStartWorldScaleY: number = 1;
+  // Inverse 2x2 linear transform of target's parent (identity for root nodes)
+  #dragParentInvA: number = 1;
+  #dragParentInvB: number = 0;
+  #dragParentInvC: number = 0;
+  #dragParentInvD: number = 1;
 
   // Cached screen-space bounds of target (updated in update())
   #cx: number = 0;
@@ -222,7 +231,7 @@ export class Viewport2DGizmo {
     let rotDeg = node.rotation;
 
     if (
-      (isMulti || isGroup) &&
+      isMulti &&
       computeTargetsScreenBounds2D(
         this.#targets,
         this.#scene2D,
@@ -241,6 +250,48 @@ export class Viewport2DGizmo {
       w = Math.max(16, maxX - minX);
       h = Math.max(16, maxY - minY);
       rotDeg = 0;
+    } else if (
+      isGroup &&
+      computeGroupLocalBounds2D(
+        node,
+        this.#boundsStack,
+        this.#ancestorChainScratch,
+        this.#worldMatScratch,
+        this.#groupBoundsScratch
+      )
+    ) {
+      const localMinX = this.#groupBoundsScratch[0];
+      const localMinY = this.#groupBoundsScratch[1];
+      const localMaxX = this.#groupBoundsScratch[2];
+      const localMaxY = this.#groupBoundsScratch[3];
+      const localCx = (localMinX + localMaxX) * 0.5;
+      const localCy = (localMinY + localMaxY) * 0.5;
+      const localW = Math.max(16, localMaxX - localMinX);
+      const localH = Math.max(16, localMaxY - localMinY);
+
+      computeWorld2DMatrix(
+        node,
+        this.#scene2D,
+        this.#ancestorChainScratch,
+        this.#worldMatScratch
+      );
+      const a = this.#worldMatScratch[0];
+      const b = this.#worldMatScratch[1];
+      const c = this.#worldMatScratch[2];
+      const d = this.#worldMatScratch[3];
+      const tx = this.#worldMatScratch[4];
+      const ty = this.#worldMatScratch[5];
+      const worldSx = Math.hypot(a, b);
+      const worldSy = Math.hypot(c, d);
+      const absScaleX = worldSx > 1e-4 ? Math.max(0.05, worldSx) : Math.max(0.05, Math.abs(node.scaleX));
+      const absScaleY = worldSy > 1e-4 ? Math.max(0.05, worldSy) : Math.max(0.05, Math.abs(node.scaleY));
+      cx = a * localCx + c * localCy + tx;
+      cy = b * localCx + d * localCy + ty;
+      w = Math.max(16, localW * absScaleX);
+      h = Math.max(16, localH * absScaleY);
+      if (worldSx > 1e-4) {
+        rotDeg = Math.atan2(b, a) * RAD_TO_DEG;
+      }
     } else {
       const rawW = 'width' in node && typeof node.width === 'number' ? Math.max(16, node.width) : 80;
       const rawH = 'height' in node && typeof node.height === 'number' ? Math.max(16, node.height) : 80;
@@ -419,6 +470,47 @@ export class Viewport2DGizmo {
       this.#ancestorChainScratch,
       this.#worldMatScratch
     );
+    const wA = this.#worldMatScratch[0];
+    const wB = this.#worldMatScratch[1];
+    const wC = this.#worldMatScratch[2];
+    const wD = this.#worldMatScratch[3];
+    const worldX = this.#worldMatScratch[4];
+    const worldY = this.#worldMatScratch[5];
+    const worldSx = Math.max(0.05, Math.hypot(wA, wB));
+    const worldSy = Math.max(0.05, Math.hypot(wC, wD));
+
+    // Compute inverse 2x2 linear matrix of target's parent for world-delta -> local-delta conversion
+    const parentNode = (this.#targetNode as { parent?: object | null }).parent ?? null;
+    if (parentNode && parentNode !== (this.#scene2D as unknown)) {
+      computeWorld2DMatrix(
+        parentNode,
+        this.#scene2D,
+        this.#ancestorChainScratch,
+        this.#worldMatScratch
+      );
+      const pa = this.#worldMatScratch[0];
+      const pb = this.#worldMatScratch[1];
+      const pc = this.#worldMatScratch[2];
+      const pd = this.#worldMatScratch[3];
+      const det = pa * pd - pb * pc;
+      if (Math.abs(det) > 1e-6) {
+        const invDet = 1 / det;
+        this.#dragParentInvA = pd * invDet;
+        this.#dragParentInvB = -pb * invDet;
+        this.#dragParentInvC = -pc * invDet;
+        this.#dragParentInvD = pa * invDet;
+      } else {
+        this.#dragParentInvA = 1;
+        this.#dragParentInvB = 0;
+        this.#dragParentInvC = 0;
+        this.#dragParentInvD = 1;
+      }
+    } else {
+      this.#dragParentInvA = 1;
+      this.#dragParentInvB = 0;
+      this.#dragParentInvC = 0;
+      this.#dragParentInvD = 1;
+    }
 
     this.#multiDragSnapshots.length = 0;
     this.#draggingHandle = handle;
@@ -427,8 +519,10 @@ export class Viewport2DGizmo {
     this.#dragStartCssY = cssY;
     this.#dragPivotCssX = this.#cx;
     this.#dragPivotCssY = this.#cy;
-    this.#dragStartWorldX = this.#worldMatScratch[4];
-    this.#dragStartWorldY = this.#worldMatScratch[5];
+    this.#dragStartWorldX = worldX;
+    this.#dragStartWorldY = worldY;
+    this.#dragStartWorldScaleX = worldSx;
+    this.#dragStartWorldScaleY = worldSy;
     this.#dragStartOffsetX = tr.offsetX;
     this.#dragStartOffsetY = tr.offsetY;
     this.#dragStartRotDeg = tr.rotation;
@@ -436,14 +530,17 @@ export class Viewport2DGizmo {
     this.#dragStartScaleY = tr.scaleY;
 
     const spriteState = this.#deps.getSprite2D(this.#targetNode);
-    const absSx = Math.max(0.05, Math.abs(tr.scaleX));
-    const absSy = Math.max(0.05, Math.abs(tr.scaleY));
-    this.#dragStartWidth = spriteState ? spriteState.width * absSx : Math.max(16, this.#hw * 2);
-    this.#dragStartHeight = spriteState ? spriteState.height * absSy : Math.max(16, this.#hh * 2);
+    this.#dragStartWidth = spriteState
+      ? spriteState.width * worldSx
+      : Math.max(16, this.#hw * 2);
+    this.#dragStartHeight = spriteState
+      ? spriteState.height * worldSy
+      : Math.max(16, this.#hh * 2);
     this.#dragStartAngleRad = Math.atan2(
       cssY - this.#dragPivotCssY,
       cssX - this.#dragPivotCssX
     );
+    this.#dragStartGizmoRotRad = this.#rotRad;
     return true;
   }
 
@@ -536,11 +633,15 @@ export class Viewport2DGizmo {
       const entries: BatchTransform2DPatchEntry[] = [];
       for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
         const snap = this.#multiDragSnapshots[i];
+        const relX = snap.worldX - this.#dragPivotCssX;
+        const relY = snap.worldY - this.#dragPivotCssY;
+        const worldDx = shiftX + relX * (factorX - 1);
+        const worldDy = shiftY + relY * (factorY - 1);
         entries.push({
           nodeId: snap.id,
           patch: {
-            offsetX: Math.round(snap.offsetX + shiftX),
-            offsetY: Math.round(snap.offsetY + shiftY),
+            offsetX: Math.round(snap.offsetX + worldDx),
+            offsetY: Math.round(snap.offsetY + worldDy),
             scaleX: Math.max(0.05, Math.round(snap.scaleX * factorX * 100) / 100),
             scaleY: Math.max(0.05, Math.round(snap.scaleY * factorY * 100) / 100),
           },
@@ -561,11 +662,13 @@ export class Viewport2DGizmo {
         if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
         else dx = 0;
       }
+      const localDx = this.#dragParentInvA * dx + this.#dragParentInvC * dy;
+      const localDy = this.#dragParentInvB * dx + this.#dragParentInvD * dy;
       this.#deps.onCommitTransform2D(
         this.#targetId,
         {
-          offsetX: Math.round(this.#dragStartOffsetX + dx),
-          offsetY: Math.round(this.#dragStartOffsetY + dy),
+          offsetX: Math.round(this.#dragStartOffsetX + localDx),
+          offsetY: Math.round(this.#dragStartOffsetY + localDy),
         },
         mergeKey
       );
@@ -592,11 +695,13 @@ export class Viewport2DGizmo {
         const sinD = Math.sin(deltaRad);
         const orbitDx = relX * cosD - relY * sinD - relX;
         const orbitDy = relX * sinD + relY * cosD - relY;
+        const localDx = this.#dragParentInvA * orbitDx + this.#dragParentInvC * orbitDy;
+        const localDy = this.#dragParentInvB * orbitDx + this.#dragParentInvD * orbitDy;
         this.#deps.onCommitTransform2D(
           this.#targetId,
           {
-            offsetX: Math.round(this.#dragStartOffsetX + orbitDx),
-            offsetY: Math.round(this.#dragStartOffsetY + orbitDy),
+            offsetX: Math.round(this.#dragStartOffsetX + localDx),
+            offsetY: Math.round(this.#dragStartOffsetY + localDy),
             rotation: Math.round(nextDeg * 10) / 10,
           },
           mergeKey
@@ -626,7 +731,7 @@ export class Viewport2DGizmo {
       idx,
       dx,
       dy,
-      this.#rotRad,
+      this.#dragStartGizmoRotRad,
       baseW,
       baseH,
       minSize,
@@ -637,19 +742,27 @@ export class Viewport2DGizmo {
 
     const nextScreenW = this.#resizeScratch[0];
     const nextScreenH = this.#resizeScratch[1];
-    const shiftWorldX = this.#resizeScratch[2];
-    const shiftWorldY = this.#resizeScratch[3];
 
     if (kind === NODE_KIND.SPRITE_2D) {
-      const absSx = Math.max(0.05, Math.abs(this.#dragStartScaleX));
-      const absSy = Math.max(0.05, Math.abs(this.#dragStartScaleY));
-      const nextW = Math.max(8, Math.round(nextScreenW / absSx));
-      const nextH = Math.max(8, Math.round(nextScreenH / absSy));
+      const nextW = Math.max(8, Math.round(nextScreenW / this.#dragStartWorldScaleX));
+      const nextH = Math.max(8, Math.round(nextScreenH / this.#dragStartWorldScaleY));
+      const appliedShiftLocalX = altKey
+        ? 0
+        : HANDLE_SIGNS_X[idx] * (nextW * this.#dragStartWorldScaleX - baseW) * 0.5;
+      const appliedShiftLocalY = altKey
+        ? 0
+        : HANDLE_SIGNS_Y[idx] * (nextH * this.#dragStartWorldScaleY - baseH) * 0.5;
+      const cosFwd = Math.cos(this.#dragStartGizmoRotRad);
+      const sinFwd = Math.sin(this.#dragStartGizmoRotRad);
+      const appliedWorldX = appliedShiftLocalX * cosFwd - appliedShiftLocalY * sinFwd;
+      const appliedWorldY = appliedShiftLocalX * sinFwd + appliedShiftLocalY * cosFwd;
+      const localDx = this.#dragParentInvA * appliedWorldX + this.#dragParentInvC * appliedWorldY;
+      const localDy = this.#dragParentInvB * appliedWorldX + this.#dragParentInvD * appliedWorldY;
       this.#deps.onCommitResizeSprite2D(
         this.#targetId,
         {
-          offsetX: Math.round(this.#dragStartOffsetX + shiftWorldX),
-          offsetY: Math.round(this.#dragStartOffsetY + shiftWorldY),
+          offsetX: Math.round(this.#dragStartOffsetX + localDx),
+          offsetY: Math.round(this.#dragStartOffsetY + localDy),
         },
         { width: nextW, height: nextH },
         mergeKey
@@ -659,11 +772,33 @@ export class Viewport2DGizmo {
       const factorY = nextScreenH / baseH;
       const nextScaleX = Math.max(0.05, Math.round(this.#dragStartScaleX * factorX * 100) / 100);
       const nextScaleY = Math.max(0.05, Math.round(this.#dragStartScaleY * factorY * 100) / 100);
+      const appliedFactorX =
+        Math.abs(this.#dragStartScaleX) > 1e-4 ? nextScaleX / this.#dragStartScaleX : factorX;
+      const appliedFactorY =
+        Math.abs(this.#dragStartScaleY) > 1e-4 ? nextScaleY / this.#dragStartScaleY : factorY;
+      const relX = this.#dragStartWorldX - this.#dragPivotCssX;
+      const relY = this.#dragStartWorldY - this.#dragPivotCssY;
+      const cosFwd = Math.cos(this.#dragStartGizmoRotRad);
+      const sinFwd = Math.sin(this.#dragStartGizmoRotRad);
+      const relAxisX = relX * cosFwd + relY * sinFwd;
+      const relAxisY = -relX * sinFwd + relY * cosFwd;
+      const anchorShiftAxisX = altKey
+        ? 0
+        : HANDLE_SIGNS_X[idx] * baseW * (appliedFactorX - 1) * 0.5;
+      const anchorShiftAxisY = altKey
+        ? 0
+        : HANDLE_SIGNS_Y[idx] * baseH * (appliedFactorY - 1) * 0.5;
+      const totalAxisX = anchorShiftAxisX + relAxisX * (appliedFactorX - 1);
+      const totalAxisY = anchorShiftAxisY + relAxisY * (appliedFactorY - 1);
+      const worldDx = totalAxisX * cosFwd - totalAxisY * sinFwd;
+      const worldDy = totalAxisX * sinFwd + totalAxisY * cosFwd;
+      const localDx = this.#dragParentInvA * worldDx + this.#dragParentInvC * worldDy;
+      const localDy = this.#dragParentInvB * worldDx + this.#dragParentInvD * worldDy;
       this.#deps.onCommitTransform2D(
         this.#targetId,
         {
-          offsetX: Math.round(this.#dragStartOffsetX + shiftWorldX),
-          offsetY: Math.round(this.#dragStartOffsetY + shiftWorldY),
+          offsetX: Math.round(this.#dragStartOffsetX + localDx),
+          offsetY: Math.round(this.#dragStartOffsetY + localDy),
           scaleX: nextScaleX,
           scaleY: nextScaleY,
         },

@@ -191,6 +191,69 @@ export function computeTargetsScreenBounds2D(
 }
 
 /**
+ * Computes the combined AABB [minX, minY, maxX, maxY] of a Group2D's non-internal
+ * visual descendants in the group's own local coordinate space (Zero-GC).
+ * Enables Oriented Bounding Box (OBB) gizmo rendering & exact opposite-edge resize
+ * even when the Group2D itself is rotated.
+ */
+export function computeGroupLocalBounds2D(
+  groupNode: object,
+  stack: object[],
+  chainBuf: object[],
+  matScratch: Float32Array,
+  out: Float32Array
+): boolean {
+  stack.length = 0;
+  const rootChildren = (groupNode as ScreenBoundsNodeLike).children;
+  if (Array.isArray(rootChildren)) {
+    for (let i = 0; i < rootChildren.length; i += 1) {
+      stack.push(rootChildren[i]);
+    }
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let found = false;
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current || isEditorInternal(current)) continue;
+    const candidate = current as ScreenBoundsNodeLike;
+
+    if (typeof candidate.width === 'number' && typeof candidate.height === 'number') {
+      const halfW = Math.max(1, candidate.width) * 0.5;
+      const halfH = Math.max(1, candidate.height) * 0.5;
+      computeWorld2DMatrix(candidate, groupNode, chainBuf, matScratch);
+      const tx = matScratch[4];
+      const ty = matScratch[5];
+      const ex = Math.abs(matScratch[0] * halfW) + Math.abs(matScratch[2] * halfH);
+      const ey = Math.abs(matScratch[1] * halfW) + Math.abs(matScratch[3] * halfH);
+      if (tx - ex < minX) minX = tx - ex;
+      if (ty - ey < minY) minY = ty - ey;
+      if (tx + ex > maxX) maxX = tx + ex;
+      if (ty + ey > maxY) maxY = ty + ey;
+      found = true;
+    }
+
+    if (Array.isArray(candidate.children) && candidate.children.length > 0) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        stack.push(candidate.children[i]);
+      }
+    }
+  }
+
+  stack.length = 0;
+  if (!found) return false;
+  out[0] = minX;
+  out[1] = minY;
+  out[2] = maxX;
+  out[3] = maxY;
+  return true;
+}
+
+/**
  * Hit-tests a CSS viewport point against a rotated 2D gizmo frame (Zero-GC).
  */
 export function hitTestGizmo2D(

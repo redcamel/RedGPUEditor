@@ -48,8 +48,27 @@ import type { BatchTransform2DPatchEntry } from '../viewport/Viewport2DGizmo';
 import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
 import type { EditorControllerContext } from './EditorControllerContext';
 
+interface StepRepeat2DBaseline {
+  offsetX: number;
+  offsetY: number;
+  rotation: number;
+  scaleX: number;
+  scaleY: number;
+}
+
+interface StepRepeat2DDelta {
+  dx: number;
+  dy: number;
+  dRot: number;
+  ratioSx: number;
+  ratioSy: number;
+}
+
 export class UI2DController {
   #ctx: EditorControllerContext;
+  #stepRepeatIds: string[] = [];
+  #stepRepeatBaseline: Map<string, StepRepeat2DBaseline> = new Map();
+  #stepRepeatDelta: StepRepeat2DDelta | null = null;
 
   constructor(ctx: EditorControllerContext) {
     this.#ctx = ctx;
@@ -255,13 +274,26 @@ export class UI2DController {
     return this.setBatchTransformState(entries, 'ui2d:nudge');
   }
 
-  duplicateSelectedNodes(offsetPx: number = 20): string[] {
+  duplicateSelectedNodes(offsetPx: number = 20, isAltDrag: boolean = false): string[] {
     if (this.classifySelection() !== '2d') return [];
     const ui2d = this.#ctx.viewport.ui2d;
     const scene2D = ui2d.scene2D;
     if (!scene2D) return [];
 
     const selectedIds = this.#ctx.state.selectedIds;
+    let effectiveDelta: StepRepeat2DDelta | null = null;
+    if (!isAltDrag) {
+      effectiveDelta = this.#resolveStepRepeatDelta(selectedIds);
+    } else {
+      this.#stepRepeatDelta = null;
+    }
+
+    const dx = effectiveDelta ? effectiveDelta.dx : offsetPx;
+    const dy = effectiveDelta ? effectiveDelta.dy : offsetPx;
+    const dRot = effectiveDelta ? effectiveDelta.dRot : 0;
+    const ratioSx = effectiveDelta ? effectiveDelta.ratioSx : 1;
+    const ratioSy = effectiveDelta ? effectiveDelta.ratioSy : 1;
+
     const selectedNodes = new Set<object>();
     for (let i = 0; i < selectedIds.length; i += 1) {
       const obj = this.#ctx.idMap.getObject<object>(selectedIds[i]);
@@ -290,7 +322,7 @@ export class UI2DController {
       const rawParent = (source as { parent?: unknown }).parent;
       const parent2D =
         rawParent && rawParent !== scene2D ? (rawParent as UI2DNodeObject) : null;
-      const cloned = this.#cloneSubtree(source, offsetPx, offsetPx, true);
+      const cloned = this.#cloneSubtree(source, dx, dy, dRot, ratioSx, ratioSy, true);
       if (!cloned) continue;
 
       const parentContainer = {
@@ -331,13 +363,70 @@ export class UI2DController {
     );
 
     this.#ctx.state.setSelection(clonedIds);
+    this.#recordStepRepeatBaseline(clonedIds, effectiveDelta);
     return clonedIds;
+  }
+
+  #resolveStepRepeatDelta(selectedIds: string[]): StepRepeat2DDelta | null {
+    if (
+      selectedIds.length === 0 ||
+      selectedIds.length !== this.#stepRepeatIds.length ||
+      !selectedIds.every((id, idx) => id === this.#stepRepeatIds[idx])
+    ) {
+      this.#stepRepeatDelta = null;
+      return null;
+    }
+
+    const firstId = selectedIds[0];
+    const base = this.#stepRepeatBaseline.get(firstId);
+    const node = this.#ctx.idMap.getObject<object>(firstId);
+    const cur = node ? this.#ctx.viewport.ui2d.getTransform2DState(node) : null;
+    if (base && cur) {
+      const dx = Math.round(cur.offsetX - base.offsetX);
+      const dy = Math.round(cur.offsetY - base.offsetY);
+      const dRot = Math.round((cur.rotation - base.rotation) * 10) / 10;
+      const ratioSx = base.scaleX > 1e-4 ? cur.scaleX / base.scaleX : 1;
+      const ratioSy = base.scaleY > 1e-4 ? cur.scaleY / base.scaleY : 1;
+      if (
+        dx !== 0 ||
+        dy !== 0 ||
+        dRot !== 0 ||
+        Math.abs(ratioSx - 1) > 1e-3 ||
+        Math.abs(ratioSy - 1) > 1e-3
+      ) {
+        this.#stepRepeatDelta = { dx, dy, dRot, ratioSx, ratioSy };
+      }
+    }
+    return this.#stepRepeatDelta;
+  }
+
+  #recordStepRepeatBaseline(clonedIds: string[], delta: StepRepeat2DDelta | null): void {
+    this.#stepRepeatIds = [...clonedIds];
+    this.#stepRepeatBaseline.clear();
+    this.#stepRepeatDelta = delta;
+    for (let i = 0; i < clonedIds.length; i += 1) {
+      const id = clonedIds[i];
+      const obj = this.#ctx.idMap.getObject<object>(id);
+      const tr = obj ? this.#ctx.viewport.ui2d.getTransform2DState(obj) : null;
+      if (tr) {
+        this.#stepRepeatBaseline.set(id, {
+          offsetX: tr.offsetX,
+          offsetY: tr.offsetY,
+          rotation: tr.rotation,
+          scaleX: tr.scaleX,
+          scaleY: tr.scaleY,
+        });
+      }
+    }
   }
 
   #cloneSubtree(
     source: UI2DNodeObject,
     dx: number,
     dy: number,
+    dRot: number,
+    ratioSx: number,
+    ratioSy: number,
     isTopLevel: boolean
   ): { node: UI2DNodeObject; id: string } | null {
     const ui2d = this.#ctx.viewport.ui2d;
@@ -349,6 +438,13 @@ export class UI2DController {
       ...baseTr,
       offsetX: isTopLevel ? Math.round(baseTr.offsetX + dx) : baseTr.offsetX,
       offsetY: isTopLevel ? Math.round(baseTr.offsetY + dy) : baseTr.offsetY,
+      rotation: isTopLevel ? Math.round((baseTr.rotation + dRot) * 10) / 10 : baseTr.rotation,
+      scaleX: isTopLevel
+        ? Math.max(0.05, Math.round(baseTr.scaleX * ratioSx * 100) / 100)
+        : baseTr.scaleX,
+      scaleY: isTopLevel
+        ? Math.max(0.05, Math.round(baseTr.scaleY * ratioSy * 100) / 100)
+        : baseTr.scaleY,
     });
     const baseName = (source as { name?: string }).name || meta.nodeKind;
     const created = ui2d.create2DNode(meta.nodeKind, {
@@ -368,7 +464,7 @@ export class UI2DController {
         const child = rawChildren[i] as UI2DNodeObject;
         const childMeta = this.#ctx.viewport.getNodeMetadata(child);
         if (!childMeta || !is2DNodeKind(childMeta.nodeKind)) continue;
-        const clonedChild = this.#cloneSubtree(child, 0, 0, false);
+        const clonedChild = this.#cloneSubtree(child, 0, 0, 0, 1, 1, false);
         if (clonedChild) {
           ui2d.attach2DNode(created.node, clonedChild.node);
         }

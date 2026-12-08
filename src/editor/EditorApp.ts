@@ -228,7 +228,9 @@ export class EditorApp {
     this.#viewport.setOnCommitResizeSprite2D((nodeId, transformPatch, spritePatch, mergeKey) => {
       this.#ui2d.resizeSprite2D(nodeId, transformPatch, spritePatch, mergeKey);
     });
-    this.#viewport.setOnDuplicate2DForDrag(() => this.#ui2d.duplicateSelectedNodes(0).length > 0);
+    this.#viewport.setOnDuplicate2DForDrag(
+      () => this.#ui2d.duplicateSelectedNodes(0, true).length > 0
+    );
     this.#bindViewportPrefsPersistence();
     this.#eventUnsubscribers.push(
       this.#viewport.onReady(() => {

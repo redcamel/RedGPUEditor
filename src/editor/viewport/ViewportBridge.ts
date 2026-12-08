@@ -47,6 +47,7 @@ import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
 import type { Sprite2DSnapshot, Transform2DSnapshot } from '../core/UI2DTypes';
 import type { ParticlePlaybackAction } from './ViewportParticleNodeHelper';
+import type { BatchTransform2DPatchEntry } from './Viewport2DGizmo';
 import { Viewport2DBridge } from './Viewport2DBridge';
 import { EditorCameraController } from './EditorCameraController';
 import {
@@ -104,6 +105,9 @@ export class ViewportBridge {
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
   #onCommitTransform2D:
     | ((nodeId: string, patch: Partial<Transform2DSnapshot>, mergeKey: string) => void)
+    | null = null;
+  #onCommitBatchTransform2D:
+    | ((entries: BatchTransform2DPatchEntry[], mergeKey: string) => void)
     | null = null;
   #onCommitSprite2D:
     | ((nodeId: string, patch: Partial<Sprite2DSnapshot>, mergeKey: string) => void)
@@ -238,6 +242,9 @@ export class ViewportBridge {
       onCommitTransform2D: (nodeId, patch, mergeKey) => {
         this.#onCommitTransform2D?.(nodeId, patch, mergeKey);
       },
+      onCommitBatchTransform2D: (entries, mergeKey) => {
+        this.#onCommitBatchTransform2D?.(entries, mergeKey);
+      },
       onCommitSprite2D: (nodeId, patch, mergeKey) => {
         this.#onCommitSprite2D?.(nodeId, patch, mergeKey);
       },
@@ -273,6 +280,12 @@ export class ViewportBridge {
       | null
   ): void {
     this.#onCommitTransform2D = handler;
+  }
+
+  setOnCommitBatchTransform2D(
+    handler: ((entries: BatchTransform2DPatchEntry[], mergeKey: string) => void) | null
+  ): void {
+    this.#onCommitBatchTransform2D = handler;
   }
 
   setOnCommitSprite2D(
@@ -1084,8 +1097,9 @@ export class ViewportBridge {
   // --- Scene Traversal & Picking ---
 
   findParentContainer(targetNode: object): SceneContainerLike<RedGPU.Display.Mesh> | null {
-    const scene = this.#scene;
-    if (!scene) return null;
+    const is2D = is2DNodeKind(this.#nodeMetaMap.get(targetNode)?.nodeKind);
+    const rootScene = is2D ? this.#ui2d.scene2D : this.#scene;
+    if (!rootScene) return null;
 
     const search = (
       container: SceneContainerLike<RedGPU.Display.Mesh>
@@ -1104,7 +1118,7 @@ export class ViewportBridge {
       return null;
     };
 
-    return search(asSceneContainerLike(scene));
+    return search(asSceneContainerLike(rootScene));
   }
 
   getUserSceneChildren(container?: { children: RedGPU.Display.Mesh[] }): RedGPU.Display.Mesh[] {

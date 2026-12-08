@@ -1,9 +1,12 @@
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Plus, Unlock } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { useEditorApp } from '../../EditorAppContext';
 import { getNodeKindUiMeta } from '../../nodeKindMeta';
 import styles from './HierarchyUI2DSection.module.css';
+
+const UI2D_DRAG_MIME = 'application/x-redgpu-ui2d-node';
 
 interface Flat2DRow {
   id: string;
@@ -39,6 +42,96 @@ export function HierarchyUI2DSection({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef(0);
+  const lastAnchorIdRef = useRef<string | null>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    id: string;
+    placement: DropPlacement;
+  } | null>(null);
+  const [rootDropActive, setRootDropActive] = useState(false);
+
+  const clearDragState = () => {
+    draggingIdRef.current = null;
+    setDropTarget(null);
+    setRootDropActive(false);
+  };
+
+  const getDraggedIds = (event: DragEvent): string[] => {
+    const rawId = draggingIdRef.current || event.dataTransfer.getData(UI2D_DRAG_MIME);
+    if (!rawId) return [];
+    if (selectedIds.includes(rawId)) {
+      const rowIdSet = new Set(rows.map((r) => r.id));
+      const multi = selectedIds.filter((id) => rowIdSet.has(id));
+      if (multi.length > 0) return multi;
+    }
+    return [rawId];
+  };
+
+  const handleRowDragStart = (row: Flat2DRow, event: DragEvent<HTMLDivElement>) => {
+    if (row.locked) {
+      event.preventDefault();
+      return;
+    }
+    draggingIdRef.current = row.id;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(UI2D_DRAG_MIME, row.id);
+    event.dataTransfer.setData('text/plain', row.name);
+  };
+
+  const handleRowDragOver = (row: Flat2DRow, event: DragEvent<HTMLDivElement>) => {
+    const draggedIds = getDraggedIds(event);
+    if (draggedIds.length === 0 || draggedIds.includes(row.id)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
+    let placement: DropPlacement = DROP_PLACEMENT.INSIDE;
+    if (ratio < 0.25) {
+      placement = DROP_PLACEMENT.BEFORE;
+    } else if (ratio > 0.75) {
+      placement = DROP_PLACEMENT.AFTER;
+    }
+    setRootDropActive(false);
+    setDropTarget((prev) =>
+      prev && prev.id === row.id && prev.placement === placement
+        ? prev
+        : { id: row.id, placement }
+    );
+  };
+
+  const handleRowDrop = (row: Flat2DRow, event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const draggedIds = getDraggedIds(event);
+    const placement = dropTarget?.id === row.id ? dropTarget.placement : DROP_PLACEMENT.INSIDE;
+    clearDragState();
+    if (draggedIds.length === 0 || draggedIds.includes(row.id)) return;
+    for (let i = 0; i < draggedIds.length; i += 1) {
+      app.reparentRelative(draggedIds[i], row.id, placement, false);
+    }
+  };
+
+  const handleRootDragOver = (event: DragEvent<HTMLDivElement>) => {
+    const draggedIds = getDraggedIds(event);
+    if (draggedIds.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    setDropTarget(null);
+    setRootDropActive(true);
+  };
+
+  const handleRootDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const draggedIds = getDraggedIds(event);
+    clearDragState();
+    if (draggedIds.length === 0) return;
+    for (let i = 0; i < draggedIds.length; i += 1) {
+      app.reparentRelative(draggedIds[i], null, DROP_PLACEMENT.INSIDE, false);
+    }
+  };
 
   const rows = useMemo<Flat2DRow[]>(() => {
     void revision;
@@ -91,7 +184,12 @@ export function HierarchyUI2DSection({
 
   return (
     <div className={styles.section} data-testid="hierarchy-ui2d-section">
-      <div className={styles.header}>
+      <div
+        className={rootDropActive ? `${styles.header} ${styles.headerDropRoot}` : styles.header}
+        onDragOver={handleRootDragOver}
+        onDragLeave={() => setRootDropActive(false)}
+        onDrop={handleRootDrop}
+      >
         <button
           type="button"
           className={styles.headerBtn}
@@ -152,22 +250,65 @@ export function HierarchyUI2DSection({
               const meta = getNodeKindUiMeta(row.kind);
               const Icon = meta.icon;
               const selected = selectedIds.includes(row.id);
+              const isDropHere = dropTarget?.id === row.id;
+              const dropClass = isDropHere
+                ? dropTarget.placement === DROP_PLACEMENT.BEFORE
+                  ? styles.rowDropBefore
+                  : dropTarget.placement === DROP_PLACEMENT.AFTER
+                    ? styles.rowDropAfter
+                    : styles.rowDropInside
+                : '';
               return (
                 <div
                   key={row.id}
                   role="treeitem"
                   aria-selected={selected}
+                  draggable={!row.locked}
                   className={[
                     styles.row,
                     selected ? styles.rowSelected : '',
                     !row.visible ? styles.rowDimmed : '',
+                    dropClass,
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   style={{ paddingLeft: `${10 + row.depth * 14}px` }}
+                  onDragStart={(event) => handleRowDragStart(row, event)}
+                  onDragEnd={clearDragState}
+                  onDragOver={(event) => handleRowDragOver(row, event)}
+                  onDragLeave={() => {
+                    setDropTarget((prev) => (prev?.id === row.id ? null : prev));
+                  }}
+                  onDrop={(event) => handleRowDrop(row, event)}
                   onClick={(event) => {
                     event.stopPropagation();
+                    const isCtrl = event.ctrlKey || event.metaKey;
+                    if (event.shiftKey) {
+                      const anchorId =
+                        lastAnchorIdRef.current ??
+                        (selectedIds.length > 0 ? selectedIds[selectedIds.length - 1] : null);
+                      const anchorIdx = anchorId ? rows.findIndex((r) => r.id === anchorId) : -1;
+                      const targetIdx = rows.findIndex((r) => r.id === row.id);
+                      if (anchorIdx >= 0 && targetIdx >= 0) {
+                        const start = Math.min(anchorIdx, targetIdx);
+                        const end = Math.max(anchorIdx, targetIdx);
+                        const rangeIds = rows.slice(start, end + 1).map((r) => r.id);
+                        if (isCtrl) {
+                          const merged = Array.from(new Set([...selectedIds, ...rangeIds]));
+                          app.state.setSelection(merged);
+                        } else {
+                          app.state.setSelection(rangeIds);
+                        }
+                        return;
+                      }
+                    }
+                    if (isCtrl) {
+                      app.state.toggleSelection(row.id);
+                      lastAnchorIdRef.current = row.id;
+                      return;
+                    }
                     app.state.setSelection([row.id]);
+                    lastAnchorIdRef.current = row.id;
                   }}
                 >
                   <span className={styles.rowIcon}>
@@ -204,6 +345,20 @@ export function HierarchyUI2DSection({
               );
             })
           )}
+          {rows.length > 0 ? (
+            <div
+              className={
+                rootDropActive
+                  ? `${styles.rootDropZone} ${styles.rootDropZoneActive}`
+                  : styles.rootDropZone
+              }
+              onDragOver={handleRootDragOver}
+              onDragLeave={() => setRootDropActive(false)}
+              onDrop={handleRootDrop}
+            >
+              {rootDropActive ? 'Drop here to move to UI 2D Root' : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

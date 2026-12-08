@@ -30,6 +30,7 @@ const ANCHOR_CELLS: Array<{ value: UIAnchor2D; label: string }> = [
 export interface InspectorTransform2DSectionProps {
   targetId: string;
   transform2D: Transform2DSnapshot;
+  isRoot: boolean;
   isLocked: boolean;
   onUpdateTransform2D: (patch: Partial<Transform2DSnapshot>, mergeKey?: string) => void;
 }
@@ -37,6 +38,7 @@ export interface InspectorTransform2DSectionProps {
 export function InspectorTransform2DSection({
   targetId,
   transform2D,
+  isRoot,
   isLocked,
   onUpdateTransform2D,
 }: InspectorTransform2DSectionProps) {
@@ -61,44 +63,46 @@ export function InspectorTransform2DSection({
       storageKey="inspector.ui2d.transform"
       title="2D Transform"
       defaultOpen
-      meta={activeAnchorLabel}
+      meta={isRoot ? activeAnchorLabel : 'Local'}
     >
-      <PropertyRow
-        label="Screen Pin"
-        isModified={transform2D.anchor !== DEFAULT_TR2D.anchor}
-        onReset={() => handleSelectAnchor(DEFAULT_TR2D.anchor)}
-      >
-        <div className={styles.anchorRow}>
-          <div className={styles.anchorGrid} role="radiogroup" aria-label="2D UI Screen Pin">
-            {ANCHOR_CELLS.map((cell) => {
-              const active = transform2D.anchor === cell.value;
-              return (
-                <button
-                  key={cell.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  aria-label={`Pin to ${cell.label}`}
-                  title={`Pin to ${cell.label}`}
-                  disabled={isLocked}
-                  className={
-                    active
-                      ? `${styles.anchorCell} ${styles.anchorCellActive}`
-                      : styles.anchorCell
-                  }
-                  onClick={() => handleSelectAnchor(cell.value)}
-                >
-                  <span className={styles.anchorDot} />
-                </button>
-              );
-            })}
+      {isRoot ? (
+        <PropertyRow
+          label="Screen Pin"
+          isModified={transform2D.anchor !== DEFAULT_TR2D.anchor}
+          onReset={() => handleSelectAnchor(DEFAULT_TR2D.anchor)}
+        >
+          <div className={styles.anchorRow}>
+            <div className={styles.anchorGrid} role="radiogroup" aria-label="2D UI Screen Pin">
+              {ANCHOR_CELLS.map((cell) => {
+                const active = transform2D.anchor === cell.value;
+                return (
+                  <button
+                    key={cell.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={`Pin to ${cell.label}`}
+                    title={`Pin to ${cell.label}`}
+                    disabled={isLocked}
+                    className={
+                      active
+                        ? `${styles.anchorCell} ${styles.anchorCellActive}`
+                        : styles.anchorCell
+                    }
+                    onClick={() => handleSelectAnchor(cell.value)}
+                  >
+                    <span className={styles.anchorDot} />
+                  </button>
+                );
+              })}
+            </div>
+            <span className={styles.anchorLabel}>{activeAnchorLabel}</span>
           </div>
-          <span className={styles.anchorLabel}>{activeAnchorLabel}</span>
-        </div>
-      </PropertyRow>
+        </PropertyRow>
+      ) : null}
 
       <PropertyRow
-        label="Offset"
+        label={isRoot ? 'Offset' : 'Position'}
         isModified={
           isNumberModified(transform2D.offsetX, DEFAULT_TR2D.offsetX) ||
           isNumberModified(transform2D.offsetY, DEFAULT_TR2D.offsetY)
@@ -113,7 +117,7 @@ export function InspectorTransform2DSection({
             step={1}
             disabled={isLocked}
             onChange={(offsetX, mergeKey) =>
-              onUpdateTransform2D({ offsetX }, mergeKey ?? `ui2d:${targetId}:x`)
+              onUpdateTransform2D({ offsetX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
             }
           />
           <NumberScrubber
@@ -123,7 +127,7 @@ export function InspectorTransform2DSection({
             step={1}
             disabled={isLocked}
             onChange={(offsetY, mergeKey) =>
-              onUpdateTransform2D({ offsetY }, mergeKey ?? `ui2d:${targetId}:y`)
+              onUpdateTransform2D({ offsetY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
             }
           />
         </div>
@@ -141,7 +145,7 @@ export function InspectorTransform2DSection({
           step={1}
           disabled={isLocked}
           onChange={(rotation, mergeKey) =>
-            onUpdateTransform2D({ rotation }, mergeKey ?? `ui2d:${targetId}:rot`)
+            onUpdateTransform2D({ rotation }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
           }
         />
       </PropertyRow>
@@ -162,7 +166,7 @@ export function InspectorTransform2DSection({
             min={0.01}
             disabled={isLocked}
             onChange={(scaleX, mergeKey) =>
-              onUpdateTransform2D({ scaleX }, mergeKey ?? `ui2d:${targetId}:sx`)
+              onUpdateTransform2D({ scaleX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
             }
           />
           <NumberScrubber
@@ -172,7 +176,7 @@ export function InspectorTransform2DSection({
             min={0.01}
             disabled={isLocked}
             onChange={(scaleY, mergeKey) =>
-              onUpdateTransform2D({ scaleY }, mergeKey ?? `ui2d:${targetId}:sy`)
+              onUpdateTransform2D({ scaleY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
             }
           />
         </div>
@@ -196,7 +200,7 @@ export function InspectorTransform2DSection({
             step={1}
             disabled={isLocked}
             onChange={(pivotX, mergeKey) =>
-              onUpdateTransform2D({ pivotX }, mergeKey ?? `ui2d:${targetId}:px`)
+              onUpdateTransform2D({ pivotX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
             }
           />
           <NumberScrubber
@@ -206,7 +210,7 @@ export function InspectorTransform2DSection({
             step={1}
             disabled={isLocked}
             onChange={(pivotY, mergeKey) =>
-              onUpdateTransform2D({ pivotY }, mergeKey ?? `ui2d:${targetId}:py`)
+              onUpdateTransform2D({ pivotY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
             }
           />
         </div>

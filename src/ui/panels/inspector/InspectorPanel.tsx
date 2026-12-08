@@ -263,8 +263,22 @@ export function InspectorPanel() {
       ? app.getParticleEmitterState(targetId)
       : null;
   const particlePlaying = particleState ? (app.getParticlePlaybackState(targetId) ?? true) : false;
-  const is2DTarget = !isMultiSelect && is2DNodeKind(nodeMeta?.nodeKind);
-  const transform2DState = is2DTarget ? app.getTransform2DState(targetId) : null;
+  const isAll2DSelection =
+    selectedIds.length > 0 &&
+    selectedIds.every((id) => {
+      const obj = app.idMap.getObject(id);
+      const meta = obj ? app.viewport.getNodeMetadata(obj) : null;
+      return is2DNodeKind(meta?.nodeKind);
+    });
+  const scene2D = app.viewport.ui2d.scene2D;
+  const is2DRoot =
+    isAll2DSelection &&
+    scene2D !== null &&
+    selectedIds.every((id) => {
+      const obj = app.idMap.getObject(id) as { parent?: unknown } | null;
+      return obj?.parent === scene2D;
+    });
+  const transform2DState = isAll2DSelection ? app.getTransform2DState(targetId) : null;
   const sprite2DState =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPRITE_2D
       ? app.getSprite2DState(targetId)
@@ -467,6 +481,7 @@ export function InspectorPanel() {
           textFieldPixelSize={textFieldPixelSize}
           particleState={particleState}
           particlePlaying={particlePlaying}
+          is2DRoot={is2DRoot}
           transform2DState={transform2DState}
           sprite2DState={sprite2DState}
           spriteSheet2DState={spriteSheet2DState}

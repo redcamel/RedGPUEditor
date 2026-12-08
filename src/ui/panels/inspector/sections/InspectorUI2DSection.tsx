@@ -84,7 +84,9 @@ export function InspectorSprite2DSection({
             max={8192}
             integer
             disabled={isLocked}
-            onChange={(width, mergeKey) => onChange({ width }, mergeKey ?? `s2d:${targetId}:w`)}
+            onChange={(width, mergeKey) =>
+              onChange({ width }, mergeKey ? `s2d:${targetId}:${mergeKey}` : undefined)
+            }
           />
           <NumberScrubber
             label="H"
@@ -95,7 +97,9 @@ export function InspectorSprite2DSection({
             max={8192}
             integer
             disabled={isLocked}
-            onChange={(height, mergeKey) => onChange({ height }, mergeKey ?? `s2d:${targetId}:h`)}
+            onChange={(height, mergeKey) =>
+              onChange({ height }, mergeKey ? `s2d:${targetId}:${mergeKey}` : undefined)
+            }
           />
         </div>
       </PropertyRow>

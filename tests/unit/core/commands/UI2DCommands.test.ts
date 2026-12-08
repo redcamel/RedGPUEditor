@@ -5,6 +5,10 @@ import { NODE_KIND, is2DNodeKind } from '../../../../src/editor/core/PrimitiveTy
 import {
   BLEND_MODE_2D,
   UI_ANCHOR_2D,
+  areSprite2DEqual,
+  areSpriteSheet2DEqual,
+  areTextField2DEqual,
+  areTransform2DEqual,
   cloneSprite2DSnapshot,
   cloneSpriteSheet2DSnapshot,
   cloneTextField2DSnapshot,
@@ -18,6 +22,9 @@ import {
   type TextField2DSnapshot,
   type Transform2DSnapshot,
 } from '../../../../src/editor/core/UI2DTypes';
+import { BatchTransform2DCommand } from '../../../../src/editor/core/commands/BatchTransform2DCommand';
+import { Group2DSelectionCommand } from '../../../../src/editor/core/commands/Group2DSelectionCommand';
+import type { HierarchyNodeLike } from '../../../../src/editor/core/commands/ReparentCommand';
 import { SetTransform2DCommand } from '../../../../src/editor/core/commands/SetTransform2DCommand';
 import {
   SetSprite2DPropertyCommand,
@@ -181,5 +188,188 @@ describe('UI2DTypes & 2D Undo/Redo Commands', () => {
     history.undo();
     expect(textState.text).toBe('UI Label');
     expect(textState.useSmoothing).toBe(true);
+  });
+
+  it('merges consecutive BatchTransform2DCommand drags into a single atomic undo entry', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+    const nodeA = { name: 'HUD_A' };
+    const nodeB = { name: 'HUD_B' };
+    const a0 = createDefaultTransform2DSnapshot();
+    const b0 = cloneTransform2DSnapshot({ offsetX: 100, offsetY: 50 });
+    const liveMap = new Map<object, Transform2DSnapshot>([
+      [nodeA, a0],
+      [nodeB, b0],
+    ]);
+
+    const applyFn = (n: object, st: Transform2DSnapshot): boolean => {
+      liveMap.set(n, st);
+      return true;
+    };
+
+    const a1 = cloneTransform2DSnapshot({ ...a0, offsetX: 10, offsetY: 20 });
+    const b1 = cloneTransform2DSnapshot({ ...b0, offsetX: 110, offsetY: 70 });
+    const a2 = cloneTransform2DSnapshot({ ...a0, offsetX: 40, offsetY: 60 });
+    const b2 = cloneTransform2DSnapshot({ ...b0, offsetX: 140, offsetY: 110 });
+
+    history.execute(
+      new BatchTransform2DCommand({
+        items: [
+          { node: nodeA, nodeId: 'a', prev: a0, next: a1 },
+          { node: nodeB, nodeId: 'b', prev: b0, next: b1 },
+        ],
+        applyFn,
+        eventBus: bus,
+        mergeKey: 'ui2d:batch:body:1',
+      })
+    );
+    history.execute(
+      new BatchTransform2DCommand({
+        items: [
+          { node: nodeA, nodeId: 'a', prev: a1, next: a2 },
+          { node: nodeB, nodeId: 'b', prev: b1, next: b2 },
+        ],
+        applyFn,
+        eventBus: bus,
+        mergeKey: 'ui2d:batch:body:1',
+      })
+    );
+
+    expect(history.undoCount).toBe(1);
+    expect(liveMap.get(nodeA)?.offsetX).toBe(40);
+    expect(liveMap.get(nodeB)?.offsetX).toBe(140);
+
+    history.undo();
+    expect(liveMap.get(nodeA)?.offsetX).toBe(0);
+    expect(liveMap.get(nodeB)?.offsetX).toBe(100);
+
+    history.redo();
+    expect(liveMap.get(nodeA)?.offsetX).toBe(40);
+    expect(liveMap.get(nodeB)?.offsetX).toBe(140);
+  });
+
+  it('detects equal vs modified 2D snapshots accurately for no-op history guards', () => {
+    const tr = createDefaultTransform2DSnapshot();
+    expect(areTransform2DEqual(tr, cloneTransform2DSnapshot(tr))).toBe(true);
+    expect(areTransform2DEqual(tr, { ...tr, offsetX: 1 })).toBe(false);
+
+    const sp = createDefaultSprite2DSnapshot();
+    expect(areSprite2DEqual(sp, cloneSprite2DSnapshot(sp))).toBe(true);
+    expect(areSprite2DEqual(sp, { ...sp, opacity: 0.5 })).toBe(false);
+
+    const ss = createDefaultSpriteSheet2DSnapshot();
+    expect(areSpriteSheet2DEqual(ss, cloneSpriteSheet2DSnapshot(ss))).toBe(true);
+    expect(areSpriteSheet2DEqual(ss, { ...ss, frameRate: 24 })).toBe(false);
+
+    const tf = createDefaultTextField2DSnapshot();
+    expect(areTextField2DEqual(tf, cloneTextField2DSnapshot(tf))).toBe(true);
+    expect(areTextField2DEqual(tf, { ...tf, borderRadius: [4, 4, 4, 8] })).toBe(false);
+  });
+
+  it('groups 2D nodes preserving Screen Pin & Offset on Group2D and restores child on Undo', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+
+    const makeContainer = (): HierarchyNodeLike => {
+      const node: HierarchyNodeLike = {
+        x: 0,
+        y: 0,
+        z: 0,
+        rotationX: 0,
+        rotationY: 0,
+        rotationZ: 0,
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+        parent: null,
+        children: [],
+        addChild(child: HierarchyNodeLike) {
+          this.children.push(child);
+          child.parent = this;
+        },
+        addChildAt(child: HierarchyNodeLike, index: number) {
+          this.children.splice(index, 0, child);
+          child.parent = this;
+        },
+        removeChild(child: HierarchyNodeLike) {
+          const i = this.children.indexOf(child);
+          if (i >= 0) this.children.splice(i, 1);
+          if (child.parent === this) child.parent = null;
+        },
+      };
+      return node;
+    };
+
+    const scene2D = makeContainer();
+    const textNode = makeContainer();
+    const groupNode = makeContainer();
+    scene2D.addChild(textNode);
+
+    const trMap = new Map<object, Transform2DSnapshot>();
+    const prevTextTr = cloneTransform2DSnapshot({
+      anchor: UI_ANCHOR_2D.BOTTOM_RIGHT,
+      offsetX: -120,
+      offsetY: -60,
+    });
+    trMap.set(textNode, prevTextTr);
+
+    const groupTr = cloneTransform2DSnapshot({
+      anchor: UI_ANCHOR_2D.BOTTOM_RIGHT,
+      offsetX: -120,
+      offsetY: -60,
+    });
+    const nextTextTr = cloneTransform2DSnapshot({
+      ...prevTextTr,
+      anchor: UI_ANCHOR_2D.CENTER,
+      offsetX: 0,
+      offsetY: 0,
+    });
+
+    let selected: string[] = ['tf-1'];
+
+    history.execute(
+      new Group2DSelectionCommand({
+        groupNode,
+        groupId: 'grp-1',
+        groupParent: scene2D,
+        groupInsertIndex: 0,
+        groupTransform2D: groupTr,
+        members: [
+          {
+            node: textNode,
+            nodeId: 'tf-1',
+            prevParent: scene2D,
+            prevIndex: 0,
+            prevTransform2D: prevTextTr,
+            nextTransform2D: nextTextTr,
+          },
+        ],
+        applyTransform2D: (n, st) => {
+          trMap.set(n, st);
+          return true;
+        },
+        eventBus: bus,
+        prevSelectedIds: ['tf-1'],
+        onSelectionChange: (ids) => {
+          selected = ids;
+        },
+      })
+    );
+
+    expect(scene2D.children).toEqual([groupNode]);
+    expect(groupNode.children).toEqual([textNode]);
+    expect(selected).toEqual(['grp-1']);
+    expect(trMap.get(groupNode)?.anchor).toBe(UI_ANCHOR_2D.BOTTOM_RIGHT);
+    expect(trMap.get(groupNode)?.offsetX).toBe(-120);
+    expect(trMap.get(textNode)?.offsetX).toBe(0);
+    expect(trMap.get(textNode)?.offsetY).toBe(0);
+
+    history.undo();
+    expect(scene2D.children).toEqual([textNode]);
+    expect(groupNode.children).toEqual([]);
+    expect(selected).toEqual(['tf-1']);
+    expect(trMap.get(textNode)?.anchor).toBe(UI_ANCHOR_2D.BOTTOM_RIGHT);
+    expect(trMap.get(textNode)?.offsetX).toBe(-120);
+    expect(trMap.get(textNode)?.offsetY).toBe(-60);
   });
 });

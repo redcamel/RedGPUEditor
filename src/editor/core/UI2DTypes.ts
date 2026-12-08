@@ -310,3 +310,73 @@ export function cloneTextField2DSnapshot(
         : def.blendMode,
   };
 }
+
+export function areTransform2DEqual(a: Transform2DSnapshot, b: Transform2DSnapshot): boolean {
+  return (
+    a.anchor === b.anchor &&
+    a.offsetX === b.offsetX &&
+    a.offsetY === b.offsetY &&
+    a.rotation === b.rotation &&
+    a.scaleX === b.scaleX &&
+    a.scaleY === b.scaleY &&
+    a.pivotX === b.pivotX &&
+    a.pivotY === b.pivotY
+  );
+}
+
+export function areSprite2DEqual(a: Sprite2DSnapshot, b: Sprite2DSnapshot): boolean {
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.colorHex === b.colorHex &&
+    a.opacity === b.opacity &&
+    a.blendMode === b.blendMode &&
+    a.textureAssetId === b.textureAssetId
+  );
+}
+
+export function areSpriteSheet2DEqual(a: SpriteSheet2DSnapshot, b: SpriteSheet2DSnapshot): boolean {
+  return (
+    a.textureAssetId === b.textureAssetId &&
+    a.segmentW === b.segmentW &&
+    a.segmentH === b.segmentH &&
+    a.startIndex === b.startIndex &&
+    a.endIndex === b.endIndex &&
+    a.loop === b.loop &&
+    a.frameRate === b.frameRate &&
+    a.opacity === b.opacity &&
+    a.blendMode === b.blendMode
+  );
+}
+
+export function areTextField2DEqual(a: TextField2DSnapshot, b: TextField2DSnapshot): boolean {
+  if (
+    a.text !== b.text ||
+    a.fontFamily !== b.fontFamily ||
+    a.fontSize !== b.fontSize ||
+    a.fontWeight !== b.fontWeight ||
+    a.fontStyle !== b.fontStyle ||
+    a.color !== b.color ||
+    a.background !== b.background ||
+    a.backgroundOpacity !== b.backgroundOpacity ||
+    a.borderWidth !== b.borderWidth ||
+    a.borderColor !== b.borderColor ||
+    a.padding !== b.padding ||
+    a.letterSpacing !== b.letterSpacing ||
+    a.lineHeight !== b.lineHeight ||
+    a.textAlign !== b.textAlign ||
+    a.useSmoothing !== b.useSmoothing ||
+    a.blendMode !== b.blendMode
+  ) {
+    return false;
+  }
+  if (Array.isArray(a.borderRadius) && Array.isArray(b.borderRadius)) {
+    return (
+      a.borderRadius[0] === b.borderRadius[0] &&
+      a.borderRadius[1] === b.borderRadius[1] &&
+      a.borderRadius[2] === b.borderRadius[2] &&
+      a.borderRadius[3] === b.borderRadius[3]
+    );
+  }
+  return a.borderRadius === b.borderRadius;
+}

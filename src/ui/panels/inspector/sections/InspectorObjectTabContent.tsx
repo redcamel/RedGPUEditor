@@ -77,6 +77,7 @@ export interface InspectorObjectTabContentProps {
   textFieldPixelSize: number | null;
   particleState: ParticleEmitterSnapshot | null;
   particlePlaying: boolean;
+  is2DRoot: boolean;
   transform2DState: Transform2DSnapshot | null;
   sprite2DState: Sprite2DSnapshot | null;
   spriteSheet2DState: SpriteSheet2DSnapshot | null;
@@ -121,6 +122,7 @@ export function InspectorObjectTabContent({
   textFieldPixelSize,
   particleState,
   particlePlaying,
+  is2DRoot,
   transform2DState,
   sprite2DState,
   spriteSheet2DState,
@@ -180,10 +182,19 @@ export function InspectorObjectTabContent({
           <InspectorTransform2DSection
             targetId={targetId}
             transform2D={transform2DState}
+            isRoot={is2DRoot}
             isLocked={isLocked}
             onUpdateTransform2D={(patch, mergeKey) => {
               if (isLocked) return;
-              app.setTransform2DState(targetId, patch, mergeKey);
+              if (isMultiSelect) {
+                const entries = selectedIds.map((id) => ({ nodeId: id, patch }));
+                app.setBatchTransform2DState(
+                  entries,
+                  mergeKey ? `batch:${mergeKey}` : undefined
+                );
+              } else {
+                app.setTransform2DState(targetId, patch, mergeKey);
+              }
             }}
           />
           {sprite2DState ? (

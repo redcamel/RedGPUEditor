@@ -11,7 +11,12 @@ import type {
   TextField2DSnapshot,
   Transform2DSnapshot,
 } from '../core/UI2DTypes';
-import { GIZMO_2D_HANDLE, Viewport2DGizmo } from './Viewport2DGizmo';
+import {
+  GIZMO_2D_HANDLE,
+  Viewport2DGizmo,
+  type BatchTransform2DPatchEntry,
+  type Gizmo2DTargetEntry,
+} from './Viewport2DGizmo';
 import {
   Viewport2DNodeHelper,
   type Create2DNodeOptions,
@@ -32,6 +37,10 @@ export interface Viewport2DBridgeDeps {
   onCommitTransform2D: (
     nodeId: string,
     patch: Partial<Transform2DSnapshot>,
+    mergeKey: string
+  ) => void;
+  onCommitBatchTransform2D: (
+    entries: BatchTransform2DPatchEntry[],
     mergeKey: string
   ) => void;
   onCommitSprite2D: (
@@ -60,6 +69,7 @@ export class Viewport2DBridge {
   #canvas: HTMLCanvasElement | null = null;
   #unbindCanvasListeners: (() => void) | null = null;
   #unsubSelection: (() => void) | null = null;
+  #unsubHierarchy: (() => void) | null = null;
   #lastInteractAtMs: number = 0;
 
   constructor(deps: Viewport2DBridgeDeps) {
@@ -77,10 +87,17 @@ export class Viewport2DBridge {
       getNodeKind: (node) => this.#deps.nodeMetaMap.get(node)?.nodeKind ?? null,
       isLocked: (node) => this.#deps.nodeMeta.isLocked(node),
       onCommitTransform2D: deps.onCommitTransform2D,
+      onCommitBatchTransform2D: deps.onCommitBatchTransform2D,
       onCommitSprite2D: deps.onCommitSprite2D,
     });
 
     this.#unsubSelection = deps.eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, () => {
+      this.#syncGizmoTarget();
+    });
+    this.#unsubHierarchy = deps.eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, () => {
+      if (!this.#scene2D) return;
+      this.reflowAnchoredRoots();
+      this.#syncViewAttachment();
       this.#syncGizmoTarget();
     });
   }
@@ -134,14 +151,18 @@ export class Viewport2DBridge {
       const localY = event.clientY - rect.top - this.#rectY;
       if (localX < 0 || localY < 0 || localX > this.#rectW || localY > this.#rectH) return;
 
-      const handle = this.#gizmo.hitTest(localX, localY);
-      if (handle !== GIZMO_2D_HANDLE.NONE) {
-        if (this.#gizmo.beginDrag(handle, localX, localY)) {
-          this.#lastInteractAtMs = performance.now();
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          this.#canvas.setPointerCapture?.(event.pointerId);
-          return;
+      const isMultiToggle = event.ctrlKey || event.metaKey || event.shiftKey;
+
+      if (!isMultiToggle) {
+        const handle = this.#gizmo.hitTest(localX, localY);
+        if (handle !== GIZMO_2D_HANDLE.NONE) {
+          if (this.#gizmo.beginDrag(handle, localX, localY)) {
+            this.#lastInteractAtMs = performance.now();
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            this.#canvas.setPointerCapture?.(event.pointerId);
+            return;
+          }
         }
       }
 
@@ -150,12 +171,17 @@ export class Viewport2DBridge {
         this.#lastInteractAtMs = performance.now();
         event.preventDefault();
         event.stopImmediatePropagation();
-        this.#deps.state.setSelection([hitId]);
-        this.#syncGizmoTarget();
-        const bodyHandle = this.#gizmo.hitTest(localX, localY);
-        if (bodyHandle !== GIZMO_2D_HANDLE.NONE) {
-          this.#gizmo.beginDrag(bodyHandle, localX, localY);
-          this.#canvas.setPointerCapture?.(event.pointerId);
+        if (isMultiToggle) {
+          this.#deps.state.toggleSelection(hitId);
+          this.#syncGizmoTarget();
+        } else {
+          this.#deps.state.setSelection([hitId]);
+          this.#syncGizmoTarget();
+          const bodyHandle = this.#gizmo.hitTest(localX, localY);
+          if (bodyHandle !== GIZMO_2D_HANDLE.NONE) {
+            this.#gizmo.beginDrag(bodyHandle, localX, localY);
+            this.#canvas.setPointerCapture?.(event.pointerId);
+          }
         }
       }
     };
@@ -224,15 +250,17 @@ export class Viewport2DBridge {
     return created;
   }
 
-  attach2DNode(parent: UI2DNodeObject | null, child: UI2DNodeObject): void {
+  attach2DNode(parent: UI2DNodeObject | null, child: UI2DNodeObject, index?: number): void {
     const ctx = this.#deps.getRedGPUContext();
     if (!ctx) return;
     this.#ensureSceneAndView(ctx);
     if (!this.#scene2D) return;
-    if (parent) {
-      asSceneContainerLike<object>(parent).addChild(child);
+    const container = asSceneContainerLike<object>(parent ?? this.#scene2D);
+    if (typeof index === 'number' && typeof container.addChildAt === 'function') {
+      const clamped = Math.max(0, Math.min(Math.trunc(index), container.children.length));
+      container.addChildAt(child, clamped);
     } else {
-      asSceneContainerLike<object>(this.#scene2D).addChild(child);
+      container.addChild(child);
     }
     const tr = this.#helper.getTransform2DState(child);
     if (tr) {
@@ -271,7 +299,7 @@ export class Viewport2DBridge {
       container.removeChild(roots[i]);
       this.dispose2DSubtree(roots[i]);
     }
-    this.#gizmo.setTarget(null, null);
+    this.#gizmo.setTargets([]);
     this.#syncViewAttachment();
   }
 
@@ -394,6 +422,8 @@ export class Viewport2DBridge {
     this.unmount();
     this.#unsubSelection?.();
     this.#unsubSelection = null;
+    this.#unsubHierarchy?.();
+    this.#unsubHierarchy = null;
   }
 
   #ensureSceneAndView(ctx: RedGPU.Context.RedGPUContext): void {
@@ -434,18 +464,22 @@ export class Viewport2DBridge {
 
   #syncGizmoTarget(): void {
     const ids = this.#deps.state.selectedIds;
-    if (ids.length !== 1 || !this.#showOverlay) {
-      this.#gizmo.setTarget(null, null);
+    if (ids.length === 0 || !this.#showOverlay) {
+      this.#gizmo.setTargets([]);
       return;
     }
-    const id = ids[0];
-    const obj = this.#deps.idMap.getObject<UI2DNodeObject>(id);
-    const meta = obj ? this.#deps.nodeMetaMap.get(obj) : null;
-    if (!obj || !meta || !is2DNodeKind(meta.nodeKind)) {
-      this.#gizmo.setTarget(null, null);
-      return;
+    const entries: Gizmo2DTargetEntry[] = [];
+    for (let i = 0; i < ids.length; i += 1) {
+      const id = ids[i];
+      const obj = this.#deps.idMap.getObject<UI2DNodeObject>(id);
+      const meta = obj ? this.#deps.nodeMetaMap.get(obj) : null;
+      if (!obj || !meta || !is2DNodeKind(meta.nodeKind)) {
+        this.#gizmo.setTargets([]);
+        return;
+      }
+      entries.push({ id, node: obj });
     }
-    this.#gizmo.setTarget(id, obj);
+    this.#gizmo.setTargets(entries);
   }
 
   #detachCanvas(): void {

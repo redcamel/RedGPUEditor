@@ -3,6 +3,10 @@ import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { GIZMO_MODE, type EditorState } from '../core/EditorState';
 import type { HistoryManager } from '../core/HistoryManager';
 import type { KeymapManager } from '../core/KeymapManager';
+import {
+  LAYER_ORDER_2D_ACTION,
+  type LayerOrder2DAction,
+} from '../core/commands/Reorder2DLayerCommand';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
 
 export interface DefaultKeymapDeps {
@@ -19,6 +23,7 @@ export interface DefaultKeymapDeps {
   onRemoveSelected: () => void;
   onFocusSelected: () => void;
   onNudge2D?: (dx: number, dy: number) => boolean;
+  onReorder2D?: (action: LayerOrder2DAction) => boolean;
 }
 
 export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
@@ -157,6 +162,36 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
       handler: (event) => {
         if (deps.viewport.controller?.isFlying) return;
         if (deps.onNudge2D?.(def.dx * 10, def.dy * 10)) {
+          event.preventDefault?.();
+        }
+      },
+    });
+  }
+
+  // 2D Layer Z-Order shortcuts (Figma / Photoshop style)
+  const reorderDefs: Array<{
+    id: string;
+    key: string;
+    shift: boolean;
+    action: LayerOrder2DAction;
+  }> = [
+    { id: 'ui2d-bring-forward', key: ']', shift: false, action: LAYER_ORDER_2D_ACTION.BRING_FORWARD },
+    { id: 'ui2d-send-backward', key: '[', shift: false, action: LAYER_ORDER_2D_ACTION.SEND_BACKWARD },
+    { id: 'ui2d-bring-to-front-brace', key: '}', shift: true, action: LAYER_ORDER_2D_ACTION.BRING_TO_FRONT },
+    { id: 'ui2d-bring-to-front-bracket', key: ']', shift: true, action: LAYER_ORDER_2D_ACTION.BRING_TO_FRONT },
+    { id: 'ui2d-send-to-back-brace', key: '{', shift: true, action: LAYER_ORDER_2D_ACTION.SEND_TO_BACK },
+    { id: 'ui2d-send-to-back-bracket', key: '[', shift: true, action: LAYER_ORDER_2D_ACTION.SEND_TO_BACK },
+  ];
+  for (let i = 0; i < reorderDefs.length; i += 1) {
+    const def = reorderDefs[i];
+    deps.keymap.register({
+      id: def.id,
+      key: def.key,
+      ctrlOrMeta: true,
+      shift: def.shift,
+      preventDefault: false,
+      handler: (event) => {
+        if (deps.onReorder2D?.(def.action)) {
           event.preventDefault?.();
         }
       },

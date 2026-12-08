@@ -24,6 +24,11 @@ import {
 } from '../../../../src/editor/core/UI2DTypes';
 import { BatchTransform2DCommand } from '../../../../src/editor/core/commands/BatchTransform2DCommand';
 import { Group2DSelectionCommand } from '../../../../src/editor/core/commands/Group2DSelectionCommand';
+import {
+  LAYER_ORDER_2D_ACTION,
+  Reorder2DLayerCommand,
+  computeReorderedUserSiblings,
+} from '../../../../src/editor/core/commands/Reorder2DLayerCommand';
 import type { HierarchyNodeLike } from '../../../../src/editor/core/commands/ReparentCommand';
 import { ResizeSprite2DCommand } from '../../../../src/editor/core/commands/ResizeSprite2DCommand';
 import { SetTransform2DCommand } from '../../../../src/editor/core/commands/SetTransform2DCommand';
@@ -480,5 +485,96 @@ describe('UI2DTypes & 2D Undo/Redo Commands', () => {
     history.redo();
     expect(liveTr.offsetX).toBe(25);
     expect(liveSp.width).toBe(210);
+  });
+
+  it('reorders 2D layer Z-order (bringToFront/bringForward/sendBackward/sendToBack) with Undo/Redo while preserving trailing internal gizmo', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+
+    const a = { name: 'A' };
+    const b = { name: 'B' };
+    const c = { name: 'C' };
+    const gizmoInternal = { name: '__gizmo__' };
+
+    const parent = {
+      children: [a, b, c, gizmoInternal] as object[],
+      addChild(child: object) {
+        this.children.push(child);
+      },
+      addChildAt(child: object, index: number) {
+        this.children.splice(index, 0, child);
+      },
+      removeChild(child: object) {
+        const idx = this.children.indexOf(child);
+        if (idx >= 0) this.children.splice(idx, 1);
+      },
+    };
+
+    // Bring A forward: [A, B, C] -> [B, A, C], gizmo stays last
+    const userSiblings0 = [a, b, c];
+    const nextForward = computeReorderedUserSiblings(
+      userSiblings0,
+      new Set([a]),
+      LAYER_ORDER_2D_ACTION.BRING_FORWARD
+    );
+    expect(nextForward).toEqual([b, a, c]);
+
+    // Bring A to front: [A, B, C] -> [B, C, A]
+    const nextFront = computeReorderedUserSiblings(
+      userSiblings0,
+      new Set([a]),
+      LAYER_ORDER_2D_ACTION.BRING_TO_FRONT
+    );
+    expect(nextFront).toEqual([b, c, a]);
+
+    // Send C to back: [A, B, C] -> [C, A, B]
+    const nextBack = computeReorderedUserSiblings(
+      userSiblings0,
+      new Set([c]),
+      LAYER_ORDER_2D_ACTION.SEND_TO_BACK
+    );
+    expect(nextBack).toEqual([c, a, b]);
+
+    // Already front-most returns null (no-op)
+    expect(
+      computeReorderedUserSiblings(
+        userSiblings0,
+        new Set([c]),
+        LAYER_ORDER_2D_ACTION.BRING_TO_FRONT
+      )
+    ).toBeNull();
+
+    // Multi-select Bring Forward: {A, C} in [A, B, C] -> [B, A, C]
+    expect(
+      computeReorderedUserSiblings(
+        userSiblings0,
+        new Set([a, c]),
+        LAYER_ORDER_2D_ACTION.BRING_FORWARD
+      )
+    ).toEqual([b, a, c]);
+
+    // Execute command & verify Undo/Redo keeps gizmoInternal at the end
+    const emitted: string[] = [];
+    bus.on(EDITOR_EVENT.HIERARCHY_CHANGED, ({ reason }) => {
+      emitted.push(reason);
+    });
+
+    history.execute(
+      new Reorder2DLayerCommand({
+        plans: [{ parent, prevOrder: userSiblings0, nextOrder: nextFront ?? userSiblings0 }],
+        targetIds: ['a'],
+        action: LAYER_ORDER_2D_ACTION.BRING_TO_FRONT,
+        eventBus: bus,
+      })
+    );
+
+    expect(parent.children).toEqual([b, c, a, gizmoInternal]);
+    expect(emitted).toEqual(['reorder']);
+
+    history.undo();
+    expect(parent.children).toEqual([a, b, c, gizmoInternal]);
+
+    history.redo();
+    expect(parent.children).toEqual([b, c, a, gizmoInternal]);
   });
 });

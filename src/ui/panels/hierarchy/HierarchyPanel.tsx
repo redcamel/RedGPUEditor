@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -6,7 +7,7 @@ import {
 } from 'react';
 import type * as RedGPU from 'redgpu';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
-import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
+import { is2DNodeKind, type NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
@@ -36,6 +37,7 @@ export function HierarchyPanel() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<HierarchyFilter>(HIERARCHY_FILTER.ALL);
+  const [viewportOpen, setViewportOpen] = useState(true);
   const { columns, columnsOpen, setColumnsOpen, toggleColumn, cycleTrisSort } =
     useHierarchyColumnConfig();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -124,7 +126,12 @@ export function HierarchyPanel() {
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.RENAME_REQUESTED, ({ targetId }) => {
       const target = app.idMap.getObject<RedGPU.Display.Mesh>(targetId);
-      if (!target || app.viewport.isGltfInternalSubmesh(target) || app.nodeMeta.isLocked(target)) {
+      if (
+        !target ||
+        is2DNodeKind(app.viewport.getNodeMetadata(target)?.nodeKind) ||
+        app.viewport.isGltfInternalSubmesh(target) ||
+        app.nodeMeta.isLocked(target)
+      ) {
         return;
       }
       setEditingId(targetId);
@@ -291,19 +298,34 @@ export function HierarchyPanel() {
         onRemoveSelected={() => app.removeSelectedObjects()}
       />
 
-      <HierarchyFilterBar
-        typeFilter={typeFilter}
-        columns={columns}
-        columnsOpen={columnsOpen}
-        onTypeFilterChange={setTypeFilter}
-        onColumnsOpenChange={setColumnsOpen}
-        onToggleColumn={toggleColumn}
-        onCycleTrisSort={cycleTrisSort}
-        onExpandAll={expandAll}
-        onCollapseAll={collapseAll}
-      />
+      <div className={styles.sectionHeader}>
+        <button
+          type="button"
+          className={styles.sectionHeaderBtn}
+          aria-expanded={viewportOpen}
+          onClick={() => setViewportOpen((prev) => !prev)}
+        >
+          {viewportOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          <span>Viewport</span>
+          <span className={styles.sectionCountBadge}>{flattenedRows.length}</span>
+        </button>
+      </div>
 
-      <EditorContextMenu entries={emptyAreaMenuEntries}>
+      {viewportOpen ? (
+        <>
+          <HierarchyFilterBar
+            typeFilter={typeFilter}
+            columns={columns}
+            columnsOpen={columnsOpen}
+            onTypeFilterChange={setTypeFilter}
+            onColumnsOpenChange={setColumnsOpen}
+            onToggleColumn={toggleColumn}
+            onCycleTrisSort={cycleTrisSort}
+            onExpandAll={expandAll}
+            onCollapseAll={collapseAll}
+          />
+
+          <EditorContextMenu entries={emptyAreaMenuEntries}>
         <div
           ref={treeListRef}
           className={styles.list}
@@ -419,11 +441,14 @@ export function HierarchyPanel() {
           </div>
         </div>
       </EditorContextMenu>
+        </>
+      ) : null}
 
       <HierarchyUI2DSection
         selectedIds={selectedIds}
         revision={revision}
         searchQuery={searchQuery}
+        expandedFullHeight={!viewportOpen}
         onAdd2DNode={(kind) => {
           app.add2DNode(kind);
         }}

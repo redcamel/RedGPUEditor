@@ -53,6 +53,7 @@ import type {
 } from './core/RuntimeSimulationTypes';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import type { BatchTransformItem } from './core/commands/BatchTransformCommand';
+import type { LayerOrder2DAction } from './core/commands/Reorder2DLayerCommand';
 import type { DropPlacement } from './core/commands/ReparentCommand';
 import type { TransformSnapshot } from './core/commands/SetTransformCommand';
 import type { EditorControllerContext } from './controllers/EditorControllerContext';
@@ -218,6 +219,7 @@ export class EditorApp {
         this.focusSelectedObjects();
       },
       onNudge2D: (dx, dy) => this.#ui2d.nudgeSelectedNodes(dx, dy),
+      onReorder2D: (action) => this.#ui2d.reorderNodes(action),
     });
     this.#viewport.setOnCommitTransform2D((nodeId, patch, mergeKey) => {
       this.setTransform2DState(nodeId, patch, mergeKey);
@@ -905,6 +907,10 @@ export class EditorApp {
     mergeKey?: string
   ): boolean {
     return this.#ui2d.setTextFieldState(nodeId, patch, mergeKey);
+  }
+
+  reorder2DNodes(action: LayerOrder2DAction, targetIds?: string[]): boolean {
+    return this.#ui2d.reorderNodes(action, targetIds);
   }
 
   getAssetObjectUrl(assetId: string | null): string | null {

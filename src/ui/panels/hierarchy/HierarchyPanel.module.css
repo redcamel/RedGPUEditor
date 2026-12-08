@@ -248,6 +248,53 @@
   color: var(--ed-text-primary);
 }
 
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--ed-bg-2);
+  border-bottom: 1px solid var(--ed-border-subtle);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.sectionHeaderBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sectionHeaderBtn:hover {
+  color: var(--ed-accent-secondary);
+}
+
+.sectionCountBadge {
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 999px;
+  background: var(--ed-bg-0);
+  border: 1px solid var(--ed-border);
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .list {
   flex: 1;
   display: flex;
@@ -439,6 +486,11 @@
 .displayIcon {
   flex-shrink: 0;
   color: var(--ed-node-display);
+}
+
+.textIcon {
+  flex-shrink: 0;
+  color: var(--ed-node-text);
 }
 
 .subnodeIcon {

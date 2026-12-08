@@ -31,6 +31,12 @@ import {
   type Group2DMemberEntry,
 } from '../core/commands/Group2DSelectionCommand';
 import { filterTopLevelGroupMembers } from '../core/commands/GroupSelectionCommand';
+import {
+  Reorder2DLayerCommand,
+  computeReorderedUserSiblings,
+  type LayerOrder2DAction,
+  type Reorder2DContainerPlan,
+} from '../core/commands/Reorder2DLayerCommand';
 import type { HierarchyNodeLike } from '../core/commands/ReparentCommand';
 import { ResizeSprite2DCommand } from '../core/commands/ResizeSprite2DCommand';
 import { SetTransform2DCommand } from '../core/commands/SetTransform2DCommand';
@@ -765,5 +771,65 @@ export class UI2DController {
     );
 
     return createdGroup.id;
+  }
+
+  reorderNodes(action: LayerOrder2DAction, targetIds?: string[]): boolean {
+    const ids = targetIds ?? this.#ctx.state.selectedIds;
+    if (ids.length === 0) return false;
+    if (!targetIds && this.classifySelection() !== '2d') return false;
+
+    const byParent = new Map<SceneContainerLike<object>, Set<object>>();
+    const validIds: string[] = [];
+
+    for (let i = 0; i < ids.length; i += 1) {
+      const id = ids[i];
+      const node = this.#ctx.idMap.getObject<object>(id);
+      if (!node || this.#ctx.isEffectivelyLocked(node)) continue;
+      if (!is2DNodeKind(this.#ctx.viewport.getNodeMetadata(node)?.nodeKind)) continue;
+
+      const parent = this.#ctx.viewport.findParentContainer(node);
+      if (!parent) continue;
+      const container = parent as unknown as SceneContainerLike<object>;
+      let group = byParent.get(container);
+      if (!group) {
+        group = new Set<object>();
+        byParent.set(container, group);
+      }
+      group.add(node);
+      validIds.push(id);
+    }
+
+    if (byParent.size === 0) return false;
+
+    const plans: Reorder2DContainerPlan[] = [];
+    for (const [parent, selectedSet] of byParent.entries()) {
+      const userSiblings: object[] = [];
+      for (let i = 0; i < parent.children.length; i += 1) {
+        const child = parent.children[i];
+        if (this.#ctx.idMap.getId(child)) {
+          userSiblings.push(child);
+        }
+      }
+      const nextOrder = computeReorderedUserSiblings(userSiblings, selectedSet, action);
+      if (nextOrder) {
+        plans.push({
+          parent,
+          prevOrder: userSiblings,
+          nextOrder,
+        });
+      }
+    }
+
+    if (plans.length === 0) return false;
+
+    this.#ctx.history.execute(
+      new Reorder2DLayerCommand({
+        plans,
+        targetIds: validIds,
+        action,
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
   }
 }

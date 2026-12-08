@@ -32,7 +32,10 @@ export type TransformSpace = 'world' | 'local';
 export interface EditorEventMap {
   selectionChanged: { selectedIds: string[] };
   assetSelectionChanged: { selectedAssetId: string | null };
-  hierarchyChanged: { reason: 'add' | 'remove' | 'reparent' | 'rename' | 'reset'; targetId?: string };
+  hierarchyChanged: {
+    reason: 'add' | 'remove' | 'reparent' | 'reorder' | 'rename' | 'reset';
+    targetId?: string;
+  };
   propertyChanged: { targetId: string; property: string; source?: string };
   historyChanged: { canUndo: boolean; canRedo: boolean; undoCount: number; redoCount: number };
   gizmoModeChanged: { mode: GizmoMode };

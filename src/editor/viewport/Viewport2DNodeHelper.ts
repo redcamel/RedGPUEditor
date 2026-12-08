@@ -15,9 +15,9 @@ import {
   type TextField2DSnapshot,
   type Transform2DSnapshot,
 } from '../core/UI2DTypes';
+import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from './ViewportMaterialBridge';
 import type { ViewportTextureCache } from './ViewportTextureCache';
 
-const DEFAULT_SPRITE_SHEET_2D_URL = `${import.meta.env.BASE_URL}textures/default_spritesheet_4x2.png`;
 const SCRATCH_ANCHOR_POS = new Float32Array(2);
 
 export type UI2DNodeObject =
@@ -102,7 +102,7 @@ export class Viewport2DNodeHelper {
       const sheetState = cloneSpriteSheet2DSnapshot(options?.spriteSheet2D);
       const url =
         this.#deps.textureCache.resolveSourceUrl(sheetState.textureAssetId) ??
-        DEFAULT_SPRITE_SHEET_2D_URL;
+        DEFAULT_SPRITE_SHEET_TEXTURE_URL;
       const info = new RedGPU.Display.SpriteSheetInfo(
         ctx,
         url,
@@ -249,7 +249,7 @@ export class Viewport2DNodeHelper {
     if (textureChanged || gridChanged) {
       const url =
         this.#deps.textureCache.resolveSourceUrl(normalized.textureAssetId) ??
-        DEFAULT_SPRITE_SHEET_2D_URL;
+        DEFAULT_SPRITE_SHEET_TEXTURE_URL;
       node.spriteSheetInfo = new RedGPU.Display.SpriteSheetInfo(
         ctx,
         url,

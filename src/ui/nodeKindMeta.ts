@@ -34,6 +34,7 @@ export const NODE_KIND_ICON_TONE = Object.freeze({
   PARTICLE: 'particle',
   CAMERA: 'camera',
   DISPLAY: 'display',
+  TEXT: 'text',
   GLTF: 'gltf',
 } as const);
 
@@ -141,7 +142,7 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     createLabel: 'Text 3D',
     shortLabel: 'Text 3D',
     icon: Type,
-    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    iconTone: NODE_KIND_ICON_TONE.TEXT,
     filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
   },
   [NODE_KIND.PARTICLE_EMITTER]: {
@@ -156,7 +157,7 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     label: 'Group 2D',
     shortLabel: 'Group 2D',
     icon: Folder,
-    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
     filterCategory: NODE_KIND_FILTER_CATEGORY.UI,
   },
   [NODE_KIND.SPRITE_2D]: {
@@ -178,7 +179,7 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     createLabel: 'Text 2D',
     shortLabel: 'Text 2D',
     icon: Type,
-    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    iconTone: NODE_KIND_ICON_TONE.TEXT,
     filterCategory: NODE_KIND_FILTER_CATEGORY.UI,
   },
 });

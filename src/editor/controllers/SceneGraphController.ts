@@ -8,12 +8,6 @@ import {
   getNodeParentContainer,
 } from '../core/redgpuTypeAdapters';
 import { NODE_KIND, is2DNodeKind, type NodeKind } from '../core/PrimitiveTypes';
-import {
-  UI_ANCHOR_2D,
-  cloneTransform2DSnapshot,
-  convertAnchorPreservingPosition2D,
-  createDefaultTransform2DSnapshot,
-} from '../core/UI2DTypes';
 import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
@@ -22,10 +16,6 @@ import {
   DuplicateObjectCommand,
   type DuplicateObjectItem,
 } from '../core/commands/DuplicateObjectCommand';
-import {
-  Group2DSelectionCommand,
-  type Group2DMemberEntry,
-} from '../core/commands/Group2DSelectionCommand';
 import {
   GroupSelectionCommand,
   filterTopLevelGroupMembers,
@@ -159,34 +149,23 @@ export class SceneGraphController {
     if (selectedIds.length === 0) return null;
 
     const candidates: Array<{ node: HierarchyNodeLike; nodeId: string }> = [];
-    let has2D = false;
-    let has3D = false;
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
       const obj = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
       if (
         !obj ||
         this.#ctx.viewport.isGltfInternalSubmesh(obj) ||
-        this.#ctx.isEffectivelyLocked(obj)
+        this.#ctx.isEffectivelyLocked(obj) ||
+        is2DNodeKind(this.#ctx.viewport.getNodeMetadata(obj)?.nodeKind)
       ) {
         continue;
       }
       const parent = getNodeParentContainer(obj);
       if (!parent) continue;
-      if (is2DNodeKind(this.#ctx.viewport.getNodeMetadata(obj)?.nodeKind)) {
-        has2D = true;
-      } else {
-        has3D = true;
-      }
       candidates.push({
         node: asHierarchyNode(obj),
         nodeId: id,
       });
-    }
-
-    if (has2D && has3D) return null;
-    if (has2D) {
-      return this.#groupSelected2DObjects(candidates, selectedIds);
     }
 
     const topLevel = filterTopLevelGroupMembers(candidates);
@@ -223,135 +202,6 @@ export class SceneGraphController {
           const mesh = asRedGPUMesh(groupNode);
           this.#ctx.viewport.releaseMeshAssets(mesh);
           this.#ctx.unregisterSubtreeIds(mesh, groupId);
-        },
-      })
-    );
-
-    return createdGroup.id;
-  }
-
-  #groupSelected2DObjects(
-    candidates: Array<{ node: HierarchyNodeLike; nodeId: string }>,
-    selectedIds: string[]
-  ): string | null {
-    const ui2d = this.#ctx.viewport.ui2d;
-    const scene2D = ui2d.scene2D;
-    if (!scene2D) return null;
-
-    const topLevel = filterTopLevelGroupMembers(candidates);
-    if (topLevel.length === 0) return null;
-
-    const firstParent = (topLevel[0].node.parent ??
-      asSceneContainer<HierarchyNodeLike>(scene2D)) as SceneContainerLike<HierarchyNodeLike>;
-    const insertIndex = firstParent.children.indexOf(topLevel[0].node);
-    const isGroupRoot = (firstParent as unknown) === (scene2D as unknown);
-
-    const resolveScreen2DPos = (container: object): { x: number; y: number } => {
-      let x = 0;
-      let y = 0;
-      let cur: object | null = container;
-      let guard = 0;
-      while (cur && cur !== (scene2D as unknown) && guard < 128) {
-        const c = cur as Partial<HierarchyNodeLike>;
-        if (typeof c.x === 'number') x += c.x;
-        if (typeof c.y === 'number') y += c.y;
-        cur = (c.parent as object | null) ?? null;
-        guard += 1;
-      }
-      return { x, y };
-    };
-
-    const memberScreenPos: Array<{ x: number; y: number }> = [];
-    let sumX = 0;
-    let sumY = 0;
-    for (let i = 0; i < topLevel.length; i += 1) {
-      const pos = resolveScreen2DPos(topLevel[i].node);
-      memberScreenPos.push(pos);
-      sumX += pos.x;
-      sumY += pos.y;
-    }
-
-    const groupScreenX = Math.round(sumX / topLevel.length);
-    const groupScreenY = Math.round(sumY / topLevel.length);
-    const firstTr =
-      ui2d.getTransform2DState(topLevel[0].node) ?? createDefaultTransform2DSnapshot();
-
-    let groupTransform2D = createDefaultTransform2DSnapshot();
-    if (isGroupRoot) {
-      if (topLevel.length === 1) {
-        groupTransform2D = cloneTransform2DSnapshot({
-          anchor: firstTr.anchor,
-          offsetX: firstTr.offsetX,
-          offsetY: firstTr.offsetY,
-        });
-      } else {
-        const converted = convertAnchorPreservingPosition2D(
-          cloneTransform2DSnapshot({
-            anchor: UI_ANCHOR_2D.TOP_LEFT,
-            offsetX: groupScreenX,
-            offsetY: groupScreenY,
-          }),
-          firstTr.anchor,
-          ui2d.viewportWidth,
-          ui2d.viewportHeight
-        );
-        groupTransform2D = cloneTransform2DSnapshot({
-          anchor: converted.anchor,
-          offsetX: Math.round(converted.offsetX),
-          offsetY: Math.round(converted.offsetY),
-        });
-      }
-    } else {
-      const parentScreen = resolveScreen2DPos(firstParent);
-      groupTransform2D = cloneTransform2DSnapshot({
-        anchor: UI_ANCHOR_2D.CENTER,
-        offsetX: Math.round(groupScreenX - parentScreen.x),
-        offsetY: Math.round(groupScreenY - parentScreen.y),
-      });
-    }
-
-    const createdGroup = ui2d.create2DNode(NODE_KIND.GROUP_2D, {
-      transform2D: groupTransform2D,
-    });
-    if (!createdGroup) return null;
-
-    const members: Group2DMemberEntry[] = topLevel.map((entry, idx) => {
-      const prevParent = (entry.node.parent ??
-        asSceneContainer<HierarchyNodeLike>(scene2D)) as SceneContainerLike<HierarchyNodeLike>;
-      const prevTr = ui2d.getTransform2DState(entry.node) ?? createDefaultTransform2DSnapshot();
-      const nextTr = cloneTransform2DSnapshot({
-        ...prevTr,
-        anchor: UI_ANCHOR_2D.CENTER,
-        offsetX: topLevel.length === 1 ? 0 : Math.round(memberScreenPos[idx].x - groupScreenX),
-        offsetY: topLevel.length === 1 ? 0 : Math.round(memberScreenPos[idx].y - groupScreenY),
-      });
-      return {
-        node: entry.node,
-        nodeId: entry.nodeId,
-        prevParent,
-        prevIndex: prevParent.children.indexOf(entry.node),
-        prevTransform2D: prevTr,
-        nextTransform2D: nextTr,
-      };
-    });
-
-    this.#ctx.history.execute(
-      new Group2DSelectionCommand({
-        groupNode: asHierarchyNode(createdGroup.node),
-        groupId: createdGroup.id,
-        groupParent: firstParent,
-        groupInsertIndex: insertIndex >= 0 ? insertIndex : undefined,
-        groupTransform2D,
-        members,
-        applyTransform2D: (node, state) => ui2d.applyTransform2DState(node, state),
-        eventBus: this.#ctx.eventBus,
-        prevSelectedIds: selectedIds,
-        onSelectionChange: (ids) => {
-          this.#ctx.state.setSelection(ids);
-        },
-        onPermanentDiscard: (groupNode, groupId) => {
-          ui2d.dispose2DSubtree(groupNode);
-          this.#ctx.unregisterSubtreeIds(groupNode, groupId);
         },
       })
     );

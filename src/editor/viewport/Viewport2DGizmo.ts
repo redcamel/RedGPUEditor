@@ -1,41 +1,24 @@
 import * as RedGPU from 'redgpu';
-import { isEditorInternal, markEditorInternal } from '../core/EditorInternalTag';
+import { markEditorInternal } from '../core/EditorInternalTag';
 import { NODE_KIND } from '../core/PrimitiveTypes';
 import type { Sprite2DSnapshot, Transform2DSnapshot } from '../core/UI2DTypes';
+import {
+  GIZMO_2D_HANDLE,
+  HANDLE_KEYS,
+  HANDLE_SIGNS_X,
+  HANDLE_SIGNS_Y,
+  computeHandleResize2D,
+  computeTargetsScreenBounds2D,
+  hitTestGizmo2D,
+  resolveGizmo2DCursor,
+  type Gizmo2DHandle,
+} from './Viewport2DGizmoMath';
 import type { UI2DNodeObject } from './Viewport2DNodeHelper';
 import { asSceneContainerLike } from './redgpuInternalTypes';
 
-export const GIZMO_2D_HANDLE = Object.freeze({
-  NONE: 'none',
-  BODY: 'body',
-  ROTATE: 'rotate',
-  NW: 'nw',
-  N: 'n',
-  NE: 'ne',
-  E: 'e',
-  SE: 'se',
-  S: 's',
-  SW: 'sw',
-  W: 'w',
-} as const);
-
-export type Gizmo2DHandle = (typeof GIZMO_2D_HANDLE)[keyof typeof GIZMO_2D_HANDLE];
-
-const HANDLE_KEYS: Gizmo2DHandle[] = [
-  GIZMO_2D_HANDLE.NW,
-  GIZMO_2D_HANDLE.N,
-  GIZMO_2D_HANDLE.NE,
-  GIZMO_2D_HANDLE.E,
-  GIZMO_2D_HANDLE.SE,
-  GIZMO_2D_HANDLE.S,
-  GIZMO_2D_HANDLE.SW,
-  GIZMO_2D_HANDLE.W,
-];
-
-const HANDLE_SIGNS_X = new Float32Array([-1, 0, 1, 1, 1, 0, -1, -1]);
-const HANDLE_SIGNS_Y = new Float32Array([-1, -1, -1, 0, 1, 1, 1, 0]);
-
 const FRAME_COLOR = '#38bdf8';
+const GROUP_FRAME_COLOR = '#a855f7';
+const MULTI_FRAME_COLOR = '#34d399';
 const HANDLE_COLOR = '#f8fafc';
 const ROTATE_COLOR = '#fbbf24';
 const BORDER_THICKNESS = 1.5;
@@ -64,9 +47,10 @@ export interface Viewport2DGizmoDeps {
     entries: BatchTransform2DPatchEntry[],
     mergeKey: string
   ) => void;
-  onCommitSprite2D: (
+  onCommitResizeSprite2D: (
     nodeId: string,
-    patch: Partial<Sprite2DSnapshot>,
+    transformPatch: Partial<Transform2DSnapshot>,
+    spritePatch: Partial<Sprite2DSnapshot>,
     mergeKey: string
   ) => void;
 }
@@ -91,6 +75,8 @@ export class Viewport2DGizmo {
   #root: RedGPU.Display.Group2D | null = null;
   #edges: RedGPU.Display.Sprite2D[] = [];
   #handles: RedGPU.Display.Sprite2D[] = [];
+  #edgeMat: RedGPU.Material.ColorMaterial | null = null;
+  #appliedFrameColor: string = FRAME_COLOR;
   #rotateStem: RedGPU.Display.Sprite2D | null = null;
   #rotateKnob: RedGPU.Display.Sprite2D | null = null;
   #attached: boolean = false;
@@ -122,6 +108,7 @@ export class Viewport2DGizmo {
   #rotRad: number = 0;
   #boundsStack: object[] = [];
   #groupBoundsScratch: Float32Array = new Float32Array(4);
+  #resizeScratch: Float32Array = new Float32Array(4);
 
   constructor(deps: Viewport2DGizmoDeps) {
     this.#deps = deps;
@@ -137,12 +124,23 @@ export class Viewport2DGizmo {
 
     const root = markEditorInternal(new RedGPU.Display.Group2D('EditorGizmo2DRoot'));
     const edgeMat = new RedGPU.Material.ColorMaterial(ctx, FRAME_COLOR);
+    edgeMat.transparent = true;
+    this.#edgeMat = edgeMat;
+    this.#appliedFrameColor = FRAME_COLOR;
     const handleMat = new RedGPU.Material.ColorMaterial(ctx, HANDLE_COLOR);
+    handleMat.transparent = true;
     const rotMat = new RedGPU.Material.ColorMaterial(ctx, ROTATE_COLOR);
+    rotMat.transparent = true;
+
+    const configureGizmoSprite = (sprite: RedGPU.Display.Sprite2D) => {
+      sprite.depthStencilState.depthWriteEnabled = false;
+      sprite.depthStencilState.depthCompare = RedGPU.GPU_COMPARE_FUNCTION.ALWAYS;
+    };
 
     for (let i = 0; i < 4; i += 1) {
       const edge = markEditorInternal(new RedGPU.Display.Sprite2D(ctx, edgeMat));
       edge.name = `EditorGizmo2DEdge_${i}`;
+      configureGizmoSprite(edge);
       root.addChild(edge);
       this.#edges.push(edge);
     }
@@ -151,6 +149,7 @@ export class Viewport2DGizmo {
       const handle = markEditorInternal(new RedGPU.Display.Sprite2D(ctx, handleMat));
       handle.name = `EditorGizmo2DHandle_${i}`;
       handle.setSize(HANDLE_SIZE, HANDLE_SIZE);
+      configureGizmoSprite(handle);
       root.addChild(handle);
       this.#handles.push(handle);
     }
@@ -158,12 +157,14 @@ export class Viewport2DGizmo {
     const stem = markEditorInternal(new RedGPU.Display.Sprite2D(ctx, edgeMat));
     stem.name = 'EditorGizmo2DRotateStem';
     stem.setSize(BORDER_THICKNESS, ROTATE_OFFSET_Y);
+    configureGizmoSprite(stem);
     root.addChild(stem);
     this.#rotateStem = stem;
 
     const knob = markEditorInternal(new RedGPU.Display.Sprite2D(ctx, rotMat));
     knob.name = 'EditorGizmo2DRotateKnob';
     knob.setSize(HANDLE_SIZE + 2, HANDLE_SIZE + 2);
+    configureGizmoSprite(knob);
     root.addChild(knob);
     this.#rotateKnob = knob;
 
@@ -195,6 +196,16 @@ export class Viewport2DGizmo {
     const isMulti = this.#targets.length > 1;
     const node = this.#targets[0].node;
     const isGroup = !isMulti && this.#deps.getNodeKind(node) === NODE_KIND.GROUP_2D;
+
+    const frameColor = isGroup
+      ? GROUP_FRAME_COLOR
+      : isMulti
+        ? MULTI_FRAME_COLOR
+        : FRAME_COLOR;
+    if (this.#edgeMat && this.#appliedFrameColor !== frameColor) {
+      this.#edgeMat.color.setColorByHEX(frameColor);
+      this.#appliedFrameColor = frameColor;
+    }
     let cx = node.x;
     let cy = node.y;
     let w = 80;
@@ -203,7 +214,7 @@ export class Viewport2DGizmo {
 
     if (
       (isMulti || isGroup) &&
-      this.#computeTargetsScreenBounds(this.#targets, this.#groupBoundsScratch)
+      computeTargetsScreenBounds2D(this.#targets, this.#boundsStack, this.#groupBoundsScratch)
     ) {
       const minX = this.#groupBoundsScratch[0];
       const minY = this.#groupBoundsScratch[1];
@@ -218,12 +229,21 @@ export class Viewport2DGizmo {
       const rawW = 'width' in node && typeof node.width === 'number' ? Math.max(16, node.width) : 80;
       const rawH = 'height' in node && typeof node.height === 'number' ? Math.max(16, node.height) : 80;
       const m = node.modelMatrix;
+      let absScaleX = Math.max(0.05, Math.abs(node.scaleX));
+      let absScaleY = Math.max(0.05, Math.abs(node.scaleY));
       if (m && m.length >= 16) {
         cx = m[12];
         cy = m[13];
+        const worldSx = Math.hypot(m[0], m[1]);
+        const worldSy = Math.hypot(m[4], m[5]);
+        if (worldSx > 1e-4) {
+          absScaleX = Math.max(0.05, worldSx);
+          rotDeg = Math.atan2(m[1], m[0]) * RAD_TO_DEG;
+        }
+        if (worldSy > 1e-4) {
+          absScaleY = Math.max(0.05, worldSy);
+        }
       }
-      const absScaleX = Math.max(0.05, Math.abs(node.scaleX));
-      const absScaleY = Math.max(0.05, Math.abs(node.scaleY));
       w = rawW * absScaleX;
       h = rawH * absScaleY;
     }
@@ -275,40 +295,39 @@ export class Viewport2DGizmo {
       this.#rotateKnob.y = -hh - ROTATE_OFFSET_Y;
     }
 
+    const sceneContainer = asSceneContainerLike<object>(this.#scene2D);
     if (!this.#attached) {
-      asSceneContainerLike<object>(this.#scene2D).addChild(this.#root);
+      sceneContainer.addChild(this.#root);
       this.#attached = true;
+    } else {
+      // Keep 2D gizmo always as the last child of scene2D so it renders on top of all 2D nodes
+      const children = sceneContainer.children;
+      if (children.length > 0 && children[children.length - 1] !== this.#root) {
+        sceneContainer.removeChild(this.#root);
+        sceneContainer.addChild(this.#root);
+      }
     }
   }
 
   hitTest(cssX: number, cssY: number): Gizmo2DHandle {
-    if (!this.#attached || !this.#targetNode) return GIZMO_2D_HANDLE.NONE;
-    const dx = cssX - this.#cx;
-    const dy = cssY - this.#cy;
-    const cos = Math.cos(-this.#rotRad);
-    const sin = Math.sin(-this.#rotRad);
-    const lx = dx * cos - dy * sin;
-    const ly = dx * sin + dy * cos;
+    if (!this.#attached || this.#targets.length === 0) return GIZMO_2D_HANDLE.NONE;
+    return hitTestGizmo2D(
+      cssX,
+      cssY,
+      this.#cx,
+      this.#cy,
+      this.#hw,
+      this.#hh,
+      this.#rotRad,
+      HANDLE_HIT_RADIUS,
+      ROTATE_OFFSET_Y
+    );
+  }
 
-    // 1. Rotate knob
-    if (Math.hypot(lx, ly - (-this.#hh - ROTATE_OFFSET_Y)) <= HANDLE_HIT_RADIUS) {
-      return GIZMO_2D_HANDLE.ROTATE;
-    }
-
-    // 2. 8 resize handles
-    for (let i = 0; i < 8; i += 1) {
-      const hx = HANDLE_SIGNS_X[i] * this.#hw;
-      const hy = HANDLE_SIGNS_Y[i] * this.#hh;
-      if (Math.hypot(lx - hx, ly - hy) <= HANDLE_HIT_RADIUS) {
-        return HANDLE_KEYS[i];
-      }
-    }
-
-    // 3. Body interior
-    if (Math.abs(lx) <= this.#hw && Math.abs(ly) <= this.#hh) {
-      return GIZMO_2D_HANDLE.BODY;
-    }
-    return GIZMO_2D_HANDLE.NONE;
+  getCursorAt(cssX: number, cssY: number): string {
+    if (!this.#attached || this.#targets.length === 0) return '';
+    const activeHandle = this.isDragging ? this.#draggingHandle : this.hitTest(cssX, cssY);
+    return resolveGizmo2DCursor(activeHandle, this.#rotRad * RAD_TO_DEG, this.isDragging);
   }
 
   beginDrag(handle: Gizmo2DHandle, cssX: number, cssY: number): boolean {
@@ -374,13 +393,15 @@ export class Viewport2DGizmo {
     this.#dragStartScaleY = tr.scaleY;
 
     const spriteState = this.#deps.getSprite2D(this.#targetNode);
-    this.#dragStartWidth = spriteState ? spriteState.width : Math.max(16, this.#hw * 2);
-    this.#dragStartHeight = spriteState ? spriteState.height : Math.max(16, this.#hh * 2);
+    const absSx = Math.max(0.05, Math.abs(tr.scaleX));
+    const absSy = Math.max(0.05, Math.abs(tr.scaleY));
+    this.#dragStartWidth = spriteState ? spriteState.width * absSx : Math.max(16, this.#hw * 2);
+    this.#dragStartHeight = spriteState ? spriteState.height * absSy : Math.max(16, this.#hh * 2);
     this.#dragStartAngleRad = Math.atan2(cssY - this.#cy, cssX - this.#cx);
     return true;
   }
 
-  updateDrag(cssX: number, cssY: number, shiftKey: boolean): void {
+  updateDrag(cssX: number, cssY: number, shiftKey: boolean, altKey: boolean = false): void {
     if (this.#draggingHandle === GIZMO_2D_HANDLE.NONE || this.#targets.length === 0) {
       return;
     }
@@ -389,8 +410,12 @@ export class Viewport2DGizmo {
     if (this.#multiDragSnapshots.length > 0) {
       const batchMergeKey = `ui2d:batch:${handle}:${this.#dragSessionId}`;
       if (handle === GIZMO_2D_HANDLE.BODY) {
-        const dx = cssX - this.#dragStartCssX;
-        const dy = cssY - this.#dragStartCssY;
+        let dx = cssX - this.#dragStartCssX;
+        let dy = cssY - this.#dragStartCssY;
+        if (shiftKey) {
+          if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+          else dx = 0;
+        }
         const entries: BatchTransform2DPatchEntry[] = [];
         for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
           const snap = this.#multiDragSnapshots[i];
@@ -426,20 +451,34 @@ export class Viewport2DGizmo {
 
       const idx = HANDLE_KEYS.indexOf(handle);
       if (idx < 0) return;
-      const sx = HANDLE_SIGNS_X[idx];
-      const sy = HANDLE_SIGNS_Y[idx];
       const dx = cssX - this.#dragStartCssX;
       const dy = cssY - this.#dragStartCssY;
       const baseW = Math.max(16, this.#dragStartWidth);
       const baseH = Math.max(16, this.#dragStartHeight);
-      const factorX = sx !== 0 ? Math.max(0.05, 1 + (sx * dx * 2) / baseW) : 1;
-      const factorY = sy !== 0 ? Math.max(0.05, 1 + (sy * dy * 2) / baseH) : 1;
+      computeHandleResize2D(
+        idx,
+        dx,
+        dy,
+        0,
+        baseW,
+        baseH,
+        16,
+        shiftKey,
+        altKey,
+        this.#resizeScratch
+      );
+      const factorX = this.#resizeScratch[0] / baseW;
+      const factorY = this.#resizeScratch[1] / baseH;
+      const shiftX = this.#resizeScratch[2];
+      const shiftY = this.#resizeScratch[3];
       const entries: BatchTransform2DPatchEntry[] = [];
       for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
         const snap = this.#multiDragSnapshots[i];
         entries.push({
           nodeId: snap.id,
           patch: {
+            offsetX: Math.round(snap.offsetX + shiftX),
+            offsetY: Math.round(snap.offsetY + shiftY),
             scaleX: Math.max(0.05, Math.round(snap.scaleX * factorX * 100) / 100),
             scaleY: Math.max(0.05, Math.round(snap.scaleY * factorY * 100) / 100),
           },
@@ -453,8 +492,12 @@ export class Viewport2DGizmo {
     const mergeKey = `ui2d:${this.#targetId}:${handle}:${this.#dragSessionId}`;
 
     if (handle === GIZMO_2D_HANDLE.BODY) {
-      const dx = cssX - this.#dragStartCssX;
-      const dy = cssY - this.#dragStartCssY;
+      let dx = cssX - this.#dragStartCssX;
+      let dy = cssY - this.#dragStartCssY;
+      if (shiftKey) {
+        if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+        else dx = 0;
+      }
       this.#deps.onCommitTransform2D(
         this.#targetId,
         {
@@ -480,39 +523,61 @@ export class Viewport2DGizmo {
       return;
     }
 
-    // 8-handle resize in rotated local space
+    // 8-handle resize (PowerPoint opposite-edge anchor by default, Alt for center-symmetric, Shift for corner aspect lock)
     const idx = HANDLE_KEYS.indexOf(handle);
     if (idx < 0) return;
-    const sx = HANDLE_SIGNS_X[idx];
-    const sy = HANDLE_SIGNS_Y[idx];
     const dx = cssX - this.#dragStartCssX;
     const dy = cssY - this.#dragStartCssY;
-    const cos = Math.cos(-this.#rotRad);
-    const sin = Math.sin(-this.#rotRad);
-    const localDx = dx * cos - dy * sin;
-    const localDy = dx * sin + dy * cos;
-
+    const baseW = Math.max(16, this.#dragStartWidth);
+    const baseH = Math.max(16, this.#dragStartHeight);
     const kind = this.#deps.getNodeKind(this.#targetNode);
+    const minSize = kind === NODE_KIND.SPRITE_2D ? 8 : 16;
+
+    computeHandleResize2D(
+      idx,
+      dx,
+      dy,
+      this.#rotRad,
+      baseW,
+      baseH,
+      minSize,
+      shiftKey,
+      altKey,
+      this.#resizeScratch
+    );
+
+    const nextScreenW = this.#resizeScratch[0];
+    const nextScreenH = this.#resizeScratch[1];
+    const shiftWorldX = this.#resizeScratch[2];
+    const shiftWorldY = this.#resizeScratch[3];
+
     if (kind === NODE_KIND.SPRITE_2D) {
-      const nextW =
-        sx !== 0 ? Math.max(8, Math.round(this.#dragStartWidth + sx * localDx * 2)) : this.#dragStartWidth;
-      const nextH =
-        sy !== 0 ? Math.max(8, Math.round(this.#dragStartHeight + sy * localDy * 2)) : this.#dragStartHeight;
-      this.#deps.onCommitSprite2D(this.#targetId, { width: nextW, height: nextH }, mergeKey);
+      const absSx = Math.max(0.05, Math.abs(this.#dragStartScaleX));
+      const absSy = Math.max(0.05, Math.abs(this.#dragStartScaleY));
+      const nextW = Math.max(8, Math.round(nextScreenW / absSx));
+      const nextH = Math.max(8, Math.round(nextScreenH / absSy));
+      this.#deps.onCommitResizeSprite2D(
+        this.#targetId,
+        {
+          offsetX: Math.round(this.#dragStartOffsetX + shiftWorldX),
+          offsetY: Math.round(this.#dragStartOffsetY + shiftWorldY),
+        },
+        { width: nextW, height: nextH },
+        mergeKey
+      );
     } else {
-      const baseW = Math.max(16, this.#dragStartWidth);
-      const baseH = Math.max(16, this.#dragStartHeight);
-      const nextScaleX =
-        sx !== 0
-          ? Math.max(0.05, Math.round((this.#dragStartScaleX + (sx * localDx * 2) / baseW) * 100) / 100)
-          : this.#dragStartScaleX;
-      const nextScaleY =
-        sy !== 0
-          ? Math.max(0.05, Math.round((this.#dragStartScaleY + (sy * localDy * 2) / baseH) * 100) / 100)
-          : this.#dragStartScaleY;
+      const factorX = nextScreenW / baseW;
+      const factorY = nextScreenH / baseH;
+      const nextScaleX = Math.max(0.05, Math.round(this.#dragStartScaleX * factorX * 100) / 100);
+      const nextScaleY = Math.max(0.05, Math.round(this.#dragStartScaleY * factorY * 100) / 100);
       this.#deps.onCommitTransform2D(
         this.#targetId,
-        { scaleX: nextScaleX, scaleY: nextScaleY },
+        {
+          offsetX: Math.round(this.#dragStartOffsetX + shiftWorldX),
+          offsetY: Math.round(this.#dragStartOffsetY + shiftWorldY),
+          scaleX: nextScaleX,
+          scaleY: nextScaleY,
+        },
         mergeKey
       );
     }
@@ -530,76 +595,13 @@ export class Viewport2DGizmo {
     this.#detachRoot();
     this.#edges.length = 0;
     this.#handles.length = 0;
+    this.#edgeMat = null;
     this.#rotateStem = null;
     this.#rotateKnob = null;
     this.#root = null;
     this.#scene2D = null;
     this.#targetId = null;
     this.#targetNode = null;
-  }
-
-  #computeTargetsScreenBounds(targets: Gizmo2DTargetEntry[], out: Float32Array): boolean {
-    const stack = this.#boundsStack;
-    stack.length = 0;
-    for (let i = 0; i < targets.length; i += 1) {
-      stack.push(targets[i].node);
-    }
-
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let found = false;
-
-    while (stack.length > 0) {
-      const current = stack.pop();
-      if (!current || isEditorInternal(current)) continue;
-      const candidate = current as {
-        width?: number;
-        height?: number;
-        x?: number;
-        y?: number;
-        scaleX?: number;
-        scaleY?: number;
-        modelMatrix?: Float32Array | number[];
-        children?: object[];
-      };
-
-      if (typeof candidate.width === 'number' && typeof candidate.height === 'number') {
-        const halfW = Math.max(1, candidate.width) * 0.5;
-        const halfH = Math.max(1, candidate.height) * 0.5;
-        const m = candidate.modelMatrix;
-        let tx = typeof candidate.x === 'number' ? candidate.x : 0;
-        let ty = typeof candidate.y === 'number' ? candidate.y : 0;
-        let ex = halfW * Math.max(0.05, Math.abs(candidate.scaleX ?? 1));
-        let ey = halfH * Math.max(0.05, Math.abs(candidate.scaleY ?? 1));
-        if (m && m.length >= 16) {
-          tx = m[12];
-          ty = m[13];
-          ex = Math.abs(m[0] * halfW) + Math.abs(m[4] * halfH);
-          ey = Math.abs(m[1] * halfW) + Math.abs(m[5] * halfH);
-        }
-        if (tx - ex < minX) minX = tx - ex;
-        if (ty - ey < minY) minY = ty - ey;
-        if (tx + ex > maxX) maxX = tx + ex;
-        if (ty + ey > maxY) maxY = ty + ey;
-        found = true;
-      }
-
-      if (Array.isArray(candidate.children) && candidate.children.length > 0) {
-        for (let i = 0; i < candidate.children.length; i += 1) {
-          stack.push(candidate.children[i]);
-        }
-      }
-    }
-
-    stack.length = 0;
-    if (!found) return false;
-    out[0] = minX;
-    out[1] = minY;
-    out[2] = maxX;
-    out[3] = maxY;
-    return true;
   }
 
   #detachRoot(): void {

@@ -161,6 +161,7 @@ export class TransformGizmo {
   #rotEulerScratch: Float32Array = new Float32Array(3);
   #currentScreenScale: number = 1;
   #startAxisParam: number = 0;
+  #hoverCursorApplied: boolean = false;
 
   constructor(options: TransformGizmoOptions) {
     this.#scene = options.scene;
@@ -349,7 +350,13 @@ export class TransformGizmo {
         if (this.#isDragging || event.buttons !== 0) return;
         const hitAxis = this.#hitTestAxis(event.clientX, event.clientY);
         this.#visuals.setHoveredAxis(hitAxis);
-        this.#canvas.style.cursor = hitAxis !== GIZMO_AXIS.NONE ? 'grab' : '';
+        if (hitAxis !== GIZMO_AXIS.NONE) {
+          this.#canvas.style.cursor = 'grab';
+          this.#hoverCursorApplied = true;
+        } else if (this.#hoverCursorApplied) {
+          this.#canvas.style.cursor = '';
+          this.#hoverCursorApplied = false;
+        }
       },
       { signal }
     );
@@ -359,7 +366,10 @@ export class TransformGizmo {
       () => {
         if (!this.#isDragging) {
           this.#visuals.setHoveredAxis(GIZMO_AXIS.NONE);
-          this.#canvas.style.cursor = '';
+          if (this.#hoverCursorApplied) {
+            this.#canvas.style.cursor = '';
+            this.#hoverCursorApplied = false;
+          }
         }
       },
       { signal }

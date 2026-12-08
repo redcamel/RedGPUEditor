@@ -18,6 +18,7 @@ export interface DefaultKeymapDeps {
   onSaveSnapshot: () => void;
   onRemoveSelected: () => void;
   onFocusSelected: () => void;
+  onNudge2D?: (dx: number, dy: number) => boolean;
 }
 
 export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
@@ -126,4 +127,39 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
       deps.onFocusSelected();
     },
   });
+
+  // PowerPoint-style 2D UI arrow nudge (1px / Shift 10px); only prevents default when 2D nodes actually move
+  const nudgeDefs: Array<{ id: string; key: string; dx: number; dy: number }> = [
+    { id: 'nudge-2d-up', key: 'ArrowUp', dx: 0, dy: -1 },
+    { id: 'nudge-2d-down', key: 'ArrowDown', dx: 0, dy: 1 },
+    { id: 'nudge-2d-left', key: 'ArrowLeft', dx: -1, dy: 0 },
+    { id: 'nudge-2d-right', key: 'ArrowRight', dx: 1, dy: 0 },
+  ];
+  for (let i = 0; i < nudgeDefs.length; i += 1) {
+    const def = nudgeDefs[i];
+    deps.keymap.register({
+      id: def.id,
+      key: def.key,
+      shift: false,
+      preventDefault: false,
+      handler: (event) => {
+        if (deps.viewport.controller?.isFlying) return;
+        if (deps.onNudge2D?.(def.dx, def.dy)) {
+          event.preventDefault?.();
+        }
+      },
+    });
+    deps.keymap.register({
+      id: `${def.id}-fast`,
+      key: def.key,
+      shift: true,
+      preventDefault: false,
+      handler: (event) => {
+        if (deps.viewport.controller?.isFlying) return;
+        if (deps.onNudge2D?.(def.dx * 10, def.dy * 10)) {
+          event.preventDefault?.();
+        }
+      },
+    });
+  }
 }

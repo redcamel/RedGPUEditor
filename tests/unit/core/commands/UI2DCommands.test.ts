@@ -25,7 +25,15 @@ import {
 import { BatchTransform2DCommand } from '../../../../src/editor/core/commands/BatchTransform2DCommand';
 import { Group2DSelectionCommand } from '../../../../src/editor/core/commands/Group2DSelectionCommand';
 import type { HierarchyNodeLike } from '../../../../src/editor/core/commands/ReparentCommand';
+import { ResizeSprite2DCommand } from '../../../../src/editor/core/commands/ResizeSprite2DCommand';
 import { SetTransform2DCommand } from '../../../../src/editor/core/commands/SetTransform2DCommand';
+import {
+  GIZMO_2D_HANDLE,
+  HANDLE_KEYS,
+  ROTATE_2D_CURSOR,
+  computeHandleResize2D,
+  resolveGizmo2DCursor,
+} from '../../../../src/editor/viewport/Viewport2DGizmoMath';
 import {
   SetSprite2DPropertyCommand,
   SetSpriteSheet2DPropertyCommand,
@@ -371,5 +379,106 @@ describe('UI2DTypes & 2D Undo/Redo Commands', () => {
     expect(trMap.get(textNode)?.anchor).toBe(UI_ANCHOR_2D.BOTTOM_RIGHT);
     expect(trMap.get(textNode)?.offsetX).toBe(-120);
     expect(trMap.get(textNode)?.offsetY).toBe(-60);
+  });
+
+  it('computes opposite-edge anchor resize, Alt symmetric resize, Shift aspect lock, and rotated cursors', () => {
+    const out = new Float32Array(4);
+    const seIdx = HANDLE_KEYS.indexOf(GIZMO_2D_HANDLE.SE);
+    const eIdx = HANDLE_KEYS.indexOf(GIZMO_2D_HANDLE.E);
+
+    // Opposite-edge anchor (default): dragging SE by (+40, +20) on 100x50 -> 140x70, center shifts (+20, +10)
+    computeHandleResize2D(seIdx, 40, 20, 0, 100, 50, 8, false, false, out);
+    expect(out[0]).toBeCloseTo(140);
+    expect(out[1]).toBeCloseTo(70);
+    expect(out[2]).toBeCloseTo(20);
+    expect(out[3]).toBeCloseTo(10);
+
+    // Alt symmetric resize: dragging E by (+25, 0) on 100x50 -> 150x50, center shift = (0, 0)
+    computeHandleResize2D(eIdx, 25, 0, 0, 100, 50, 8, false, true, out);
+    expect(out[0]).toBeCloseTo(150);
+    expect(out[1]).toBeCloseTo(50);
+    expect(out[2]).toBeCloseTo(0);
+    expect(out[3]).toBeCloseTo(0);
+
+    // Shift aspect-ratio lock on SE corner: 100x50 (2:1) dragged by (+100, +10) -> 200x100
+    computeHandleResize2D(seIdx, 100, 10, 0, 100, 50, 8, true, false, out);
+    expect(out[0]).toBeCloseTo(200);
+    expect(out[1]).toBeCloseTo(100);
+    expect(out[2]).toBeCloseTo(50);
+    expect(out[3]).toBeCloseTo(25);
+
+    // Cursor rotation mapping
+    expect(resolveGizmo2DCursor(GIZMO_2D_HANDLE.BODY, 0, false)).toBe('move');
+    expect(resolveGizmo2DCursor(GIZMO_2D_HANDLE.ROTATE, 0, false)).toBe(ROTATE_2D_CURSOR);
+    expect(resolveGizmo2DCursor(GIZMO_2D_HANDLE.ROTATE, 0, true)).toBe(ROTATE_2D_CURSOR);
+    expect(resolveGizmo2DCursor(GIZMO_2D_HANDLE.E, 0, false)).toBe('ew-resize');
+    expect(resolveGizmo2DCursor(GIZMO_2D_HANDLE.E, 90, false)).toBe('ns-resize');
+    expect(resolveGizmo2DCursor(GIZMO_2D_HANDLE.SE, 0, false)).toBe('nwse-resize');
+  });
+
+  it('merges consecutive ResizeSprite2DCommand steps into a single atomic undo/redo entry', () => {
+    const bus = new EditorEventBus();
+    const history = new HistoryManager(bus);
+    const node = { name: 'Sprite2D_1' };
+    let liveTr = createDefaultTransform2DSnapshot();
+    let liveSp = createDefaultSprite2DSnapshot();
+
+    const tr1 = cloneTransform2DSnapshot({ ...liveTr, offsetX: 10, offsetY: 5 });
+    const sp1 = cloneSprite2DSnapshot({ ...liveSp, width: 180, height: 170 });
+    const tr2 = cloneTransform2DSnapshot({ ...liveTr, offsetX: 25, offsetY: 15 });
+    const sp2 = cloneSprite2DSnapshot({ ...liveSp, width: 210, height: 190 });
+
+    history.execute(
+      new ResizeSprite2DCommand({
+        node,
+        nodeId: 's2d-1',
+        prevTransform: liveTr,
+        nextTransform: tr1,
+        prevSprite: liveSp,
+        nextSprite: sp1,
+        applyTransformFn: (_n, st) => {
+          liveTr = st;
+          return true;
+        },
+        applySpriteFn: (_n, st) => {
+          liveSp = st;
+          return true;
+        },
+        eventBus: bus,
+        mergeKey: 'ui2d:s2d-1:se:1',
+      })
+    );
+    history.execute(
+      new ResizeSprite2DCommand({
+        node,
+        nodeId: 's2d-1',
+        prevTransform: tr1,
+        nextTransform: tr2,
+        prevSprite: sp1,
+        nextSprite: sp2,
+        applyTransformFn: (_n, st) => {
+          liveTr = st;
+          return true;
+        },
+        applySpriteFn: (_n, st) => {
+          liveSp = st;
+          return true;
+        },
+        eventBus: bus,
+        mergeKey: 'ui2d:s2d-1:se:1',
+      })
+    );
+
+    expect(history.undoCount).toBe(1);
+    expect(liveTr.offsetX).toBe(25);
+    expect(liveSp.width).toBe(210);
+
+    history.undo();
+    expect(liveTr.offsetX).toBe(0);
+    expect(liveSp.width).toBe(160);
+
+    history.redo();
+    expect(liveTr.offsetX).toBe(25);
+    expect(liveSp.width).toBe(210);
   });
 });

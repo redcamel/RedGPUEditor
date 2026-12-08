@@ -12,11 +12,11 @@ import type {
   Transform2DSnapshot,
 } from '../core/UI2DTypes';
 import {
-  GIZMO_2D_HANDLE,
   Viewport2DGizmo,
   type BatchTransform2DPatchEntry,
   type Gizmo2DTargetEntry,
 } from './Viewport2DGizmo';
+import { GIZMO_2D_HANDLE } from './Viewport2DGizmoMath';
 import {
   Viewport2DNodeHelper,
   type Create2DNodeOptions,
@@ -43,11 +43,13 @@ export interface Viewport2DBridgeDeps {
     entries: BatchTransform2DPatchEntry[],
     mergeKey: string
   ) => void;
-  onCommitSprite2D: (
+  onCommitResizeSprite2D: (
     nodeId: string,
-    patch: Partial<Sprite2DSnapshot>,
+    transformPatch: Partial<Transform2DSnapshot>,
+    spritePatch: Partial<Sprite2DSnapshot>,
     mergeKey: string
   ) => void;
+  onDuplicateForDrag?: () => boolean;
 }
 
 export class Viewport2DBridge {
@@ -71,6 +73,10 @@ export class Viewport2DBridge {
   #unsubSelection: (() => void) | null = null;
   #unsubHierarchy: (() => void) | null = null;
   #lastInteractAtMs: number = 0;
+  #lastDownTimeMs: number = 0;
+  #lastDownX: number = 0;
+  #lastDownY: number = 0;
+  #appliedCursor: string = '';
 
   constructor(deps: Viewport2DBridgeDeps) {
     this.#deps = deps;
@@ -88,7 +94,7 @@ export class Viewport2DBridge {
       isLocked: (node) => this.#deps.nodeMeta.isLocked(node),
       onCommitTransform2D: deps.onCommitTransform2D,
       onCommitBatchTransform2D: deps.onCommitBatchTransform2D,
-      onCommitSprite2D: deps.onCommitSprite2D,
+      onCommitResizeSprite2D: deps.onCommitResizeSprite2D,
     });
 
     this.#unsubSelection = deps.eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, () => {
@@ -151,13 +157,27 @@ export class Viewport2DBridge {
       const localY = event.clientY - rect.top - this.#rectY;
       if (localX < 0 || localY < 0 || localX > this.#rectW || localY > this.#rectH) return;
 
+      const now = performance.now();
+      const isDoubleClick =
+        now - this.#lastDownTimeMs <= 350 &&
+        Math.hypot(localX - this.#lastDownX, localY - this.#lastDownY) <= 6;
+      this.#lastDownTimeMs = isDoubleClick ? 0 : now;
+      this.#lastDownX = localX;
+      this.#lastDownY = localY;
+
       const isMultiToggle = event.ctrlKey || event.metaKey || event.shiftKey;
 
       if (!isMultiToggle) {
         const handle = this.#gizmo.hitTest(localX, localY);
-        if (handle !== GIZMO_2D_HANDLE.NONE) {
+        const isDoubleClickDrill =
+          handle === GIZMO_2D_HANDLE.BODY && isDoubleClick && !event.altKey;
+        if (handle !== GIZMO_2D_HANDLE.NONE && !isDoubleClickDrill) {
+          if (handle === GIZMO_2D_HANDLE.BODY && event.altKey) {
+            this.#deps.onDuplicateForDrag?.();
+            this.#syncGizmoTarget();
+          }
           if (this.#gizmo.beginDrag(handle, localX, localY)) {
-            this.#lastInteractAtMs = performance.now();
+            this.#lastInteractAtMs = now;
             event.preventDefault();
             event.stopImmediatePropagation();
             this.#canvas.setPointerCapture?.(event.pointerId);
@@ -166,7 +186,7 @@ export class Viewport2DBridge {
         }
       }
 
-      const hitId = this.pick2DAtLocalPoint(localX, localY);
+      const hitId = this.pick2DAtLocalPoint(localX, localY, isDoubleClick);
       if (hitId) {
         this.#lastInteractAtMs = performance.now();
         event.preventDefault();
@@ -176,6 +196,9 @@ export class Viewport2DBridge {
           this.#syncGizmoTarget();
         } else {
           this.#deps.state.setSelection([hitId]);
+          if (event.altKey) {
+            this.#deps.onDuplicateForDrag?.();
+          }
           this.#syncGizmoTarget();
           const bodyHandle = this.#gizmo.hitTest(localX, localY);
           if (bodyHandle !== GIZMO_2D_HANDLE.NONE) {
@@ -187,18 +210,34 @@ export class Viewport2DBridge {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (!this.#gizmo.isDragging || !this.#canvas) return;
+      if (!this.#canvas) return;
       const rect = this.#canvas.getBoundingClientRect();
       const localX = event.clientX - rect.left - this.#rectX;
       const localY = event.clientY - rect.top - this.#rectY;
-      this.#gizmo.updateDrag(localX, localY, event.shiftKey);
-      event.preventDefault();
+
+      if (this.#gizmo.isDragging) {
+        this.#gizmo.updateDrag(localX, localY, event.shiftKey, event.altKey);
+        this.#applyCanvasCursor(this.#gizmo.getCursorAt(localX, localY));
+        event.preventDefault();
+        return;
+      }
+
+      if (!this.#showOverlay || !this.#viewAttached) {
+        this.#applyCanvasCursor('');
+        return;
+      }
+      if (localX < 0 || localY < 0 || localX > this.#rectW || localY > this.#rectH) {
+        this.#applyCanvasCursor('');
+        return;
+      }
+      this.#applyCanvasCursor(this.#gizmo.getCursorAt(localX, localY));
     };
 
     const onPointerUp = (event: PointerEvent) => {
       if (!this.#gizmo.isDragging) return;
       this.#lastInteractAtMs = performance.now();
       this.#gizmo.endDrag();
+      this.#applyCanvasCursor('');
       try {
         this.#canvas?.releasePointerCapture?.(event.pointerId);
       } catch {
@@ -206,12 +245,20 @@ export class Viewport2DBridge {
       }
     };
 
+    const onPointerLeave = () => {
+      if (!this.#gizmo.isDragging) {
+        this.#applyCanvasCursor('');
+      }
+    };
+
     canvas.addEventListener('pointerdown', onPointerDown, true);
+    canvas.addEventListener('pointerleave', onPointerLeave);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
 
     this.#unbindCanvasListeners = () => {
       canvas.removeEventListener('pointerdown', onPointerDown, true);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
     };
@@ -220,6 +267,7 @@ export class Viewport2DBridge {
   setShowOverlay(visible: boolean): void {
     if (this.#showOverlay === visible) return;
     this.#showOverlay = visible;
+    if (!visible) this.#applyCanvasCursor('');
     this.#syncViewAttachment();
     this.#syncGizmoTarget();
   }
@@ -379,7 +427,7 @@ export class Viewport2DBridge {
     }
   }
 
-  pick2DAtLocalPoint(localX: number, localY: number): string | null {
+  pick2DAtLocalPoint(localX: number, localY: number, allowDrillDown: boolean = false): string | null {
     if (!this.#view2D || !this.#scene2D || !this.#viewAttached) return null;
     this.#raycaster2D.setFromCamera(localX, localY, this.#view2D);
     const hits = this.#raycaster2D.intersectObjects(this.#scene2D.children, true);
@@ -388,10 +436,64 @@ export class Viewport2DBridge {
     for (let i = hits.length - 1; i >= 0; i -= 1) {
       const obj = hits[i]?.object;
       if (!obj || isEditorInternal(obj)) continue;
-      const id = this.#deps.idMap.getId(obj);
-      if (id) return id;
+      const resolvedId = this.#resolveGroupPickTarget(obj, allowDrillDown);
+      if (resolvedId) return resolvedId;
     }
     return null;
+  }
+
+  #resolveGroupPickTarget(hitObj: object, allowDrillDown: boolean): string | null {
+    // Build ancestor chain from outermost (direct child of scene2D) down to hitObj
+    const chain: object[] = [];
+    let cur: object | null = hitObj;
+    let guard = 0;
+    while (cur && cur !== (this.#scene2D as unknown) && guard < 128) {
+      if (isEditorInternal(cur)) return null;
+      chain.push(cur);
+      cur = (cur as { parent?: object | null }).parent ?? null;
+      guard += 1;
+    }
+    if (chain.length === 0) return null;
+    chain.reverse();
+
+    if (chain.length === 1) {
+      return this.#deps.idMap.getId(chain[0]);
+    }
+
+    // Collect currently selected objects and their ancestors to check group drill-down context
+    const selectedIds = this.#deps.state.selectedIds;
+    const selectedObjects = new Set<object>();
+    const selectedAncestors = new Set<object>();
+    for (let i = 0; i < selectedIds.length; i += 1) {
+      const selObj = this.#deps.idMap.getObject<object>(selectedIds[i]);
+      if (!selObj) continue;
+      selectedObjects.add(selObj);
+      let anc = (selObj as { parent?: object | null }).parent ?? null;
+      let g = 0;
+      while (anc && anc !== (this.#scene2D as unknown) && g < 128) {
+        selectedAncestors.add(anc);
+        anc = (anc as { parent?: object | null }).parent ?? null;
+        g += 1;
+      }
+    }
+
+    // PowerPoint / Figma group selection:
+    // - If an ancestor is already entered (its child/descendant is selected), drill down past it.
+    // - If the ancestor itself is selected and user double-clicked, drill one level deeper.
+    // - Otherwise select the outermost unentered group.
+    for (let i = 0; i < chain.length - 1; i += 1) {
+      const candidate = chain[i];
+      if (selectedAncestors.has(candidate)) {
+        continue;
+      }
+      if (allowDrillDown && selectedObjects.has(candidate)) {
+        continue;
+      }
+      const groupId = this.#deps.idMap.getId(candidate);
+      if (groupId) return groupId;
+    }
+
+    return this.#deps.idMap.getId(chain[chain.length - 1]);
   }
 
   update(): void {
@@ -482,7 +584,20 @@ export class Viewport2DBridge {
     this.#gizmo.setTargets(entries);
   }
 
+  #applyCanvasCursor(cursor: string): void {
+    if (!this.#canvas) {
+      this.#appliedCursor = '';
+      return;
+    }
+    if (cursor === '' && this.#appliedCursor === '') return;
+    if (this.#canvas.style.cursor !== cursor) {
+      this.#canvas.style.cursor = cursor;
+    }
+    this.#appliedCursor = cursor;
+  }
+
   #detachCanvas(): void {
+    this.#applyCanvasCursor('');
     if (this.#unbindCanvasListeners) {
       this.#unbindCanvasListeners();
       this.#unbindCanvasListeners = null;

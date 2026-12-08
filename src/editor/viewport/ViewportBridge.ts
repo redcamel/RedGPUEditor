@@ -109,9 +109,15 @@ export class ViewportBridge {
   #onCommitBatchTransform2D:
     | ((entries: BatchTransform2DPatchEntry[], mergeKey: string) => void)
     | null = null;
-  #onCommitSprite2D:
-    | ((nodeId: string, patch: Partial<Sprite2DSnapshot>, mergeKey: string) => void)
+  #onCommitResizeSprite2D:
+    | ((
+        nodeId: string,
+        transformPatch: Partial<Transform2DSnapshot>,
+        spritePatch: Partial<Sprite2DSnapshot>,
+        mergeKey: string
+      ) => void)
     | null = null;
+  #onDuplicate2DForDrag: (() => boolean) | null = null;
   #lastFrameTimeMs: number = 0;
   #renderer: RedGPU.Renderer | null = null;
   #offscreenPreview: OffscreenPreviewRenderer | null = null;
@@ -245,9 +251,10 @@ export class ViewportBridge {
       onCommitBatchTransform2D: (entries, mergeKey) => {
         this.#onCommitBatchTransform2D?.(entries, mergeKey);
       },
-      onCommitSprite2D: (nodeId, patch, mergeKey) => {
-        this.#onCommitSprite2D?.(nodeId, patch, mergeKey);
+      onCommitResizeSprite2D: (nodeId, transformPatch, spritePatch, mergeKey) => {
+        this.#onCommitResizeSprite2D?.(nodeId, transformPatch, spritePatch, mergeKey);
       },
+      onDuplicateForDrag: () => Boolean(this.#onDuplicate2DForDrag?.()),
     });
 
     this.#marquee = new ViewportMarqueeController({
@@ -288,10 +295,21 @@ export class ViewportBridge {
     this.#onCommitBatchTransform2D = handler;
   }
 
-  setOnCommitSprite2D(
-    handler: ((nodeId: string, patch: Partial<Sprite2DSnapshot>, mergeKey: string) => void) | null
+  setOnCommitResizeSprite2D(
+    handler:
+      | ((
+          nodeId: string,
+          transformPatch: Partial<Transform2DSnapshot>,
+          spritePatch: Partial<Sprite2DSnapshot>,
+          mergeKey: string
+        ) => void)
+      | null
   ): void {
-    this.#onCommitSprite2D = handler;
+    this.#onCommitResizeSprite2D = handler;
+  }
+
+  setOnDuplicate2DForDrag(handler: (() => boolean) | null): void {
+    this.#onDuplicate2DForDrag = handler;
   }
 
   get redGPUContext(): RedGPU.Context.RedGPUContext | null {

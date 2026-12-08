@@ -151,13 +151,42 @@
 .gradientWrap {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 4px 0 2px;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.gradientPresetThumb {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  box-sizing: border-box;
+  background-image:
+    linear-gradient(45deg, var(--ed-border-subtle) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--ed-border-subtle) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--ed-border-subtle) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--ed-border-subtle) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  background-color: var(--ed-bg-0);
+}
+
+.gradientPresetThumbBar {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.gradientTrackWrap {
+  padding: 2px 7px 0;
 }
 
 .gradientBarHost {
   position: relative;
-  height: 24px;
+  height: 22px;
   border-radius: var(--ed-radius-sm);
   border: 1px solid var(--ed-border);
   background-image:
@@ -168,78 +197,173 @@
   background-size: 8px 8px;
   background-position: 0 0, 0 4px, 4px -4px, -4px 0;
   background-color: var(--ed-bg-0);
-  cursor: crosshair;
+  cursor: copy;
   user-select: none;
+  overflow: hidden;
+}
+
+.gradientBarDisabled {
+  cursor: default;
 }
 
 .gradientBarFill {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
 }
 
-.gradientStop {
+.gradientPinTrack {
+  position: relative;
+  height: 20px;
+  margin-top: 2px;
+  user-select: none;
+}
+
+.gradientPin {
   position: absolute;
-  top: -3px;
-  width: 12px;
-  height: 30px;
+  top: 0;
   transform: translateX(-50%);
-  border-radius: 3px;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  background: var(--ed-bg-1);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
   cursor: ew-resize;
-  padding: 2px;
+  z-index: 1;
 }
 
-.gradientStopSelected {
-  border-color: var(--ed-accent-secondary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ed-accent-secondary) 35%, transparent);
-  z-index: 2;
+.gradientPin:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
-.gradientStopSwatch {
+.gradientPinArrow {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 5px solid var(--ed-border-strong);
+  transition: border-bottom-color 100ms ease;
+}
+
+.gradientPinSwatch {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1.5px solid var(--ed-border-strong);
+  background-image:
+    linear-gradient(45deg, var(--ed-border-subtle) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--ed-border-subtle) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--ed-border-subtle) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--ed-border-subtle) 75%);
+  background-size: 6px 6px;
+  background-position: 0 0, 0 3px, 3px -3px, -3px 0;
+  background-color: var(--ed-bg-1);
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition:
+    border-color 100ms ease,
+    box-shadow 100ms ease,
+    transform 100ms ease;
+}
+
+.gradientPinSwatchFill {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 1.5px;
 }
 
-.gradientToolbar {
+.gradientPin:hover:not(:disabled) .gradientPinArrow {
+  border-bottom-color: var(--ed-text-primary);
+}
+
+.gradientPin:hover:not(:disabled) .gradientPinSwatch {
+  border-color: var(--ed-text-primary);
+}
+
+.gradientPinSelected {
+  z-index: 3;
+}
+
+.gradientPinSelected .gradientPinArrow {
+  border-bottom-color: var(--ed-accent-secondary);
+}
+
+.gradientPinSelected .gradientPinSwatch {
+  border-color: var(--ed-accent-secondary);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--ed-accent-secondary) 35%, transparent),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+  transform: scale(1.08);
+}
+
+.gradientStopCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border-subtle);
+  background: color-mix(in srgb, var(--ed-bg-0) 65%, transparent);
+}
+
+.gradientStopHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
-.gradientHint {
-  font-size: 10px;
-  color: var(--ed-text-muted);
-}
-
-.gradientActions {
+.gradientStopTitle {
   display: inline-flex;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
+  color: var(--ed-text-secondary);
+  font-family: var(--ed-font-mono);
 }
 
-.smallBtn {
+.gradientStopDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px solid var(--ed-border-strong);
+  flex-shrink: 0;
+}
+
+.gradientStopActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.gradientIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
   height: 22px;
-  padding: 0 8px;
+  padding: 0;
   border-radius: var(--ed-radius-sm);
   border: 1px solid var(--ed-border-subtle);
-  background: var(--ed-bg-2);
+  background: var(--ed-bg-1);
   color: var(--ed-text-secondary);
-  font-size: 10px;
   cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
-.smallBtn:hover:not(:disabled) {
-  background: var(--ed-bg-3);
+.gradientIconBtn:hover:not(:disabled) {
+  background: var(--ed-bg-2);
+  border-color: var(--ed-border-strong);
   color: var(--ed-text-primary);
 }
 
-.smallBtn:disabled {
-  opacity: 0.4;
+.gradientIconBtn:disabled {
+  opacity: 0.35;
   cursor: not-allowed;
 }
 

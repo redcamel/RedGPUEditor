@@ -273,5 +273,103 @@
         ]
       }
     }
+  ],
+  "gradients": [
+    {
+      "id": "white-fade",
+      "label": "White Fade",
+      "group": "Basic",
+      "description": "Soft fade in and out for dust, snow, or sparks",
+      "stops": [
+        { "time": 0.0, "color": [1.0, 1.0, 1.0, 0.0] },
+        { "time": 0.15, "color": [1.0, 1.0, 1.0, 1.0] },
+        { "time": 0.72, "color": [1.0, 1.0, 1.0, 0.85] },
+        { "time": 1.0, "color": [1.0, 1.0, 1.0, 0.0] }
+      ]
+    },
+    {
+      "id": "smoke",
+      "label": "Smoke",
+      "group": "Basic",
+      "description": "Soft gray to dark charcoal smoke dissipate",
+      "stops": [
+        { "time": 0.0, "color": [0.75, 0.78, 0.82, 0.0] },
+        { "time": 0.2, "color": [0.62, 0.66, 0.72, 0.65] },
+        { "time": 0.7, "color": [0.25, 0.28, 0.34, 0.4] },
+        { "time": 1.0, "color": [0.14, 0.16, 0.2, 0.0] }
+      ]
+    },
+    {
+      "id": "fire",
+      "label": "Fire",
+      "group": "Fire",
+      "description": "Hot white core fading through gold and orange to red",
+      "stops": [
+        { "time": 0.0, "color": [1.0, 0.98, 0.82, 1.0] },
+        { "time": 0.25, "color": [1.0, 0.78, 0.2, 1.0] },
+        { "time": 0.62, "color": [0.95, 0.28, 0.05, 0.85] },
+        { "time": 1.0, "color": [0.25, 0.04, 0.02, 0.0] }
+      ]
+    },
+    {
+      "id": "explosion",
+      "label": "Explosion",
+      "group": "Fire",
+      "description": "Bright blast core cooling into dark charcoal smoke",
+      "stops": [
+        { "time": 0.0, "color": [1.0, 0.96, 0.78, 1.0] },
+        { "time": 0.22, "color": [1.0, 0.48, 0.08, 1.0] },
+        { "time": 0.55, "color": [0.22, 0.2, 0.22, 0.75] },
+        { "time": 1.0, "color": [0.1, 0.1, 0.12, 0.0] }
+      ]
+    },
+    {
+      "id": "plasma",
+      "label": "Plasma",
+      "group": "Energy",
+      "description": "Electric cyan to deep blue sci-fi energy",
+      "stops": [
+        { "time": 0.0, "color": [0.92, 1.0, 1.0, 1.0] },
+        { "time": 0.3, "color": [0.18, 0.84, 1.0, 1.0] },
+        { "time": 0.7, "color": [0.24, 0.38, 1.0, 0.7] },
+        { "time": 1.0, "color": [0.14, 0.1, 0.55, 0.0] }
+      ]
+    },
+    {
+      "id": "arcane",
+      "label": "Arcane",
+      "group": "Energy",
+      "description": "Magenta to deep violet magic trail",
+      "stops": [
+        { "time": 0.0, "color": [1.0, 0.92, 1.0, 1.0] },
+        { "time": 0.32, "color": [0.95, 0.32, 0.85, 0.95] },
+        { "time": 0.72, "color": [0.48, 0.18, 0.92, 0.65] },
+        { "time": 1.0, "color": [0.18, 0.06, 0.42, 0.0] }
+      ]
+    },
+    {
+      "id": "nature",
+      "label": "Nature / Poison",
+      "group": "Energy",
+      "description": "Bright lime to deep emerald heal or poison glow",
+      "stops": [
+        { "time": 0.0, "color": [0.92, 1.0, 0.82, 1.0] },
+        { "time": 0.3, "color": [0.46, 0.95, 0.28, 0.95] },
+        { "time": 0.72, "color": [0.08, 0.62, 0.34, 0.65] },
+        { "time": 1.0, "color": [0.03, 0.24, 0.14, 0.0] }
+      ]
+    },
+    {
+      "id": "gold",
+      "label": "Gold Spark",
+      "group": "Energy",
+      "description": "Bright golden hit flash fading to warm amber",
+      "stops": [
+        { "time": 0.0, "color": [1.0, 1.0, 0.92, 1.0] },
+        { "time": 0.3, "color": [1.0, 0.84, 0.26, 1.0] },
+        { "time": 0.72, "color": [0.88, 0.48, 0.06, 0.7] },
+        { "time": 1.0, "color": [0.45, 0.18, 0.02, 0.0] }
+      ]
+    }
   ]
 }

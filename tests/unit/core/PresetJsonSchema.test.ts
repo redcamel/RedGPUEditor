@@ -10,6 +10,7 @@ import {
   getPresetRevision,
   hydratePresetStore,
   lightKelvinPresetsStore,
+  particleGradientPresetsStore,
   pointLightPresetsStore,
   spotLightPresetsStore,
   textFieldPresetsStore,
@@ -46,6 +47,7 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     expect(pointLightPresetsStore.length).toBeGreaterThanOrEqual(5);
     expect(spotLightPresetsStore.length).toBeGreaterThanOrEqual(5);
     expect(PARTICLE_PRESETS.length).toBeGreaterThanOrEqual(6);
+    expect(particleGradientPresetsStore.length).toBeGreaterThanOrEqual(6);
     expect(textFieldPresetsStore.length).toBeGreaterThanOrEqual(4);
 
     const checkUniqueIds = (items: Array<{ id: string }>) => {
@@ -67,14 +69,20 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     checkUniqueIds(lightKelvinPresetsStore);
     checkUniqueIds([...pointLightPresetsStore, ...spotLightPresetsStore]);
     checkUniqueIds(PARTICLE_PRESETS);
+    checkUniqueIds(particleGradientPresetsStore);
     checkUniqueIds(textFieldPresetsStore);
 
     for (const preset of [
       ...pointLightPresetsStore,
       ...spotLightPresetsStore,
+      ...particleGradientPresetsStore,
       ...textFieldPresetsStore,
     ]) {
       expect(preset.group.length).toBeGreaterThan(0);
+    }
+
+    for (const gradient of particleGradientPresetsStore) {
+      expect(gradient.stops.length).toBeGreaterThanOrEqual(2);
     }
 
     for (const preset of PARTICLE_PRESETS) {

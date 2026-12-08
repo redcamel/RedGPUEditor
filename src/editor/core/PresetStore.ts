@@ -2,6 +2,7 @@ import type {
   BuiltInEffectModePreset,
   EnvironmentPresetDefinition,
   LightKelvinPresetDefinition,
+  ParticleGradientPresetDefinition,
   ParticlePresetDefinition,
   PbrPresetDefinition,
   PointLightPresetDefinition,
@@ -45,6 +46,7 @@ export interface LightsPresetFile {
 export interface ParticlesPresetFile {
   schemaVersion: number;
   presets: ParticlePresetDefinition[];
+  gradients?: ParticleGradientPresetDefinition[];
 }
 
 export interface TextFieldsPresetFile {
@@ -73,6 +75,7 @@ export const lightKelvinPresetsStore: LightKelvinPresetDefinition[] = [];
 export const pointLightPresetsStore: PointLightPresetDefinition[] = [];
 export const spotLightPresetsStore: SpotLightPresetDefinition[] = [];
 export const particlePresetsStore: ParticlePresetDefinition[] = [];
+export const particleGradientPresetsStore: ParticleGradientPresetDefinition[] = [];
 export const textFieldPresetsStore: TextFieldPresetDefinition[] = [];
 
 let revision = 0;
@@ -187,6 +190,12 @@ export function hydratePresetStore(payload: PresetHydrationPayload): void {
       particlePresetsStore,
       filterValidEntries<ParticlePresetDefinition>(payload.particles.presets)
     );
+    if (Array.isArray(payload.particles.gradients)) {
+      replaceArrayContents(
+        particleGradientPresetsStore,
+        filterValidEntries<ParticleGradientPresetDefinition>(payload.particles.gradients)
+      );
+    }
     changed = true;
   }
 

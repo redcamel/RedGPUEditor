@@ -9,7 +9,7 @@ import type {
   GeneralPostEffectKind,
   GeneralPostEffectParamValue,
 } from './PostEffectCatalog';
-import type { ParticleEmitterSnapshot } from './ParticleTypes';
+import type { ParticleColorStopSnapshot, ParticleEmitterSnapshot } from './ParticleTypes';
 import type { PostEffectSnapshot } from './RenderDiagnosticsTypes';
 import type { TextField3DSnapshot } from './RuntimeSimulationTypes';
 
@@ -110,6 +110,14 @@ export interface ParticlePresetDefinition {
   description: string;
   thumbnail?: string;
   patch: Partial<ParticleEmitterSnapshot>;
+}
+
+export interface ParticleGradientPresetDefinition {
+  id: string;
+  label: string;
+  group: string;
+  description?: string;
+  stops: ParticleColorStopSnapshot[];
 }
 
 export interface TextFieldPresetDefinition {

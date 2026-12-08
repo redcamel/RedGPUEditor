@@ -11,6 +11,7 @@ import {
   type ParticleMeshPrimitive,
 } from '../core/ParticleTypes';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import { getBuiltinParticleTexture } from './ParticleBuiltinTextureFactory';
 import { GIZMO_ICON_KIND, type ViewportGizmoIconManager } from './ViewportGizmoIconManager';
 import type { ViewportTextureCache } from './ViewportTextureCache';
 
@@ -35,48 +36,10 @@ export interface ViewportParticleNodeHelperDeps {
   applyInitialFlags: (node: object, options?: CreateParticleNodeOptions) => void;
 }
 
-const DEFAULT_GLOW_SIZE = 64;
-const defaultGlowTextureCache = new WeakMap<
-  RedGPU.Context.RedGPUContext,
-  RedGPU.Resource.DataTexture
->();
 const primitiveCacheByCtx = new WeakMap<
   RedGPU.Context.RedGPUContext,
   Map<ParticleMeshPrimitive, RedGPU.Geometry | RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder | RedGPU.Primitive.Torus>
 >();
-
-function getDefaultParticleGlowTexture(
-  ctx: RedGPU.Context.RedGPUContext
-): RedGPU.Resource.DataTexture {
-  const existing = defaultGlowTextureCache.get(ctx);
-  if (existing) return existing;
-
-  const size = DEFAULT_GLOW_SIZE;
-  const data = new Uint8Array(size * size * 4);
-  const half = (size - 1) * 0.5;
-  for (let y = 0; y < size; y += 1) {
-    const dy = (y - half) / half;
-    for (let x = 0; x < size; x += 1) {
-      const dx = (x - half) / half;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const falloff = dist >= 1 ? 0 : Math.pow(1 - dist, 2.1);
-      const alpha = Math.round(falloff * 255);
-      const idx = (y * size + x) * 4;
-      data[idx] = 255;
-      data[idx + 1] = 255;
-      data[idx + 2] = 255;
-      data[idx + 3] = alpha;
-    }
-  }
-
-  const texture = new RedGPU.Resource.DataTexture(ctx, data, size, size, {
-    format: 'rgba8unorm',
-    useMipmap: false,
-    label: 'EDITOR_DEFAULT_PARTICLE_GLOW',
-  });
-  defaultGlowTextureCache.set(ctx, texture);
-  return texture;
-}
 
 function getCachedParticlePrimitive(
   ctx: RedGPU.Context.RedGPUContext,
@@ -277,11 +240,14 @@ export class ViewportParticleNodeHelper {
 
     // Material
     if (emitter.material instanceof RedGPU.Display.ParticleMaterial) {
-      const textureChanged = !prev || prev.textureAssetId !== next.textureAssetId;
+      const textureChanged =
+        !prev ||
+        prev.textureAssetId !== next.textureAssetId ||
+        prev.builtinTexture !== next.builtinTexture;
       if (textureChanged) {
         emitter.material.diffuseTexture =
           this.#deps.textureCache.acquire(next.textureAssetId) ??
-          getDefaultParticleGlowTexture(ctx);
+          getBuiltinParticleTexture(ctx, next.builtinTexture);
       }
       if (!prev || prev.blendMode !== next.blendMode) {
         emitter.material.blendMode = next.blendMode;

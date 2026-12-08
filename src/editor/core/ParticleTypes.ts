@@ -53,6 +53,18 @@ export const PARTICLE_MESH_PRIMITIVE = Object.freeze({
 export type ParticleMeshPrimitive =
   (typeof PARTICLE_MESH_PRIMITIVE)[keyof typeof PARTICLE_MESH_PRIMITIVE];
 
+export const PARTICLE_BUILTIN_TEXTURE = Object.freeze({
+  SOFT_GLOW: 'softGlow',
+  SMOKE_PUFF: 'smokePuff',
+  SPARK_CORE: 'sparkCore',
+  DROPLET: 'droplet',
+  SNOWFLAKE: 'snowflake',
+  RING_GLOW: 'ringGlow',
+} as const);
+
+export type ParticleBuiltinTexture =
+  (typeof PARTICLE_BUILTIN_TEXTURE)[keyof typeof PARTICLE_BUILTIN_TEXTURE];
+
 export interface ParticleColorStopSnapshot {
   time: number;
   color: [number, number, number, number];
@@ -86,6 +98,7 @@ export interface ParticleEmitterSnapshot {
   drag: number;
   // Material
   textureAssetId: string | null;
+  builtinTexture: ParticleBuiltinTexture;
   blendMode: ParticleBlendMode;
   softParticleDistance: number;
   // Emission
@@ -132,6 +145,7 @@ const VALID_SIM_SPACES = new Set<string>(Object.values(PARTICLE_SIMULATION_SPACE
 const VALID_SHAPE_TYPES = new Set<string>(Object.values(PARTICLE_SHAPE_TYPE));
 const VALID_COLLISION_MODES = new Set<string>(Object.values(PARTICLE_COLLISION_MODE));
 const VALID_MESH_PRIMITIVES = new Set<string>(Object.values(PARTICLE_MESH_PRIMITIVE));
+const VALID_BUILTIN_TEXTURES = new Set<string>(Object.values(PARTICLE_BUILTIN_TEXTURE));
 
 function clampFinite(value: number, fallback: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -206,6 +220,7 @@ export function createDefaultParticleEmitterSnapshot(): ParticleEmitterSnapshot 
     gravityZ: 0.0,
     drag: 0.2,
     textureAssetId: null,
+    builtinTexture: PARTICLE_BUILTIN_TEXTURE.SOFT_GLOW,
     blendMode: PARTICLE_BLEND_MODE.ADDITIVE,
     softParticleDistance: 0.0,
     rate: 120,
@@ -326,6 +341,10 @@ export function cloneParticleEmitterSnapshot(
       typeof src.textureAssetId === 'string' && src.textureAssetId.length > 0
         ? src.textureAssetId
         : null,
+    builtinTexture:
+      typeof src.builtinTexture === 'string' && VALID_BUILTIN_TEXTURES.has(src.builtinTexture)
+        ? (src.builtinTexture as ParticleBuiltinTexture)
+        : def.builtinTexture,
     blendMode:
       typeof src.blendMode === 'string' && VALID_BLEND_MODES.has(src.blendMode)
         ? (src.blendMode as ParticleBlendMode)

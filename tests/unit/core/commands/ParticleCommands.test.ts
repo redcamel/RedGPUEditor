@@ -138,8 +138,8 @@ describe('ParticleTypes, ParticlePresets & SetParticleEmitterPropertyCommand', (
     expect(events).toContain('particle:history');
   });
 
-  it('resolves all 6 VFX presets cleanly and preserves textureAssetId when requested', () => {
-    expect(PARTICLE_PRESETS).toHaveLength(6);
+  it('resolves all 14 production VFX presets cleanly and preserves textureAssetId when requested', () => {
+    expect(PARTICLE_PRESETS).toHaveLength(14);
     for (const preset of PARTICLE_PRESETS) {
       const resolved = resolveParticlePresetSnapshot(preset.id, 'tex-spark-1');
       expect(resolved).not.toBeNull();

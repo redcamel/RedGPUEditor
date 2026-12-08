@@ -1,15 +1,19 @@
+import { useMemo } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   PARTICLE_BLEND_MODE,
+  PARTICLE_BUILTIN_TEXTURE,
   PARTICLE_MESH_PRIMITIVE,
   PARTICLE_RENDER_MODE,
   createDefaultParticleEmitterSnapshot,
   type ParticleBlendMode,
+  type ParticleBuiltinTexture,
   type ParticleEmitterSnapshot,
   type ParticleMeshPrimitive,
   type ParticleRenderMode,
 } from '../../../../editor/core/ParticleTypes';
-import { AssetSlot } from '../../../components/AssetSlot';
+import { getBuiltinParticleTexturePreviewUrl } from '../../../../editor/viewport/ParticleBuiltinTextureFactory';
+import { AssetSlot, type AssetSlotBuiltinOption } from '../../../components/AssetSlot';
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
@@ -38,6 +42,18 @@ export const MESH_PRIMITIVE_OPTIONS: SelectOption<ParticleMeshPrimitive>[] = [
   { value: PARTICLE_MESH_PRIMITIVE.TORUS, label: 'Torus' },
 ];
 
+const BUILTIN_TEXTURE_META: Array<{
+  value: ParticleBuiltinTexture;
+  label: string;
+}> = [
+  { value: PARTICLE_BUILTIN_TEXTURE.SOFT_GLOW, label: 'Soft Glow' },
+  { value: PARTICLE_BUILTIN_TEXTURE.SMOKE_PUFF, label: 'Smoke Puff' },
+  { value: PARTICLE_BUILTIN_TEXTURE.SPARK_CORE, label: 'Spark Core' },
+  { value: PARTICLE_BUILTIN_TEXTURE.DROPLET, label: 'Droplet' },
+  { value: PARTICLE_BUILTIN_TEXTURE.SNOWFLAKE, label: 'Snowflake' },
+  { value: PARTICLE_BUILTIN_TEXTURE.RING_GLOW, label: 'Ring Glow' },
+];
+
 export interface InspectorParticleRenderingCardProps {
   targetId: string;
   state: ParticleEmitterSnapshot;
@@ -53,6 +69,16 @@ export function InspectorParticleRenderingCard({
   textureAssets,
   onChange,
 }: InspectorParticleRenderingCardProps) {
+  const builtinTextureOptions = useMemo<AssetSlotBuiltinOption[]>(
+    () =>
+      BUILTIN_TEXTURE_META.map((item) => ({
+        id: item.value,
+        label: item.label,
+        thumbnailUrl: getBuiltinParticleTexturePreviewUrl(item.value) || undefined,
+      })),
+    []
+  );
+
   const renderLabel =
     RENDER_MODE_OPTIONS.find((opt) => opt.value === state.renderMode)?.label ?? state.renderMode;
   const blendLabel =
@@ -162,14 +188,29 @@ export function InspectorParticleRenderingCard({
 
       <PropertyRow
         label="Texture"
-        isModified={state.textureAssetId !== null}
-        onReset={() => onChange({ textureAssetId: null })}
+        isModified={
+          state.textureAssetId !== null || state.builtinTexture !== DEFAULT_PARTICLE.builtinTexture
+        }
+        onReset={() =>
+          onChange({
+            textureAssetId: null,
+            builtinTexture: DEFAULT_PARTICLE.builtinTexture,
+          })
+        }
       >
         <AssetSlot
           acceptKind={ASSET_KIND.TEXTURE}
           assetId={state.textureAssetId}
+          builtinOptions={builtinTextureOptions}
+          activeBuiltinId={state.builtinTexture}
+          onSelectBuiltin={(builtinId) =>
+            onChange({
+              textureAssetId: null,
+              builtinTexture: builtinId as ParticleBuiltinTexture,
+            })
+          }
           assets={textureAssets}
-          placeholder="Default Soft Glow"
+          placeholder="Select Texture"
           disabled={isLocked}
           onChange={(textureAssetId) => onChange({ textureAssetId })}
         />

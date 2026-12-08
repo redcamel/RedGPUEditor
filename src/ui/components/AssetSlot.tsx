@@ -14,10 +14,19 @@ import {
 import { EditorTooltip } from './EditorTooltip';
 import styles from './AssetSlot.module.css';
 
+export interface AssetSlotBuiltinOption {
+  id: string;
+  label: string;
+  thumbnailUrl?: string;
+}
+
 export interface AssetSlotProps {
   acceptKind: AssetKind;
   assetId: string | null;
   embeddedLabel?: string;
+  builtinOptions?: AssetSlotBuiltinOption[];
+  activeBuiltinId?: string | null;
+  onSelectBuiltin?: (builtinId: string) => void;
   mixed?: boolean;
   canClear?: boolean;
   assets: AssetEntry[];
@@ -53,6 +62,9 @@ export function AssetSlot({
   acceptKind,
   assetId,
   embeddedLabel,
+  builtinOptions,
+  activeBuiltinId,
+  onSelectBuiltin,
   mixed = false,
   canClear,
   assets,
@@ -69,23 +81,40 @@ export function AssetSlot({
   const activeAsset = hasExternalAsset
     ? assets.find((entry) => entry.id === assetId) ?? null
     : null;
+  const hasBuiltins = Boolean(builtinOptions && builtinOptions.length > 0);
+  const activeBuiltin =
+    !hasExternalAsset && !isCleared && !mixed && hasBuiltins && activeBuiltinId
+      ? builtinOptions?.find((opt) => opt.id === activeBuiltinId) ?? null
+      : null;
   const isShowingEmbedded = !hasExternalAsset && !isCleared && !mixed && Boolean(embeddedLabel);
   const thumbUrl =
     activeAsset && typeof activeAsset.metadata?.thumbnailDataUrl === 'string'
       ? activeAsset.metadata.thumbnailDataUrl
-      : null;
+      : activeBuiltin?.thumbnailUrl ?? null;
 
   const currentValue = embeddedLabel ? (assetId ?? '') : isCleared ? '' : (assetId ?? '');
   const displayLabel = mixed
     ? '—'
     : activeAsset
       ? activeAsset.name
-      : isShowingEmbedded && embeddedLabel
-        ? embeddedLabel
-        : placeholder;
-  const isPlaceholderText = !mixed && !activeAsset && !isShowingEmbedded;
+      : activeBuiltin
+        ? activeBuiltin.label
+        : isShowingEmbedded && embeddedLabel
+          ? embeddedLabel
+          : placeholder;
+  const isPlaceholderText = !mixed && !activeAsset && !activeBuiltin && !isShowingEmbedded;
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredBuiltins = useMemo(() => {
+    if (!builtinOptions || builtinOptions.length === 0) return [];
+    if (!normalizedQuery) return builtinOptions;
+    return builtinOptions.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(normalizedQuery) ||
+        'built-in'.includes(normalizedQuery) ||
+        'builtin'.includes(normalizedQuery)
+    );
+  }, [builtinOptions, normalizedQuery]);
   const filteredAssets = useMemo(() => {
     if (!normalizedQuery) return assets;
     return assets.filter((entry) => entry.name.toLowerCase().includes(normalizedQuery));
@@ -95,9 +124,10 @@ export function AssetSlot({
     Boolean(embeddedLabel) &&
     (!normalizedQuery || (embeddedLabel ?? '').toLowerCase().includes(normalizedQuery));
   const showNoneCard =
-    !normalizedQuery ||
-    placeholder.toLowerCase().includes(normalizedQuery) ||
-    'none'.includes(normalizedQuery);
+    !hasBuiltins &&
+    (!normalizedQuery ||
+      placeholder.toLowerCase().includes(normalizedQuery) ||
+      'none'.includes(normalizedQuery));
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (disabled && nextOpen) return;
@@ -109,6 +139,12 @@ export function AssetSlot({
 
   const handleSelect = (nextValue: string) => {
     onChange(nextValue ? nextValue : null);
+    setOpen(false);
+    setSearchQuery('');
+  };
+
+  const handleSelectBuiltin = (builtinId: string) => {
+    onSelectBuiltin?.(builtinId);
     setOpen(false);
     setSearchQuery('');
   };
@@ -222,13 +258,50 @@ export function AssetSlot({
                   <X size={12} />
                 </button>
               ) : null}
-              <span className={styles.countBadge}>{filteredAssets.length}</span>
+              <span className={styles.countBadge}>
+                {filteredBuiltins.length + filteredAssets.length}
+              </span>
             </div>
 
-            {!showEmbeddedCard && !showNoneCard && filteredAssets.length === 0 ? (
+            {!showEmbeddedCard &&
+            !showNoneCard &&
+            filteredBuiltins.length === 0 &&
+            filteredAssets.length === 0 ? (
               <div className={styles.emptyState}>No matching assets</div>
             ) : (
               <div className={styles.grid} role="listbox" aria-label={placeholder}>
+                {filteredBuiltins.map((opt) => {
+                  const isActive = !mixed && !hasExternalAsset && activeBuiltinId === opt.id;
+                  return (
+                    <button
+                      key={`builtin:${opt.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      className={isActive ? `${styles.card} ${styles.cardActive}` : styles.card}
+                      onClick={() => handleSelectBuiltin(opt.id)}
+                    >
+                      <span className={styles.cardThumb}>
+                        {opt.thumbnailUrl ? (
+                          <img
+                            src={opt.thumbnailUrl}
+                            alt=""
+                            className={styles.cardThumbImg}
+                          />
+                        ) : (
+                          renderKindIcon(acceptKind, 22)
+                        )}
+                        <span className={styles.extBadge}>BUILT-IN</span>
+                        {isActive ? (
+                          <span className={styles.activeCheck}>
+                            <Check size={11} />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className={styles.cardLabel}>{opt.label}</span>
+                    </button>
+                  );
+                })}
                 {showEmbeddedCard && embeddedLabel ? (
                   <button
                     type="button"

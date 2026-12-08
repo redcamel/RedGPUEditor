@@ -180,7 +180,7 @@ export class EditorApp {
     this.#state.setGizmoMode(this.#viewportPrefs.gizmoMode);
     this.#state.setTransformSpace(this.#viewportPrefs.transformSpace);
     this.#state.setSnapEnabled(this.#viewportPrefs.snapEnabled);
-    this.#applySavedViewportPrefs();
+    this.#applySavedViewportPrefs(true);
 
     registerDefaultKeymaps({
       keymap: this.#keymap,
@@ -980,7 +980,7 @@ export class EditorApp {
     saveViewportPrefs(this.#viewportPrefs);
   }
 
-  #applySavedViewportPrefs(): void {
+  #applySavedViewportPrefs(includeCameraPose: boolean = false): void {
     this.#applyingViewportPrefs = true;
     try {
       const prefs = this.#viewportPrefs;
@@ -989,6 +989,9 @@ export class EditorApp {
       this.#viewport.setShowViewCube(prefs.showViewCube);
       this.#viewport.setShadingMode(prefs.shadingMode);
       this.#viewport.setViewportLayout(prefs.viewportLayout);
+      if (includeCameraPose && prefs.cameraPose) {
+        this.#viewport.setCameraPose(prefs.cameraPose);
+      }
     } finally {
       this.#applyingViewportPrefs = false;
     }
@@ -1006,13 +1009,66 @@ export class EditorApp {
       }, 150);
     };
 
+    let cameraPoseTimer: ReturnType<typeof setTimeout> | null = null;
+    let cameraPoseDirty = false;
+    const flushCameraPose = () => {
+      if (cameraPoseTimer !== null) {
+        clearTimeout(cameraPoseTimer);
+        cameraPoseTimer = null;
+      }
+      if (!cameraPoseDirty) return;
+      cameraPoseDirty = false;
+      this.#persistViewportPrefs();
+    };
+    const scheduleCameraPosePersist = () => {
+      cameraPoseDirty = true;
+      if (cameraPoseTimer !== null) {
+        clearTimeout(cameraPoseTimer);
+      }
+      cameraPoseTimer = setTimeout(() => {
+        cameraPoseTimer = null;
+        if (!cameraPoseDirty) return;
+        cameraPoseDirty = false;
+        this.#persistViewportPrefs();
+      }, 300);
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', flushCameraPose);
+    }
+
     this.#eventUnsubscribers.push(
       () => {
         if (envThumbTimer !== null) {
           clearTimeout(envThumbTimer);
           envThumbTimer = null;
         }
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('pagehide', flushCameraPose);
+        }
+        flushCameraPose();
       },
+      this.#viewport.onCameraPoseChange((cx, cy, cz, pan, tilt, distance) => {
+        const target = this.#viewportPrefs.cameraPose;
+        if (target) {
+          target.centerX = cx;
+          target.centerY = cy;
+          target.centerZ = cz;
+          target.pan = pan;
+          target.tilt = tilt;
+          target.distance = distance;
+        } else {
+          this.#viewportPrefs.cameraPose = {
+            centerX: cx,
+            centerY: cy,
+            centerZ: cz,
+            pan,
+            tilt,
+            distance,
+          };
+        }
+        scheduleCameraPosePersist();
+      }),
       this.#eventBus.on(EDITOR_EVENT.SCENE_CHANGED, ({ sceneId }) => {
         if (sceneId === 'editor-scene-1' && this.#viewport.isReady) {
           this.#applySavedViewportPrefs();

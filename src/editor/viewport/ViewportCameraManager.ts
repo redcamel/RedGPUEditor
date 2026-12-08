@@ -8,6 +8,7 @@ import {
   type CameraSnapshot,
   type ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
+import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
 import {
   intersectRayPlane,
   invertMat4ColMajor,
@@ -22,6 +23,15 @@ import {
 } from './EditorOrthoCameraController';
 import type { GizmoTargetEntry } from './gizmo/GizmoMath';
 import { asGltfSubnodeCandidate, asPositionLike } from './redgpuInternalTypes';
+
+export type CameraPoseChangeListener = (
+  centerX: number,
+  centerY: number,
+  centerZ: number,
+  pan: number,
+  tilt: number,
+  distance: number
+) => void;
 
 export interface ViewportViewRegion {
   view: RedGPU.Display.View3D | null;
@@ -65,6 +75,15 @@ export class ViewportCameraManager {
   #lastNotifiedPan: number = NaN;
   #lastNotifiedTilt: number = NaN;
   #cameraOrientationListeners: Set<(pan: number, tilt: number) => void> = new Set();
+
+  #initialCameraPose: ViewportCameraPoseSnapshot | null = null;
+  #lastPoseCX: number = NaN;
+  #lastPoseCY: number = NaN;
+  #lastPoseCZ: number = NaN;
+  #lastPosePan: number = NaN;
+  #lastPoseTilt: number = NaN;
+  #lastPoseDistance: number = NaN;
+  #cameraPoseListeners: Set<CameraPoseChangeListener> = new Set();
 
   // Reusable Zero-GC ground raycast scratch buffers
   #dropProjView: Float32Array = new Float32Array(16);
@@ -345,6 +364,55 @@ export class ViewportCameraManager {
     controller.orbitBy(deltaPanDeg, deltaTiltDeg);
   }
 
+  setCameraPose(pose: ViewportCameraPoseSnapshot): void {
+    this.#initialCameraPose = {
+      centerX: pose.centerX,
+      centerY: pose.centerY,
+      centerZ: pose.centerZ,
+      pan: pose.pan,
+      tilt: pose.tilt,
+      distance: pose.distance,
+    };
+    const controller = this.#deps.getController();
+    if (!controller) return;
+    controller.centerX = pose.centerX;
+    controller.centerY = pose.centerY;
+    controller.centerZ = pose.centerZ;
+    controller.pan = pose.pan;
+    controller.tilt = pose.tilt;
+    controller.distance = pose.distance;
+    this.#lastPoseCX = controller.centerX;
+    this.#lastPoseCY = controller.centerY;
+    this.#lastPoseCZ = controller.centerZ;
+    this.#lastPosePan = controller.pan;
+    this.#lastPoseTilt = controller.tilt;
+    this.#lastPoseDistance = controller.distance;
+  }
+
+  getInitialCameraPose(): ViewportCameraPoseSnapshot | null {
+    return this.#initialCameraPose;
+  }
+
+  getCameraPose(): ViewportCameraPoseSnapshot | null {
+    const controller = this.#deps.getController();
+    if (!controller) return this.#initialCameraPose ? { ...this.#initialCameraPose } : null;
+    return {
+      centerX: controller.centerX,
+      centerY: controller.centerY,
+      centerZ: controller.centerZ,
+      pan: controller.pan,
+      tilt: controller.tilt,
+      distance: controller.distance,
+    };
+  }
+
+  onCameraPoseChange(listener: CameraPoseChangeListener): () => void {
+    this.#cameraPoseListeners.add(listener);
+    return () => {
+      this.#cameraPoseListeners.delete(listener);
+    };
+  }
+
   onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
     this.#cameraOrientationListeners.add(listener);
     const controller = this.#deps.getController();
@@ -358,19 +426,49 @@ export class ViewportCameraManager {
 
   notifyCameraOrientationIfChanged(): void {
     const controller = this.#deps.getController();
-    if (!controller || this.#cameraOrientationListeners.size === 0) return;
+    if (!controller) return;
+
     const pan = controller.pan;
     const tilt = controller.tilt;
+
     if (
-      Math.abs(pan - this.#lastNotifiedPan) < 1e-3 &&
-      Math.abs(tilt - this.#lastNotifiedTilt) < 1e-3
+      this.#cameraOrientationListeners.size > 0 &&
+      (Math.abs(pan - this.#lastNotifiedPan) >= 1e-3 ||
+        Math.abs(tilt - this.#lastNotifiedTilt) >= 1e-3 ||
+        Number.isNaN(this.#lastNotifiedPan) ||
+        Number.isNaN(this.#lastNotifiedTilt))
     ) {
-      return;
+      this.#lastNotifiedPan = pan;
+      this.#lastNotifiedTilt = tilt;
+      for (const listener of this.#cameraOrientationListeners) {
+        listener(pan, tilt);
+      }
     }
-    this.#lastNotifiedPan = pan;
-    this.#lastNotifiedTilt = tilt;
-    for (const listener of this.#cameraOrientationListeners) {
-      listener(pan, tilt);
+
+    if (this.#cameraPoseListeners.size > 0) {
+      const cx = controller.centerX;
+      const cy = controller.centerY;
+      const cz = controller.centerZ;
+      const distance = controller.distance;
+      if (
+        Number.isNaN(this.#lastPosePan) ||
+        Math.abs(cx - this.#lastPoseCX) >= 1e-4 ||
+        Math.abs(cy - this.#lastPoseCY) >= 1e-4 ||
+        Math.abs(cz - this.#lastPoseCZ) >= 1e-4 ||
+        Math.abs(pan - this.#lastPosePan) >= 1e-4 ||
+        Math.abs(tilt - this.#lastPoseTilt) >= 1e-4 ||
+        Math.abs(distance - this.#lastPoseDistance) >= 1e-4
+      ) {
+        this.#lastPoseCX = cx;
+        this.#lastPoseCY = cy;
+        this.#lastPoseCZ = cz;
+        this.#lastPosePan = pan;
+        this.#lastPoseTilt = tilt;
+        this.#lastPoseDistance = distance;
+        for (const listener of this.#cameraPoseListeners) {
+          listener(cx, cy, cz, pan, tilt, distance);
+        }
+      }
     }
   }
 
@@ -594,6 +692,12 @@ export class ViewportCameraManager {
     this.#pipCameraNodeId = null;
     this.#lastNotifiedPan = NaN;
     this.#lastNotifiedTilt = NaN;
+    this.#lastPoseCX = NaN;
+    this.#lastPoseCY = NaN;
+    this.#lastPoseCZ = NaN;
+    this.#lastPosePan = NaN;
+    this.#lastPoseTilt = NaN;
+    this.#lastPoseDistance = NaN;
   }
 
   #syncPipCameraProperties(state: CameraSnapshot): void {

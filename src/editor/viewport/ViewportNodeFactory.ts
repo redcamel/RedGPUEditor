@@ -743,6 +743,16 @@ export class ViewportNodeFactory {
     this.#particle.syncGizmoIconVisibility(selectedMeshes);
   }
 
+  syncParticleGizmoIconScales(
+    camX: number,
+    camY: number,
+    camZ: number,
+    fovDeg: number,
+    viewportHeightPx: number
+  ): void {
+    this.#particle.syncGizmoIconScales(camX, camY, camZ, fovDeg, viewportHeightPx);
+  }
+
   syncLibraryAssetRefCounts(): boolean {
     const counts = new Map<string, number>();
 

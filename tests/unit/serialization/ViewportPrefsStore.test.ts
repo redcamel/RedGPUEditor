@@ -7,6 +7,7 @@ import {
 import {
   DEFAULT_VIEWPORT_PREFS,
   loadViewportPrefs,
+  normalizeCameraPose,
   normalizeViewportPrefs,
   saveViewportPrefs,
   type ViewportPrefsSnapshot,
@@ -72,5 +73,63 @@ describe('ViewportPrefsStore', () => {
 
     saveViewportPrefs(custom);
     expect(loadViewportPrefs()).toEqual(custom);
+  });
+
+  it('persists, clamps, and rejects invalid cameraPose payloads safely', () => {
+    const store = new Map<string, string>();
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+      },
+    };
+
+    const withPose: ViewportPrefsSnapshot = {
+      ...DEFAULT_VIEWPORT_PREFS,
+      cameraPose: {
+        centerX: 2.5,
+        centerY: 1.25,
+        centerZ: -4.0,
+        pan: 142.5,
+        tilt: -18.2,
+        distance: 8.75,
+      },
+    };
+    saveViewportPrefs(withPose);
+    expect(loadViewportPrefs()).toEqual(withPose);
+
+    // Clamps extreme tilt and distance safely
+    expect(
+      normalizeCameraPose({
+        centerX: 0,
+        centerY: 0,
+        centerZ: 0,
+        pan: 10,
+        tilt: 120,
+        distance: -5,
+      })
+    ).toEqual({
+      centerX: 0,
+      centerY: 0,
+      centerZ: 0,
+      pan: 10,
+      tilt: 89.9,
+      distance: 0.1,
+    });
+
+    // Rejects NaN / Infinity / incomplete payloads
+    expect(
+      normalizeCameraPose({
+        centerX: Number.NaN,
+        centerY: 0,
+        centerZ: 0,
+        pan: 0,
+        tilt: 0,
+        distance: 10,
+      })
+    ).toBeUndefined();
+    expect(normalizeViewportPrefs({ cameraPose: { pan: 10 } }).cameraPose).toBeUndefined();
   });
 });

@@ -428,7 +428,7 @@
 
 .particleIcon {
   flex-shrink: 0;
-  color: #fb7185;
+  color: var(--ed-accent-secondary);
 }
 
 .subnodeIcon {

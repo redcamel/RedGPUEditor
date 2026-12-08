@@ -9,6 +9,15 @@ import {
 
 const VIEWPORT_PREFS_STORAGE_KEY = 'redgpu-editor-viewport-prefs';
 
+export interface ViewportCameraPoseSnapshot {
+  centerX: number;
+  centerY: number;
+  centerZ: number;
+  pan: number;
+  tilt: number;
+  distance: number;
+}
+
 export interface ViewportPrefsSnapshot {
   shadingMode: ShadingMode;
   showGrid: boolean;
@@ -18,6 +27,7 @@ export interface ViewportPrefsSnapshot {
   transformSpace: TransformSpace;
   snapEnabled: boolean;
   viewportLayout: ViewportLayout;
+  cameraPose?: ViewportCameraPoseSnapshot;
 }
 
 export const DEFAULT_VIEWPORT_PREFS: ViewportPrefsSnapshot = Object.freeze({
@@ -36,11 +46,52 @@ const VALID_GIZMO_MODES = new Set<string>(Object.values(GIZMO_MODE));
 const VALID_TRANSFORM_SPACES = new Set<string>(Object.values(TRANSFORM_SPACE));
 const VALID_VIEWPORT_LAYOUTS = new Set<string>(Object.values(VIEWPORT_LAYOUT));
 
+const MIN_CAMERA_TILT_DEG = -89.9;
+const MAX_CAMERA_TILT_DEG = 89.9;
+const MIN_CAMERA_DISTANCE = 0.1;
+const MAX_CAMERA_DISTANCE = 2000;
+
+export function normalizeCameraPose(raw: unknown): ViewportCameraPoseSnapshot | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const centerX = obj.centerX;
+  const centerY = obj.centerY;
+  const centerZ = obj.centerZ;
+  const pan = obj.pan;
+  const tilt = obj.tilt;
+  const distance = obj.distance;
+  if (
+    typeof centerX !== 'number' ||
+    !Number.isFinite(centerX) ||
+    typeof centerY !== 'number' ||
+    !Number.isFinite(centerY) ||
+    typeof centerZ !== 'number' ||
+    !Number.isFinite(centerZ) ||
+    typeof pan !== 'number' ||
+    !Number.isFinite(pan) ||
+    typeof tilt !== 'number' ||
+    !Number.isFinite(tilt) ||
+    typeof distance !== 'number' ||
+    !Number.isFinite(distance)
+  ) {
+    return undefined;
+  }
+  return {
+    centerX,
+    centerY,
+    centerZ,
+    pan,
+    tilt: Math.max(MIN_CAMERA_TILT_DEG, Math.min(MAX_CAMERA_TILT_DEG, tilt)),
+    distance: Math.max(MIN_CAMERA_DISTANCE, Math.min(MAX_CAMERA_DISTANCE, distance)),
+  };
+}
+
 export function normalizeViewportPrefs(raw: unknown): ViewportPrefsSnapshot {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_VIEWPORT_PREFS };
   }
   const obj = raw as Record<string, unknown>;
+  const cameraPose = normalizeCameraPose(obj.cameraPose);
   return {
     shadingMode:
       typeof obj.shadingMode === 'string' && VALID_SHADING_MODES.has(obj.shadingMode)
@@ -66,6 +117,7 @@ export function normalizeViewportPrefs(raw: unknown): ViewportPrefsSnapshot {
       typeof obj.viewportLayout === 'string' && VALID_VIEWPORT_LAYOUTS.has(obj.viewportLayout)
         ? (obj.viewportLayout as ViewportLayout)
         : DEFAULT_VIEWPORT_PREFS.viewportLayout,
+    ...(cameraPose ? { cameraPose } : {}),
   };
 }
 

@@ -50,8 +50,8 @@ function buildFallbackVisual(preset: ParticlePresetDefinition): {
   if (!stops || stops.length === 0) {
     return {
       background:
-        'radial-gradient(circle at 50% 62%, rgba(251, 113, 133, 0.55) 0%, rgba(11, 13, 18, 0.96) 72%)',
-      iconColor: '#fb7185',
+        'radial-gradient(circle at 50% 62%, rgba(91, 138, 240, 0.5) 0%, rgba(11, 13, 18, 0.96) 72%)',
+      iconColor: '#5b8af0',
     };
   }
 

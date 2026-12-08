@@ -55,7 +55,11 @@ import {
 } from './OffscreenPreviewRenderer';
 import { SelectionHighlighter } from './SelectionHighlighter';
 import { SpriteSelectionOutlineFactory } from './SpriteSelectionOutlineFactory';
-import { ViewportCameraManager } from './ViewportCameraManager';
+import {
+  ViewportCameraManager,
+  type CameraPoseChangeListener,
+} from './ViewportCameraManager';
+import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
 import { ViewportInteractionController } from './ViewportInteractionController';
 import { ViewportMarqueeController } from './ViewportMarqueeController';
@@ -464,10 +468,14 @@ export class ViewportBridge {
           camera.nearClipping = 0.1;
           camera.farClipping = 1000;
 
+          const savedPose = this.#cameraManager.getInitialCameraPose();
           const controller = new EditorCameraController(camera, {
-            distance: 12,
-            tilt: -28,
-            pan: 35,
+            centerX: savedPose ? savedPose.centerX : 0,
+            centerY: savedPose ? savedPose.centerY : 0,
+            centerZ: savedPose ? savedPose.centerZ : 0,
+            distance: savedPose ? savedPose.distance : 12,
+            tilt: savedPose ? savedPose.tilt : -28,
+            pan: savedPose ? savedPose.pan : 35,
           });
 
           const view = new RedGPU.Display.View3D(redGPUContext, scene, camera, 'EditorMainView');
@@ -558,6 +566,13 @@ export class ViewportBridge {
             highlighter.update();
             dropTargetHighlighter.update();
             particleShapeVisualizer.update();
+            this.#nodeFactory.syncParticleGizmoIconScales(
+              camera.x,
+              camera.y,
+              camera.z,
+              camera.fieldOfView,
+              canvas.clientHeight
+            );
             this.#cameraManager.notifyCameraOrientationIfChanged();
             this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
           });
@@ -1036,6 +1051,18 @@ export class ViewportBridge {
 
   onCameraOrientationChange(listener: (pan: number, tilt: number) => void): () => void {
     return this.#cameraManager.onCameraOrientationChange(listener);
+  }
+
+  setCameraPose(pose: ViewportCameraPoseSnapshot): void {
+    this.#cameraManager.setCameraPose(pose);
+  }
+
+  getCameraPose(): ViewportCameraPoseSnapshot | null {
+    return this.#cameraManager.getCameraPose();
+  }
+
+  onCameraPoseChange(listener: CameraPoseChangeListener): () => void {
+    return this.#cameraManager.onCameraPoseChange(listener);
   }
 
   setPipCameraNode(nodeId: string | null): void {

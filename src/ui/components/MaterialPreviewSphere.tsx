@@ -85,6 +85,9 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   const nextReqIdRef = useRef(0);
   const appliedReqIdRef = useRef(0);
 
+  const hasRenderedInitialRef = useRef(false);
+  const lastPreviewRevisionRef = useRef(previewRevision);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -98,15 +101,32 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
       setGpuPreviewUrl(null);
       return;
     }
-    const reqId = nextReqIdRef.current + 1;
-    nextReqIdRef.current = reqId;
-    void fn(pbr).then((dataUrl) => {
-      if (!mountedRef.current || !dataUrl || reqId < appliedReqIdRef.current) {
-        return;
-      }
-      appliedReqIdRef.current = reqId;
-      setGpuPreviewUrl(dataUrl);
-    });
+    const revisionChanged = lastPreviewRevisionRef.current !== previewRevision;
+    lastPreviewRevisionRef.current = previewRevision;
+    const shouldRenderImmediately = !hasRenderedInitialRef.current || revisionChanged;
+
+    const runRender = () => {
+      const reqId = nextReqIdRef.current + 1;
+      nextReqIdRef.current = reqId;
+      void fn(pbr).then((dataUrl) => {
+        if (!mountedRef.current || !dataUrl || reqId < appliedReqIdRef.current) {
+          return;
+        }
+        hasRenderedInitialRef.current = true;
+        appliedReqIdRef.current = reqId;
+        setGpuPreviewUrl(dataUrl);
+      });
+    };
+
+    if (shouldRenderImmediately) {
+      runRender();
+      return;
+    }
+
+    const timerId = window.setTimeout(runRender, 120);
+    return () => {
+      window.clearTimeout(timerId);
+    };
   }, [pbrVersion, previewRevision]);
 
   const hasAnyMixed =

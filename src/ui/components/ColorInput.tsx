@@ -25,9 +25,35 @@ export function ColorInput({
   const [isEditing, setIsEditing] = useState(false);
   const skipBlurRef = useRef(false);
   const sessionKeyRef = useRef<string | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const pendingPickerRef = useRef<{ hex: string; mergeKey: string } | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
+  const flushPendingPicker = () => {
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    const pending = pendingPickerRef.current;
+    pendingPickerRef.current = null;
+    if (pending) {
+      onChangeRef.current(pending.hex, pending.mergeKey);
+    }
+  };
 
   useEffect(() => {
-    if (!isEditing) {
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      pendingPickerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isEditing && pendingPickerRef.current === null) {
       setDraft(mixed ? '—' : normalized);
     }
   }, [normalized, mixed, isEditing]);
@@ -57,12 +83,24 @@ export function ColorInput({
             sessionKeyRef.current = `${mergeKeyPrefix}-${Date.now()}`;
           }}
           onBlur={() => {
+            flushPendingPicker();
             sessionKeyRef.current = null;
           }}
           onChange={(event) => {
             const next = normalizeHexColor(event.target.value, normalized);
             const key = sessionKeyRef.current ?? `${mergeKeyPrefix}-picker`;
-            onChange(next, key);
+            setDraft(next);
+            pendingPickerRef.current = { hex: next, mergeKey: key };
+            if (rafIdRef.current === null) {
+              rafIdRef.current = requestAnimationFrame(() => {
+                rafIdRef.current = null;
+                const pending = pendingPickerRef.current;
+                pendingPickerRef.current = null;
+                if (pending) {
+                  onChangeRef.current(pending.hex, pending.mergeKey);
+                }
+              });
+            }
           }}
         />
       </span>

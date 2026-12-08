@@ -14,12 +14,15 @@ import {
 } from '../../../../editor/core/ParticleTypes';
 import { getBuiltinParticleTexturePreviewUrl } from '../../../../editor/viewport/ParticleBuiltinTextureFactory';
 import { AssetSlot, type AssetSlotBuiltinOption } from '../../../components/AssetSlot';
+import { NumberScrubber } from '../../../components/NumberScrubber';
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
+import { ToggleInput } from '../../../components/ToggleInput';
+import styles from './InspectorParticleSection.module.css';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
 
@@ -83,6 +86,7 @@ export function InspectorParticleRenderingCard({
     RENDER_MODE_OPTIONS.find((opt) => opt.value === state.renderMode)?.label ?? state.renderMode;
   const blendLabel =
     BLEND_MODE_OPTIONS.find((opt) => opt.value === state.blendMode)?.label ?? state.blendMode;
+  const flipbookEnabled = state.flipbookColumns > 1 || state.flipbookRows > 1;
 
   return (
     <PanelCard
@@ -239,6 +243,107 @@ export function InspectorParticleRenderingCard({
           }
         />
       </PropertyRow>
+
+      <PropertyDivider />
+
+      <PropertyRow
+        label="Sprite Flipbook"
+        isModified={flipbookEnabled}
+        onReset={() => onChange({ flipbookColumns: 1, flipbookRows: 1 })}
+      >
+        <ToggleInput
+          checked={flipbookEnabled}
+          label={flipbookEnabled ? `${state.flipbookColumns}×${state.flipbookRows}` : undefined}
+          ariaLabel="Toggle Sprite Flipbook"
+          disabled={isLocked}
+          onChange={(enabled) =>
+            onChange(
+              enabled
+                ? { flipbookColumns: 4, flipbookRows: 4 }
+                : { flipbookColumns: 1, flipbookRows: 1 }
+            )
+          }
+        />
+      </PropertyRow>
+
+      {flipbookEnabled ? (
+        <>
+          <PropertyRow
+            label="Grid"
+            isModified={
+              state.flipbookColumns !== DEFAULT_PARTICLE.flipbookColumns ||
+              state.flipbookRows !== DEFAULT_PARTICLE.flipbookRows
+            }
+            onReset={() =>
+              onChange({
+                flipbookColumns: DEFAULT_PARTICLE.flipbookColumns,
+                flipbookRows: DEFAULT_PARTICLE.flipbookRows,
+              })
+            }
+          >
+            <div className={styles.dualRange}>
+              <NumberScrubber
+                label="W"
+                value={state.flipbookColumns}
+                step={1}
+                min={1}
+                max={64}
+                integer
+                disabled={isLocked}
+                onChange={(flipbookColumns, mergeKey) =>
+                  onChange(
+                    { flipbookColumns: Math.max(1, Math.round(flipbookColumns)) },
+                    mergeKey
+                  )
+                }
+              />
+              <NumberScrubber
+                label="H"
+                value={state.flipbookRows}
+                step={1}
+                min={1}
+                max={64}
+                integer
+                disabled={isLocked}
+                onChange={(flipbookRows, mergeKey) =>
+                  onChange({ flipbookRows: Math.max(1, Math.round(flipbookRows)) }, mergeKey)
+                }
+              />
+            </div>
+          </PropertyRow>
+          <PropertyRow
+            label="Cycles"
+            isModified={isNumberModified(state.flipbookCycles, DEFAULT_PARTICLE.flipbookCycles)}
+            onReset={() => onChange({ flipbookCycles: DEFAULT_PARTICLE.flipbookCycles })}
+          >
+            <SliderInput
+              value={state.flipbookCycles}
+              min={0.1}
+              max={8}
+              hardMin={0.01}
+              hardMax={32}
+              step={0.1}
+              precision={1}
+              disabled={isLocked}
+              mergeKeyPrefix={`particle:${targetId}:fbCyc`}
+              onChange={(flipbookCycles, mergeKey) => onChange({ flipbookCycles }, mergeKey)}
+            />
+          </PropertyRow>
+          <PropertyRow
+            label="Frame Blend"
+            isModified={state.flipbookUseFrameBlend !== DEFAULT_PARTICLE.flipbookUseFrameBlend}
+            onReset={() =>
+              onChange({ flipbookUseFrameBlend: DEFAULT_PARTICLE.flipbookUseFrameBlend })
+            }
+          >
+            <ToggleInput
+              checked={state.flipbookUseFrameBlend}
+              disabled={isLocked}
+              onChange={(flipbookUseFrameBlend) => onChange({ flipbookUseFrameBlend })}
+            />
+          </PropertyRow>
+        </>
+      ) : null}
     </PanelCard>
   );
 }

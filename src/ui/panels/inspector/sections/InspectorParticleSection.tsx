@@ -16,10 +16,7 @@ import { InspectorParticleEmissionCards } from './InspectorParticleEmissionCards
 import { InspectorParticlePhysicsTab } from './InspectorParticlePhysicsTab';
 import { InspectorParticleRenderingCard } from './InspectorParticleRenderingCard';
 import styles from './InspectorParticleSection.module.css';
-import {
-  InspectorParticleFlipbookCard,
-  InspectorParticleVisualTab,
-} from './InspectorParticleVisualTab';
+import { InspectorParticleVisualTab } from './InspectorParticleVisualTab';
 import { ParticlePresetPickerPopover } from './ParticlePresetPickerPopover';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
@@ -191,13 +188,6 @@ export function InspectorParticleSection({
           />
 
           <InspectorParticlePhysicsTab
-            targetId={targetId}
-            state={state}
-            isLocked={isLocked}
-            onChange={onChange}
-          />
-
-          <InspectorParticleFlipbookCard
             targetId={targetId}
             state={state}
             isLocked={isLocked}

@@ -7,7 +7,6 @@ import { PanelCard } from '../../../components/PanelCard';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
-import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import { ParticleGradientEditor } from './ParticleGradientEditor';
 import styles from './InspectorParticleSection.module.css';
@@ -309,112 +308,5 @@ export function InspectorParticleVisualTab({
         ) : null}
       </PanelCard>
     </>
-  );
-}
-
-export interface InspectorParticleFlipbookCardProps {
-  targetId: string;
-  state: ParticleEmitterSnapshot;
-  isLocked: boolean;
-  onChange: (patch: Partial<ParticleEmitterSnapshot>, mergeKey?: string) => void;
-}
-
-export function InspectorParticleFlipbookCard({
-  targetId,
-  state,
-  isLocked,
-  onChange,
-}: InspectorParticleFlipbookCardProps) {
-  const flipbookEnabled = state.flipbookColumns > 1 || state.flipbookRows > 1;
-
-  return (
-    <PanelCard
-      storageKey="inspector.particle.flipbook"
-      title="Sprite Flipbook"
-      defaultOpen={false}
-      toggleChecked={flipbookEnabled}
-      toggleDisabled={isLocked}
-      toggleAriaLabel="Toggle Sprite Flipbook"
-      onToggle={(enabled) =>
-        onChange(
-          enabled
-            ? { flipbookColumns: 4, flipbookRows: 4 }
-            : { flipbookColumns: 1, flipbookRows: 1 }
-        )
-      }
-      meta={flipbookEnabled ? `${state.flipbookColumns}×${state.flipbookRows}` : 'Off'}
-    >
-      <PropertyRow
-        label="Grid"
-        isModified={
-          state.flipbookColumns !== DEFAULT_PARTICLE.flipbookColumns ||
-          state.flipbookRows !== DEFAULT_PARTICLE.flipbookRows
-        }
-        onReset={() =>
-          onChange({
-            flipbookColumns: DEFAULT_PARTICLE.flipbookColumns,
-            flipbookRows: DEFAULT_PARTICLE.flipbookRows,
-          })
-        }
-      >
-        <div className={styles.dualRange}>
-          <NumberScrubber
-            label="W"
-            value={state.flipbookColumns}
-            step={1}
-            min={1}
-            max={64}
-            integer
-            disabled={isLocked}
-            onChange={(flipbookColumns, mergeKey) =>
-              onChange({ flipbookColumns: Math.max(1, Math.round(flipbookColumns)) }, mergeKey)
-            }
-          />
-          <NumberScrubber
-            label="H"
-            value={state.flipbookRows}
-            step={1}
-            min={1}
-            max={64}
-            integer
-            disabled={isLocked}
-            onChange={(flipbookRows, mergeKey) =>
-              onChange({ flipbookRows: Math.max(1, Math.round(flipbookRows)) }, mergeKey)
-            }
-          />
-        </div>
-      </PropertyRow>
-      <PropertyRow
-        label="Cycles"
-        isModified={isNumberModified(state.flipbookCycles, DEFAULT_PARTICLE.flipbookCycles)}
-        onReset={() => onChange({ flipbookCycles: DEFAULT_PARTICLE.flipbookCycles })}
-      >
-        <SliderInput
-          value={state.flipbookCycles}
-          min={0.1}
-          max={8}
-          hardMin={0.01}
-          hardMax={32}
-          step={0.1}
-          precision={1}
-          disabled={isLocked}
-          mergeKeyPrefix={`particle:${targetId}:fbCyc`}
-          onChange={(flipbookCycles, mergeKey) => onChange({ flipbookCycles }, mergeKey)}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Frame Blend"
-        isModified={state.flipbookUseFrameBlend !== DEFAULT_PARTICLE.flipbookUseFrameBlend}
-        onReset={() =>
-          onChange({ flipbookUseFrameBlend: DEFAULT_PARTICLE.flipbookUseFrameBlend })
-        }
-      >
-        <ToggleInput
-          checked={state.flipbookUseFrameBlend}
-          disabled={isLocked}
-          onChange={(flipbookUseFrameBlend) => onChange({ flipbookUseFrameBlend })}
-        />
-      </PropertyRow>
-    </PanelCard>
   );
 }

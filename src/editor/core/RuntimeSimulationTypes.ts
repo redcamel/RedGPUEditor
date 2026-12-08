@@ -400,7 +400,7 @@ export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
   };
 }
 
-export function normalizeTextFieldBorderRadius(
+function normalizeTextFieldBorderRadius(
   value: unknown
 ): TextFieldBorderRadius {
   if (Array.isArray(value) && value.length >= 4) {

@@ -17,11 +17,11 @@ export const SPOT_INNER_MIN_DEG = 1;
 export const SPOT_INNER_MAX_DEG = 85;
 export const SPOT_OUTER_MIN_DEG = 1;
 export const SPOT_OUTER_MAX_DEG = 89;
-export const SPOT_SNAP_DEG = 5;
+const SPOT_SNAP_DEG = 5;
 
 export const POINT_RADIUS_MIN = 0.5;
 export const POINT_RADIUS_SOFT_MAX = 30;
-export const POINT_RADIUS_SNAP = 0.5;
+const POINT_RADIUS_SNAP = 0.5;
 
 export const KELVIN_MIN = 2000;
 export const KELVIN_MAX = 10000;

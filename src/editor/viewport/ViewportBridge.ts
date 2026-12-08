@@ -478,85 +478,23 @@ export class ViewportBridge {
           view.axis = this.#cameraManager.showAxis;
           redGPUContext.addView(view);
 
-          const gizmo = new TransformGizmo({
-            redGPUContext,
-            scene,
-            view,
-            camera,
-            canvas,
-            state: this.#state,
-            eventBus: this.#eventBus,
-            getSelectedTargets: () => this.#getTransformableSelectedTargets(),
-            onApplyTransforms: (items, mergeKey) => {
-              this.#onApplyBatchTransform?.(items, mergeKey);
-            },
-            onDuplicateForDrag: () => Boolean(this.#onGizmoDuplicateForDrag?.()),
-            onDragFeedback: (active, clientX, clientY, label) => {
-              this.#interaction.emitGizmoDragFeedback(active, clientX, clientY, label);
-            },
-            isScaleLocked: (mesh) => this.#nodeMeta.isScaleLocked(mesh),
-            getAllowedAxisMask: (targets, mode) => {
-              if (mode === GIZMO_MODE.ROTATE) {
-                for (let i = 0; i < targets.length; i += 1) {
-                  const meta = this.#nodeMetaMap.get(targets[i].mesh);
-                  if (meta?.nodeKind === NODE_KIND.CAMERA) {
-                    return GIZMO_AXIS_MASK.X | GIZMO_AXIS_MASK.Y;
-                  }
-                }
-              }
-              return GIZMO_AXIS_MASK.ALL;
-            },
-            resolveViewAtPoint: (clientX, clientY, out) =>
-              this.#cameraManager.resolveViewAtPoint(clientX, clientY, out),
-          });
+          const gizmo = this.#createMainGizmo(redGPUContext, scene, view, camera, canvas);
           controller.setInteractionBlockedChecker(() => gizmo.isDragging);
           controller.setPointerRegionChecker((clientX, clientY) =>
             this.#cameraManager.isPointInMainView(clientX, clientY)
           );
           controller.attach(canvas);
 
-          const overlays = new ViewportOverlayManager({
-            redGPUContext,
-            scene,
-            eventBus: this.#eventBus,
-            getSelectedTargets: () => this.getSelectedTargets(),
-            syncGizmoIconVisibility: (selectedSet) =>
-              this.#nodeFactory.syncGizmoIconVisibility(selectedSet),
-            getParticleEmitterState: (mesh) => this.#nodeFactory.getParticleEmitterState(mesh),
-            getCameraState: (mesh) => this.#cameraManager.getCameraState(mesh),
-            getLightBinding: (mesh) => this.#envSim.getLightBinding(mesh) ?? null,
-            collectPinnedLightTargets: (out, excludeMesh) =>
-              this.#envSim.collectPinnedLightTargets(out, excludeMesh),
-            collectPinnedCameraTargets: (out, excludeMesh) =>
-              this.#cameraManager.collectPinnedCameraTargets(out, excludeMesh),
-          });
-
+          const overlays = this.#createMainOverlays(redGPUContext, scene);
           this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
-
-          this.#lastFrameTimeMs = performance.now();
-          this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
-          const renderer = new RedGPU.Renderer();
-          renderer.start(redGPUContext, (timeMs: number) => {
-            const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
-            const dt = dtMs * 0.001;
-            this.#lastFrameTimeMs = timeMs;
-            controller.update(dt);
-            this.#envSim.syncLightsFromProxies();
-            this.#cameraManager.syncPipCameraFromProxy();
-            this.#shaderShading.advanceActiveShaderTime(dt);
-            this.#nodeFactory.syncSpriteSheetPlaybackStates();
-            gizmo.update();
-            overlays.update();
-            this.#nodeFactory.syncGizmoIconScales(
-              camera.x,
-              camera.y,
-              camera.z,
-              camera.fieldOfView,
-              canvas.clientHeight
-            );
-            this.#cameraManager.notifyCameraOrientationIfChanged();
-            this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
-          });
+          const renderer = this.#startRenderLoop(
+            redGPUContext,
+            controller,
+            gizmo,
+            overlays,
+            camera,
+            canvas
+          );
 
           this.#scene = scene;
           this.#controller = controller;
@@ -1163,6 +1101,102 @@ export class ViewportBridge {
       pool.length = count;
     }
     return targets;
+  }
+
+  #createMainGizmo(
+    redGPUContext: RedGPU.Context.RedGPUContext,
+    scene: RedGPU.Display.Scene,
+    view: RedGPU.Display.View3D,
+    camera: RedGPU.Camera.PerspectiveCamera,
+    canvas: HTMLCanvasElement
+  ): TransformGizmo {
+    return new TransformGizmo({
+      redGPUContext,
+      scene,
+      view,
+      camera,
+      canvas,
+      state: this.#state,
+      eventBus: this.#eventBus,
+      getSelectedTargets: () => this.#getTransformableSelectedTargets(),
+      onApplyTransforms: (items, mergeKey) => {
+        this.#onApplyBatchTransform?.(items, mergeKey);
+      },
+      onDuplicateForDrag: () => Boolean(this.#onGizmoDuplicateForDrag?.()),
+      onDragFeedback: (active, clientX, clientY, label) => {
+        this.#interaction.emitGizmoDragFeedback(active, clientX, clientY, label);
+      },
+      isScaleLocked: (mesh) => this.#nodeMeta.isScaleLocked(mesh),
+      getAllowedAxisMask: (targets, mode) => {
+        if (mode === GIZMO_MODE.ROTATE) {
+          for (let i = 0; i < targets.length; i += 1) {
+            const meta = this.#nodeMetaMap.get(targets[i].mesh);
+            if (meta?.nodeKind === NODE_KIND.CAMERA) {
+              return GIZMO_AXIS_MASK.X | GIZMO_AXIS_MASK.Y;
+            }
+          }
+        }
+        return GIZMO_AXIS_MASK.ALL;
+      },
+      resolveViewAtPoint: (clientX, clientY, out) =>
+        this.#cameraManager.resolveViewAtPoint(clientX, clientY, out),
+    });
+  }
+
+  #createMainOverlays(
+    redGPUContext: RedGPU.Context.RedGPUContext,
+    scene: RedGPU.Display.Scene
+  ): ViewportOverlayManager {
+    return new ViewportOverlayManager({
+      redGPUContext,
+      scene,
+      eventBus: this.#eventBus,
+      getSelectedTargets: () => this.getSelectedTargets(),
+      syncGizmoIconVisibility: (selectedSet) =>
+        this.#nodeFactory.syncGizmoIconVisibility(selectedSet),
+      getParticleEmitterState: (mesh) => this.#nodeFactory.getParticleEmitterState(mesh),
+      getCameraState: (mesh) => this.#cameraManager.getCameraState(mesh),
+      getLightBinding: (mesh) => this.#envSim.getLightBinding(mesh) ?? null,
+      collectPinnedLightTargets: (out, excludeMesh) =>
+        this.#envSim.collectPinnedLightTargets(out, excludeMesh),
+      collectPinnedCameraTargets: (out, excludeMesh) =>
+        this.#cameraManager.collectPinnedCameraTargets(out, excludeMesh),
+    });
+  }
+
+  #startRenderLoop(
+    redGPUContext: RedGPU.Context.RedGPUContext,
+    controller: EditorCameraController,
+    gizmo: TransformGizmo,
+    overlays: ViewportOverlayManager,
+    camera: RedGPU.Camera.PerspectiveCamera,
+    canvas: HTMLCanvasElement
+  ): RedGPU.Renderer {
+    this.#lastFrameTimeMs = performance.now();
+    this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
+    const renderer = new RedGPU.Renderer();
+    renderer.start(redGPUContext, (timeMs: number) => {
+      const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
+      const dt = dtMs * 0.001;
+      this.#lastFrameTimeMs = timeMs;
+      controller.update(dt);
+      this.#envSim.syncLightsFromProxies();
+      this.#cameraManager.syncPipCameraFromProxy();
+      this.#shaderShading.advanceActiveShaderTime(dt);
+      this.#nodeFactory.syncSpriteSheetPlaybackStates();
+      gizmo.update();
+      overlays.update();
+      this.#nodeFactory.syncGizmoIconScales(
+        camera.x,
+        camera.y,
+        camera.z,
+        camera.fieldOfView,
+        canvas.clientHeight
+      );
+      this.#cameraManager.notifyCameraOrientationIfChanged();
+      this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
+    });
+    return renderer;
   }
 
   #emitViewportConfig(): void {

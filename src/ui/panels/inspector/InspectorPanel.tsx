@@ -2,20 +2,12 @@ import { Box, Palette } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
-import type { LightSnapshot, PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
+import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
 import {
   NODE_KIND,
   isGltfSubnodeMetadata,
   isLightNodeKind,
-  type MeshRenderStateSnapshot,
 } from '../../../editor/core/PrimitiveTypes';
-import type { CameraSnapshot } from '../../../editor/core/RenderDiagnosticsTypes';
-import type {
-  LakeSnapshot,
-  Sprite3DSnapshot,
-  SpriteSheet3DSnapshot,
-  TextField3DSnapshot,
-} from '../../../editor/core/RuntimeSimulationTypes';
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
@@ -33,24 +25,10 @@ import {
 import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
 import styles from './InspectorPanel.module.css';
 import { aggregateInspectorSelection } from './multiSelectUtils';
-import { InspectorGltfRootSection } from './sections/InspectorGltfSection';
-import { InspectorJointSection } from './sections/InspectorJointSection';
-import {
-  InspectorCameraSection,
-  InspectorLightSection,
-} from './sections/InspectorLightCameraSection';
 import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
-import { InspectorMeshRendererSection } from './sections/InspectorMeshRendererSection';
 import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
-import { InspectorLakeSection } from './sections/InspectorSimulationSection';
-import {
-  InspectorSprite3DSection,
-  InspectorSpriteSheet3DSection,
-} from './sections/InspectorSpriteSection';
-import { InspectorTextFieldSection } from './sections/InspectorTextFieldSection';
-import { InspectorParticleSection } from './sections/InspectorParticleSection';
+import { InspectorObjectTabContent } from './sections/InspectorObjectTabContent';
 import { InspectorStandaloneMaterialView } from './sections/InspectorStandaloneMaterialView';
-import { InspectorTransformSection } from './sections/InspectorTransformSection';
 import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
 
 const INSPECTOR_TAB = {
@@ -311,49 +289,6 @@ export function InspectorPanel() {
     }
   };
 
-  const updateMeshRender = (patch: Partial<MeshRenderStateSnapshot>) => {
-    if (isLocked) return;
-    if (isMultiSelect) {
-      app.setBatchMeshRenderState(selectedIds, patch);
-    } else {
-      app.setMeshRenderState(targetId, patch);
-    }
-  };
-
-  const updateLight = (patch: Partial<LightSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setLightState(targetId, patch, mergeKey);
-  };
-
-  const updateCamera = (patch: Partial<CameraSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setCameraState(targetId, patch, mergeKey);
-  };
-
-  const updateLake = (patch: Partial<LakeSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setLakeState(targetId, patch, mergeKey);
-  };
-
-  const updateSprite3D = (patch: Partial<Sprite3DSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setSprite3DState(targetId, patch, mergeKey);
-  };
-
-  const updateSpriteSheet3D = (patch: Partial<SpriteSheet3DSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setSpriteSheet3DState(targetId, patch, mergeKey);
-  };
-
-  const controlSpriteSheetPlayback = (action: 'play' | 'pause' | 'stop') => {
-    app.controlSpriteSheetPlayback(targetId, action);
-  };
-
-  const updateTextField3D = (patch: Partial<TextField3DSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setTextField3DState(targetId, patch, mergeKey);
-  };
-
   const hasMaterialTab = Boolean(isPbrTarget && pbrState);
   const effectiveInspectorTab: InspectorTab = hasMaterialTab
     ? activeInspectorTab
@@ -405,11 +340,11 @@ export function InspectorPanel() {
           if (sprite3DState) {
             event.preventDefault();
             event.stopPropagation();
-            updateSprite3D({ textureAssetId: payload.id });
+            app.setSprite3DState(targetId, { textureAssetId: payload.id });
           } else if (spriteSheet3DState) {
             event.preventDefault();
             event.stopPropagation();
-            updateSpriteSheet3D({ textureAssetId: payload.id });
+            app.setSpriteSheet3DState(targetId, { textureAssetId: payload.id });
           }
         }
       }}
@@ -467,143 +402,44 @@ export function InspectorPanel() {
       ) : null}
 
       {effectiveInspectorTab === INSPECTOR_TAB.OBJECT ? (
-        <>
-          {!anyJointSelected && !isDirectionalLightOnly ? (
-            <InspectorTransformSection
-              targetId={targetId}
-              selectedIds={selectedIds}
-              transform={transform}
-              mixedFields={transformMixed}
-              isLocked={isLocked}
-              isGltfSubnode={isGltfSubnode}
-              rotationDisabledReason={rotationDisabledReason}
-              scaleDisabledReason={scaleDisabledReason}
-              hideHeaderActions={isCameraTarget || isPointLight || isSpotLight}
-              hideRotation={isPointLight}
-              hideScale={isCameraTarget || isPointLight || isSpotLight}
-              derivedDirection={spotDirection}
-            />
-          ) : null}
-
-          {isMeshRenderTarget && meshRenderState ? (
-            <InspectorMeshRendererSection
-              meshRenderState={meshRenderState}
-              mixedFields={meshRenderMixed}
-              hasMeshMaterial={hasMeshMaterial}
-              isLocked={isLocked}
-              scopeBadge={gltfInfo ? 'All Submeshes' : undefined}
-              cullModeOverrideReason={pbrDeps?.cullModeOverrideReason}
-              transparentAutoReason={pbrDeps?.transparentAutoReason}
-              onUpdateMeshRender={updateMeshRender}
-            />
-          ) : null}
-
-          {isLightTarget && lightState ? (
-            <InspectorLightSection
-              targetId={targetId}
-              lightState={lightState}
-              isLocked={isLocked}
-              onUpdateLight={updateLight}
-            />
-          ) : null}
-
-          {isCameraTarget && cameraState ? (
-            <InspectorCameraSection
-              targetId={targetId}
-              cameraState={cameraState}
-              isLocked={isLocked}
-              isPipActive={isPipActive}
-              onUpdateCamera={updateCamera}
-              onTogglePip={() => app.setPipCameraNode(isPipActive ? null : targetId)}
-            />
-          ) : null}
-
-          {gltfInfo ? (
-            <InspectorGltfRootSection
-              gltfInfo={gltfInfo}
-              onApplyVariant={(variant) => app.applyGltfVariant(targetId, variant)}
-              onPlayAnimation={(clipIndex) => app.playGltfAnimation(targetId, clipIndex)}
-              onSelectSubnode={(nodeId) => app.state.setSelection([nodeId])}
-              onSelectSubnodes={(nodeIds) => app.state.setSelection(nodeIds)}
-            />
-          ) : null}
-
-          {gltfSubnodeInfo?.jointInfo ? (
-            <InspectorJointSection
-              jointInfo={gltfSubnodeInfo.jointInfo}
-              onSelectNode={(nodeId) => app.state.setSelection([nodeId])}
-              onStopAnimation={() => app.playGltfAnimation(gltfSubnodeInfo.rootId, null)}
-            />
-          ) : null}
-
-          {lakeState ? (
-            <InspectorLakeSection
-              targetId={targetId}
-              lakeState={lakeState}
-              isLocked={isLocked}
-              onUpdateLake={updateLake}
-            />
-          ) : null}
-
-          {sprite3DState ? (
-            <InspectorSprite3DSection
-              targetId={targetId}
-              spriteState={sprite3DState}
-              textureAssets={textureAssets}
-              isLocked={isLocked}
-              onUpdateSprite={updateSprite3D}
-            />
-          ) : null}
-
-          {spriteSheet3DState ? (
-            <InspectorSpriteSheet3DSection
-              targetId={targetId}
-              sheetState={spriteSheet3DState}
-              playbackState={spriteSheetPlaybackState}
-              textureAssets={textureAssets}
-              previewImageUrl={app.getAssetObjectUrl(spriteSheet3DState.textureAssetId)}
-              isLocked={isLocked}
-              onUpdateSheet={updateSpriteSheet3D}
-              onControlPlayback={controlSpriteSheetPlayback}
-            />
-          ) : null}
-
-          {textField3DState ? (
-            <InspectorTextFieldSection
-              targetId={targetId}
-              textFieldState={textField3DState}
-              runtimePixelSize={textFieldPixelSize}
-              isLocked={isLocked}
-              onUpdateTextField={updateTextField3D}
-            />
-          ) : null}
-
-          {particleState ? (
-            <InspectorParticleSection
-              targetId={targetId}
-              state={particleState}
-              isPlaying={particlePlaying}
-              isLocked={isLocked}
-              textureAssets={textureAssets}
-              onChange={(patch, mergeKey) => {
-                if (isLocked) return;
-                app.setParticleEmitterState(targetId, patch, mergeKey);
-              }}
-              onApplyPreset={(presetId) => {
-                if (isLocked) return;
-                app.applyParticlePreset(targetId, presetId);
-              }}
-              onPlayback={(action) => {
-                if (isLocked) return;
-                app.controlParticlePlayback(targetId, action);
-              }}
-              onBurst={(count) => {
-                if (isLocked) return;
-                app.burstParticleEmitter(targetId, count);
-              }}
-            />
-          ) : null}
-        </>
+        <InspectorObjectTabContent
+          targetId={targetId}
+          selectedIds={selectedIds}
+          isMultiSelect={isMultiSelect}
+          isLocked={isLocked}
+          isGltfSubnode={isGltfSubnode}
+          anyJointSelected={anyJointSelected}
+          isDirectionalLightOnly={isDirectionalLightOnly}
+          isCameraTarget={isCameraTarget}
+          isPointLight={isPointLight}
+          isSpotLight={isSpotLight}
+          isLightTarget={isLightTarget}
+          isPipActive={isPipActive}
+          transform={transform}
+          transformMixed={transformMixed}
+          rotationDisabledReason={rotationDisabledReason}
+          scaleDisabledReason={scaleDisabledReason}
+          spotDirection={spotDirection}
+          isMeshRenderTarget={isMeshRenderTarget}
+          hasMeshMaterial={hasMeshMaterial}
+          meshRenderState={meshRenderState}
+          meshRenderMixed={meshRenderMixed}
+          cullModeOverrideReason={pbrDeps?.cullModeOverrideReason}
+          transparentAutoReason={pbrDeps?.transparentAutoReason}
+          lightState={lightState}
+          cameraState={cameraState}
+          gltfInfo={gltfInfo}
+          gltfSubnodeInfo={gltfSubnodeInfo}
+          lakeState={lakeState}
+          sprite3DState={sprite3DState}
+          spriteSheet3DState={spriteSheet3DState}
+          spriteSheetPlaybackState={spriteSheetPlaybackState}
+          textField3DState={textField3DState}
+          textFieldPixelSize={textFieldPixelSize}
+          particleState={particleState}
+          particlePlaying={particlePlaying}
+          textureAssets={textureAssets}
+        />
       ) : null}
 
       {effectiveInspectorTab === INSPECTOR_TAB.MATERIAL && hasMaterialTab && pbrState ? (

@@ -32,7 +32,7 @@ export interface HierarchyContextMenuActions {
   onCollapseAll: () => void;
 }
 
-export function buildCreateSubmenuEntries(
+function buildCreateSubmenuEntries(
   parentId: string | null,
   onAddNode: (kind: NodeKind, parentId: string | null) => void
 ): ContextMenuEntry[] {

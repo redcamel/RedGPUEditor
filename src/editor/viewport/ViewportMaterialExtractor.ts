@@ -139,62 +139,59 @@ export function normalizeCullMode(raw: unknown): MeshCullMode {
 
 const TINT_BLEND_MODE_SET = new Set<string>(TINT_BLEND_MODE_KEYS);
 
-export function captureLivePBRMaterialState(
-  material: RedGPU.Material.PBRMaterial
-): PBRMaterialSnapshot {
-  const defaults = createDefaultPBRMaterialSnapshot('#ffffff');
-  const raw = asRecordHost<{
-    baseColorFactor?: number[];
-    opacity?: number;
-    metallicFactor?: number;
-    roughnessFactor?: number;
-    emissiveFactor?: number[];
-    emissiveStrength?: number;
-    normalScale?: number;
-    occlusionStrength?: number;
-    doubleSided?: boolean;
-    useKHR_materials_unlit?: boolean;
-    KHR_materials_ior?: number;
-    useKHR_materials_clearcoat?: boolean;
-    KHR_clearcoatFactor?: number;
-    KHR_clearcoatRoughnessFactor?: number;
-    KHR_clearcoatNormalScale?: number;
-    useKHR_materials_transmission?: boolean;
-    KHR_transmissionFactor?: number;
-    useKHR_materials_volume?: boolean;
-    KHR_thicknessFactor?: number;
-    KHR_attenuationDistance?: number;
-    KHR_attenuationColor?: number[];
-    KHR_dispersion?: number;
-    useKHR_materials_diffuse_transmission?: boolean;
-    KHR_diffuseTransmissionFactor?: number;
-    KHR_diffuseTransmissionColorFactor?: number[];
-    useKHR_materials_sheen?: boolean;
-    KHR_sheenColorFactor?: number[];
-    KHR_sheenRoughnessFactor?: number;
-    useKHR_materials_iridescence?: boolean;
-    KHR_iridescenceFactor?: number;
-    KHR_iridescenceIor?: number;
-    KHR_iridescenceThicknessMinimum?: number;
-    KHR_iridescenceThicknessMaximum?: number;
-    useKHR_materials_specular?: boolean;
-    KHR_specularFactor?: number;
-    KHR_specularColorFactor?: number[];
-    useKHR_materials_anisotropy?: boolean;
-    KHR_anisotropyStrength?: number;
-    KHR_anisotropyRotation?: number;
-    textureOffset?: number[];
-    textureScale?: number[];
-    alphaBlend?: number;
-    useCutOff?: boolean;
-    cutOff?: number;
-    use2PathRender?: boolean;
-    useVertexColor?: boolean;
-    useTint?: boolean;
-    tint?: { r?: number; g?: number; b?: number; a?: number; hex?: string };
-    tintBlendMode?: string;
-  }>(material);
+interface RawLivePbrMaterial {
+  baseColorFactor?: number[];
+  opacity?: number;
+  metallicFactor?: number;
+  roughnessFactor?: number;
+  emissiveFactor?: number[];
+  emissiveStrength?: number;
+  normalScale?: number;
+  occlusionStrength?: number;
+  doubleSided?: boolean;
+  useKHR_materials_unlit?: boolean;
+  KHR_materials_ior?: number;
+  useKHR_materials_clearcoat?: boolean;
+  KHR_clearcoatFactor?: number;
+  KHR_clearcoatRoughnessFactor?: number;
+  KHR_clearcoatNormalScale?: number;
+  useKHR_materials_transmission?: boolean;
+  KHR_transmissionFactor?: number;
+  useKHR_materials_volume?: boolean;
+  KHR_thicknessFactor?: number;
+  KHR_attenuationDistance?: number;
+  KHR_attenuationColor?: number[];
+  KHR_dispersion?: number;
+  useKHR_materials_diffuse_transmission?: boolean;
+  KHR_diffuseTransmissionFactor?: number;
+  KHR_diffuseTransmissionColorFactor?: number[];
+  useKHR_materials_sheen?: boolean;
+  KHR_sheenColorFactor?: number[];
+  KHR_sheenRoughnessFactor?: number;
+  useKHR_materials_iridescence?: boolean;
+  KHR_iridescenceFactor?: number;
+  KHR_iridescenceIor?: number;
+  KHR_iridescenceThicknessMinimum?: number;
+  KHR_iridescenceThicknessMaximum?: number;
+  useKHR_materials_specular?: boolean;
+  KHR_specularFactor?: number;
+  KHR_specularColorFactor?: number[];
+  useKHR_materials_anisotropy?: boolean;
+  KHR_anisotropyStrength?: number;
+  KHR_anisotropyRotation?: number;
+  textureOffset?: number[];
+  textureScale?: number[];
+  alphaBlend?: number;
+  useCutOff?: boolean;
+  cutOff?: number;
+  use2PathRender?: boolean;
+  useVertexColor?: boolean;
+  useTint?: boolean;
+  tint?: { r?: number; g?: number; b?: number; a?: number; hex?: string };
+  tintBlendMode?: string;
+}
 
+function extractPbrTintState(raw: RawLivePbrMaterial, defaults: PBRMaterialSnapshot) {
   const tintHex =
     typeof raw.tint?.hex === 'string'
       ? normalizeHexColor(raw.tint.hex, defaults.tintHex)
@@ -211,79 +208,16 @@ export function captureLivePBRMaterialState(
     typeof raw.tintBlendMode === 'string' && TINT_BLEND_MODE_SET.has(raw.tintBlendMode)
       ? (raw.tintBlendMode as TintBlendModeKey)
       : defaults.tintBlendMode;
-
-  const baseColorHex =
-    Array.isArray(raw.baseColorFactor) && raw.baseColorFactor.length >= 3
-      ? linearRgb01ToSrgbHex(raw.baseColorFactor)
-      : defaults.baseColorHex;
-  const opacity =
-    typeof raw.opacity === 'number' && Number.isFinite(raw.opacity)
-      ? Math.max(0, Math.min(1, raw.opacity))
-      : Array.isArray(raw.baseColorFactor) && typeof raw.baseColorFactor[3] === 'number'
-        ? Math.max(0, Math.min(1, raw.baseColorFactor[3]))
-        : defaults.opacity;
-
-  const samplerOverrides = readPbrSamplerState(material);
-
   return {
-    ...defaults,
-    baseColorHex,
-    opacity,
-    metallicFactor:
-      typeof raw.metallicFactor === 'number' ? raw.metallicFactor : defaults.metallicFactor,
-    roughnessFactor:
-      typeof raw.roughnessFactor === 'number' ? raw.roughnessFactor : defaults.roughnessFactor,
-    emissiveHex:
-      Array.isArray(raw.emissiveFactor) && raw.emissiveFactor.length >= 3
-        ? linearRgb01ToSrgbHex(raw.emissiveFactor)
-        : defaults.emissiveHex,
-    emissiveStrength:
-      typeof raw.emissiveStrength === 'number' ? raw.emissiveStrength : defaults.emissiveStrength,
-    normalScale: typeof raw.normalScale === 'number' ? raw.normalScale : defaults.normalScale,
-    occlusionStrength:
-      typeof raw.occlusionStrength === 'number'
-        ? raw.occlusionStrength
-        : defaults.occlusionStrength,
-    doubleSided: typeof raw.doubleSided === 'boolean' ? raw.doubleSided : defaults.doubleSided,
-    unlit:
-      typeof raw.useKHR_materials_unlit === 'boolean'
-        ? raw.useKHR_materials_unlit
-        : defaults.unlit,
-    ior: typeof raw.KHR_materials_ior === 'number' ? raw.KHR_materials_ior : defaults.ior,
-    textureOffsetU:
-      Array.isArray(raw.textureOffset) && typeof raw.textureOffset[0] === 'number'
-        ? raw.textureOffset[0]
-        : defaults.textureOffsetU,
-    textureOffsetV:
-      Array.isArray(raw.textureOffset) && typeof raw.textureOffset[1] === 'number'
-        ? raw.textureOffset[1]
-        : defaults.textureOffsetV,
-    textureScaleU:
-      Array.isArray(raw.textureScale) && typeof raw.textureScale[0] === 'number'
-        ? raw.textureScale[0]
-        : defaults.textureScaleU,
-    textureScaleV:
-      Array.isArray(raw.textureScale) && typeof raw.textureScale[1] === 'number'
-        ? raw.textureScale[1]
-        : defaults.textureScaleV,
-    ...(samplerOverrides ? { samplerOverrides } : {}),
-    alphaBlend:
-      typeof raw.alphaBlend === 'number' && Number.isFinite(raw.alphaBlend)
-        ? Math.max(0, Math.min(2, Math.round(raw.alphaBlend)))
-        : defaults.alphaBlend,
-    useCutOff: typeof raw.useCutOff === 'boolean' ? raw.useCutOff : defaults.useCutOff,
-    cutOff:
-      typeof raw.cutOff === 'number' && Number.isFinite(raw.cutOff)
-        ? Math.max(0, Math.min(1, raw.cutOff))
-        : defaults.cutOff,
-    use2PathRender:
-      typeof raw.use2PathRender === 'boolean' ? raw.use2PathRender : defaults.use2PathRender,
-    useVertexColor:
-      typeof raw.useVertexColor === 'boolean' ? raw.useVertexColor : defaults.useVertexColor,
     useTint: typeof raw.useTint === 'boolean' ? raw.useTint : defaults.useTint,
     tintHex,
     tintAlpha,
     tintBlendMode,
+  };
+}
+
+function extractPbrKhrExtensions(raw: RawLivePbrMaterial, defaults: PBRMaterialSnapshot) {
+  return {
     useClearcoat: Boolean(raw.useKHR_materials_clearcoat),
     clearcoatFactor:
       typeof raw.KHR_clearcoatFactor === 'number'
@@ -373,6 +307,85 @@ export function captureLivePBRMaterialState(
       typeof raw.KHR_anisotropyRotation === 'number'
         ? raw.KHR_anisotropyRotation
         : defaults.anisotropyRotation,
+  };
+}
+
+export function captureLivePBRMaterialState(
+  material: RedGPU.Material.PBRMaterial
+): PBRMaterialSnapshot {
+  const defaults = createDefaultPBRMaterialSnapshot('#ffffff');
+  const raw = asRecordHost<RawLivePbrMaterial>(material);
+
+  const baseColorHex =
+    Array.isArray(raw.baseColorFactor) && raw.baseColorFactor.length >= 3
+      ? linearRgb01ToSrgbHex(raw.baseColorFactor)
+      : defaults.baseColorHex;
+  const opacity =
+    typeof raw.opacity === 'number' && Number.isFinite(raw.opacity)
+      ? Math.max(0, Math.min(1, raw.opacity))
+      : Array.isArray(raw.baseColorFactor) && typeof raw.baseColorFactor[3] === 'number'
+        ? Math.max(0, Math.min(1, raw.baseColorFactor[3]))
+        : defaults.opacity;
+
+  const samplerOverrides = readPbrSamplerState(material);
+
+  return {
+    ...defaults,
+    baseColorHex,
+    opacity,
+    metallicFactor:
+      typeof raw.metallicFactor === 'number' ? raw.metallicFactor : defaults.metallicFactor,
+    roughnessFactor:
+      typeof raw.roughnessFactor === 'number' ? raw.roughnessFactor : defaults.roughnessFactor,
+    emissiveHex:
+      Array.isArray(raw.emissiveFactor) && raw.emissiveFactor.length >= 3
+        ? linearRgb01ToSrgbHex(raw.emissiveFactor)
+        : defaults.emissiveHex,
+    emissiveStrength:
+      typeof raw.emissiveStrength === 'number' ? raw.emissiveStrength : defaults.emissiveStrength,
+    normalScale: typeof raw.normalScale === 'number' ? raw.normalScale : defaults.normalScale,
+    occlusionStrength:
+      typeof raw.occlusionStrength === 'number'
+        ? raw.occlusionStrength
+        : defaults.occlusionStrength,
+    doubleSided: typeof raw.doubleSided === 'boolean' ? raw.doubleSided : defaults.doubleSided,
+    unlit:
+      typeof raw.useKHR_materials_unlit === 'boolean'
+        ? raw.useKHR_materials_unlit
+        : defaults.unlit,
+    ior: typeof raw.KHR_materials_ior === 'number' ? raw.KHR_materials_ior : defaults.ior,
+    textureOffsetU:
+      Array.isArray(raw.textureOffset) && typeof raw.textureOffset[0] === 'number'
+        ? raw.textureOffset[0]
+        : defaults.textureOffsetU,
+    textureOffsetV:
+      Array.isArray(raw.textureOffset) && typeof raw.textureOffset[1] === 'number'
+        ? raw.textureOffset[1]
+        : defaults.textureOffsetV,
+    textureScaleU:
+      Array.isArray(raw.textureScale) && typeof raw.textureScale[0] === 'number'
+        ? raw.textureScale[0]
+        : defaults.textureScaleU,
+    textureScaleV:
+      Array.isArray(raw.textureScale) && typeof raw.textureScale[1] === 'number'
+        ? raw.textureScale[1]
+        : defaults.textureScaleV,
+    ...(samplerOverrides ? { samplerOverrides } : {}),
+    alphaBlend:
+      typeof raw.alphaBlend === 'number' && Number.isFinite(raw.alphaBlend)
+        ? Math.max(0, Math.min(2, Math.round(raw.alphaBlend)))
+        : defaults.alphaBlend,
+    useCutOff: typeof raw.useCutOff === 'boolean' ? raw.useCutOff : defaults.useCutOff,
+    cutOff:
+      typeof raw.cutOff === 'number' && Number.isFinite(raw.cutOff)
+        ? Math.max(0, Math.min(1, raw.cutOff))
+        : defaults.cutOff,
+    use2PathRender:
+      typeof raw.use2PathRender === 'boolean' ? raw.use2PathRender : defaults.use2PathRender,
+    useVertexColor:
+      typeof raw.useVertexColor === 'boolean' ? raw.useVertexColor : defaults.useVertexColor,
+    ...extractPbrTintState(raw, defaults),
+    ...extractPbrKhrExtensions(raw, defaults),
   };
 }
 

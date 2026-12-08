@@ -28,6 +28,7 @@ import {
 } from '../../../src/editor/core/RenderDiagnosticsTypes';
 import {
   PARTICLE_BLEND_MODE,
+  PARTICLE_BUILTIN_TEXTURE,
   PARTICLE_COLLISION_MODE,
   PARTICLE_RENDER_MODE,
   PARTICLE_SHAPE_TYPE,
@@ -1362,6 +1363,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       ...createDefaultParticleEmitterSnapshot(),
       maxParticles: 3500,
       renderMode: PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD,
+      builtinTexture: PARTICLE_BUILTIN_TEXTURE.SMOKE_PUFF,
       blendMode: PARTICLE_BLEND_MODE.ALPHA,
       softParticleDistance: 0.65,
       textureAssetId: 'tex-particle-glow',
@@ -1407,5 +1409,18 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       nodeKind: NODE_KIND.PARTICLE_EMITTER,
       particle: particleState,
     });
+
+    // Legacy scene JSON without builtinTexture falls back cleanly to softGlow
+    const legacySerialized = JSON.parse(JSON.stringify(serialized));
+    delete legacySerialized.nodes[0].particle.builtinTexture;
+    let legacyRestoredBuiltin: string | undefined;
+    deserializeScene<MockNode>(JSON.stringify(legacySerialized), {
+      createNode: ({ name, particle }) => {
+        legacyRestoredBuiltin = particle?.builtinTexture;
+        return createMockNode(name);
+      },
+      attachChild: () => {},
+    });
+    expect(legacyRestoredBuiltin).toBe(PARTICLE_BUILTIN_TEXTURE.SOFT_GLOW);
   });
 });

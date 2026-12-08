@@ -1,14 +1,14 @@
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from 'lucide-react';
 import { useRef } from 'react';
 import { textFieldPresetsStore } from '../../../../editor/core/PresetStore';
 import {
   createDefaultTextField3DSnapshot,
   type TextField3DSnapshot,
-  type TextFieldFontStyle,
-  type TextFieldFontWeight,
   type TextFieldTextAlign,
 } from '../../../../editor/core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -33,20 +33,10 @@ const FONT_FAMILY_OPTIONS: SelectOption<string>[] = [
   { value: 'Georgia, serif', label: 'Serif' },
 ];
 
-const WEIGHT_OPTIONS: SegmentedOption<TextFieldFontWeight>[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'bold', label: 'Bold' },
-];
-
-const STYLE_OPTIONS: SegmentedOption<TextFieldFontStyle>[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'italic', label: 'Italic' },
-];
-
-const ALIGN_OPTIONS: SegmentedOption<TextFieldTextAlign>[] = [
-  { value: 'left', label: 'Left' },
-  { value: 'center', label: 'Center' },
-  { value: 'right', label: 'Right' },
+const ALIGN_ITEMS: Array<{ value: TextFieldTextAlign; label: string }> = [
+  { value: 'left', label: 'Align Left' },
+  { value: 'center', label: 'Align Center' },
+  { value: 'right', label: 'Align Right' },
 ];
 
 const SIZE_MODE_OPTIONS: SegmentedOption<TextFieldSizeMode>[] = [
@@ -70,6 +60,11 @@ export function InspectorTextFieldSection({
   onUpdateTextField,
 }: InspectorTextFieldSectionProps) {
   const textSessionRef = useRef(0);
+  const lastOpaqueBgRef = useRef(0.85);
+  if (textFieldState.backgroundOpacity > 0.001) {
+    lastOpaqueBgRef.current = textFieldState.backgroundOpacity;
+  }
+  const isBgTransparent = textFieldState.backgroundOpacity <= 0.001;
   const sizeMode: TextFieldSizeMode = textFieldState.usePixelSize ? 'pixel' : 'world';
   const matchedPresetId = detectMatchingTextFieldPresetId(textFieldState);
   const fontOptions = FONT_FAMILY_OPTIONS.some((opt) => opt.value === textFieldState.fontFamily)
@@ -150,48 +145,95 @@ export function InspectorTextFieldSection({
       </PropertyRow>
 
       <PropertyRow
-        label="Weight"
-        isModified={textFieldState.fontWeight !== DEFAULT_TEXT_FIELD.fontWeight}
+        label="Format"
+        isModified={
+          textFieldState.fontWeight !== DEFAULT_TEXT_FIELD.fontWeight ||
+          textFieldState.fontStyle !== DEFAULT_TEXT_FIELD.fontStyle ||
+          textFieldState.textAlign !== DEFAULT_TEXT_FIELD.textAlign
+        }
         resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ fontWeight: DEFAULT_TEXT_FIELD.fontWeight })}
+        onReset={() =>
+          onUpdateTextField({
+            fontWeight: DEFAULT_TEXT_FIELD.fontWeight,
+            fontStyle: DEFAULT_TEXT_FIELD.fontStyle,
+            textAlign: DEFAULT_TEXT_FIELD.textAlign,
+          })
+        }
       >
-        <SegmentedControl
-          value={textFieldState.fontWeight}
-          options={WEIGHT_OPTIONS}
-          ariaLabel="Text Field 3D Font Weight"
-          disabled={isLocked}
-          onChange={(fontWeight) => onUpdateTextField({ fontWeight })}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Style"
-        isModified={textFieldState.fontStyle !== DEFAULT_TEXT_FIELD.fontStyle}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ fontStyle: DEFAULT_TEXT_FIELD.fontStyle })}
-      >
-        <SegmentedControl
-          value={textFieldState.fontStyle}
-          options={STYLE_OPTIONS}
-          ariaLabel="Text Field 3D Font Style"
-          disabled={isLocked}
-          onChange={(fontStyle) => onUpdateTextField({ fontStyle })}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Align"
-        isModified={textFieldState.textAlign !== DEFAULT_TEXT_FIELD.textAlign}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ textAlign: DEFAULT_TEXT_FIELD.textAlign })}
-      >
-        <SegmentedControl
-          value={textFieldState.textAlign}
-          options={ALIGN_OPTIONS}
-          ariaLabel="Text Field 3D Text Align"
-          disabled={isLocked}
-          onChange={(textAlign) => onUpdateTextField({ textAlign })}
-        />
+        <div className={styles.formatRow}>
+          <div className={styles.formatGroup} role="group" aria-label="Text Field 3D Style">
+            <EditorTooltip content="Bold">
+              <button
+                type="button"
+                className={
+                  textFieldState.fontWeight === 'bold'
+                    ? `${styles.formatIconBtn} ${styles.formatIconBtnActive}`
+                    : styles.formatIconBtn
+                }
+                aria-label="Bold"
+                aria-pressed={textFieldState.fontWeight === 'bold'}
+                disabled={isLocked}
+                onClick={() =>
+                  onUpdateTextField({
+                    fontWeight: textFieldState.fontWeight === 'bold' ? 'normal' : 'bold',
+                  })
+                }
+              >
+                <Bold size={13} strokeWidth={2.75} />
+              </button>
+            </EditorTooltip>
+            <EditorTooltip content="Italic">
+              <button
+                type="button"
+                className={
+                  textFieldState.fontStyle === 'italic'
+                    ? `${styles.formatIconBtn} ${styles.formatIconBtnActive}`
+                    : styles.formatIconBtn
+                }
+                aria-label="Italic"
+                aria-pressed={textFieldState.fontStyle === 'italic'}
+                disabled={isLocked}
+                onClick={() =>
+                  onUpdateTextField({
+                    fontStyle: textFieldState.fontStyle === 'italic' ? 'normal' : 'italic',
+                  })
+                }
+              >
+                <Italic size={13} />
+              </button>
+            </EditorTooltip>
+          </div>
+          <div className={styles.formatGroup} role="radiogroup" aria-label="Text Field 3D Text Align">
+            {ALIGN_ITEMS.map((item) => {
+              const active = textFieldState.textAlign === item.value;
+              const Icon =
+                item.value === 'left'
+                  ? AlignLeft
+                  : item.value === 'center'
+                    ? AlignCenter
+                    : AlignRight;
+              return (
+                <EditorTooltip key={item.value} content={item.label}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={item.label}
+                    disabled={isLocked}
+                    className={
+                      active
+                        ? `${styles.formatIconBtn} ${styles.formatIconBtnActive}`
+                        : styles.formatIconBtn
+                    }
+                    onClick={() => onUpdateTextField({ textAlign: item.value })}
+                  >
+                    <Icon size={13} />
+                  </button>
+                </EditorTooltip>
+              );
+            })}
+          </div>
+        </div>
       </PropertyRow>
 
       <PropertyRow
@@ -254,47 +296,80 @@ export function InspectorTextFieldSection({
 
       <PropertyRow
         label="Background"
-        isModified={isHexColorModified(textFieldState.background, DEFAULT_TEXT_FIELD.background)}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ background: DEFAULT_TEXT_FIELD.background })}
-      >
-        <ColorInput
-          value={textFieldState.background}
-          disabled={isLocked}
-          mergeKeyPrefix={`tf-bg-${targetId}`}
-          ariaLabel="Text Field 3D Background Color"
-          onChange={(background, mk) => onUpdateTextField({ background }, mk)}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Bg Opacity"
-        isModified={isNumberModified(
-          textFieldState.backgroundOpacity,
-          DEFAULT_TEXT_FIELD.backgroundOpacity
-        )}
+        isModified={
+          !isBgTransparent ||
+          isHexColorModified(textFieldState.background, DEFAULT_TEXT_FIELD.background)
+        }
         resetDisabled={isLocked}
         onReset={() =>
-          onUpdateTextField({ backgroundOpacity: DEFAULT_TEXT_FIELD.backgroundOpacity })
+          onUpdateTextField({
+            background: DEFAULT_TEXT_FIELD.background,
+            backgroundOpacity: DEFAULT_TEXT_FIELD.backgroundOpacity,
+          })
         }
       >
-        <SliderInput
-          value={Math.round(textFieldState.backgroundOpacity * 100)}
-          min={0}
-          max={100}
-          hardMin={0}
-          hardMax={100}
-          step={1}
-          precision={0}
-          unit="%"
-          disabled={isLocked}
-          mergeKeyPrefix={`tf-bga-${targetId}`}
-          ariaLabel="Text Field 3D Background Opacity"
-          onChange={(val, mk) =>
-            onUpdateTextField({ backgroundOpacity: Math.max(0, Math.min(1, val / 100)) }, mk)
-          }
-        />
+        <div className={styles.bgColorRow}>
+          <EditorTooltip
+            content={isBgTransparent ? 'Enable Background' : 'Disable Background (Transparent)'}
+          >
+            <div>
+              <ToggleInput
+                checked={!isBgTransparent}
+                disabled={isLocked}
+                label={isBgTransparent ? 'Transparent' : undefined}
+                ariaLabel="Enable Text Field 3D Background"
+                onChange={(checked) =>
+                  onUpdateTextField({
+                    backgroundOpacity: checked ? lastOpaqueBgRef.current : 0,
+                  })
+                }
+              />
+            </div>
+          </EditorTooltip>
+          {!isBgTransparent ? (
+            <div className={styles.bgColorInputWrap}>
+              <ColorInput
+                value={textFieldState.background}
+                disabled={isLocked}
+                mergeKeyPrefix={`tf-bg-${targetId}`}
+                ariaLabel="Text Field 3D Background Color"
+                onChange={(background, mk) => onUpdateTextField({ background }, mk)}
+              />
+            </div>
+          ) : null}
+        </div>
       </PropertyRow>
+
+      {!isBgTransparent ? (
+        <PropertyRow
+          label="Bg Opacity"
+          isModified={isNumberModified(
+            textFieldState.backgroundOpacity,
+            DEFAULT_TEXT_FIELD.backgroundOpacity
+          )}
+          resetDisabled={isLocked}
+          onReset={() =>
+            onUpdateTextField({ backgroundOpacity: DEFAULT_TEXT_FIELD.backgroundOpacity })
+          }
+        >
+          <SliderInput
+            value={Math.round(textFieldState.backgroundOpacity * 100)}
+            min={0}
+            max={100}
+            hardMin={0}
+            hardMax={100}
+            step={1}
+            precision={0}
+            unit="%"
+            disabled={isLocked}
+            mergeKeyPrefix={`tf-bga-${targetId}`}
+            ariaLabel="Text Field 3D Background Opacity"
+            onChange={(val, mk) =>
+              onUpdateTextField({ backgroundOpacity: Math.max(0, Math.min(1, val / 100)) }, mk)
+            }
+          />
+        </PropertyRow>
+      ) : null}
 
       <PropertyRow
         label="Padding"

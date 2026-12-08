@@ -1,10 +1,11 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { EditorTooltip } from './EditorTooltip';
 import styles from './SegmentedControl.module.css';
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
   label: string;
+  icon?: ReactNode;
   title?: string;
   disabled?: boolean;
   dataTestId?: string;
@@ -47,12 +48,13 @@ export function SegmentedControl<T extends string | number>({
               type="button"
               role="radio"
               aria-checked={active}
+              aria-label={opt.icon ? opt.label : undefined}
               disabled={disabled || opt.disabled}
               data-testid={opt.dataTestId}
               className={active ? `${styles.button} ${styles.buttonActive}` : styles.button}
               onClick={() => onChange(opt.value)}
             >
-              {opt.label}
+              {opt.icon ?? opt.label}
             </button>
           </EditorTooltip>
         );

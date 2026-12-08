@@ -1,0 +1,116 @@
+.anchorRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.anchorGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 3px;
+  padding: 4px;
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-0);
+  border: 1px solid var(--ed-border);
+}
+
+.anchorCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-2);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.anchorCell:hover:not(:disabled) {
+  border-color: var(--ed-accent-secondary);
+}
+
+.anchorCellActive {
+  background: var(--ed-accent-secondary);
+  border-color: var(--ed-accent-secondary);
+}
+
+.anchorDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ed-text-muted);
+}
+
+.anchorCellActive .anchorDot {
+  background: var(--ed-bg-0);
+}
+
+.anchorLabel {
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+}
+
+.dualRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 8px;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: inherit;
+  font-size: var(--ed-text-xs);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: var(--ed-accent-secondary);
+}
+
+.transportRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.transportBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--ed-control-height);
+  padding: 0 8px;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  cursor: pointer;
+}
+
+.transportBtn:hover:not(:disabled) {
+  background: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+}
+
+.transportBtnActive {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 20%, var(--ed-bg-2));
+  border-color: var(--ed-accent-secondary);
+  color: var(--ed-text-primary);
+}

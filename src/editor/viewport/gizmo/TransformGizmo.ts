@@ -13,6 +13,7 @@ import {
   clampScale,
   closestPointParamOnAxis,
   composeAxisAngleMat3Deg,
+  composeLiveWorldMat4ColMajor,
   composeRotationMat3FromEulerDeg,
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
@@ -143,6 +144,7 @@ export class TransformGizmo {
   #axisDir: Float32Array = new Float32Array(3);
   #planeNormal: Float32Array = new Float32Array(3);
   #startHit: Float32Array = new Float32Array(3);
+  #liveWorldMatScratch: Float32Array = new Float32Array(16);
   #currentHit: Float32Array = new Float32Array(3);
   #startVec: Float32Array = new Float32Array(3);
   #currentVec: Float32Array = new Float32Array(3);
@@ -243,15 +245,23 @@ export class TransformGizmo {
     let rz = 0;
     if (this.#usesLocalBasis()) {
       const primary = targets[0].mesh;
-      const worldMat = this.#getValidModelMatrix(primary);
-      if (worldMat && extractEulerDegFromMat4ColMajor(worldMat, this.#worldEulerScratch)) {
-        rx = this.#worldEulerScratch[0];
-        ry = this.#worldEulerScratch[1];
-        rz = this.#worldEulerScratch[2];
-      } else {
+      const parent = getNodeParent(primary);
+      const hasParent = Boolean(parent && parent !== (this.#scene as unknown));
+      if (!hasParent) {
         rx = primary.rotationX;
         ry = primary.rotationY;
         rz = primary.rotationZ;
+      } else {
+        const worldMat = this.#resolveLiveWorldMat4(primary, this.#liveWorldMatScratch);
+        if (extractEulerDegFromMat4ColMajor(worldMat, this.#worldEulerScratch)) {
+          rx = this.#worldEulerScratch[0];
+          ry = this.#worldEulerScratch[1];
+          rz = this.#worldEulerScratch[2];
+        } else {
+          rx = primary.rotationX;
+          ry = primary.rotationY;
+          rz = primary.rotationZ;
+        }
       }
     }
 
@@ -487,17 +497,40 @@ export class TransformGizmo {
     );
   }
 
+  #resolveLiveWorldMat4(mesh: RedGPU.Display.Mesh, outMat4: Float32Array): Float32Array {
+    const parent = getNodeParent(mesh);
+    const parentMat =
+      parent && parent !== (this.#scene as unknown) ? this.#getValidModelMatrix(parent) : null;
+    composeLiveWorldMat4ColMajor(
+      parentMat,
+      mesh.x,
+      mesh.y,
+      mesh.z,
+      mesh.rotationX,
+      mesh.rotationY,
+      mesh.rotationZ,
+      mesh.scaleX,
+      mesh.scaleY,
+      mesh.scaleZ,
+      outMat4
+    );
+    return outMat4;
+  }
+
   #resolveCurrentBasis(targets: GizmoTargetEntry[]): void {
     if (this.#usesLocalBasis() && targets.length > 0) {
       const m = targets[0].mesh;
-      const worldMat = this.#getValidModelMatrix(m);
-      if (
-        worldMat &&
-        extractBasisAxisFromMat4ColMajor(worldMat, 0, this.#hitAxisX) &&
-        extractBasisAxisFromMat4ColMajor(worldMat, 1, this.#hitAxisY) &&
-        extractBasisAxisFromMat4ColMajor(worldMat, 2, this.#hitAxisZ)
-      ) {
-        return;
+      const parent = getNodeParent(m);
+      const hasParent = Boolean(parent && parent !== (this.#scene as unknown));
+      if (hasParent) {
+        const worldMat = this.#resolveLiveWorldMat4(m, this.#liveWorldMatScratch);
+        if (
+          extractBasisAxisFromMat4ColMajor(worldMat, 0, this.#hitAxisX) &&
+          extractBasisAxisFromMat4ColMajor(worldMat, 1, this.#hitAxisY) &&
+          extractBasisAxisFromMat4ColMajor(worldMat, 2, this.#hitAxisZ)
+        ) {
+          return;
+        }
       }
       computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 0, this.#hitAxisX);
       computeLocalAxisFromEulerDeg(m.rotationX, m.rotationY, m.rotationZ, 1, this.#hitAxisY);

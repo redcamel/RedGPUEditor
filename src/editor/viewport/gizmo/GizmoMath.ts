@@ -12,6 +12,7 @@ const EPSILON = 1e-6;
 // Reusable module-level scratch buffers (Zero-GC hot path)
 const scratchNear = new Float32Array(4);
 const scratchFar = new Float32Array(4);
+const scratchLocalMat4 = new Float32Array(16);
 
 function transformVec4ColMajor(
   m: Float32Array | number[],
@@ -751,4 +752,64 @@ export function computeOrbitWorldDelta(
   outWorldDelta[0] = rotX - relX;
   outWorldDelta[1] = rotY - relY;
   outWorldDelta[2] = rotZ - relZ;
+}
+
+/**
+ * Composes a live column-major 4x4 world transform matrix (`parentMat4 * T * Rx * Ry * Rz * S`,
+ * matching RedGPU) directly from a mesh's current local properties without waiting for RedGPU's
+ * deferred `modelMatrix` update (Zero-GC, 0-frame lag).
+ */
+export function composeLiveWorldMat4ColMajor(
+  parentMat4: Float32Array | number[] | null,
+  x: number,
+  y: number,
+  z: number,
+  rotXDeg: number,
+  rotYDeg: number,
+  rotZDeg: number,
+  scaleX: number,
+  scaleY: number,
+  scaleZ: number,
+  outMat4: Float32Array
+): void {
+  const rx = rotXDeg * DEG_TO_RAD;
+  const ry = rotYDeg * DEG_TO_RAD;
+  const rz = rotZDeg * DEG_TO_RAD;
+
+  const cx = Math.cos(rx);
+  const sx = Math.sin(rx);
+  const cy = Math.cos(ry);
+  const sy = Math.sin(ry);
+  const cz = Math.cos(rz);
+  const sz = Math.sin(rz);
+
+  const target = parentMat4 ? scratchLocalMat4 : outMat4;
+
+  // Column 0 (local X * scaleX)
+  target[0] = cy * cz * scaleX;
+  target[1] = (cx * sz + sx * sy * cz) * scaleX;
+  target[2] = (sx * sz - cx * sy * cz) * scaleX;
+  target[3] = 0;
+
+  // Column 1 (local Y * scaleY)
+  target[4] = -cy * sz * scaleY;
+  target[5] = (cx * cz - sx * sy * sz) * scaleY;
+  target[6] = (sx * cz + cx * sy * sz) * scaleY;
+  target[7] = 0;
+
+  // Column 2 (local Z * scaleZ)
+  target[8] = sy * scaleZ;
+  target[9] = -sx * cy * scaleZ;
+  target[10] = cx * cy * scaleZ;
+  target[11] = 0;
+
+  // Column 3 (translation)
+  target[12] = x;
+  target[13] = y;
+  target[14] = z;
+  target[15] = 1;
+
+  if (parentMat4) {
+    multiplyMat4ColMajor(parentMat4, scratchLocalMat4, outMat4);
+  }
 }

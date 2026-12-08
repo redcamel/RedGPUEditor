@@ -199,25 +199,15 @@ export function HierarchyUI2DSection({
     event.preventDefault();
     event.stopPropagation();
     const draggedIds = getDraggedIds(event);
-    const visualPlacement =
+    const placement =
       dropTarget?.id === row.id ? dropTarget.placement : DROP_PLACEMENT.INSIDE;
     clearDragState();
     if (draggedIds.length === 0 || draggedIds.includes(row.id)) return;
 
-    // UI 2D hierarchy is displayed top = front (children[last]) and bottom = back (children[0]).
-    // Dropping visually BEFORE (above) a row means rendering in front of it => AFTER in children array.
-    // Dropping visually AFTER (below) a row means rendering behind it => BEFORE in children array.
-    const arrayPlacement: DropPlacement =
-      visualPlacement === DROP_PLACEMENT.BEFORE
-        ? DROP_PLACEMENT.AFTER
-        : visualPlacement === DROP_PLACEMENT.AFTER
-          ? DROP_PLACEMENT.BEFORE
-          : DROP_PLACEMENT.INSIDE;
-
     const orderedIds =
-      arrayPlacement === DROP_PLACEMENT.BEFORE ? draggedIds.slice().reverse() : draggedIds;
+      placement === DROP_PLACEMENT.AFTER ? draggedIds.slice().reverse() : draggedIds;
     for (let i = 0; i < orderedIds.length; i += 1) {
-      app.reparentRelative(orderedIds[i], row.id, arrayPlacement, false);
+      app.reparentRelative(orderedIds[i], row.id, placement, false);
     }
   };
 
@@ -269,7 +259,8 @@ export function HierarchyUI2DSection({
     const byId = new Map<string, Flat2DRow>();
     let count = 0;
 
-    // Display in Figma / Photoshop layer order: top row = front-most (rendered last, children[last]).
+    // Display in exact render order (Unity Canvas / DOM / RedGPU children order):
+    // top row = rendered first (children[0], back), bottom row = rendered last (children[last], front).
     const walk = (
       list: object[],
       depth: number,
@@ -288,7 +279,7 @@ export function HierarchyUI2DSection({
         }
       }
 
-      for (let i = userNodes.length - 1; i >= 0; i -= 1) {
+      for (let i = 0; i < userNodes.length; i += 1) {
         const { node, id } = userNodes[i];
         count += 1;
         const meta = app.viewport.getNodeMetadata(node);
@@ -298,7 +289,7 @@ export function HierarchyUI2DSection({
         const locked = app.nodeMeta.isLocked(node);
         const rawChildren = Array.isArray(node.children) ? node.children : [];
         let firstChildId: string | null = null;
-        for (let c = rawChildren.length - 1; c >= 0; c -= 1) {
+        for (let c = 0; c < rawChildren.length; c += 1) {
           const cid = app.idMap.getId(rawChildren[c]);
           if (cid) {
             firstChildId = cid;
@@ -310,9 +301,9 @@ export function HierarchyUI2DSection({
           expandable.push(id);
         }
         const isExpanded = Boolean(normalizedQuery) || !collapsedIds.has(id);
-        const isFrontMost = i === userNodes.length - 1;
         const isBackMost = i === 0;
-        const isLastChild = i === 0;
+        const isFrontMost = i === userNodes.length - 1;
+        const isLastChild = i === userNodes.length - 1;
         const rowData: Flat2DRow = {
           id,
           parentId,

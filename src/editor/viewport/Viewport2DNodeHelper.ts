@@ -60,6 +60,24 @@ function formatBorderRadius(radius: number | [number, number, number, number]): 
   return `${radius}px`;
 }
 
+function apply2DLayerOrderState(node: {
+  material?: { transparent: boolean } | null;
+  depthStencilState?: {
+    depthWriteEnabled: boolean;
+    depthCompare: GPUCompareFunction;
+  };
+}): void {
+  // Route all user 2D visual nodes into RedGPU's `bundleListAlphaLayer` (never distance-sorted)
+  // so 2D render order strictly matches the scene2D hierarchy order (children[0] back -> children[last] front).
+  if (node.material) {
+    node.material.transparent = false;
+  }
+  if (node.depthStencilState) {
+    node.depthStencilState.depthWriteEnabled = false;
+    node.depthStencilState.depthCompare = RedGPU.GPU_COMPARE_FUNCTION.ALWAYS;
+  }
+}
+
 export class Viewport2DNodeHelper {
   #deps: Viewport2DNodeHelperDeps;
   #destroyedTextFields: WeakSet<object> = new WeakSet();
@@ -92,6 +110,7 @@ export class Viewport2DNodeHelper {
       sprite.name = options?.name ?? `Sprite2D_${this.#deps.idMap.size + 1}`;
       sprite.setSize(spriteState.width, spriteState.height);
       sprite.blendMode = spriteState.blendMode;
+      apply2DLayerOrderState(sprite);
       node = sprite;
       metadata = {
         nodeKind: NODE_KIND.SPRITE_2D,
@@ -119,6 +138,7 @@ export class Viewport2DNodeHelper {
       sheet.name = options?.name ?? `SpriteSheet2D_${this.#deps.idMap.size + 1}`;
       sheet.material.opacity = sheetState.opacity;
       sheet.blendMode = sheetState.blendMode;
+      apply2DLayerOrderState(sheet);
       node = sheet;
       metadata = {
         nodeKind: NODE_KIND.SPRITE_SHEET_2D,
@@ -130,6 +150,7 @@ export class Viewport2DNodeHelper {
       const tf = new RedGPU.Display.TextField2D(ctx, textState.useSmoothing);
       tf.name = options?.name ?? `TextField2D_${this.#deps.idMap.size + 1}`;
       this.#applyTextField2DProps(tf, textState);
+      apply2DLayerOrderState(tf);
       node = tf;
       metadata = {
         nodeKind: NODE_KIND.TEXT_FIELD_2D,
@@ -216,6 +237,7 @@ export class Viewport2DNodeHelper {
 
     node.setSize(normalized.width, normalized.height);
     node.blendMode = normalized.blendMode;
+    apply2DLayerOrderState(node);
     meta.sprite2DState = normalized;
     return true;
   }
@@ -271,6 +293,7 @@ export class Viewport2DNodeHelper {
     node.frameRate = normalized.frameRate;
     node.material.opacity = normalized.opacity;
     node.blendMode = normalized.blendMode;
+    apply2DLayerOrderState(node);
     meta.spriteSheet2DState = normalized;
     return true;
   }

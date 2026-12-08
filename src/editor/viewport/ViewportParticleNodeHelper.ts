@@ -216,6 +216,7 @@ export class ViewportParticleNodeHelper {
       mesh.stop(true);
     } else {
       mesh.reset();
+      mesh.play();
     }
     return true;
   }

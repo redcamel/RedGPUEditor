@@ -11,6 +11,7 @@ import {
 } from '../../../../editor/core/ParticleTypes';
 import type { ParticlePlaybackAction } from '../../../../editor/viewport/ViewportParticleNodeHelper';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { EditorTooltip } from '../../../components/EditorTooltip';
 import { NumberScrubber } from '../../../components/NumberScrubber';
 import { ParticleIcon } from '../../../components/ParticleIcon';
 import { PropertyDivider } from '../../../components/PropertyDivider';
@@ -120,77 +121,77 @@ export function InspectorParticleSection({
         </PropertyRow>
 
         <PropertyRow label="Playback">
-          <div className={styles.transportRow}>
-            <button
-              type="button"
-              className={
-                isPlaying
-                  ? `${styles.transportBtn} ${styles.transportBtnActive}`
-                  : styles.transportBtn
-              }
-              disabled={isLocked}
-              data-testid="particle-play"
-              onClick={() => onPlayback('play')}
-              title="Play emission"
-            >
-              <Play size={11} />
-              <span>Play</span>
-            </button>
-            <button
-              type="button"
-              className={
-                !isPlaying
-                  ? `${styles.transportBtn} ${styles.transportBtnActive}`
-                  : styles.transportBtn
-              }
-              disabled={isLocked}
-              data-testid="particle-pause"
-              onClick={() => onPlayback('pause')}
-              title="Pause emission"
-            >
-              <Pause size={11} />
-              <span>Pause</span>
-            </button>
-            <button
-              type="button"
-              className={styles.transportBtn}
-              disabled={isLocked}
-              data-testid="particle-reset"
-              onClick={() => onPlayback('reset')}
-              title="Reset and restart"
-            >
-              <RotateCcw size={11} />
-              <span>Reset</span>
-            </button>
-          </div>
-        </PropertyRow>
-
-        <PropertyRow label="Trigger">
-          <div className={styles.actionRow}>
-            <button
-              type="button"
-              className={styles.transportBtn}
-              disabled={isLocked}
-              data-testid="particle-burst"
-              onClick={() =>
-                onBurst(Math.min(100, Math.max(20, Math.round(state.maxParticles * 0.05))))
-              }
-              title="Emit an instant particle burst"
-            >
-              <Zap size={11} />
-              <span>Burst</span>
-            </button>
-            <button
-              type="button"
-              className={styles.transportBtn}
-              disabled={isLocked}
-              data-testid="particle-clear"
-              onClick={() => onPlayback('clear')}
-              title="Stop and clear active particles"
-            >
-              <Square size={10} />
-              <span>Clear</span>
-            </button>
+          <div className={styles.playbackRow}>
+            <div className={styles.transportGroup} role="group" aria-label="Particle Playback">
+              <EditorTooltip content="Play">
+                <button
+                  type="button"
+                  className={
+                    isPlaying ? `${styles.iconBtn} ${styles.iconBtnActive}` : styles.iconBtn
+                  }
+                  disabled={isLocked}
+                  data-testid="particle-play"
+                  aria-label="Play emission"
+                  aria-pressed={isPlaying}
+                  onClick={() => onPlayback('play')}
+                >
+                  <Play size={11} fill="currentColor" />
+                </button>
+              </EditorTooltip>
+              <EditorTooltip content="Pause">
+                <button
+                  type="button"
+                  className={
+                    !isPlaying ? `${styles.iconBtn} ${styles.iconBtnActive}` : styles.iconBtn
+                  }
+                  disabled={isLocked}
+                  data-testid="particle-pause"
+                  aria-label="Pause emission"
+                  aria-pressed={!isPlaying}
+                  onClick={() => onPlayback('pause')}
+                >
+                  <Pause size={11} fill="currentColor" />
+                </button>
+              </EditorTooltip>
+              <EditorTooltip content="Stop & Clear">
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  disabled={isLocked}
+                  data-testid="particle-clear"
+                  aria-label="Stop and clear active particles"
+                  onClick={() => onPlayback('clear')}
+                >
+                  <Square size={10} fill="currentColor" />
+                </button>
+              </EditorTooltip>
+              <EditorTooltip content="Restart">
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  disabled={isLocked}
+                  data-testid="particle-reset"
+                  aria-label="Restart emission"
+                  onClick={() => onPlayback('reset')}
+                >
+                  <RotateCcw size={11} />
+                </button>
+              </EditorTooltip>
+            </div>
+            <EditorTooltip content="Emit an instant particle burst">
+              <button
+                type="button"
+                className={styles.burstBtn}
+                disabled={isLocked}
+                data-testid="particle-burst"
+                onClick={() =>
+                  onBurst(Math.min(100, Math.max(20, Math.round(state.maxParticles * 0.05))))
+                }
+              >
+                <Zap size={11} />
+                <span>Burst</span>
+              </button>
+            </EditorTooltip>
           </div>
         </PropertyRow>
 
@@ -321,6 +322,7 @@ export function InspectorParticleSection({
                   label="Min"
                   value={state.lifetimeMin}
                   step={0.05}
+                  min={0.01}
                   disabled={isLocked}
                   onChange={(lifetimeMin, mergeKey) =>
                     onChange(
@@ -333,8 +335,14 @@ export function InspectorParticleSection({
                   label="Max"
                   value={state.lifetimeMax}
                   step={0.05}
+                  min={0.01}
                   disabled={isLocked}
-                  onChange={(lifetimeMax, mergeKey) => onChange({ lifetimeMax }, mergeKey)}
+                  onChange={(lifetimeMax, mergeKey) =>
+                    onChange(
+                      { lifetimeMin: Math.min(state.lifetimeMin, lifetimeMax), lifetimeMax },
+                      mergeKey
+                    )
+                  }
                 />
               </div>
             </PropertyRow>
@@ -357,6 +365,7 @@ export function InspectorParticleSection({
                   label="Min"
                   value={state.speedMin}
                   step={0.1}
+                  min={0}
                   disabled={isLocked}
                   onChange={(speedMin, mergeKey) =>
                     onChange(
@@ -369,8 +378,14 @@ export function InspectorParticleSection({
                   label="Max"
                   value={state.speedMax}
                   step={0.1}
+                  min={0}
                   disabled={isLocked}
-                  onChange={(speedMax, mergeKey) => onChange({ speedMax }, mergeKey)}
+                  onChange={(speedMax, mergeKey) =>
+                    onChange(
+                      { speedMin: Math.min(state.speedMin, speedMax), speedMax },
+                      mergeKey
+                    )
+                  }
                 />
               </div>
             </PropertyRow>
@@ -417,6 +432,7 @@ export function InspectorParticleSection({
                     label="W"
                     value={state.boxWidth}
                     step={0.1}
+                    min={0}
                     disabled={isLocked}
                     onChange={(boxWidth, mergeKey) => onChange({ boxWidth }, mergeKey)}
                   />
@@ -424,6 +440,7 @@ export function InspectorParticleSection({
                     label="H"
                     value={state.boxHeight}
                     step={0.1}
+                    min={0}
                     disabled={isLocked}
                     onChange={(boxHeight, mergeKey) => onChange({ boxHeight }, mergeKey)}
                   />
@@ -431,6 +448,7 @@ export function InspectorParticleSection({
                     label="D"
                     value={state.boxDepth}
                     step={0.1}
+                    min={0}
                     disabled={isLocked}
                     onChange={(boxDepth, mergeKey) => onChange({ boxDepth }, mergeKey)}
                   />

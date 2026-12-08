@@ -132,6 +132,10 @@ export function InspectorParticlePhysicsTab({
             state.curlNoiseFrequency,
             DEFAULT_PARTICLE.curlNoiseFrequency
           )}
+          resetDisabled={isLocked || state.curlNoiseStrength <= 0.0001}
+          disabledReason={
+            state.curlNoiseStrength <= 0.0001 ? 'Requires Curl Strength > 0' : null
+          }
           onReset={() => onChange({ curlNoiseFrequency: DEFAULT_PARTICLE.curlNoiseFrequency })}
         >
           <SliderInput
@@ -153,6 +157,10 @@ export function InspectorParticlePhysicsTab({
             state.curlNoiseScrollSpeed,
             DEFAULT_PARTICLE.curlNoiseScrollSpeed
           )}
+          resetDisabled={isLocked || state.curlNoiseStrength <= 0.0001}
+          disabledReason={
+            state.curlNoiseStrength <= 0.0001 ? 'Requires Curl Strength > 0' : null
+          }
           onReset={() => onChange({ curlNoiseScrollSpeed: DEFAULT_PARTICLE.curlNoiseScrollSpeed })}
         >
           <SliderInput

@@ -217,6 +217,7 @@ export function InspectorParticleVisualTab({
               label="Min"
               value={state.startSizeMin}
               step={0.05}
+              min={0}
               disabled={isLocked}
               onChange={(startSizeMin, mergeKey) =>
                 onChange(
@@ -229,8 +230,14 @@ export function InspectorParticleVisualTab({
               label="Max"
               value={state.startSizeMax}
               step={0.05}
+              min={0}
               disabled={isLocked}
-              onChange={(startSizeMax, mergeKey) => onChange({ startSizeMax }, mergeKey)}
+              onChange={(startSizeMax, mergeKey) =>
+                onChange(
+                  { startSizeMin: Math.min(state.startSizeMin, startSizeMax), startSizeMax },
+                  mergeKey
+                )
+              }
             />
           </div>
         </PropertyRow>
@@ -253,6 +260,7 @@ export function InspectorParticleVisualTab({
               label="Min"
               value={state.endSizeMin}
               step={0.05}
+              min={0}
               disabled={isLocked}
               onChange={(endSizeMin, mergeKey) =>
                 onChange(
@@ -265,8 +273,14 @@ export function InspectorParticleVisualTab({
               label="Max"
               value={state.endSizeMax}
               step={0.05}
+              min={0}
               disabled={isLocked}
-              onChange={(endSizeMax, mergeKey) => onChange({ endSizeMax }, mergeKey)}
+              onChange={(endSizeMax, mergeKey) =>
+                onChange(
+                  { endSizeMin: Math.min(state.endSizeMin, endSizeMax), endSizeMax },
+                  mergeKey
+                )
+              }
             />
           </div>
         </PropertyRow>
@@ -287,15 +301,21 @@ export function InspectorParticleVisualTab({
           <div className={styles.dualRange}>
             <NumberScrubber
               label="Start"
+              accentColor="var(--ed-accent-secondary)"
               value={state.startAlpha}
               step={0.05}
+              min={0}
+              max={1}
               disabled={isLocked}
               onChange={(startAlpha, mergeKey) => onChange({ startAlpha }, mergeKey)}
             />
             <NumberScrubber
               label="End"
+              accentColor="var(--ed-status-warn)"
               value={state.endAlpha}
               step={0.05}
+              min={0}
+              max={1}
               disabled={isLocked}
               onChange={(endAlpha, mergeKey) => onChange({ endAlpha }, mergeKey)}
             />
@@ -405,12 +425,14 @@ export function InspectorParticleVisualTab({
           />
         </PropertyRow>
 
-        <ParticleGradientEditor
-          targetId={targetId}
-          stops={state.colorStops}
-          disabled={isLocked || !state.colorOverLifetimeEnabled}
-          onChange={(colorStops, mergeKey) => onChange({ colorStops }, mergeKey)}
-        />
+        {state.colorOverLifetimeEnabled ? (
+          <ParticleGradientEditor
+            targetId={targetId}
+            stops={state.colorStops}
+            disabled={isLocked}
+            onChange={(colorStops, mergeKey) => onChange({ colorStops }, mergeKey)}
+          />
+        ) : null}
       </CollapsibleSection>
 
       <CollapsibleSection
@@ -424,46 +446,52 @@ export function InspectorParticleVisualTab({
         }
       >
         <PropertyRow
-          label="Columns"
-          isModified={state.flipbookColumns !== DEFAULT_PARTICLE.flipbookColumns}
-          onReset={() => onChange({ flipbookColumns: DEFAULT_PARTICLE.flipbookColumns })}
+          label="Grid"
+          isModified={
+            state.flipbookColumns !== DEFAULT_PARTICLE.flipbookColumns ||
+            state.flipbookRows !== DEFAULT_PARTICLE.flipbookRows
+          }
+          onReset={() =>
+            onChange({
+              flipbookColumns: DEFAULT_PARTICLE.flipbookColumns,
+              flipbookRows: DEFAULT_PARTICLE.flipbookRows,
+            })
+          }
         >
-          <SliderInput
-            value={state.flipbookColumns}
-            min={1}
-            max={16}
-            hardMax={64}
-            step={1}
-            precision={0}
-            disabled={isLocked}
-            mergeKeyPrefix={`particle:${targetId}:fbCol`}
-            onChange={(flipbookColumns, mergeKey) =>
-              onChange({ flipbookColumns: Math.round(flipbookColumns) }, mergeKey)
-            }
-          />
-        </PropertyRow>
-        <PropertyRow
-          label="Rows"
-          isModified={state.flipbookRows !== DEFAULT_PARTICLE.flipbookRows}
-          onReset={() => onChange({ flipbookRows: DEFAULT_PARTICLE.flipbookRows })}
-        >
-          <SliderInput
-            value={state.flipbookRows}
-            min={1}
-            max={16}
-            hardMax={64}
-            step={1}
-            precision={0}
-            disabled={isLocked}
-            mergeKeyPrefix={`particle:${targetId}:fbRow`}
-            onChange={(flipbookRows, mergeKey) =>
-              onChange({ flipbookRows: Math.round(flipbookRows) }, mergeKey)
-            }
-          />
+          <div className={styles.dualRange}>
+            <NumberScrubber
+              label="W"
+              value={state.flipbookColumns}
+              step={1}
+              min={1}
+              max={64}
+              integer
+              disabled={isLocked}
+              onChange={(flipbookColumns, mergeKey) =>
+                onChange({ flipbookColumns: Math.max(1, Math.round(flipbookColumns)) }, mergeKey)
+              }
+            />
+            <NumberScrubber
+              label="H"
+              value={state.flipbookRows}
+              step={1}
+              min={1}
+              max={64}
+              integer
+              disabled={isLocked}
+              onChange={(flipbookRows, mergeKey) =>
+                onChange({ flipbookRows: Math.max(1, Math.round(flipbookRows)) }, mergeKey)
+              }
+            />
+          </div>
         </PropertyRow>
         <PropertyRow
           label="Cycles"
           isModified={isNumberModified(state.flipbookCycles, DEFAULT_PARTICLE.flipbookCycles)}
+          resetDisabled={isLocked || (state.flipbookColumns <= 1 && state.flipbookRows <= 1)}
+          disabledReason={
+            state.flipbookColumns <= 1 && state.flipbookRows <= 1 ? 'Requires Grid > 1×1' : null
+          }
           onReset={() => onChange({ flipbookCycles: DEFAULT_PARTICLE.flipbookCycles })}
         >
           <SliderInput
@@ -482,6 +510,10 @@ export function InspectorParticleVisualTab({
         <PropertyRow
           label="Frame Blend"
           isModified={state.flipbookUseFrameBlend !== DEFAULT_PARTICLE.flipbookUseFrameBlend}
+          resetDisabled={isLocked || (state.flipbookColumns <= 1 && state.flipbookRows <= 1)}
+          disabledReason={
+            state.flipbookColumns <= 1 && state.flipbookRows <= 1 ? 'Requires Grid > 1×1' : null
+          }
           onReset={() =>
             onChange({ flipbookUseFrameBlend: DEFAULT_PARTICLE.flipbookUseFrameBlend })
           }

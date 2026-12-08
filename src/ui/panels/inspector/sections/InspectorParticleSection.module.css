@@ -1,31 +1,68 @@
-.transportRow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+.playbackRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   min-width: 0;
 }
 
-.actionRow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
+.transportGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  flex-shrink: 0;
+  background-color: var(--ed-bg-0);
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
 }
 
-.transportBtn {
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--ed-control-height) - 4px);
+  height: calc(var(--ed-control-height) - 4px);
+  padding: 0;
+  border-radius: calc(var(--ed-radius-sm) - 1px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ed-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.iconBtn:hover:not(:disabled) {
+  background: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+}
+
+.iconBtnActive {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 18%, var(--ed-bg-2));
+  border-color: color-mix(in srgb, var(--ed-accent-secondary) 55%, transparent);
+  color: var(--ed-text-primary);
+}
+
+.iconBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.burstBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  flex: 1;
   min-width: 0;
   height: var(--ed-control-height);
-  padding: 0 6px;
-  overflow: hidden;
+  padding: 0 8px;
   white-space: nowrap;
   border-radius: var(--ed-radius-sm);
-  border: 1px solid var(--ed-border-subtle);
+  border: 1px solid var(--ed-border);
   background: var(--ed-bg-0);
   color: var(--ed-text-secondary);
   font-size: var(--ed-text-xs);
@@ -37,19 +74,13 @@
     color 120ms ease;
 }
 
-.transportBtn:hover:not(:disabled) {
+.burstBtn:hover:not(:disabled) {
   background: var(--ed-bg-2);
-  color: var(--ed-text-primary);
   border-color: var(--ed-border-strong);
-}
-
-.transportBtnActive {
-  background: color-mix(in srgb, var(--ed-accent-secondary, #5b8af0) 18%, var(--ed-bg-2));
-  border-color: color-mix(in srgb, var(--ed-accent-secondary, #5b8af0) 60%, transparent);
   color: var(--ed-text-primary);
 }
 
-.transportBtn:disabled {
+.burstBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -91,13 +122,13 @@
   border-radius: var(--ed-radius-sm);
   border: 1px solid var(--ed-border);
   background-image:
-    linear-gradient(45deg, #272c38 25%, transparent 25%),
-    linear-gradient(-45deg, #272c38 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #272c38 75%),
-    linear-gradient(-45deg, transparent 75%, #272c38 75%);
+    linear-gradient(45deg, var(--ed-border-subtle) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--ed-border-subtle) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--ed-border-subtle) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--ed-border-subtle) 75%);
   background-size: 8px 8px;
   background-position: 0 0, 0 4px, 4px -4px, -4px 0;
-  background-color: #191d26;
+  background-color: var(--ed-bg-0);
   cursor: crosshair;
   user-select: none;
 }
@@ -123,8 +154,8 @@
 }
 
 .gradientStopSelected {
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+  border-color: var(--ed-accent-secondary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ed-accent-secondary) 35%, transparent);
   z-index: 2;
 }
 

@@ -243,6 +243,8 @@ export function InspectorPanel() {
     ? resolvePbrDependencyState(pbrState, { embeddedTextures })
     : null;
   const isLightTarget = !isMultiSelect && isLightNodeKind(nodeMeta?.nodeKind);
+  const isDirectionalLightOnly =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT;
   const lightState = isLightTarget ? app.getLightState(targetId) : null;
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
   const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
@@ -273,13 +275,21 @@ export function InspectorPanel() {
       : null;
   const particlePlaying = particleState ? (app.getParticlePlaybackState(targetId) ?? true) : false;
   const activeBillboardState = sprite3DState ?? spriteSheet3DState ?? textField3DState;
-  const rotationDisabledReason = activeBillboardState?.useBillboard
-    ? 'Ignored while Billboard is enabled'
-    : null;
-  const scaleDisabledReason =
-    activeBillboardState?.useBillboard && activeBillboardState?.usePixelSize
-      ? 'Ignored while Billboard + Pixel Size is enabled'
+  const isPositionalLight =
+    !isMultiSelect &&
+    (nodeMeta?.nodeKind === NODE_KIND.POINT_LIGHT || nodeMeta?.nodeKind === NODE_KIND.SPOT_LIGHT);
+  const rotationDisabledReason = isPositionalLight
+    ? 'Position-only light (Rotation ignored)'
+    : activeBillboardState?.useBillboard
+      ? 'Ignored while Billboard is enabled'
       : null;
+  const scaleDisabledReason = isPositionalLight
+    ? 'Position-only light (Scale ignored)'
+    : isCameraTarget
+      ? 'Camera ignores Scale'
+      : activeBillboardState?.useBillboard && activeBillboardState?.usePixelSize
+        ? 'Ignored while Billboard + Pixel Size is enabled'
+        : null;
   const gltfInfo =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnode
       ? app.getGltfInspection(targetId)
@@ -452,7 +462,7 @@ export function InspectorPanel() {
 
       {effectiveInspectorTab === INSPECTOR_TAB.OBJECT ? (
         <>
-          {!anyJointSelected ? (
+          {!anyJointSelected && !isDirectionalLightOnly ? (
             <InspectorTransformSection
               targetId={targetId}
               selectedIds={selectedIds}

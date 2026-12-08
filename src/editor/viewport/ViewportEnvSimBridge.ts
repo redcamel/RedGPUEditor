@@ -91,6 +91,21 @@ export class ViewportEnvSimBridge {
     return this.#nodeLightMap.get(node);
   }
 
+  collectPinnedLightTargets(
+    out: Array<{ mesh: RedGPU.Display.Mesh; binding: LightBinding }>,
+    excludeMesh?: RedGPU.Display.Mesh | null
+  ): void {
+    for (const proxy of this.#trackedLightNodes) {
+      if (proxy === excludeMesh) continue;
+      const meta = this.#deps.nodeMetaMap.get(proxy);
+      if (!meta?.lightState?.enableDebugger) continue;
+      const binding = this.#nodeLightMap.get(proxy);
+      if (binding) {
+        out.push({ mesh: proxy, binding });
+      }
+    }
+  }
+
   getPrimaryDirectionalLightNode(): RedGPU.Display.Mesh | null {
     for (const proxy of this.#trackedLightNodes) {
       const binding = this.#nodeLightMap.get(proxy);
@@ -208,7 +223,8 @@ export class ViewportEnvSimBridge {
     state: LightSnapshot
   ): void {
     binding.light.color.setColorByHEX(state.colorHex);
-    binding.light.enableDebugger = state.enableDebugger;
+    // Keep engine runtime debugger off in editor viewport; editor LightVisualizer owns all light wireframes.
+    binding.light.enableDebugger = false;
 
     if (proxyMesh.material instanceof RedGPU.Material.ColorMaterial) {
       proxyMesh.material.color.setColorByHEX(state.colorHex);

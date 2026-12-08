@@ -13,6 +13,7 @@ import {
 } from '../core/LookDevTypes';
 import {
   GLTF_SUBNODE_ROLE,
+  NODE_KIND,
   isGltfSubnodeMetadata,
   type EditorNodeMetadata,
   type MeshRenderStateSnapshot,
@@ -42,6 +43,7 @@ import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
+import { LightVisualizer, type LightVisualizerTarget } from './LightVisualizer';
 import { DropPlacementMarker } from './DropPlacementMarker';
 import { DropTargetHighlighter } from './DropTargetHighlighter';
 import { ParticleShapeVisualizer } from './ParticleShapeVisualizer';
@@ -100,6 +102,7 @@ export class ViewportBridge {
   #dropPlacementMarker: DropPlacementMarker | null = null;
   #dropTargetHighlighter: DropTargetHighlighter | null = null;
   #particleShapeVisualizer: ParticleShapeVisualizer | null = null;
+  #lightVisualizer: LightVisualizer | null = null;
   #particleVisUnsubscribers: Array<() => void> = [];
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
@@ -522,32 +525,54 @@ export class ViewportBridge {
           const dropPlacementMarker = new DropPlacementMarker(redGPUContext, scene);
           const dropTargetHighlighter = new DropTargetHighlighter(redGPUContext, scene);
           const particleShapeVisualizer = new ParticleShapeVisualizer(redGPUContext, scene);
+          const lightVisualizer = new LightVisualizer(redGPUContext, scene);
           const selectedGizmoSet = new Set<object>();
-          const syncParticleVisualizer = () => {
+          const activeLightTargets: LightVisualizerTarget[] = [];
+          const syncSelectionVisualizers = () => {
             const targets = this.getSelectedTargets();
             selectedGizmoSet.clear();
             for (let i = 0; i < targets.length; i += 1) {
               selectedGizmoSet.add(targets[i].mesh);
             }
             this.#nodeFactory.syncGizmoIconVisibility(selectedGizmoSet);
+
+            let selectedLightMesh: RedGPU.Display.Mesh | null = null;
+            activeLightTargets.length = 0;
+
             if (targets.length === 1) {
-              const particleState = this.#nodeFactory.getParticleEmitterState(targets[0].mesh);
+              const targetMesh = targets[0].mesh;
+              const particleState = this.#nodeFactory.getParticleEmitterState(targetMesh);
               if (particleState) {
-                particleShapeVisualizer.setTarget(targets[0].mesh, particleState);
-                return;
+                particleShapeVisualizer.setTarget(targetMesh, particleState);
+              } else {
+                particleShapeVisualizer.hide();
               }
+              const binding = this.#envSim.getLightBinding(targetMesh);
+              if (binding) {
+                selectedLightMesh = targetMesh;
+                activeLightTargets.push({ mesh: targetMesh, binding });
+              }
+            } else {
+              particleShapeVisualizer.hide();
             }
-            particleShapeVisualizer.hide();
+
+            this.#envSim.collectPinnedLightTargets(activeLightTargets, selectedLightMesh);
+            lightVisualizer.setTargets(activeLightTargets);
           };
           this.#particleVisUnsubscribers.push(
-            this.#eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, syncParticleVisualizer),
+            this.#eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, syncSelectionVisualizers),
+            this.#eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, syncSelectionVisualizers),
             this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
-              if (payload.property === 'particle') {
-                syncParticleVisualizer();
+              if (
+                payload.property === 'particle' ||
+                payload.property === 'light' ||
+                payload.property === 'environment'
+              ) {
+                syncSelectionVisualizers();
               }
             })
           );
-          syncParticleVisualizer();
+          syncSelectionVisualizers();
 
           this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
 
@@ -566,6 +591,7 @@ export class ViewportBridge {
             highlighter.update();
             dropTargetHighlighter.update();
             particleShapeVisualizer.update();
+            lightVisualizer.update();
             this.#nodeFactory.syncGizmoIconScales(
               camera.x,
               camera.y,
@@ -584,6 +610,7 @@ export class ViewportBridge {
           this.#dropPlacementMarker = dropPlacementMarker;
           this.#dropTargetHighlighter = dropTargetHighlighter;
           this.#particleShapeVisualizer = particleShapeVisualizer;
+          this.#lightVisualizer = lightVisualizer;
           this.#view = view;
           this.#renderer = renderer;
 
@@ -678,6 +705,10 @@ export class ViewportBridge {
     if (this.#particleShapeVisualizer) {
       this.#particleShapeVisualizer.dispose();
       this.#particleShapeVisualizer = null;
+    }
+    if (this.#lightVisualizer) {
+      this.#lightVisualizer.dispose();
+      this.#lightVisualizer = null;
     }
     if (this.#transformGizmo) {
       this.#transformGizmo.dispose();
@@ -1155,6 +1186,16 @@ export class ViewportBridge {
       const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
       if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
       const meta = this.#nodeMetaMap.get(mesh);
+      if (meta?.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT) continue;
+      if (
+        (meta?.nodeKind === NODE_KIND.POINT_LIGHT || meta?.nodeKind === NODE_KIND.SPOT_LIGHT) &&
+        gizmoMode !== 'translate'
+      ) {
+        continue;
+      }
+      if (meta?.nodeKind === NODE_KIND.CAMERA && gizmoMode === 'scale') {
+        continue;
+      }
       if (isGltfSubnodeMetadata(meta)) {
         if (meta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) continue;
         const rootNode = this.#idMap.getObject<RedGPU.Display.Mesh>(meta.gltfRootId);

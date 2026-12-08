@@ -338,6 +338,7 @@ export class ViewportNodeFactory {
       this.#deps.applyLightBindingState(mesh, binding, lightState);
       scene.lightManager.addSpotLight(light);
     } else if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
+      mesh.y = 4;
       const lightState = options?.lightState
         ? cloneLightSnapshot(options.lightState)
         : createDefaultLightSnapshot('directionalLight', colorHex);

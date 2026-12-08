@@ -339,7 +339,7 @@ export class ParticleShapeVisualizer {
     mesh.name = 'EditorParticleShapeVisualizer';
     mesh.primitiveState.topology = 'line-list';
     mesh.primitiveState.cullMode = 'none';
-    mesh.depthStencilState.depthCompare = 'always';
+    mesh.depthStencilState.depthCompare = 'less-equal';
     mesh.depthStencilState.depthWriteEnabled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
@@ -368,7 +368,7 @@ export class ParticleShapeVisualizer {
     mesh.name = 'EditorParticleCollisionPlane';
     mesh.primitiveState.topology = 'line-list';
     mesh.primitiveState.cullMode = 'none';
-    mesh.depthStencilState.depthCompare = 'always';
+    mesh.depthStencilState.depthCompare = 'less-equal';
     mesh.depthStencilState.depthWriteEnabled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = false;

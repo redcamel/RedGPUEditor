@@ -216,8 +216,13 @@ function getGizmoIconMaterial(
   return material;
 }
 
+interface AttachedGizmoIcon {
+  sprite: RedGPU.Display.Sprite3D;
+  hideWhenSelected: boolean;
+}
+
 export class ViewportGizmoIconManager {
-  #icons: Map<RedGPU.Display.Mesh, RedGPU.Display.Sprite3D> = new Map();
+  #icons: Map<RedGPU.Display.Mesh, AttachedGizmoIcon> = new Map();
 
   attachIcon(
     ctx: RedGPU.Context.RedGPUContext,
@@ -240,7 +245,10 @@ export class ViewportGizmoIconManager {
     sprite.depthStencilState.depthCompare = 'always';
     sprite.depthStencilState.depthWriteEnabled = false;
     hostNode.addChild(sprite);
-    this.#icons.set(hostNode, sprite);
+    this.#icons.set(hostNode, {
+      sprite,
+      hideWhenSelected: kind !== GIZMO_ICON_KIND.DIRECTIONAL_LIGHT,
+    });
     attachClickPicking(sprite, hostId, hostNode);
   }
 
@@ -249,8 +257,8 @@ export class ViewportGizmoIconManager {
   }
 
   syncVisibility(selectedMeshes: Set<object>): void {
-    for (const [host, icon] of this.#icons) {
-      icon.visible = !selectedMeshes.has(host);
+    for (const [host, entry] of this.#icons) {
+      entry.sprite.visible = entry.hideWhenSelected ? !selectedMeshes.has(host) : true;
     }
   }
 
@@ -266,7 +274,8 @@ export class ViewportGizmoIconManager {
     const pixelToWorldFactor =
       (2 * Math.tan(safeFov * DEG_TO_HALF_RAD) * GIZMO_ICON_TARGET_PX) / viewportHeightPx;
 
-    for (const [host, icon] of this.#icons) {
+    for (const [host, entry] of this.#icons) {
+      const icon = entry.sprite;
       if (!icon.visible) continue;
       const mat = host.modelMatrix;
       let wx = host.x;

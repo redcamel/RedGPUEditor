@@ -291,7 +291,7 @@ export function InspectorLightSection({
         <ToggleInput
           checked={lightState.enableDebugger}
           disabled={isLocked}
-          label={lightState.enableDebugger ? 'Visible' : 'Hidden'}
+          label={lightState.enableDebugger ? 'Always Show' : 'Selected Only'}
           ariaLabel="Toggle Light Debug Gizmo"
           onChange={(checked) => onUpdateLight({ enableDebugger: checked })}
         />

@@ -1,0 +1,493 @@
+import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
+import {
+  PARTICLE_BLEND_MODE,
+  PARTICLE_MESH_PRIMITIVE,
+  PARTICLE_RENDER_MODE,
+  createDefaultParticleEmitterSnapshot,
+  type ParticleBlendMode,
+  type ParticleEmitterSnapshot,
+  type ParticleMeshPrimitive,
+  type ParticleRenderMode,
+} from '../../../../editor/core/ParticleTypes';
+import { AssetSlot } from '../../../components/AssetSlot';
+import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PropertyRow } from '../../../components/PropertyRow';
+import { isNumberModified } from '../../../components/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/SelectInput';
+import { SliderInput } from '../../../components/SliderInput';
+import { ToggleInput } from '../../../components/ToggleInput';
+import { ParticleGradientEditor } from './ParticleGradientEditor';
+import styles from './InspectorParticleSection.module.css';
+
+const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
+
+const RENDER_MODE_OPTIONS: SelectOption<ParticleRenderMode>[] = [
+  { value: PARTICLE_RENDER_MODE.BILLBOARD, label: 'Billboard' },
+  { value: PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD, label: 'Stretched Billboard' },
+  { value: PARTICLE_RENDER_MODE.MESH, label: '3D Mesh' },
+];
+
+const BLEND_MODE_OPTIONS: SelectOption<ParticleBlendMode>[] = [
+  { value: PARTICLE_BLEND_MODE.ADDITIVE, label: 'Additive' },
+  { value: PARTICLE_BLEND_MODE.ALPHA, label: 'Alpha' },
+  { value: PARTICLE_BLEND_MODE.PREMULTIPLIED, label: 'Premultiplied' },
+];
+
+export const MESH_PRIMITIVE_OPTIONS: SelectOption<ParticleMeshPrimitive>[] = [
+  { value: PARTICLE_MESH_PRIMITIVE.BOX, label: 'Box' },
+  { value: PARTICLE_MESH_PRIMITIVE.SPHERE, label: 'Sphere' },
+  { value: PARTICLE_MESH_PRIMITIVE.CYLINDER, label: 'Cylinder' },
+  { value: PARTICLE_MESH_PRIMITIVE.TORUS, label: 'Torus' },
+];
+
+export interface InspectorParticleVisualTabProps {
+  targetId: string;
+  state: ParticleEmitterSnapshot;
+  isLocked: boolean;
+  textureAssets: AssetEntry[];
+  onChange: (patch: Partial<ParticleEmitterSnapshot>, mergeKey?: string) => void;
+}
+
+export function InspectorParticleVisualTab({
+  targetId,
+  state,
+  isLocked,
+  textureAssets,
+  onChange,
+}: InspectorParticleVisualTabProps) {
+  return (
+    <>
+      <CollapsibleSection
+        storageKey="inspector.particle.renderer"
+        title="Renderer & Material"
+        defaultOpen
+        badge={state.blendMode}
+      >
+        <PropertyRow
+          label="Render Mode"
+          isModified={state.renderMode !== DEFAULT_PARTICLE.renderMode}
+          onReset={() => onChange({ renderMode: DEFAULT_PARTICLE.renderMode })}
+        >
+          <SelectInput
+            value={state.renderMode}
+            options={RENDER_MODE_OPTIONS}
+            ariaLabel="Render mode"
+            disabled={isLocked}
+            onChange={(renderMode) => onChange({ renderMode })}
+          />
+        </PropertyRow>
+
+        {state.renderMode === PARTICLE_RENDER_MODE.MESH && (
+          <PropertyRow
+            label="Mesh Primitive"
+            isModified={state.meshPrimitive !== DEFAULT_PARTICLE.meshPrimitive}
+            onReset={() => onChange({ meshPrimitive: DEFAULT_PARTICLE.meshPrimitive })}
+          >
+            <SelectInput
+              value={state.meshPrimitive}
+              options={MESH_PRIMITIVE_OPTIONS}
+              ariaLabel="Mesh primitive"
+              disabled={isLocked}
+              onChange={(meshPrimitive) => onChange({ meshPrimitive })}
+            />
+          </PropertyRow>
+        )}
+
+        {state.renderMode === PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD && (
+          <>
+            <PropertyRow
+              label="Stretch Length"
+              isModified={isNumberModified(
+                state.stretchLengthScale,
+                DEFAULT_PARTICLE.stretchLengthScale
+              )}
+              onReset={() => onChange({ stretchLengthScale: DEFAULT_PARTICLE.stretchLengthScale })}
+            >
+              <SliderInput
+                value={state.stretchLengthScale}
+                min={0}
+                max={5}
+                hardMax={20}
+                step={0.05}
+                precision={2}
+                disabled={isLocked}
+                mergeKeyPrefix={`particle:${targetId}:stretchLen`}
+                onChange={(stretchLengthScale, mergeKey) =>
+                  onChange({ stretchLengthScale }, mergeKey)
+                }
+              />
+            </PropertyRow>
+            <PropertyRow
+              label="Stretch Speed"
+              isModified={isNumberModified(
+                state.stretchSpeedScale,
+                DEFAULT_PARTICLE.stretchSpeedScale
+              )}
+              onReset={() => onChange({ stretchSpeedScale: DEFAULT_PARTICLE.stretchSpeedScale })}
+            >
+              <SliderInput
+                value={state.stretchSpeedScale}
+                min={0}
+                max={2}
+                hardMax={10}
+                step={0.05}
+                precision={2}
+                disabled={isLocked}
+                mergeKeyPrefix={`particle:${targetId}:stretchSpd`}
+                onChange={(stretchSpeedScale, mergeKey) =>
+                  onChange({ stretchSpeedScale }, mergeKey)
+                }
+              />
+            </PropertyRow>
+          </>
+        )}
+
+        <PropertyRow
+          label="Blend Mode"
+          isModified={state.blendMode !== DEFAULT_PARTICLE.blendMode}
+          onReset={() => onChange({ blendMode: DEFAULT_PARTICLE.blendMode })}
+        >
+          <SelectInput
+            value={state.blendMode}
+            options={BLEND_MODE_OPTIONS}
+            ariaLabel="Blend mode"
+            disabled={isLocked}
+            onChange={(blendMode) => onChange({ blendMode })}
+          />
+        </PropertyRow>
+
+        <PropertyRow
+          label="Soft Particle"
+          isModified={isNumberModified(
+            state.softParticleDistance,
+            DEFAULT_PARTICLE.softParticleDistance
+          )}
+          onReset={() => onChange({ softParticleDistance: DEFAULT_PARTICLE.softParticleDistance })}
+        >
+          <SliderInput
+            value={state.softParticleDistance}
+            min={0}
+            max={5}
+            hardMax={50}
+            step={0.05}
+            precision={2}
+            unit="m"
+            disabled={isLocked}
+            mergeKeyPrefix={`particle:${targetId}:softDist`}
+            onChange={(softParticleDistance, mergeKey) =>
+              onChange({ softParticleDistance }, mergeKey)
+            }
+          />
+        </PropertyRow>
+
+        <PropertyRow
+          label="Texture"
+          isModified={state.textureAssetId !== null}
+          onReset={() => onChange({ textureAssetId: null })}
+        >
+          <AssetSlot
+            acceptKind={ASSET_KIND.TEXTURE}
+            assetId={state.textureAssetId}
+            assets={textureAssets}
+            placeholder="Default Soft Glow"
+            disabled={isLocked}
+            onChange={(textureAssetId) => onChange({ textureAssetId })}
+          />
+        </PropertyRow>
+
+        <PropertyRow
+          label="Start Size"
+          isModified={
+            isNumberModified(state.startSizeMin, DEFAULT_PARTICLE.startSizeMin) ||
+            isNumberModified(state.startSizeMax, DEFAULT_PARTICLE.startSizeMax)
+          }
+          onReset={() =>
+            onChange({
+              startSizeMin: DEFAULT_PARTICLE.startSizeMin,
+              startSizeMax: DEFAULT_PARTICLE.startSizeMax,
+            })
+          }
+        >
+          <div className={styles.dualRange}>
+            <NumberScrubber
+              label="Min"
+              value={state.startSizeMin}
+              step={0.05}
+              disabled={isLocked}
+              onChange={(startSizeMin, mergeKey) =>
+                onChange(
+                  { startSizeMin, startSizeMax: Math.max(startSizeMin, state.startSizeMax) },
+                  mergeKey
+                )
+              }
+            />
+            <NumberScrubber
+              label="Max"
+              value={state.startSizeMax}
+              step={0.05}
+              disabled={isLocked}
+              onChange={(startSizeMax, mergeKey) => onChange({ startSizeMax }, mergeKey)}
+            />
+          </div>
+        </PropertyRow>
+
+        <PropertyRow
+          label="End Size"
+          isModified={
+            isNumberModified(state.endSizeMin, DEFAULT_PARTICLE.endSizeMin) ||
+            isNumberModified(state.endSizeMax, DEFAULT_PARTICLE.endSizeMax)
+          }
+          onReset={() =>
+            onChange({
+              endSizeMin: DEFAULT_PARTICLE.endSizeMin,
+              endSizeMax: DEFAULT_PARTICLE.endSizeMax,
+            })
+          }
+        >
+          <div className={styles.dualRange}>
+            <NumberScrubber
+              label="Min"
+              value={state.endSizeMin}
+              step={0.05}
+              disabled={isLocked}
+              onChange={(endSizeMin, mergeKey) =>
+                onChange(
+                  { endSizeMin, endSizeMax: Math.max(endSizeMin, state.endSizeMax) },
+                  mergeKey
+                )
+              }
+            />
+            <NumberScrubber
+              label="Max"
+              value={state.endSizeMax}
+              step={0.05}
+              disabled={isLocked}
+              onChange={(endSizeMax, mergeKey) => onChange({ endSizeMax }, mergeKey)}
+            />
+          </div>
+        </PropertyRow>
+
+        <PropertyRow
+          label="Alpha"
+          isModified={
+            isNumberModified(state.startAlpha, DEFAULT_PARTICLE.startAlpha) ||
+            isNumberModified(state.endAlpha, DEFAULT_PARTICLE.endAlpha)
+          }
+          onReset={() =>
+            onChange({
+              startAlpha: DEFAULT_PARTICLE.startAlpha,
+              endAlpha: DEFAULT_PARTICLE.endAlpha,
+            })
+          }
+        >
+          <div className={styles.dualRange}>
+            <NumberScrubber
+              label="Start"
+              value={state.startAlpha}
+              step={0.05}
+              disabled={isLocked}
+              onChange={(startAlpha, mergeKey) => onChange({ startAlpha }, mergeKey)}
+            />
+            <NumberScrubber
+              label="End"
+              value={state.endAlpha}
+              step={0.05}
+              disabled={isLocked}
+              onChange={(endAlpha, mergeKey) => onChange({ endAlpha }, mergeKey)}
+            />
+          </div>
+        </PropertyRow>
+
+        <PropertyRow
+          label="Start Rot (rad)"
+          isModified={
+            isNumberModified(state.startRotationMin, DEFAULT_PARTICLE.startRotationMin) ||
+            isNumberModified(state.startRotationMax, DEFAULT_PARTICLE.startRotationMax)
+          }
+          onReset={() =>
+            onChange({
+              startRotationMin: DEFAULT_PARTICLE.startRotationMin,
+              startRotationMax: DEFAULT_PARTICLE.startRotationMax,
+            })
+          }
+        >
+          <div className={styles.dualRange}>
+            <NumberScrubber
+              label="Min"
+              value={state.startRotationMin}
+              step={0.1}
+              disabled={isLocked}
+              onChange={(startRotationMin, mergeKey) =>
+                onChange(
+                  {
+                    startRotationMin,
+                    startRotationMax: Math.max(startRotationMin, state.startRotationMax),
+                  },
+                  mergeKey
+                )
+              }
+            />
+            <NumberScrubber
+              label="Max"
+              value={state.startRotationMax}
+              step={0.1}
+              disabled={isLocked}
+              onChange={(startRotationMax, mergeKey) => onChange({ startRotationMax }, mergeKey)}
+            />
+          </div>
+        </PropertyRow>
+
+        <PropertyRow
+          label="Spin (rad/s)"
+          isModified={
+            isNumberModified(state.angularVelocityMin, DEFAULT_PARTICLE.angularVelocityMin) ||
+            isNumberModified(state.angularVelocityMax, DEFAULT_PARTICLE.angularVelocityMax)
+          }
+          onReset={() =>
+            onChange({
+              angularVelocityMin: DEFAULT_PARTICLE.angularVelocityMin,
+              angularVelocityMax: DEFAULT_PARTICLE.angularVelocityMax,
+            })
+          }
+        >
+          <div className={styles.dualRange}>
+            <NumberScrubber
+              label="Min"
+              value={state.angularVelocityMin}
+              step={0.1}
+              disabled={isLocked}
+              onChange={(angularVelocityMin, mergeKey) =>
+                onChange(
+                  {
+                    angularVelocityMin,
+                    angularVelocityMax: Math.max(angularVelocityMin, state.angularVelocityMax),
+                  },
+                  mergeKey
+                )
+              }
+            />
+            <NumberScrubber
+              label="Max"
+              value={state.angularVelocityMax}
+              step={0.1}
+              disabled={isLocked}
+              onChange={(angularVelocityMax, mergeKey) =>
+                onChange({ angularVelocityMax }, mergeKey)
+              }
+            />
+          </div>
+        </PropertyRow>
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        storageKey="inspector.particle.color"
+        title="Color over Lifetime"
+        defaultOpen
+        badge={state.colorOverLifetimeEnabled ? 'LUT ON' : 'OFF'}
+      >
+        <PropertyRow
+          label="Enable LUT"
+          isModified={state.colorOverLifetimeEnabled !== DEFAULT_PARTICLE.colorOverLifetimeEnabled}
+          onReset={() =>
+            onChange({ colorOverLifetimeEnabled: DEFAULT_PARTICLE.colorOverLifetimeEnabled })
+          }
+        >
+          <ToggleInput
+            checked={state.colorOverLifetimeEnabled}
+            disabled={isLocked}
+            onChange={(colorOverLifetimeEnabled) => onChange({ colorOverLifetimeEnabled })}
+          />
+        </PropertyRow>
+
+        <ParticleGradientEditor
+          targetId={targetId}
+          stops={state.colorStops}
+          disabled={isLocked || !state.colorOverLifetimeEnabled}
+          onChange={(colorStops, mergeKey) => onChange({ colorStops }, mergeKey)}
+        />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        storageKey="inspector.particle.flipbook"
+        title="Flipbook (Sprite Sheet)"
+        defaultOpen={false}
+        badge={
+          state.flipbookColumns > 1 || state.flipbookRows > 1
+            ? `${state.flipbookColumns}×${state.flipbookRows}`
+            : undefined
+        }
+      >
+        <PropertyRow
+          label="Columns"
+          isModified={state.flipbookColumns !== DEFAULT_PARTICLE.flipbookColumns}
+          onReset={() => onChange({ flipbookColumns: DEFAULT_PARTICLE.flipbookColumns })}
+        >
+          <SliderInput
+            value={state.flipbookColumns}
+            min={1}
+            max={16}
+            hardMax={64}
+            step={1}
+            precision={0}
+            disabled={isLocked}
+            mergeKeyPrefix={`particle:${targetId}:fbCol`}
+            onChange={(flipbookColumns, mergeKey) =>
+              onChange({ flipbookColumns: Math.round(flipbookColumns) }, mergeKey)
+            }
+          />
+        </PropertyRow>
+        <PropertyRow
+          label="Rows"
+          isModified={state.flipbookRows !== DEFAULT_PARTICLE.flipbookRows}
+          onReset={() => onChange({ flipbookRows: DEFAULT_PARTICLE.flipbookRows })}
+        >
+          <SliderInput
+            value={state.flipbookRows}
+            min={1}
+            max={16}
+            hardMax={64}
+            step={1}
+            precision={0}
+            disabled={isLocked}
+            mergeKeyPrefix={`particle:${targetId}:fbRow`}
+            onChange={(flipbookRows, mergeKey) =>
+              onChange({ flipbookRows: Math.round(flipbookRows) }, mergeKey)
+            }
+          />
+        </PropertyRow>
+        <PropertyRow
+          label="Cycles"
+          isModified={isNumberModified(state.flipbookCycles, DEFAULT_PARTICLE.flipbookCycles)}
+          onReset={() => onChange({ flipbookCycles: DEFAULT_PARTICLE.flipbookCycles })}
+        >
+          <SliderInput
+            value={state.flipbookCycles}
+            min={0.1}
+            max={8}
+            hardMin={0.01}
+            hardMax={32}
+            step={0.1}
+            precision={1}
+            disabled={isLocked}
+            mergeKeyPrefix={`particle:${targetId}:fbCyc`}
+            onChange={(flipbookCycles, mergeKey) => onChange({ flipbookCycles }, mergeKey)}
+          />
+        </PropertyRow>
+        <PropertyRow
+          label="Frame Blend"
+          isModified={state.flipbookUseFrameBlend !== DEFAULT_PARTICLE.flipbookUseFrameBlend}
+          onReset={() =>
+            onChange({ flipbookUseFrameBlend: DEFAULT_PARTICLE.flipbookUseFrameBlend })
+          }
+        >
+          <ToggleInput
+            checked={state.flipbookUseFrameBlend}
+            disabled={isLocked}
+            onChange={(flipbookUseFrameBlend) => onChange({ flipbookUseFrameBlend })}
+          />
+        </PropertyRow>
+      </CollapsibleSection>
+    </>
+  );
+}

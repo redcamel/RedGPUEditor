@@ -181,7 +181,7 @@
 }
 
 .typeAccentTexture {
-  background-color: var(--ed-accent-primary);
+  background-color: var(--ed-accent);
 }
 
 .typeAccentGltf {

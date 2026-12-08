@@ -43,14 +43,6 @@ import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
-import {
-  CameraFrustumVisualizer,
-  type CameraFrustumTarget,
-} from './CameraFrustumVisualizer';
-import { LightVisualizer, type LightVisualizerTarget } from './LightVisualizer';
-import { DropPlacementMarker } from './DropPlacementMarker';
-import { DropTargetHighlighter } from './DropTargetHighlighter';
-import { ParticleShapeVisualizer } from './ParticleShapeVisualizer';
 import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
 import type { ParticlePlaybackAction } from './ViewportParticleNodeHelper';
 import { EditorCameraController } from './EditorCameraController';
@@ -59,8 +51,6 @@ import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
 } from './OffscreenPreviewRenderer';
-import { SelectionHighlighter } from './SelectionHighlighter';
-import { SpriteSelectionOutlineFactory } from './SpriteSelectionOutlineFactory';
 import {
   ViewportCameraManager,
   type CameraPoseChangeListener,
@@ -74,6 +64,7 @@ import {
   ViewportNodeFactory,
   type CreateSceneNodeOptions,
 } from './ViewportNodeFactory';
+import { ViewportOverlayManager } from './ViewportOverlayManager';
 import { ViewportPerfMonitor } from './ViewportPerfMonitor';
 import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
 import { GIZMO_AXIS_MASK } from './gizmo/GizmoTypes';
@@ -103,13 +94,7 @@ export class ViewportBridge {
   #view: RedGPU.Display.View3D | null = null;
   #controller: EditorCameraController | null = null;
   #transformGizmo: TransformGizmo | null = null;
-  #selectionHighlighter: SelectionHighlighter | null = null;
-  #dropPlacementMarker: DropPlacementMarker | null = null;
-  #dropTargetHighlighter: DropTargetHighlighter | null = null;
-  #particleShapeVisualizer: ParticleShapeVisualizer | null = null;
-  #lightVisualizer: LightVisualizer | null = null;
-  #cameraFrustumVisualizer: CameraFrustumVisualizer | null = null;
-  #particleVisUnsubscribers: Array<() => void> = [];
+  #overlays: ViewportOverlayManager | null = null;
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
@@ -125,6 +110,8 @@ export class ViewportBridge {
   #initError: string | null = null;
   #readyCallbacks: Array<() => void> = [];
   #backgroundRgb: [number, number, number] = [18, 21, 28];
+  #transformableTargetsScratch: GizmoTargetEntry[] = [];
+  #transformableTargetPool: GizmoTargetEntry[] = [];
 
   constructor(
     eventBus: EditorEventBus,
@@ -162,7 +149,7 @@ export class ViewportBridge {
       getConsoleStore: () => this.#consoleStore,
       applyPBRMaterialState: (mesh, pbrState) => this.applyPBRMaterialState(mesh, pbrState),
       syncSelectionHighlight: () => {
-        this.#selectionHighlighter?.sync();
+        this.#overlays?.syncSelectionHighlight();
       },
       emitViewportConfig: () => this.#emitViewportConfig(),
     });
@@ -349,19 +336,13 @@ export class ViewportBridge {
     point: { x: number; y: number; z: number } | null,
     snapped: boolean = false
   ): void {
-    this.#dropTargetHighlighter?.clear();
-    if (!point) {
-      this.#dropPlacementMarker?.hide();
-      return;
-    }
-    this.#dropPlacementMarker?.show(point.x, point.y, point.z, snapped);
+    this.#overlays?.setDropPlacementPreview(point, snapped);
   }
 
   setDropHoverTargets(nodeIds: string[]): void {
-    this.#dropPlacementMarker?.hide();
-    if (!this.#dropTargetHighlighter) return;
+    if (!this.#overlays) return;
     if (nodeIds.length === 0) {
-      this.#dropTargetHighlighter.clear();
+      this.#overlays.setDropHoverTargets([]);
       return;
     }
     const meshes: RedGPU.Display.Mesh[] = [];
@@ -371,12 +352,11 @@ export class ViewportBridge {
         meshes.push(obj);
       }
     }
-    this.#dropTargetHighlighter.setTargets(meshes);
+    this.#overlays.setDropHoverTargets(meshes);
   }
 
   clearDropPreviews(): void {
-    this.#dropPlacementMarker?.hide();
-    this.#dropTargetHighlighter?.clear();
+    this.#overlays?.clearDropPreviews();
   }
 
   setTextureSourceResolver(
@@ -529,83 +509,21 @@ export class ViewportBridge {
           );
           controller.attach(canvas);
 
-          const outlineFactory = new SpriteSelectionOutlineFactory(redGPUContext);
-          const highlighter = new SelectionHighlighter(
-            this.#eventBus,
-            () => this.getSelectedTargets().map((t) => t.mesh),
-            {
-              scene,
-              createSlot: () => outlineFactory.createSlot(),
-              disposeFactory: () => outlineFactory.dispose(),
-            }
-          );
-          const dropPlacementMarker = new DropPlacementMarker(redGPUContext, scene);
-          const dropTargetHighlighter = new DropTargetHighlighter(redGPUContext, scene);
-          const particleShapeVisualizer = new ParticleShapeVisualizer(redGPUContext, scene);
-          const lightVisualizer = new LightVisualizer(redGPUContext, scene);
-          const cameraFrustumVisualizer = new CameraFrustumVisualizer(redGPUContext, scene);
-          const selectedGizmoSet = new Set<object>();
-          const activeLightTargets: LightVisualizerTarget[] = [];
-          const activeCameraTargets: CameraFrustumTarget[] = [];
-          const syncSelectionVisualizers = () => {
-            const targets = this.getSelectedTargets();
-            selectedGizmoSet.clear();
-            for (let i = 0; i < targets.length; i += 1) {
-              selectedGizmoSet.add(targets[i].mesh);
-            }
-            this.#nodeFactory.syncGizmoIconVisibility(selectedGizmoSet);
-
-            let selectedLightMesh: RedGPU.Display.Mesh | null = null;
-            let selectedCameraMesh: RedGPU.Display.Mesh | null = null;
-            activeLightTargets.length = 0;
-            activeCameraTargets.length = 0;
-
-            if (targets.length === 1) {
-              const targetMesh = targets[0].mesh;
-              const particleState = this.#nodeFactory.getParticleEmitterState(targetMesh);
-              if (particleState) {
-                particleShapeVisualizer.setTarget(targetMesh, particleState);
-              } else {
-                particleShapeVisualizer.hide();
-              }
-              const cameraState = this.#cameraManager.getCameraState(targetMesh);
-              if (cameraState) {
-                selectedCameraMesh = targetMesh;
-                activeCameraTargets.push({ mesh: targetMesh, state: cameraState });
-              }
-              const binding = this.#envSim.getLightBinding(targetMesh);
-              if (binding) {
-                selectedLightMesh = targetMesh;
-                activeLightTargets.push({ mesh: targetMesh, binding });
-              }
-            } else {
-              particleShapeVisualizer.hide();
-            }
-
-            this.#envSim.collectPinnedLightTargets(activeLightTargets, selectedLightMesh);
-            lightVisualizer.setTargets(activeLightTargets);
-
-            this.#cameraManager.collectPinnedCameraTargets(
-              activeCameraTargets,
-              selectedCameraMesh
-            );
-            cameraFrustumVisualizer.setTargets(activeCameraTargets);
-          };
-          this.#particleVisUnsubscribers.push(
-            this.#eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, syncSelectionVisualizers),
-            this.#eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, syncSelectionVisualizers),
-            this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
-              if (
-                payload.property === 'particle' ||
-                payload.property === 'light' ||
-                payload.property === 'camera' ||
-                payload.property === 'environment'
-              ) {
-                syncSelectionVisualizers();
-              }
-            })
-          );
-          syncSelectionVisualizers();
+          const overlays = new ViewportOverlayManager({
+            redGPUContext,
+            scene,
+            eventBus: this.#eventBus,
+            getSelectedTargets: () => this.getSelectedTargets(),
+            syncGizmoIconVisibility: (selectedSet) =>
+              this.#nodeFactory.syncGizmoIconVisibility(selectedSet),
+            getParticleEmitterState: (mesh) => this.#nodeFactory.getParticleEmitterState(mesh),
+            getCameraState: (mesh) => this.#cameraManager.getCameraState(mesh),
+            getLightBinding: (mesh) => this.#envSim.getLightBinding(mesh) ?? null,
+            collectPinnedLightTargets: (out, excludeMesh) =>
+              this.#envSim.collectPinnedLightTargets(out, excludeMesh),
+            collectPinnedCameraTargets: (out, excludeMesh) =>
+              this.#cameraManager.collectPinnedCameraTargets(out, excludeMesh),
+          });
 
           this.#interaction.bindCanvasSelectionEvents(canvas, redGPUContext, gizmo);
 
@@ -621,11 +539,7 @@ export class ViewportBridge {
             this.#cameraManager.syncPipCameraFromProxy();
             this.#shaderShading.advanceActiveShaderTime(dt);
             gizmo.update();
-            highlighter.update();
-            dropTargetHighlighter.update();
-            particleShapeVisualizer.update();
-            lightVisualizer.update();
-            cameraFrustumVisualizer.update();
+            overlays.update();
             this.#nodeFactory.syncGizmoIconScales(
               camera.x,
               camera.y,
@@ -640,12 +554,7 @@ export class ViewportBridge {
           this.#scene = scene;
           this.#controller = controller;
           this.#transformGizmo = gizmo;
-          this.#selectionHighlighter = highlighter;
-          this.#dropPlacementMarker = dropPlacementMarker;
-          this.#dropTargetHighlighter = dropTargetHighlighter;
-          this.#particleShapeVisualizer = particleShapeVisualizer;
-          this.#lightVisualizer = lightVisualizer;
-          this.#cameraFrustumVisualizer = cameraFrustumVisualizer;
+          this.#overlays = overlays;
           this.#view = view;
           this.#renderer = renderer;
 
@@ -721,34 +630,12 @@ export class ViewportBridge {
         this.releaseMeshAssets(existingChildren[i]);
       }
     }
-    if (this.#selectionHighlighter) {
-      this.#selectionHighlighter.dispose();
-      this.#selectionHighlighter = null;
+    if (this.#overlays) {
+      this.#overlays.dispose();
+      this.#overlays = null;
     }
-    if (this.#dropPlacementMarker) {
-      this.#dropPlacementMarker.dispose();
-      this.#dropPlacementMarker = null;
-    }
-    if (this.#dropTargetHighlighter) {
-      this.#dropTargetHighlighter.dispose();
-      this.#dropTargetHighlighter = null;
-    }
-    for (let i = 0; i < this.#particleVisUnsubscribers.length; i += 1) {
-      this.#particleVisUnsubscribers[i]();
-    }
-    this.#particleVisUnsubscribers.length = 0;
-    if (this.#particleShapeVisualizer) {
-      this.#particleShapeVisualizer.dispose();
-      this.#particleShapeVisualizer = null;
-    }
-    if (this.#lightVisualizer) {
-      this.#lightVisualizer.dispose();
-      this.#lightVisualizer = null;
-    }
-    if (this.#cameraFrustumVisualizer) {
-      this.#cameraFrustumVisualizer.dispose();
-      this.#cameraFrustumVisualizer = null;
-    }
+    this.#transformableTargetsScratch.length = 0;
+    this.#transformableTargetPool.length = 0;
     if (this.#transformGizmo) {
       this.#transformGizmo.dispose();
       this.#transformGizmo = null;
@@ -1223,7 +1110,9 @@ export class ViewportBridge {
   #getTransformableSelectedTargets(): GizmoTargetEntry[] {
     const selectedIds = this.#state.selectedIds;
     const gizmoMode = this.#state.gizmoMode;
-    const targets: GizmoTargetEntry[] = [];
+    const targets = this.#transformableTargetsScratch;
+    const pool = this.#transformableTargetPool;
+    let count = 0;
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
       const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
@@ -1251,7 +1140,20 @@ export class ViewportBridge {
           continue;
         }
       }
-      targets.push({ id, mesh });
+      let slot = pool[count];
+      if (!slot) {
+        slot = { id, mesh };
+        pool[count] = slot;
+      } else {
+        slot.id = id;
+        slot.mesh = mesh;
+      }
+      targets[count] = slot;
+      count += 1;
+    }
+    targets.length = count;
+    if (pool.length > count) {
+      pool.length = count;
     }
     return targets;
   }

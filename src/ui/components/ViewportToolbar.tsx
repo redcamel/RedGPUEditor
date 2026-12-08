@@ -26,7 +26,8 @@ import { is2DNodeKind } from '../../editor/core/PrimitiveTypes';
 import {
   SHADING_MODE,
   VIEWPORT_LAYOUT,
-  type ShadingMode,
+  isGBufferShadingMode,
+  type GBufferShadingMode,
 } from '../../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from '../EditorAppContext';
 import {
@@ -46,11 +47,7 @@ type BaseShadingMode =
   | typeof SHADING_MODE.WIREFRAME
   | typeof SHADING_MODE.BOUNDS;
 
-type GBufferSelectValue =
-  | 'off'
-  | typeof SHADING_MODE.GBUFFER_NORMAL
-  | typeof SHADING_MODE.GBUFFER_DEPTH
-  | typeof SHADING_MODE.GBUFFER_MOTION;
+type GBufferSelectValue = 'off' | GBufferShadingMode;
 
 const SHADING_MODE_OPTIONS: SelectOption<BaseShadingMode>[] = [
   { value: SHADING_MODE.LIT, label: 'Lit', icon: <Sun size={14} /> },
@@ -65,14 +62,6 @@ const GBUFFER_DEBUG_OPTIONS: SelectOption<GBufferSelectValue>[] = [
   { value: SHADING_MODE.GBUFFER_DEPTH, label: 'Depth', icon: <Layers size={14} /> },
   { value: SHADING_MODE.GBUFFER_MOTION, label: 'Motion Vector', icon: <Activity size={14} /> },
 ];
-
-function isGBufferShadingMode(mode: ShadingMode): mode is Exclude<GBufferSelectValue, 'off'> {
-  return (
-    mode === SHADING_MODE.GBUFFER_NORMAL ||
-    mode === SHADING_MODE.GBUFFER_DEPTH ||
-    mode === SHADING_MODE.GBUFFER_MOTION
-  );
-}
 
 export function ViewportToolbar() {
   const app = useEditorApp();

@@ -33,6 +33,7 @@ import {
   asRedGPUMesh,
   clearViewIbl,
   clearViewSkyAtmosphere,
+  getNodeModelMatrix,
   clearViewSkybox,
   getNodeParentWithAddChild,
 } from './redgpuInternalTypes';
@@ -189,7 +190,7 @@ export class ViewportEnvSimBridge {
         light.z = proxy.z;
       } else if (binding.kind === 'spotLight') {
         const light = binding.light as RedGPU.Light.SpotLight;
-        const mat = (proxy as unknown as { modelMatrix?: Float32Array }).modelMatrix;
+        const mat = getNodeModelMatrix(proxy);
         if (mat && mat.length >= 16) {
           const dx = -mat[4];
           const dy = -mat[5];

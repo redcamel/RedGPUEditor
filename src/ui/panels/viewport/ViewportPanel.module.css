@@ -38,7 +38,7 @@
   position: absolute;
   inset: 6px;
   z-index: var(--ed-z-floating);
-  border: 2px dashed #f59e0b;
+  border: 2px dashed var(--ed-status-warn);
   border-radius: var(--ed-radius-md);
   background-color: rgba(245, 158, 11, 0.06);
   pointer-events: none;
@@ -71,11 +71,11 @@
 }
 
 .dropHud[data-tone='cyan'] {
-  border-color: #38bdf8;
+  border-color: var(--ed-node-text);
 }
 
 .dropHud[data-tone='amber'] {
-  border-color: #f59e0b;
+  border-color: var(--ed-status-warn);
 }
 
 .dropHud[data-tone='danger'] {
@@ -96,11 +96,11 @@
 }
 
 .dropHud[data-tone='cyan'] .dropHudDetail {
-  color: #38bdf8;
+  color: var(--ed-node-text);
 }
 
 .dropHud[data-tone='amber'] .dropHudDetail {
-  color: #fbbf24;
+  color: var(--ed-status-warn);
 }
 
 .dropHud[data-tone='danger'] .dropHudDetail {

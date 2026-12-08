@@ -6,7 +6,8 @@ import {
   captureTransform,
   type TransformSnapshot,
 } from '../../core/commands/SetTransformCommand';
-import { asTransformTarget, getNodeParent } from '../redgpuInternalTypes';
+import { asTransformTarget } from '../../core/redgpuTypeAdapters';
+import { getNodeParent } from '../redgpuInternalTypes';
 import { GizmoHitTester } from './GizmoHitTester';
 import {
   applySnap,

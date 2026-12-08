@@ -40,7 +40,12 @@ export const SHADING_MODE = Object.freeze({
 
 export type ShadingMode = (typeof SHADING_MODE)[keyof typeof SHADING_MODE];
 
-export function isGBufferShadingMode(mode: ShadingMode): boolean {
+export type GBufferShadingMode =
+  | typeof SHADING_MODE.GBUFFER_NORMAL
+  | typeof SHADING_MODE.GBUFFER_DEPTH
+  | typeof SHADING_MODE.GBUFFER_MOTION;
+
+export function isGBufferShadingMode(mode: ShadingMode): mode is GBufferShadingMode {
   return (
     mode === SHADING_MODE.GBUFFER_NORMAL ||
     mode === SHADING_MODE.GBUFFER_DEPTH ||

@@ -1,7 +1,6 @@
 import type * as RedGPU from 'redgpu';
 import type { DestroyableAsset } from '../core/AssetRegistry';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
-import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type {
   GltfJsonDataLike,
   GltfRuntimeNodeLike,
@@ -46,10 +45,6 @@ export function asRedGPUMesh(node: object): RedGPU.Display.Mesh {
 
 export function asRedGPULake(node: object): RedGPU.Water.Lake {
   return node as unknown as RedGPU.Water.Lake;
-}
-
-export function asTransformTarget(node: object): TransformSnapshot {
-  return node as unknown as TransformSnapshot;
 }
 
 export function getNodeParent(node: object): unknown {
@@ -182,4 +177,8 @@ export interface RedGPUMeshGeometryCountsLike {
 
 export function getMeshGeometryCounts(node: object): RedGPUMeshGeometryCountsLike | undefined {
   return (node as unknown as { geometry?: RedGPUMeshGeometryCountsLike }).geometry;
+}
+
+export function getNodeModelMatrix(node: unknown): Float32Array | undefined {
+  return (node as { modelMatrix?: Float32Array } | null | undefined)?.modelMatrix;
 }

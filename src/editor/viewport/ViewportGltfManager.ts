@@ -27,6 +27,7 @@ import type {
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
+import { asTransformTarget } from '../core/redgpuTypeAdapters';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
 import {
@@ -34,7 +35,6 @@ import {
   asGltfSubnodeCandidate,
   asNamedChildrenHost,
   asRedGPUMesh,
-  asTransformTarget,
   getGltfLoaderData,
 } from './redgpuInternalTypes';
 import {

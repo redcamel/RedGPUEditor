@@ -131,9 +131,9 @@
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, #ffffff 28%, var(--ed-accent-secondary));
+  border: 1px solid color-mix(in srgb, var(--ed-text-on-accent) 28%, var(--ed-accent-secondary));
   background-color: var(--ed-accent-secondary);
-  color: #ffffff;
+  color: var(--ed-text-on-accent);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
@@ -156,7 +156,7 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.3;
-  color: #ffffff;
+  color: var(--ed-text-on-accent);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 

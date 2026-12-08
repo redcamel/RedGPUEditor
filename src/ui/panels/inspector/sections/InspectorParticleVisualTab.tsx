@@ -10,8 +10,8 @@ import {
   type ParticleRenderMode,
 } from '../../../../editor/core/ParticleTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PanelCard } from '../../../components/PanelCard';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
@@ -22,6 +22,8 @@ import { ParticleGradientEditor } from './ParticleGradientEditor';
 import styles from './InspectorParticleSection.module.css';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
+const RAD_TO_DEG = 180 / Math.PI;
+const DEG_TO_RAD = Math.PI / 180;
 
 const RENDER_MODE_OPTIONS: SelectOption<ParticleRenderMode>[] = [
   { value: PARTICLE_RENDER_MODE.BILLBOARD, label: 'Billboard' },
@@ -57,13 +59,21 @@ export function InspectorParticleVisualTab({
   textureAssets,
   onChange,
 }: InspectorParticleVisualTabProps) {
+  const flipbookEnabled = state.flipbookColumns > 1 || state.flipbookRows > 1;
+  const startRotMinDeg = Math.round(state.startRotationMin * RAD_TO_DEG);
+  const startRotMaxDeg = Math.round(state.startRotationMax * RAD_TO_DEG);
+  const spinMinDeg = Math.round(state.angularVelocityMin * RAD_TO_DEG);
+  const spinMaxDeg = Math.round(state.angularVelocityMax * RAD_TO_DEG);
+
   return (
     <>
-      <CollapsibleSection
+      <PanelCard
         storageKey="inspector.particle.renderer"
-        title="Renderer & Material"
+        title="Appearance"
         defaultOpen
-        badge={state.blendMode}
+        meta={
+          BLEND_MODE_OPTIONS.find((opt) => opt.value === state.blendMode)?.label ?? state.blendMode
+        }
       >
         <PropertyRow
           label="Render Mode"
@@ -159,7 +169,7 @@ export function InspectorParticleVisualTab({
         </PropertyRow>
 
         <PropertyRow
-          label="Soft Particle"
+          label="Soft Edge"
           isModified={isNumberModified(
             state.softParticleDistance,
             DEFAULT_PARTICLE.softParticleDistance
@@ -286,7 +296,7 @@ export function InspectorParticleVisualTab({
         </PropertyRow>
 
         <PropertyRow
-          label="Alpha"
+          label="Opacity"
           isModified={
             isNumberModified(state.startAlpha, DEFAULT_PARTICLE.startAlpha) ||
             isNumberModified(state.endAlpha, DEFAULT_PARTICLE.endAlpha)
@@ -325,7 +335,7 @@ export function InspectorParticleVisualTab({
         <PropertyDivider />
 
         <PropertyRow
-          label="Start Rot (rad)"
+          label="Start Angle"
           isModified={
             isNumberModified(state.startRotationMin, DEFAULT_PARTICLE.startRotationMin) ||
             isNumberModified(state.startRotationMax, DEFAULT_PARTICLE.startRotationMax)
@@ -340,31 +350,45 @@ export function InspectorParticleVisualTab({
           <div className={styles.dualRange}>
             <NumberScrubber
               label="Min"
-              value={state.startRotationMin}
-              step={0.1}
+              unit="°"
+              value={startRotMinDeg}
+              step={5}
+              integer
               disabled={isLocked}
-              onChange={(startRotationMin, mergeKey) =>
+              onChange={(deg, mergeKey) => {
+                const rad = deg * DEG_TO_RAD;
                 onChange(
                   {
-                    startRotationMin,
-                    startRotationMax: Math.max(startRotationMin, state.startRotationMax),
+                    startRotationMin: rad,
+                    startRotationMax: Math.max(rad, state.startRotationMax),
                   },
                   mergeKey
-                )
-              }
+                );
+              }}
             />
             <NumberScrubber
               label="Max"
-              value={state.startRotationMax}
-              step={0.1}
+              unit="°"
+              value={startRotMaxDeg}
+              step={5}
+              integer
               disabled={isLocked}
-              onChange={(startRotationMax, mergeKey) => onChange({ startRotationMax }, mergeKey)}
+              onChange={(deg, mergeKey) => {
+                const rad = deg * DEG_TO_RAD;
+                onChange(
+                  {
+                    startRotationMin: Math.min(state.startRotationMin, rad),
+                    startRotationMax: rad,
+                  },
+                  mergeKey
+                );
+              }}
             />
           </div>
         </PropertyRow>
 
         <PropertyRow
-          label="Spin (rad/s)"
+          label="Spin Speed"
           isModified={
             isNumberModified(state.angularVelocityMin, DEFAULT_PARTICLE.angularVelocityMin) ||
             isNumberModified(state.angularVelocityMax, DEFAULT_PARTICLE.angularVelocityMax)
@@ -379,71 +403,77 @@ export function InspectorParticleVisualTab({
           <div className={styles.dualRange}>
             <NumberScrubber
               label="Min"
-              value={state.angularVelocityMin}
-              step={0.1}
+              unit="°/s"
+              value={spinMinDeg}
+              step={10}
+              integer
               disabled={isLocked}
-              onChange={(angularVelocityMin, mergeKey) =>
+              onChange={(deg, mergeKey) => {
+                const rad = deg * DEG_TO_RAD;
                 onChange(
                   {
-                    angularVelocityMin,
-                    angularVelocityMax: Math.max(angularVelocityMin, state.angularVelocityMax),
+                    angularVelocityMin: rad,
+                    angularVelocityMax: Math.max(rad, state.angularVelocityMax),
                   },
                   mergeKey
-                )
-              }
+                );
+              }}
             />
             <NumberScrubber
               label="Max"
-              value={state.angularVelocityMax}
-              step={0.1}
+              unit="°/s"
+              value={spinMaxDeg}
+              step={10}
+              integer
               disabled={isLocked}
-              onChange={(angularVelocityMax, mergeKey) =>
-                onChange({ angularVelocityMax }, mergeKey)
-              }
+              onChange={(deg, mergeKey) => {
+                const rad = deg * DEG_TO_RAD;
+                onChange(
+                  {
+                    angularVelocityMin: Math.min(state.angularVelocityMin, rad),
+                    angularVelocityMax: rad,
+                  },
+                  mergeKey
+                );
+              }}
             />
           </div>
         </PropertyRow>
-      </CollapsibleSection>
+      </PanelCard>
 
-      <CollapsibleSection
+      <PanelCard
         storageKey="inspector.particle.color"
-        title="Color over Lifetime"
+        title="Color Gradient"
         defaultOpen
-        badge={state.colorOverLifetimeEnabled ? 'LUT ON' : 'OFF'}
+        toggleChecked={state.colorOverLifetimeEnabled}
+        toggleDisabled={isLocked}
+        toggleAriaLabel="Toggle Color Gradient"
+        onToggle={(colorOverLifetimeEnabled) => onChange({ colorOverLifetimeEnabled })}
+        meta={state.colorOverLifetimeEnabled ? `${state.colorStops.length} stops` : 'Off'}
       >
-        <PropertyRow
-          label="Enable LUT"
-          isModified={state.colorOverLifetimeEnabled !== DEFAULT_PARTICLE.colorOverLifetimeEnabled}
-          onReset={() =>
-            onChange({ colorOverLifetimeEnabled: DEFAULT_PARTICLE.colorOverLifetimeEnabled })
-          }
-        >
-          <ToggleInput
-            checked={state.colorOverLifetimeEnabled}
-            disabled={isLocked}
-            onChange={(colorOverLifetimeEnabled) => onChange({ colorOverLifetimeEnabled })}
-          />
-        </PropertyRow>
+        <ParticleGradientEditor
+          targetId={targetId}
+          stops={state.colorStops}
+          disabled={isLocked}
+          onChange={(colorStops, mergeKey) => onChange({ colorStops }, mergeKey)}
+        />
+      </PanelCard>
 
-        {state.colorOverLifetimeEnabled ? (
-          <ParticleGradientEditor
-            targetId={targetId}
-            stops={state.colorStops}
-            disabled={isLocked}
-            onChange={(colorStops, mergeKey) => onChange({ colorStops }, mergeKey)}
-          />
-        ) : null}
-      </CollapsibleSection>
-
-      <CollapsibleSection
+      <PanelCard
         storageKey="inspector.particle.flipbook"
-        title="Flipbook (Sprite Sheet)"
+        title="Sprite Flipbook"
         defaultOpen={false}
-        badge={
-          state.flipbookColumns > 1 || state.flipbookRows > 1
-            ? `${state.flipbookColumns}×${state.flipbookRows}`
-            : undefined
+        toggleChecked={flipbookEnabled}
+        toggleDisabled={isLocked}
+        toggleAriaLabel="Toggle Sprite Flipbook"
+        onToggle={(enabled) =>
+          onChange(
+            enabled
+              ? { flipbookColumns: 4, flipbookRows: 4 }
+              : { flipbookColumns: 1, flipbookRows: 1 }
+          )
         }
+        meta={flipbookEnabled ? `${state.flipbookColumns}×${state.flipbookRows}` : 'Off'}
       >
         <PropertyRow
           label="Grid"
@@ -488,10 +518,6 @@ export function InspectorParticleVisualTab({
         <PropertyRow
           label="Cycles"
           isModified={isNumberModified(state.flipbookCycles, DEFAULT_PARTICLE.flipbookCycles)}
-          resetDisabled={isLocked || (state.flipbookColumns <= 1 && state.flipbookRows <= 1)}
-          disabledReason={
-            state.flipbookColumns <= 1 && state.flipbookRows <= 1 ? 'Requires Grid > 1×1' : null
-          }
           onReset={() => onChange({ flipbookCycles: DEFAULT_PARTICLE.flipbookCycles })}
         >
           <SliderInput
@@ -510,10 +536,6 @@ export function InspectorParticleVisualTab({
         <PropertyRow
           label="Frame Blend"
           isModified={state.flipbookUseFrameBlend !== DEFAULT_PARTICLE.flipbookUseFrameBlend}
-          resetDisabled={isLocked || (state.flipbookColumns <= 1 && state.flipbookRows <= 1)}
-          disabledReason={
-            state.flipbookColumns <= 1 && state.flipbookRows <= 1 ? 'Requires Grid > 1×1' : null
-          }
           onReset={() =>
             onChange({ flipbookUseFrameBlend: DEFAULT_PARTICLE.flipbookUseFrameBlend })
           }
@@ -524,7 +546,7 @@ export function InspectorParticleVisualTab({
             onChange={(flipbookUseFrameBlend) => onChange({ flipbookUseFrameBlend })}
           />
         </PropertyRow>
-      </CollapsibleSection>
+      </PanelCard>
     </>
   );
 }

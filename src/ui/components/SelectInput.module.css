@@ -66,6 +66,14 @@
   cursor: default;
 }
 
+.triggerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ed-text-secondary);
+  flex-shrink: 0;
+}
+
 .triggerLabel {
   flex: 1;
   min-width: 0;

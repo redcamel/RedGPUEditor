@@ -1,7 +1,7 @@
 .playbackRow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   min-width: 0;
 }
@@ -51,6 +51,42 @@
   cursor: not-allowed;
 }
 
+.loopToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ed-control-height);
+  height: var(--ed-control-height);
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid var(--ed-border);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.loopToggleBtn:hover:not(:disabled) {
+  background: var(--ed-bg-2);
+  border-color: var(--ed-border-strong);
+  color: var(--ed-text-primary);
+}
+
+.loopToggleBtnActive {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 18%, var(--ed-bg-2));
+  border-color: color-mix(in srgb, var(--ed-accent-secondary) 55%, transparent);
+  color: var(--ed-accent-secondary);
+}
+
+.loopToggleBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .burstBtn {
   display: inline-flex;
   align-items: center;
@@ -89,6 +125,13 @@
   padding-top: 6px;
   margin-top: 4px;
   border-top: 1px solid var(--ed-border-subtle);
+}
+
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
 }
 
 .dualRange {

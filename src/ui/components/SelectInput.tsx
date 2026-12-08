@@ -116,6 +116,9 @@ export function SelectInput<T extends string = string>({
           data-testid={dataTestId}
           className={triggerClassName}
         >
+          {!mixed && selectedOption?.icon ? (
+            <span className={styles.triggerIcon}>{selectedOption.icon}</span>
+          ) : null}
           <span className={styles.triggerLabel}>{triggerText}</span>
           <Select.Icon className={styles.chevron}>
             <ChevronDown size={13} />

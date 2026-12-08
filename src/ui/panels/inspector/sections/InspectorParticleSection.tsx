@@ -1,4 +1,17 @@
-import { Pause, Play, RotateCcw, Square, Zap } from 'lucide-react';
+import {
+  Box,
+  CircleDot,
+  Cone,
+  Cylinder,
+  Disc,
+  Globe,
+  Pause,
+  Play,
+  Pyramid,
+  Repeat,
+  Square,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
@@ -13,6 +26,7 @@ import type { ParticlePlaybackAction } from '../../../../editor/viewport/Viewpor
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { EditorTooltip } from '../../../components/EditorTooltip';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PanelCard } from '../../../components/PanelCard';
 import { ParticleIcon } from '../../../components/ParticleIcon';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
@@ -50,15 +64,32 @@ const SIM_SPACE_OPTIONS: SegmentedOption<ParticleSimulationSpace>[] = [
   { value: PARTICLE_SIMULATION_SPACE.LOCAL, label: 'Local' },
 ];
 
+const HEMISPHERE_ICON = (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M3 16a9 9 0 0 1 18 0" />
+    <ellipse cx="12" cy="16" rx="9" ry="3.2" />
+  </svg>
+);
+
 const SHAPE_TYPE_OPTIONS: SelectOption<ParticleShapeType>[] = [
-  { value: PARTICLE_SHAPE_TYPE.POINT, label: 'Point' },
-  { value: PARTICLE_SHAPE_TYPE.BOX, label: 'Box' },
-  { value: PARTICLE_SHAPE_TYPE.SPHERE, label: 'Sphere' },
-  { value: PARTICLE_SHAPE_TYPE.HEMISPHERE, label: 'Hemisphere' },
-  { value: PARTICLE_SHAPE_TYPE.CONE, label: 'Cone' },
-  { value: PARTICLE_SHAPE_TYPE.CIRCLE, label: 'Circle / Ring' },
-  { value: PARTICLE_SHAPE_TYPE.CYLINDER, label: 'Cylinder' },
-  { value: PARTICLE_SHAPE_TYPE.MESH, label: 'Mesh Surface' },
+  { value: PARTICLE_SHAPE_TYPE.POINT, label: 'Point', icon: <CircleDot size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.BOX, label: 'Box', icon: <Box size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.SPHERE, label: 'Sphere', icon: <Globe size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.HEMISPHERE, label: 'Hemisphere', icon: HEMISPHERE_ICON },
+  { value: PARTICLE_SHAPE_TYPE.CONE, label: 'Cone', icon: <Cone size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.CIRCLE, label: 'Circle / Ring', icon: <Disc size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.CYLINDER, label: 'Cylinder', icon: <Cylinder size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.MESH, label: 'Mesh Surface', icon: <Pyramid size={13} /> },
 ];
 
 export interface InspectorParticleSectionProps {
@@ -120,37 +151,31 @@ export function InspectorParticleSection({
           <ParticlePresetPickerPopover disabled={isLocked} onSelectPreset={onApplyPreset} />
         </PropertyRow>
 
-        <PropertyRow label="Playback">
+        <PropertyRow
+          label="Playback"
+          isModified={state.loop !== DEFAULT_PARTICLE.loop}
+          resetDisabled={isLocked}
+          onReset={() => onChange({ loop: DEFAULT_PARTICLE.loop })}
+        >
           <div className={styles.playbackRow}>
             <div className={styles.transportGroup} role="group" aria-label="Particle Playback">
-              <EditorTooltip content="Play">
+              <EditorTooltip content={isPlaying ? 'Pause' : 'Play'}>
                 <button
                   type="button"
                   className={
                     isPlaying ? `${styles.iconBtn} ${styles.iconBtnActive}` : styles.iconBtn
                   }
                   disabled={isLocked}
-                  data-testid="particle-play"
-                  aria-label="Play emission"
+                  data-testid={isPlaying ? 'particle-pause' : 'particle-play'}
+                  aria-label={isPlaying ? 'Pause emission' : 'Play emission'}
                   aria-pressed={isPlaying}
-                  onClick={() => onPlayback('play')}
+                  onClick={() => onPlayback(isPlaying ? 'pause' : 'play')}
                 >
-                  <Play size={11} fill="currentColor" />
-                </button>
-              </EditorTooltip>
-              <EditorTooltip content="Pause">
-                <button
-                  type="button"
-                  className={
-                    !isPlaying ? `${styles.iconBtn} ${styles.iconBtnActive}` : styles.iconBtn
-                  }
-                  disabled={isLocked}
-                  data-testid="particle-pause"
-                  aria-label="Pause emission"
-                  aria-pressed={!isPlaying}
-                  onClick={() => onPlayback('pause')}
-                >
-                  <Pause size={11} fill="currentColor" />
+                  {isPlaying ? (
+                    <Pause size={11} fill="currentColor" />
+                  ) : (
+                    <Play size={11} fill="currentColor" />
+                  )}
                 </button>
               </EditorTooltip>
               <EditorTooltip content="Stop & Clear">
@@ -165,19 +190,23 @@ export function InspectorParticleSection({
                   <Square size={10} fill="currentColor" />
                 </button>
               </EditorTooltip>
-              <EditorTooltip content="Restart">
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  disabled={isLocked}
-                  data-testid="particle-reset"
-                  aria-label="Restart emission"
-                  onClick={() => onPlayback('reset')}
-                >
-                  <RotateCcw size={11} />
-                </button>
-              </EditorTooltip>
             </div>
+            <EditorTooltip content={state.loop ? 'Loop: On' : 'Loop: Off'}>
+              <button
+                type="button"
+                className={
+                  state.loop
+                    ? `${styles.loopToggleBtn} ${styles.loopToggleBtnActive}`
+                    : styles.loopToggleBtn
+                }
+                aria-label="Particle Loop"
+                aria-pressed={state.loop}
+                disabled={isLocked}
+                onClick={() => onChange({ loop: !state.loop })}
+              >
+                <Repeat size={12} />
+              </button>
+            </EditorTooltip>
             <EditorTooltip content="Emit an instant particle burst">
               <button
                 type="button"
@@ -192,6 +221,17 @@ export function InspectorParticleSection({
                 <span>Burst</span>
               </button>
             </EditorTooltip>
+            <EditorTooltip content="Restart emission from beginning">
+              <button
+                type="button"
+                className={styles.burstBtn}
+                disabled={isLocked}
+                data-testid="particle-reset"
+                onClick={() => onPlayback('reset')}
+              >
+                <span>Restart</span>
+              </button>
+            </EditorTooltip>
           </div>
         </PropertyRow>
 
@@ -203,416 +243,415 @@ export function InspectorParticleSection({
             onChange={setActiveTab}
           />
         </div>
+
+        <div className={styles.tabPanel} role="tabpanel">
+          {/* TAB 1: EMIT (Emission + Emitter Shape) */}
+          {activeTab === PARTICLE_TAB.EMIT && (
+            <>
+              <PanelCard
+                storageKey="inspector.particle.emission"
+                title="Emission"
+                defaultOpen
+                meta={`${Math.round(state.rate)}/s`}
+              >
+                <PropertyRow
+                  label="Max Count"
+                  isModified={state.maxParticles !== DEFAULT_PARTICLE.maxParticles}
+                  onReset={() => onChange({ maxParticles: DEFAULT_PARTICLE.maxParticles })}
+                >
+                  <SliderInput
+                    value={state.maxParticles}
+                    min={50}
+                    max={20000}
+                    hardMin={1}
+                    hardMax={500000}
+                    step={50}
+                    precision={0}
+                    commitOnRelease
+                    disabled={isLocked}
+                    mergeKeyPrefix={`particle:${targetId}:maxParticles`}
+                    ariaLabel="Max particles"
+                    onChange={(next) => onChange({ maxParticles: Math.round(next) })}
+                  />
+                </PropertyRow>
+
+                <PropertyRow
+                  label="Rate"
+                  isModified={isNumberModified(state.rate, DEFAULT_PARTICLE.rate)}
+                  onReset={() => onChange({ rate: DEFAULT_PARTICLE.rate })}
+                >
+                  <SliderInput
+                    value={state.rate}
+                    min={0}
+                    max={1000}
+                    hardMax={50000}
+                    step={5}
+                    precision={0}
+                    unit="/s"
+                    disabled={isLocked}
+                    mergeKeyPrefix={`particle:${targetId}:rate`}
+                    onChange={(rate, mergeKey) => onChange({ rate }, mergeKey)}
+                  />
+                </PropertyRow>
+
+                <PropertyRow
+                  label="Lifetime"
+                  isModified={
+                    isNumberModified(state.lifetimeMin, DEFAULT_PARTICLE.lifetimeMin) ||
+                    isNumberModified(state.lifetimeMax, DEFAULT_PARTICLE.lifetimeMax)
+                  }
+                  onReset={() =>
+                    onChange({
+                      lifetimeMin: DEFAULT_PARTICLE.lifetimeMin,
+                      lifetimeMax: DEFAULT_PARTICLE.lifetimeMax,
+                    })
+                  }
+                >
+                  <div className={styles.dualRange}>
+                    <NumberScrubber
+                      label="Min"
+                      unit="s"
+                      value={state.lifetimeMin}
+                      step={0.05}
+                      min={0.01}
+                      disabled={isLocked}
+                      onChange={(lifetimeMin, mergeKey) =>
+                        onChange(
+                          { lifetimeMin, lifetimeMax: Math.max(lifetimeMin, state.lifetimeMax) },
+                          mergeKey
+                        )
+                      }
+                    />
+                    <NumberScrubber
+                      label="Max"
+                      unit="s"
+                      value={state.lifetimeMax}
+                      step={0.05}
+                      min={0.01}
+                      disabled={isLocked}
+                      onChange={(lifetimeMax, mergeKey) =>
+                        onChange(
+                          { lifetimeMin: Math.min(state.lifetimeMin, lifetimeMax), lifetimeMax },
+                          mergeKey
+                        )
+                      }
+                    />
+                  </div>
+                </PropertyRow>
+
+                <PropertyRow
+                  label="Speed"
+                  isModified={
+                    isNumberModified(state.speedMin, DEFAULT_PARTICLE.speedMin) ||
+                    isNumberModified(state.speedMax, DEFAULT_PARTICLE.speedMax)
+                  }
+                  onReset={() =>
+                    onChange({
+                      speedMin: DEFAULT_PARTICLE.speedMin,
+                      speedMax: DEFAULT_PARTICLE.speedMax,
+                    })
+                  }
+                >
+                  <div className={styles.dualRange}>
+                    <NumberScrubber
+                      label="Min"
+                      unit="m/s"
+                      value={state.speedMin}
+                      step={0.1}
+                      min={0}
+                      disabled={isLocked}
+                      onChange={(speedMin, mergeKey) =>
+                        onChange(
+                          { speedMin, speedMax: Math.max(speedMin, state.speedMax) },
+                          mergeKey
+                        )
+                      }
+                    />
+                    <NumberScrubber
+                      label="Max"
+                      unit="m/s"
+                      value={state.speedMax}
+                      step={0.1}
+                      min={0}
+                      disabled={isLocked}
+                      onChange={(speedMax, mergeKey) =>
+                        onChange(
+                          { speedMin: Math.min(state.speedMin, speedMax), speedMax },
+                          mergeKey
+                        )
+                      }
+                    />
+                  </div>
+                </PropertyRow>
+
+                <PropertyDivider />
+
+                <PropertyRow
+                  label="Duration"
+                  isModified={isNumberModified(state.duration, DEFAULT_PARTICLE.duration)}
+                  onReset={() => onChange({ duration: DEFAULT_PARTICLE.duration })}
+                >
+                  <SliderInput
+                    value={state.duration}
+                    min={0.1}
+                    max={30}
+                    hardMin={0.01}
+                    hardMax={300}
+                    step={0.1}
+                    precision={1}
+                    unit="s"
+                    disabled={isLocked}
+                    mergeKeyPrefix={`particle:${targetId}:duration`}
+                    onChange={(duration, mergeKey) => onChange({ duration }, mergeKey)}
+                  />
+                </PropertyRow>
+
+                <PropertyRow
+                  label="Space"
+                  isModified={state.simulationSpace !== DEFAULT_PARTICLE.simulationSpace}
+                  onReset={() => onChange({ simulationSpace: DEFAULT_PARTICLE.simulationSpace })}
+                >
+                  <SegmentedControl
+                    value={state.simulationSpace}
+                    options={SIM_SPACE_OPTIONS}
+                    ariaLabel="Simulation space"
+                    disabled={isLocked}
+                    onChange={(simulationSpace) => onChange({ simulationSpace })}
+                  />
+                </PropertyRow>
+              </PanelCard>
+
+              <PanelCard
+                storageKey="inspector.particle.shape"
+                title="Emitter Shape"
+                defaultOpen
+                meta={
+                  SHAPE_TYPE_OPTIONS.find((opt) => opt.value === state.shapeType)?.label ??
+                  state.shapeType
+                }
+              >
+                <PropertyRow
+                  label="Shape"
+                  isModified={state.shapeType !== DEFAULT_PARTICLE.shapeType}
+                  onReset={() => onChange({ shapeType: DEFAULT_PARTICLE.shapeType })}
+                >
+                  <SelectInput
+                    value={state.shapeType}
+                    options={SHAPE_TYPE_OPTIONS}
+                    ariaLabel="Emission shape"
+                    disabled={isLocked}
+                    onChange={(shapeType) => onChange({ shapeType })}
+                  />
+                </PropertyRow>
+
+                {state.shapeType === PARTICLE_SHAPE_TYPE.BOX && (
+                  <PropertyRow
+                    label="Box Size"
+                    isModified={
+                      isNumberModified(state.boxWidth, DEFAULT_PARTICLE.boxWidth) ||
+                      isNumberModified(state.boxHeight, DEFAULT_PARTICLE.boxHeight) ||
+                      isNumberModified(state.boxDepth, DEFAULT_PARTICLE.boxDepth)
+                    }
+                    onReset={() =>
+                      onChange({
+                        boxWidth: DEFAULT_PARTICLE.boxWidth,
+                        boxHeight: DEFAULT_PARTICLE.boxHeight,
+                        boxDepth: DEFAULT_PARTICLE.boxDepth,
+                      })
+                    }
+                  >
+                    <div className={styles.vec3Grid}>
+                      <NumberScrubber
+                        label="W"
+                        value={state.boxWidth}
+                        step={0.1}
+                        min={0}
+                        disabled={isLocked}
+                        onChange={(boxWidth, mergeKey) => onChange({ boxWidth }, mergeKey)}
+                      />
+                      <NumberScrubber
+                        label="H"
+                        value={state.boxHeight}
+                        step={0.1}
+                        min={0}
+                        disabled={isLocked}
+                        onChange={(boxHeight, mergeKey) => onChange({ boxHeight }, mergeKey)}
+                      />
+                      <NumberScrubber
+                        label="D"
+                        value={state.boxDepth}
+                        step={0.1}
+                        min={0}
+                        disabled={isLocked}
+                        onChange={(boxDepth, mergeKey) => onChange({ boxDepth }, mergeKey)}
+                      />
+                    </div>
+                  </PropertyRow>
+                )}
+
+                {showRadius && (
+                  <PropertyRow
+                    label="Radius"
+                    isModified={isNumberModified(state.radius, DEFAULT_PARTICLE.radius)}
+                    onReset={() => onChange({ radius: DEFAULT_PARTICLE.radius })}
+                  >
+                    <SliderInput
+                      value={state.radius}
+                      min={0}
+                      max={10}
+                      hardMax={100}
+                      step={0.05}
+                      precision={2}
+                      unit="m"
+                      disabled={isLocked}
+                      mergeKeyPrefix={`particle:${targetId}:radius`}
+                      onChange={(radius, mergeKey) => onChange({ radius }, mergeKey)}
+                    />
+                  </PropertyRow>
+                )}
+
+                {state.shapeType === PARTICLE_SHAPE_TYPE.CIRCLE && (
+                  <PropertyRow
+                    label="Inner Radius"
+                    isModified={isNumberModified(state.innerRadius, DEFAULT_PARTICLE.innerRadius)}
+                    onReset={() => onChange({ innerRadius: DEFAULT_PARTICLE.innerRadius })}
+                  >
+                    <SliderInput
+                      value={state.innerRadius}
+                      min={0}
+                      max={Math.max(0.01, state.radius)}
+                      step={0.05}
+                      precision={2}
+                      unit="m"
+                      disabled={isLocked}
+                      mergeKeyPrefix={`particle:${targetId}:innerRadius`}
+                      onChange={(innerRadius, mergeKey) => onChange({ innerRadius }, mergeKey)}
+                    />
+                  </PropertyRow>
+                )}
+
+                {state.shapeType === PARTICLE_SHAPE_TYPE.CONE && (
+                  <PropertyRow
+                    label="Cone Angle"
+                    isModified={isNumberModified(state.angle, DEFAULT_PARTICLE.angle)}
+                    onReset={() => onChange({ angle: DEFAULT_PARTICLE.angle })}
+                  >
+                    <SliderInput
+                      value={state.angle}
+                      min={0}
+                      max={89}
+                      step={1}
+                      precision={0}
+                      unit="°"
+                      disabled={isLocked}
+                      mergeKeyPrefix={`particle:${targetId}:angle`}
+                      onChange={(angle, mergeKey) => onChange({ angle }, mergeKey)}
+                    />
+                  </PropertyRow>
+                )}
+
+                {showHeight && (
+                  <PropertyRow
+                    label="Height"
+                    isModified={isNumberModified(state.height, DEFAULT_PARTICLE.height)}
+                    onReset={() => onChange({ height: DEFAULT_PARTICLE.height })}
+                  >
+                    <SliderInput
+                      value={state.height}
+                      min={0}
+                      max={10}
+                      hardMax={100}
+                      step={0.05}
+                      precision={2}
+                      unit="m"
+                      disabled={isLocked}
+                      mergeKeyPrefix={`particle:${targetId}:height`}
+                      onChange={(height, mergeKey) => onChange({ height }, mergeKey)}
+                    />
+                  </PropertyRow>
+                )}
+
+                {showShell && (
+                  <PropertyRow
+                    label="Surface Only"
+                    isModified={state.emitFromShell !== DEFAULT_PARTICLE.emitFromShell}
+                    onReset={() => onChange({ emitFromShell: DEFAULT_PARTICLE.emitFromShell })}
+                  >
+                    <ToggleInput
+                      checked={state.emitFromShell}
+                      disabled={isLocked}
+                      onChange={(emitFromShell) => onChange({ emitFromShell })}
+                    />
+                  </PropertyRow>
+                )}
+
+                {state.shapeType === PARTICLE_SHAPE_TYPE.MESH && (
+                  <PropertyRow
+                    label="Source Mesh"
+                    isModified={state.shapeMeshPrimitive !== DEFAULT_PARTICLE.shapeMeshPrimitive}
+                    onReset={() =>
+                      onChange({ shapeMeshPrimitive: DEFAULT_PARTICLE.shapeMeshPrimitive })
+                    }
+                  >
+                    <SelectInput
+                      value={state.shapeMeshPrimitive}
+                      options={MESH_PRIMITIVE_OPTIONS}
+                      ariaLabel="Shape source mesh"
+                      disabled={isLocked}
+                      onChange={(shapeMeshPrimitive) => onChange({ shapeMeshPrimitive })}
+                    />
+                  </PropertyRow>
+                )}
+
+                <PropertyDivider />
+
+                <PropertyRow
+                  label="Spread"
+                  isModified={isNumberModified(
+                    state.randomizeDirection,
+                    DEFAULT_PARTICLE.randomizeDirection
+                  )}
+                  onReset={() =>
+                    onChange({ randomizeDirection: DEFAULT_PARTICLE.randomizeDirection })
+                  }
+                >
+                  <SliderInput
+                    value={state.randomizeDirection}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    precision={2}
+                    disabled={isLocked}
+                    mergeKeyPrefix={`particle:${targetId}:randDir`}
+                    onChange={(randomizeDirection, mergeKey) =>
+                      onChange({ randomizeDirection }, mergeKey)
+                    }
+                  />
+                </PropertyRow>
+              </PanelCard>
+            </>
+          )}
+
+          {activeTab === PARTICLE_TAB.VISUAL && (
+            <InspectorParticleVisualTab
+              targetId={targetId}
+              state={state}
+              isLocked={isLocked}
+              textureAssets={textureAssets}
+              onChange={onChange}
+            />
+          )}
+
+          {activeTab === PARTICLE_TAB.PHYSICS && (
+            <InspectorParticlePhysicsTab
+              targetId={targetId}
+              state={state}
+              isLocked={isLocked}
+              onChange={onChange}
+            />
+          )}
+        </div>
       </CollapsibleSection>
-
-      {/* TAB 1: EMIT (Core & Emission + Shape) */}
-      {activeTab === PARTICLE_TAB.EMIT && (
-        <>
-          <CollapsibleSection
-            storageKey="inspector.particle.emission"
-            title="Emission & Core"
-            defaultOpen
-            badge={`${Math.round(state.rate)}/s`}
-          >
-            <PropertyRow
-              label="Max Particles"
-              isModified={state.maxParticles !== DEFAULT_PARTICLE.maxParticles}
-              onReset={() => onChange({ maxParticles: DEFAULT_PARTICLE.maxParticles })}
-            >
-              <SliderInput
-                value={state.maxParticles}
-                min={50}
-                max={20000}
-                hardMin={1}
-                hardMax={500000}
-                step={50}
-                precision={0}
-                commitOnRelease
-                disabled={isLocked}
-                mergeKeyPrefix={`particle:${targetId}:maxParticles`}
-                ariaLabel="Max particles"
-                onChange={(next) => onChange({ maxParticles: Math.round(next) })}
-              />
-            </PropertyRow>
-
-            <PropertyRow
-              label="Sim Space"
-              isModified={state.simulationSpace !== DEFAULT_PARTICLE.simulationSpace}
-              onReset={() => onChange({ simulationSpace: DEFAULT_PARTICLE.simulationSpace })}
-            >
-              <SegmentedControl
-                value={state.simulationSpace}
-                options={SIM_SPACE_OPTIONS}
-                ariaLabel="Simulation space"
-                disabled={isLocked}
-                onChange={(simulationSpace) => onChange({ simulationSpace })}
-              />
-            </PropertyRow>
-
-            <PropertyDivider />
-
-            <PropertyRow
-              label="Rate"
-              isModified={isNumberModified(state.rate, DEFAULT_PARTICLE.rate)}
-              onReset={() => onChange({ rate: DEFAULT_PARTICLE.rate })}
-            >
-              <SliderInput
-                value={state.rate}
-                min={0}
-                max={1000}
-                hardMax={50000}
-                step={5}
-                precision={0}
-                unit="/s"
-                disabled={isLocked}
-                mergeKeyPrefix={`particle:${targetId}:rate`}
-                onChange={(rate, mergeKey) => onChange({ rate }, mergeKey)}
-              />
-            </PropertyRow>
-
-            <PropertyRow
-              label="Duration"
-              isModified={isNumberModified(state.duration, DEFAULT_PARTICLE.duration)}
-              onReset={() => onChange({ duration: DEFAULT_PARTICLE.duration })}
-            >
-              <SliderInput
-                value={state.duration}
-                min={0.1}
-                max={30}
-                hardMin={0.01}
-                hardMax={300}
-                step={0.1}
-                precision={1}
-                unit="s"
-                disabled={isLocked}
-                mergeKeyPrefix={`particle:${targetId}:duration`}
-                onChange={(duration, mergeKey) => onChange({ duration }, mergeKey)}
-              />
-            </PropertyRow>
-
-            <PropertyRow
-              label="Loop"
-              isModified={state.loop !== DEFAULT_PARTICLE.loop}
-              onReset={() => onChange({ loop: DEFAULT_PARTICLE.loop })}
-            >
-              <ToggleInput
-                checked={state.loop}
-                disabled={isLocked}
-                onChange={(loop) => onChange({ loop })}
-              />
-            </PropertyRow>
-
-            <PropertyDivider />
-
-            <PropertyRow
-              label="Lifetime (s)"
-              isModified={
-                isNumberModified(state.lifetimeMin, DEFAULT_PARTICLE.lifetimeMin) ||
-                isNumberModified(state.lifetimeMax, DEFAULT_PARTICLE.lifetimeMax)
-              }
-              onReset={() =>
-                onChange({
-                  lifetimeMin: DEFAULT_PARTICLE.lifetimeMin,
-                  lifetimeMax: DEFAULT_PARTICLE.lifetimeMax,
-                })
-              }
-            >
-              <div className={styles.dualRange}>
-                <NumberScrubber
-                  label="Min"
-                  value={state.lifetimeMin}
-                  step={0.05}
-                  min={0.01}
-                  disabled={isLocked}
-                  onChange={(lifetimeMin, mergeKey) =>
-                    onChange(
-                      { lifetimeMin, lifetimeMax: Math.max(lifetimeMin, state.lifetimeMax) },
-                      mergeKey
-                    )
-                  }
-                />
-                <NumberScrubber
-                  label="Max"
-                  value={state.lifetimeMax}
-                  step={0.05}
-                  min={0.01}
-                  disabled={isLocked}
-                  onChange={(lifetimeMax, mergeKey) =>
-                    onChange(
-                      { lifetimeMin: Math.min(state.lifetimeMin, lifetimeMax), lifetimeMax },
-                      mergeKey
-                    )
-                  }
-                />
-              </div>
-            </PropertyRow>
-
-            <PropertyRow
-              label="Speed (m/s)"
-              isModified={
-                isNumberModified(state.speedMin, DEFAULT_PARTICLE.speedMin) ||
-                isNumberModified(state.speedMax, DEFAULT_PARTICLE.speedMax)
-              }
-              onReset={() =>
-                onChange({
-                  speedMin: DEFAULT_PARTICLE.speedMin,
-                  speedMax: DEFAULT_PARTICLE.speedMax,
-                })
-              }
-            >
-              <div className={styles.dualRange}>
-                <NumberScrubber
-                  label="Min"
-                  value={state.speedMin}
-                  step={0.1}
-                  min={0}
-                  disabled={isLocked}
-                  onChange={(speedMin, mergeKey) =>
-                    onChange(
-                      { speedMin, speedMax: Math.max(speedMin, state.speedMax) },
-                      mergeKey
-                    )
-                  }
-                />
-                <NumberScrubber
-                  label="Max"
-                  value={state.speedMax}
-                  step={0.1}
-                  min={0}
-                  disabled={isLocked}
-                  onChange={(speedMax, mergeKey) =>
-                    onChange(
-                      { speedMin: Math.min(state.speedMin, speedMax), speedMax },
-                      mergeKey
-                    )
-                  }
-                />
-              </div>
-            </PropertyRow>
-          </CollapsibleSection>
-
-          <CollapsibleSection
-            storageKey="inspector.particle.shape"
-            title="Shape"
-            defaultOpen
-            badge={state.shapeType}
-          >
-            <PropertyRow
-              label="Shape Type"
-              isModified={state.shapeType !== DEFAULT_PARTICLE.shapeType}
-              onReset={() => onChange({ shapeType: DEFAULT_PARTICLE.shapeType })}
-            >
-              <SelectInput
-                value={state.shapeType}
-                options={SHAPE_TYPE_OPTIONS}
-                ariaLabel="Emission shape"
-                disabled={isLocked}
-                onChange={(shapeType) => onChange({ shapeType })}
-              />
-            </PropertyRow>
-
-            {state.shapeType === PARTICLE_SHAPE_TYPE.BOX && (
-              <PropertyRow
-                label="Box Size"
-                isModified={
-                  isNumberModified(state.boxWidth, DEFAULT_PARTICLE.boxWidth) ||
-                  isNumberModified(state.boxHeight, DEFAULT_PARTICLE.boxHeight) ||
-                  isNumberModified(state.boxDepth, DEFAULT_PARTICLE.boxDepth)
-                }
-                onReset={() =>
-                  onChange({
-                    boxWidth: DEFAULT_PARTICLE.boxWidth,
-                    boxHeight: DEFAULT_PARTICLE.boxHeight,
-                    boxDepth: DEFAULT_PARTICLE.boxDepth,
-                  })
-                }
-              >
-                <div className={styles.vec3Grid}>
-                  <NumberScrubber
-                    label="W"
-                    value={state.boxWidth}
-                    step={0.1}
-                    min={0}
-                    disabled={isLocked}
-                    onChange={(boxWidth, mergeKey) => onChange({ boxWidth }, mergeKey)}
-                  />
-                  <NumberScrubber
-                    label="H"
-                    value={state.boxHeight}
-                    step={0.1}
-                    min={0}
-                    disabled={isLocked}
-                    onChange={(boxHeight, mergeKey) => onChange({ boxHeight }, mergeKey)}
-                  />
-                  <NumberScrubber
-                    label="D"
-                    value={state.boxDepth}
-                    step={0.1}
-                    min={0}
-                    disabled={isLocked}
-                    onChange={(boxDepth, mergeKey) => onChange({ boxDepth }, mergeKey)}
-                  />
-                </div>
-              </PropertyRow>
-            )}
-
-            {showRadius && (
-              <PropertyRow
-                label="Radius"
-                isModified={isNumberModified(state.radius, DEFAULT_PARTICLE.radius)}
-                onReset={() => onChange({ radius: DEFAULT_PARTICLE.radius })}
-              >
-                <SliderInput
-                  value={state.radius}
-                  min={0}
-                  max={10}
-                  hardMax={100}
-                  step={0.05}
-                  precision={2}
-                  unit="m"
-                  disabled={isLocked}
-                  mergeKeyPrefix={`particle:${targetId}:radius`}
-                  onChange={(radius, mergeKey) => onChange({ radius }, mergeKey)}
-                />
-              </PropertyRow>
-            )}
-
-            {state.shapeType === PARTICLE_SHAPE_TYPE.CIRCLE && (
-              <PropertyRow
-                label="Inner Radius"
-                isModified={isNumberModified(state.innerRadius, DEFAULT_PARTICLE.innerRadius)}
-                onReset={() => onChange({ innerRadius: DEFAULT_PARTICLE.innerRadius })}
-              >
-                <SliderInput
-                  value={state.innerRadius}
-                  min={0}
-                  max={Math.max(0.01, state.radius)}
-                  step={0.05}
-                  precision={2}
-                  unit="m"
-                  disabled={isLocked}
-                  mergeKeyPrefix={`particle:${targetId}:innerRadius`}
-                  onChange={(innerRadius, mergeKey) => onChange({ innerRadius }, mergeKey)}
-                />
-              </PropertyRow>
-            )}
-
-            {state.shapeType === PARTICLE_SHAPE_TYPE.CONE && (
-              <PropertyRow
-                label="Cone Angle"
-                isModified={isNumberModified(state.angle, DEFAULT_PARTICLE.angle)}
-                onReset={() => onChange({ angle: DEFAULT_PARTICLE.angle })}
-              >
-                <SliderInput
-                  value={state.angle}
-                  min={0}
-                  max={89}
-                  step={1}
-                  precision={0}
-                  unit="°"
-                  disabled={isLocked}
-                  mergeKeyPrefix={`particle:${targetId}:angle`}
-                  onChange={(angle, mergeKey) => onChange({ angle }, mergeKey)}
-                />
-              </PropertyRow>
-            )}
-
-            {showHeight && (
-              <PropertyRow
-                label="Height"
-                isModified={isNumberModified(state.height, DEFAULT_PARTICLE.height)}
-                onReset={() => onChange({ height: DEFAULT_PARTICLE.height })}
-              >
-                <SliderInput
-                  value={state.height}
-                  min={0}
-                  max={10}
-                  hardMax={100}
-                  step={0.05}
-                  precision={2}
-                  unit="m"
-                  disabled={isLocked}
-                  mergeKeyPrefix={`particle:${targetId}:height`}
-                  onChange={(height, mergeKey) => onChange({ height }, mergeKey)}
-                />
-              </PropertyRow>
-            )}
-
-            {showShell && (
-              <PropertyRow
-                label="Emit From Shell"
-                isModified={state.emitFromShell !== DEFAULT_PARTICLE.emitFromShell}
-                onReset={() => onChange({ emitFromShell: DEFAULT_PARTICLE.emitFromShell })}
-              >
-                <ToggleInput
-                  checked={state.emitFromShell}
-                  disabled={isLocked}
-                  onChange={(emitFromShell) => onChange({ emitFromShell })}
-                />
-              </PropertyRow>
-            )}
-
-            {state.shapeType === PARTICLE_SHAPE_TYPE.MESH && (
-              <PropertyRow
-                label="Source Mesh"
-                isModified={state.shapeMeshPrimitive !== DEFAULT_PARTICLE.shapeMeshPrimitive}
-                onReset={() =>
-                  onChange({ shapeMeshPrimitive: DEFAULT_PARTICLE.shapeMeshPrimitive })
-                }
-              >
-                <SelectInput
-                  value={state.shapeMeshPrimitive}
-                  options={MESH_PRIMITIVE_OPTIONS}
-                  ariaLabel="Shape source mesh"
-                  disabled={isLocked}
-                  onChange={(shapeMeshPrimitive) => onChange({ shapeMeshPrimitive })}
-                />
-              </PropertyRow>
-            )}
-
-            <PropertyRow
-              label="Randomize Dir"
-              isModified={isNumberModified(
-                state.randomizeDirection,
-                DEFAULT_PARTICLE.randomizeDirection
-              )}
-              onReset={() => onChange({ randomizeDirection: DEFAULT_PARTICLE.randomizeDirection })}
-            >
-              <SliderInput
-                value={state.randomizeDirection}
-                min={0}
-                max={1}
-                step={0.01}
-                precision={2}
-                disabled={isLocked}
-                mergeKeyPrefix={`particle:${targetId}:randDir`}
-                onChange={(randomizeDirection, mergeKey) =>
-                  onChange({ randomizeDirection }, mergeKey)
-                }
-              />
-            </PropertyRow>
-          </CollapsibleSection>
-        </>
-      )}
-
-      {activeTab === PARTICLE_TAB.VISUAL && (
-        <InspectorParticleVisualTab
-          targetId={targetId}
-          state={state}
-          isLocked={isLocked}
-          textureAssets={textureAssets}
-          onChange={onChange}
-        />
-      )}
-
-      {activeTab === PARTICLE_TAB.PHYSICS && (
-        <InspectorParticlePhysicsTab
-          targetId={targetId}
-          state={state}
-          isLocked={isLocked}
-          onChange={onChange}
-        />
-      )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import * as RedGPU from 'redgpu';
-import { markEditorInternal } from '../core/EditorInternalTag';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import {
   PARTICLE_MESH_PRIMITIVE,
@@ -12,6 +11,7 @@ import {
   type ParticleMeshPrimitive,
 } from '../core/ParticleTypes';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import { GIZMO_ICON_KIND, type ViewportGizmoIconManager } from './ViewportGizmoIconManager';
 import type { ViewportTextureCache } from './ViewportTextureCache';
 
 export type ParticlePlaybackAction = 'play' | 'pause' | 'stop' | 'clear' | 'reset';
@@ -29,24 +29,16 @@ export interface ViewportParticleNodeHelperDeps {
   idMap: EditorObjectIdMap;
   nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
   textureCache: ViewportTextureCache;
+  gizmoIcons: ViewportGizmoIconManager;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   attachClickPicking: (mesh: RedGPU.Display.Mesh, id: string, lockTarget?: object) => void;
   applyInitialFlags: (node: object, options?: CreateParticleNodeOptions) => void;
 }
 
 const DEFAULT_GLOW_SIZE = 64;
-const PARTICLE_GIZMO_ICON_SIZE = 128;
-const PARTICLE_GIZMO_TARGET_PX = 32;
-const PARTICLE_GIZMO_MIN_WORLD_SIZE = 0.12;
-const PARTICLE_GIZMO_MAX_WORLD_SIZE = 6.0;
-const DEG_TO_HALF_RAD = (0.5 * Math.PI) / 180;
 const defaultGlowTextureCache = new WeakMap<
   RedGPU.Context.RedGPUContext,
   RedGPU.Resource.DataTexture
->();
-const particleGizmoMaterialCache = new WeakMap<
-  RedGPU.Context.RedGPUContext,
-  RedGPU.Material.BitmapMaterial
 >();
 const primitiveCacheByCtx = new WeakMap<
   RedGPU.Context.RedGPUContext,
@@ -84,63 +76,6 @@ function getDefaultParticleGlowTexture(
   });
   defaultGlowTextureCache.set(ctx, texture);
   return texture;
-}
-
-function getParticleGizmoMaterial(
-  ctx: RedGPU.Context.RedGPUContext
-): RedGPU.Material.BitmapMaterial | null {
-  const existing = particleGizmoMaterialCache.get(ctx);
-  if (existing) return existing;
-  if (typeof document === 'undefined') return null;
-
-  const size = PARTICLE_GIZMO_ICON_SIZE;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-
-  // Minimal borderless dark-glass studio badge (sRGB true dark backing + crisp white glyph)
-  g.clearRect(0, 0, size, size);
-  g.beginPath();
-  g.arc(64, 64, 56, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(11, 13, 18, 0.82)';
-  g.fill();
-
-  g.save();
-  g.translate(24, 24);
-  g.scale(3.33, 3.33);
-
-  const sprayDots: Array<[number, number, number, string]> = [
-    [4, 12, 2.35, '#ffffff'],
-    [10, 9, 1.75, '#eef2f7'],
-    [10, 15, 1.75, '#eef2f7'],
-    [15.5, 6, 1.55, '#dbe3ee'],
-    [15.5, 12, 1.85, '#ffffff'],
-    [15.5, 18, 1.55, '#dbe3ee'],
-    [20.5, 4, 1.2, '#cbd5e1'],
-    [20.5, 9, 1.3, '#e2e8f0'],
-    [20.5, 15, 1.3, '#e2e8f0'],
-    [20.5, 20, 1.2, '#cbd5e1'],
-  ];
-  for (let i = 0; i < sprayDots.length; i += 1) {
-    const [cx, cy, r, color] = sprayDots[i];
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.fillStyle = color;
-    g.fill();
-  }
-  g.restore();
-
-  const rgba = new Uint8Array(g.getImageData(0, 0, size, size).data);
-  const texture = new RedGPU.Resource.DataTexture(ctx, rgba, size, size, {
-    format: 'rgba8unorm-srgb',
-    useMipmap: true,
-    label: 'EDITOR_PARTICLE_GIZMO_ICON',
-  });
-  const material = new RedGPU.Material.BitmapMaterial(ctx, texture);
-  particleGizmoMaterialCache.set(ctx, material);
-  return material;
 }
 
 function getCachedParticlePrimitive(
@@ -202,7 +137,6 @@ function areColorStopsEqual(
 
 export class ViewportParticleNodeHelper {
   #deps: ViewportParticleNodeHelperDeps;
-  #gizmoIcons: Map<object, RedGPU.Display.Sprite3D> = new Map();
 
   constructor(deps: ViewportParticleNodeHelperDeps) {
     this.#deps = deps;
@@ -230,25 +164,13 @@ export class ViewportParticleNodeHelper {
     };
     this.#deps.nodeMetaMap.set(emitter, metadata);
     this.#deps.attachClickPicking(emitter, id);
-
-    // Editor-only clickable billboard gizmo icon so the emitter is always visible & selectable.
-    // Note: Keep usePixelSize = false + worldSize so Sprite3D.#updateRatios() populates GPU uniforms on first frame.
-    const gizmoMaterial = getParticleGizmoMaterial(ctx);
-    if (gizmoMaterial) {
-      const gizmoSprite = markEditorInternal(new RedGPU.Display.Sprite3D(ctx, gizmoMaterial));
-      gizmoSprite.name = 'EditorParticleGizmoIcon';
-      gizmoSprite.useBillboard = true;
-      gizmoSprite.usePixelSize = false;
-      gizmoSprite.worldSize = 0.55;
-      gizmoSprite.castShadow = false;
-      gizmoSprite.receiveShadow = false;
-      gizmoSprite.ignoreFrustumCulling = true;
-      gizmoSprite.depthStencilState.depthCompare = 'always';
-      gizmoSprite.depthStencilState.depthWriteEnabled = false;
-      emitter.addChild(gizmoSprite);
-      this.#gizmoIcons.set(emitter, gizmoSprite);
-      this.#deps.attachClickPicking(gizmoSprite, id, emitter);
-    }
+    this.#deps.gizmoIcons.attachIcon(
+      ctx,
+      emitter,
+      id,
+      GIZMO_ICON_KIND.PARTICLE,
+      this.#deps.attachClickPicking
+    );
 
     this.#deps.applyInitialFlags(emitter, options);
     return { node: emitter, id, metadata };
@@ -310,60 +232,9 @@ export class ViewportParticleNodeHelper {
     return mesh.isPlaying;
   }
 
-  syncGizmoIconVisibility(selectedMeshes: Set<object>): void {
-    for (const [emitter, icon] of this.#gizmoIcons) {
-      icon.visible = !selectedMeshes.has(emitter);
-    }
-  }
-
-  syncGizmoIconScales(
-    camX: number,
-    camY: number,
-    camZ: number,
-    fovDeg: number,
-    viewportHeightPx: number
-  ): void {
-    if (this.#gizmoIcons.size === 0 || viewportHeightPx <= 0) return;
-    const safeFov = Number.isFinite(fovDeg) && fovDeg > 1 ? fovDeg : 60;
-    const pixelToWorldFactor =
-      (2 * Math.tan(safeFov * DEG_TO_HALF_RAD) * PARTICLE_GIZMO_TARGET_PX) / viewportHeightPx;
-
-    for (const [emitter, icon] of this.#gizmoIcons) {
-      if (!icon.visible) continue;
-      const mesh = emitter as RedGPU.Display.ParticleEmitter;
-      const mat = mesh.modelMatrix;
-      let wx = mesh.x;
-      let wy = mesh.y;
-      let wz = mesh.z;
-      let parentScale = 1;
-      if (mat && mat.length >= 16) {
-        wx = mat[12];
-        wy = mat[13];
-        wz = mat[14];
-        const sx = Math.hypot(mat[0], mat[1], mat[2]);
-        const sy = Math.hypot(mat[4], mat[5], mat[6]);
-        const sz = Math.hypot(mat[8], mat[9], mat[10]);
-        parentScale = Math.max(sx, sy, sz, 1e-4);
-      }
-      const dist = Math.hypot(wx - camX, wy - camY, wz - camZ);
-      const clampedWorld = Math.max(
-        PARTICLE_GIZMO_MIN_WORLD_SIZE,
-        Math.min(PARTICLE_GIZMO_MAX_WORLD_SIZE, dist * pixelToWorldFactor)
-      );
-      const nextWorldSize = clampedWorld / parentScale;
-      if (Math.abs(icon.worldSize - nextWorldSize) > 1e-3) {
-        icon.worldSize = nextWorldSize;
-      }
-    }
-  }
-
-  resetOnUnmount(): void {
-    this.#gizmoIcons.clear();
-  }
-
   disposeIfParticleEmitter(mesh: object): void {
     if (mesh instanceof RedGPU.Display.ParticleEmitter) {
-      this.#gizmoIcons.delete(mesh);
+      this.#deps.gizmoIcons.detachIcon(mesh);
       mesh.destroy();
     }
   }

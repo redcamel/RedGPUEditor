@@ -522,14 +522,14 @@ export class ViewportBridge {
           const dropPlacementMarker = new DropPlacementMarker(redGPUContext, scene);
           const dropTargetHighlighter = new DropTargetHighlighter(redGPUContext, scene);
           const particleShapeVisualizer = new ParticleShapeVisualizer(redGPUContext, scene);
-          const selectedParticleSet = new Set<object>();
+          const selectedGizmoSet = new Set<object>();
           const syncParticleVisualizer = () => {
             const targets = this.getSelectedTargets();
-            selectedParticleSet.clear();
+            selectedGizmoSet.clear();
             for (let i = 0; i < targets.length; i += 1) {
-              selectedParticleSet.add(targets[i].mesh);
+              selectedGizmoSet.add(targets[i].mesh);
             }
-            this.#nodeFactory.syncParticleGizmoVisibility(selectedParticleSet);
+            this.#nodeFactory.syncGizmoIconVisibility(selectedGizmoSet);
             if (targets.length === 1) {
               const particleState = this.#nodeFactory.getParticleEmitterState(targets[0].mesh);
               if (particleState) {
@@ -566,7 +566,7 @@ export class ViewportBridge {
             highlighter.update();
             dropTargetHighlighter.update();
             particleShapeVisualizer.update();
-            this.#nodeFactory.syncParticleGizmoIconScales(
+            this.#nodeFactory.syncGizmoIconScales(
               camera.x,
               camera.y,
               camera.z,

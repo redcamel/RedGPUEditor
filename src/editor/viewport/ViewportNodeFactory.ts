@@ -75,6 +75,11 @@ import {
 } from './ViewportMaterialBridge';
 import { ViewportBillboardNodeHelper } from './ViewportBillboardNodeHelper';
 import {
+  GIZMO_ICON_KIND,
+  ViewportGizmoIconManager,
+  type GizmoIconKind,
+} from './ViewportGizmoIconManager';
+import {
   ViewportParticleNodeHelper,
   type ParticlePlaybackAction,
 } from './ViewportParticleNodeHelper';
@@ -139,6 +144,7 @@ export class ViewportNodeFactory {
   #textureCache: ViewportTextureCache;
   #gltf: ViewportGltfManager;
   #billboard: ViewportBillboardNodeHelper;
+  #gizmoIcons: ViewportGizmoIconManager;
   #particle: ViewportParticleNodeHelper;
 
   constructor(deps: ViewportNodeFactoryDeps) {
@@ -159,10 +165,12 @@ export class ViewportNodeFactory {
       attachClickPicking: (mesh, id) => this.#attachClickPicking(mesh, id),
       applyInitialFlags: (node, options) => this.#applyInitialFlags(node, options),
     });
+    this.#gizmoIcons = new ViewportGizmoIconManager();
     this.#particle = new ViewportParticleNodeHelper({
       idMap: deps.idMap,
       nodeMetaMap: deps.nodeMetaMap,
       textureCache: this.#textureCache,
+      gizmoIcons: this.#gizmoIcons,
       getRedGPUContext: deps.getRedGPUContext,
       attachClickPicking: (mesh, id, lockTarget) =>
         this.#deps.bindPickingHandler(mesh, lockTarget ?? mesh, () => id),
@@ -273,53 +281,41 @@ export class ViewportNodeFactory {
       return this.#particle.createParticleEmitterNode(ctx, options);
     }
 
-    let proxyGeometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder;
     let defaultName = 'Node';
     let defaultColor = '#ffffff';
+    let gizmoIconKind: GizmoIconKind = GIZMO_ICON_KIND.CAMERA;
 
     if (kind === NODE_KIND.POINT_LIGHT) {
-      proxyGeometry = new RedGPU.Primitive.Sphere(ctx, 0.22, 12, 8);
       defaultName = 'PointLight';
       defaultColor = '#facc15';
+      gizmoIconKind = GIZMO_ICON_KIND.POINT_LIGHT;
     } else if (kind === NODE_KIND.SPOT_LIGHT) {
-      proxyGeometry = new RedGPU.Primitive.Cylinder(ctx, 0.04, 0.22, 0.42, 12, 1);
       defaultName = 'SpotLight';
       defaultColor = '#fb923c';
+      gizmoIconKind = GIZMO_ICON_KIND.SPOT_LIGHT;
     } else if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
-      proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.3, 0.3, 0.3);
       defaultName = 'DirectionalLight';
       defaultColor = '#fde68a';
+      gizmoIconKind = GIZMO_ICON_KIND.DIRECTIONAL_LIGHT;
     } else {
-      proxyGeometry = new RedGPU.Primitive.Box(ctx, 0.36, 0.24, 0.48);
       defaultName = 'Camera';
       defaultColor = '#5b8af0';
+      gizmoIconKind = GIZMO_ICON_KIND.CAMERA;
     }
 
     const colorHex = options?.colorHex ?? defaultColor;
-    const material = new RedGPU.Material.ColorMaterial(ctx, colorHex);
-    const geometryAssetId = this.#deps.assetRegistry.register(ASSET_KIND.GEOMETRY, proxyGeometry, {
-      name: `${defaultName}ProxyGeo`,
-      initialRefCount: 1,
-      metadata: { nodeKind: kind },
-    });
-    const materialAssetId = this.#deps.assetRegistry.register(ASSET_KIND.MATERIAL, material, {
-      name: `${defaultName}ProxyMat`,
-      initialRefCount: 1,
-      metadata: { colorHex },
-    });
-
-    const mesh = new RedGPU.Display.Mesh(ctx, proxyGeometry, material);
+    const mesh = new RedGPU.Display.Mesh(ctx);
     mesh.name = options?.name ?? `${defaultName}_${this.#deps.idMap.size + 1}`;
     const id = this.#deps.idMap.register(mesh, options?.id);
 
     const metadata: EditorNodeMetadata = {
       nodeKind: kind,
-      geometryAssetId,
-      materialAssetId,
       colorHex,
     };
     this.#deps.nodeMetaMap.set(mesh, metadata);
-    this.#attachClickPicking(mesh, id);
+    this.#gizmoIcons.attachIcon(ctx, mesh, id, gizmoIconKind, (iconMesh, iconId, lockTarget) =>
+      this.#deps.bindPickingHandler(iconMesh, lockTarget ?? iconMesh, () => iconId)
+    );
 
     if (kind === NODE_KIND.POINT_LIGHT) {
       const lightState = options?.lightState
@@ -739,18 +735,18 @@ export class ViewportNodeFactory {
     return this.#particle.getParticlePlaybackState(mesh);
   }
 
-  syncParticleGizmoVisibility(selectedMeshes: Set<object>): void {
-    this.#particle.syncGizmoIconVisibility(selectedMeshes);
+  syncGizmoIconVisibility(selectedMeshes: Set<object>): void {
+    this.#gizmoIcons.syncVisibility(selectedMeshes);
   }
 
-  syncParticleGizmoIconScales(
+  syncGizmoIconScales(
     camX: number,
     camY: number,
     camZ: number,
     fovDeg: number,
     viewportHeightPx: number
   ): void {
-    this.#particle.syncGizmoIconScales(camX, camY, camZ, fovDeg, viewportHeightPx);
+    this.#gizmoIcons.syncScales(camX, camY, camZ, fovDeg, viewportHeightPx);
   }
 
   syncLibraryAssetRefCounts(): boolean {
@@ -822,6 +818,7 @@ export class ViewportNodeFactory {
       asMesh.material.destroy();
     }
     this.#billboard.disposeIfTextField(mesh);
+    this.#gizmoIcons.detachIcon(mesh);
     this.#particle.disposeIfParticleEmitter(mesh);
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (meta) {
@@ -845,7 +842,7 @@ export class ViewportNodeFactory {
   resetOnUnmount(): void {
     this.#gltf.resetOnUnmount();
     this.#textureCache.resetOnUnmount();
-    this.#particle.resetOnUnmount();
+    this.#gizmoIcons.clear();
   }
 
   #createPrimitiveMesh(

@@ -59,17 +59,13 @@ export function InspectorTransform2DSection({
   };
 
   return (
-    <PanelCard
-      storageKey="inspector.ui2d.transform"
-      title="2D Transform"
-      defaultOpen
-      meta={isRoot ? activeAnchorLabel : 'Local'}
-    >
+    <>
       {isRoot ? (
-        <PropertyRow
-          label="Screen Pin"
-          isModified={transform2D.anchor !== DEFAULT_TR2D.anchor}
-          onReset={() => handleSelectAnchor(DEFAULT_TR2D.anchor)}
+        <PanelCard
+          storageKey="inspector.ui2d.screenPin"
+          title="Screen Pin"
+          defaultOpen
+          meta={activeAnchorLabel}
         >
           <div className={styles.anchorRow}>
             <div className={styles.anchorGrid} role="radiogroup" aria-label="2D UI Screen Pin">
@@ -96,125 +92,177 @@ export function InspectorTransform2DSection({
                 );
               })}
             </div>
-            <span className={styles.anchorLabel}>{activeAnchorLabel}</span>
           </div>
-        </PropertyRow>
+
+          <PropertyRow
+            label="Offset"
+            isModified={
+              isNumberModified(transform2D.offsetX, DEFAULT_TR2D.offsetX) ||
+              isNumberModified(transform2D.offsetY, DEFAULT_TR2D.offsetY)
+            }
+            onReset={() => onUpdateTransform2D({ offsetX: 0, offsetY: 0 })}
+          >
+            <div className={styles.dualRow}>
+              <NumberScrubber
+                label="X"
+                unit="px"
+                value={transform2D.offsetX}
+                step={1}
+                disabled={isLocked}
+                onChange={(offsetX, mergeKey) =>
+                  onUpdateTransform2D(
+                    { offsetX },
+                    mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined
+                  )
+                }
+              />
+              <NumberScrubber
+                label="Y"
+                unit="px"
+                value={transform2D.offsetY}
+                step={1}
+                disabled={isLocked}
+                onChange={(offsetY, mergeKey) =>
+                  onUpdateTransform2D(
+                    { offsetY },
+                    mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined
+                  )
+                }
+              />
+            </div>
+          </PropertyRow>
+        </PanelCard>
       ) : null}
 
-      <PropertyRow
-        label={isRoot ? 'Offset' : 'Position'}
-        isModified={
-          isNumberModified(transform2D.offsetX, DEFAULT_TR2D.offsetX) ||
-          isNumberModified(transform2D.offsetY, DEFAULT_TR2D.offsetY)
-        }
-        onReset={() => onUpdateTransform2D({ offsetX: 0, offsetY: 0 })}
+      <PanelCard
+        storageKey="inspector.ui2d.transform"
+        title="2D Transform"
+        defaultOpen
+        meta={isRoot ? undefined : 'Local'}
       >
-        <div className={styles.dualRow}>
-          <NumberScrubber
-            label="X"
-            unit="px"
-            value={transform2D.offsetX}
-            step={1}
-            disabled={isLocked}
-            onChange={(offsetX, mergeKey) =>
-              onUpdateTransform2D({ offsetX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+        {!isRoot ? (
+          <PropertyRow
+            label="Position"
+            isModified={
+              isNumberModified(transform2D.offsetX, DEFAULT_TR2D.offsetX) ||
+              isNumberModified(transform2D.offsetY, DEFAULT_TR2D.offsetY)
             }
-          />
-          <NumberScrubber
-            label="Y"
-            unit="px"
-            value={transform2D.offsetY}
-            step={1}
-            disabled={isLocked}
-            onChange={(offsetY, mergeKey) =>
-              onUpdateTransform2D({ offsetY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
-            }
-          />
-        </div>
-      </PropertyRow>
+            onReset={() => onUpdateTransform2D({ offsetX: 0, offsetY: 0 })}
+          >
+            <div className={styles.dualRow}>
+              <NumberScrubber
+                label="X"
+                unit="px"
+                value={transform2D.offsetX}
+                step={1}
+                disabled={isLocked}
+                onChange={(offsetX, mergeKey) =>
+                  onUpdateTransform2D(
+                    { offsetX },
+                    mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined
+                  )
+                }
+              />
+              <NumberScrubber
+                label="Y"
+                unit="px"
+                value={transform2D.offsetY}
+                step={1}
+                disabled={isLocked}
+                onChange={(offsetY, mergeKey) =>
+                  onUpdateTransform2D(
+                    { offsetY },
+                    mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined
+                  )
+                }
+              />
+            </div>
+          </PropertyRow>
+        ) : null}
 
-      <PropertyRow
-        label="Rotation"
-        isModified={isNumberModified(transform2D.rotation, DEFAULT_TR2D.rotation)}
-        onReset={() => onUpdateTransform2D({ rotation: 0 })}
-      >
-        <NumberScrubber
-          label="Z"
-          unit="°"
-          value={transform2D.rotation}
-          step={1}
-          disabled={isLocked}
-          onChange={(rotation, mergeKey) =>
-            onUpdateTransform2D({ rotation }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+        <PropertyRow
+          label="Rotation"
+          isModified={isNumberModified(transform2D.rotation, DEFAULT_TR2D.rotation)}
+          onReset={() => onUpdateTransform2D({ rotation: 0 })}
+        >
+          <NumberScrubber
+            label="Z"
+            unit="°"
+            value={transform2D.rotation}
+            step={1}
+            disabled={isLocked}
+            onChange={(rotation, mergeKey) =>
+              onUpdateTransform2D({ rotation }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+            }
+          />
+        </PropertyRow>
+
+        <PropertyRow
+          label="Scale"
+          isModified={
+            isNumberModified(transform2D.scaleX, DEFAULT_TR2D.scaleX) ||
+            isNumberModified(transform2D.scaleY, DEFAULT_TR2D.scaleY)
           }
-        />
-      </PropertyRow>
+          onReset={() => onUpdateTransform2D({ scaleX: 1, scaleY: 1 })}
+        >
+          <div className={styles.dualRow}>
+            <NumberScrubber
+              label="X"
+              value={transform2D.scaleX}
+              step={0.05}
+              min={0.01}
+              disabled={isLocked}
+              onChange={(scaleX, mergeKey) =>
+                onUpdateTransform2D({ scaleX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+              }
+            />
+            <NumberScrubber
+              label="Y"
+              value={transform2D.scaleY}
+              step={0.05}
+              min={0.01}
+              disabled={isLocked}
+              onChange={(scaleY, mergeKey) =>
+                onUpdateTransform2D({ scaleY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+              }
+            />
+          </div>
+        </PropertyRow>
 
-      <PropertyRow
-        label="Scale"
-        isModified={
-          isNumberModified(transform2D.scaleX, DEFAULT_TR2D.scaleX) ||
-          isNumberModified(transform2D.scaleY, DEFAULT_TR2D.scaleY)
-        }
-        onReset={() => onUpdateTransform2D({ scaleX: 1, scaleY: 1 })}
-      >
-        <div className={styles.dualRow}>
-          <NumberScrubber
-            label="X"
-            value={transform2D.scaleX}
-            step={0.05}
-            min={0.01}
-            disabled={isLocked}
-            onChange={(scaleX, mergeKey) =>
-              onUpdateTransform2D({ scaleX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
-            }
-          />
-          <NumberScrubber
-            label="Y"
-            value={transform2D.scaleY}
-            step={0.05}
-            min={0.01}
-            disabled={isLocked}
-            onChange={(scaleY, mergeKey) =>
-              onUpdateTransform2D({ scaleY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
-            }
-          />
-        </div>
-      </PropertyRow>
+        <PropertyDivider />
 
-      <PropertyDivider />
-
-      <PropertyRow
-        label="Pivot"
-        isModified={
-          isNumberModified(transform2D.pivotX, DEFAULT_TR2D.pivotX) ||
-          isNumberModified(transform2D.pivotY, DEFAULT_TR2D.pivotY)
-        }
-        onReset={() => onUpdateTransform2D({ pivotX: 0, pivotY: 0 })}
-      >
-        <div className={styles.dualRow}>
-          <NumberScrubber
-            label="X"
-            unit="px"
-            value={transform2D.pivotX}
-            step={1}
-            disabled={isLocked}
-            onChange={(pivotX, mergeKey) =>
-              onUpdateTransform2D({ pivotX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
-            }
-          />
-          <NumberScrubber
-            label="Y"
-            unit="px"
-            value={transform2D.pivotY}
-            step={1}
-            disabled={isLocked}
-            onChange={(pivotY, mergeKey) =>
-              onUpdateTransform2D({ pivotY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
-            }
-          />
-        </div>
-      </PropertyRow>
-    </PanelCard>
+        <PropertyRow
+          label="Pivot"
+          isModified={
+            isNumberModified(transform2D.pivotX, DEFAULT_TR2D.pivotX) ||
+            isNumberModified(transform2D.pivotY, DEFAULT_TR2D.pivotY)
+          }
+          onReset={() => onUpdateTransform2D({ pivotX: 0, pivotY: 0 })}
+        >
+          <div className={styles.dualRow}>
+            <NumberScrubber
+              label="X"
+              unit="px"
+              value={transform2D.pivotX}
+              step={1}
+              disabled={isLocked}
+              onChange={(pivotX, mergeKey) =>
+                onUpdateTransform2D({ pivotX }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+              }
+            />
+            <NumberScrubber
+              label="Y"
+              unit="px"
+              value={transform2D.pivotY}
+              step={1}
+              disabled={isLocked}
+              onChange={(pivotY, mergeKey) =>
+                onUpdateTransform2D({ pivotY }, mergeKey ? `ui2d:${targetId}:${mergeKey}` : undefined)
+              }
+            />
+          </div>
+        </PropertyRow>
+      </PanelCard>
+    </>
   );
 }

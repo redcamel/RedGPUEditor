@@ -529,13 +529,27 @@ export function createRedGPUMaterialForType(
 function applyCommonBaseTintAndAlpha(
   material: RedGPU.Material.Core.ABaseMaterial,
   state: PBRMaterialSnapshot,
-  forceTransparent: boolean
+  forceTransparent: boolean,
+  prev: PBRMaterialSnapshot | null
 ): void {
-  material.opacity = state.opacity;
-  material.transparent =
-    forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2;
-  material.useTint = state.useTint;
-  if (state.useTint && material.tint) {
+  if (!prev || state.opacity !== prev.opacity) {
+    material.opacity = state.opacity;
+  }
+  const nextTransparent = forceTransparent || state.opacity < 0.999 || state.alphaBlend === 2;
+  if (!prev || material.transparent !== nextTransparent) {
+    material.transparent = nextTransparent;
+  }
+  if (!prev || state.useTint !== prev.useTint) {
+    material.useTint = state.useTint;
+  }
+  if (
+    state.useTint &&
+    material.tint &&
+    (!prev ||
+      !prev.useTint ||
+      state.tintHex !== prev.tintHex ||
+      state.tintAlpha !== prev.tintAlpha)
+  ) {
     material.tint.setColorByHEX(normalizeHexColor(state.tintHex, '#ff0000'));
     material.tint.a = Math.max(0, Math.min(1, state.tintAlpha));
   }
@@ -580,6 +594,7 @@ export function applyMaterialStateToRedGPUMaterial(
     return;
   }
 
+  const prev = prevState ?? null;
   const resolveTex = (
     assetId: string | null,
     fallback: RedGPU.Resource.BitmapTexture | null | undefined
@@ -589,71 +604,133 @@ export function applyMaterialStateToRedGPUMaterial(
     return fallback ?? null;
   };
 
-  applyCommonBaseTintAndAlpha(material, state, forceTransparent);
+  applyCommonBaseTintAndAlpha(material, state, forceTransparent, prev);
 
   if (material instanceof RedGPU.Material.ColorMaterial) {
-    material.color.setColorByHEX(normalizeHexColor(state.baseColorHex, '#f59e0b'));
+    if (!prev || state.baseColorHex !== prev.baseColorHex) {
+      material.color.setColorByHEX(normalizeHexColor(state.baseColorHex, '#f59e0b'));
+    }
     return;
   }
 
   if (material instanceof RedGPU.Material.BitmapMaterial) {
-    const tex = resolveTex(state.baseColorTextureId, embeddedFallback?.baseColorTexture);
-    material.diffuseTexture = tex ?? getDefaultBitmapTexture(material.redGPUContext);
-    material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
-    material.textureScale = [state.textureScaleU, state.textureScaleV];
-    applySamplerConfigToSingleSampler(
-      material.diffuseTextureSampler,
-      state.samplerOverrides?.baseColor
-    );
+    if (!prev || state.baseColorTextureId !== prev.baseColorTextureId) {
+      const tex = resolveTex(state.baseColorTextureId, embeddedFallback?.baseColorTexture);
+      material.diffuseTexture = tex ?? getDefaultBitmapTexture(material.redGPUContext);
+    }
+    if (
+      !prev ||
+      state.textureOffsetU !== prev.textureOffsetU ||
+      state.textureOffsetV !== prev.textureOffsetV
+    ) {
+      material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
+    }
+    if (
+      !prev ||
+      state.textureScaleU !== prev.textureScaleU ||
+      state.textureScaleV !== prev.textureScaleV
+    ) {
+      material.textureScale = [state.textureScaleU, state.textureScaleV];
+    }
+    if (!prev || state.samplerOverrides?.baseColor !== prev.samplerOverrides?.baseColor) {
+      applySamplerConfigToSingleSampler(
+        material.diffuseTextureSampler,
+        state.samplerOverrides?.baseColor
+      );
+    }
     return;
   }
 
   if (material instanceof RedGPU.Material.PhongMaterial) {
-    material.color.setColorByHEX(normalizeHexColor(state.baseColorHex, '#60a5fa'));
-    material.shininess = Math.max(1, Math.min(256, state.shininess));
-    material.specularColor.setColorByHEX(normalizeHexColor(state.specularColorHex, '#ffffff'));
-    material.specularStrength = Math.max(0, state.specularFactor);
-    material.emissiveColor.setColorByHEX(normalizeHexColor(state.emissiveHex, '#000000'));
-    material.emissiveStrength = Math.max(0, state.emissiveStrength);
-    material.normalScale = state.normalScale;
-    material.diffuseTexture = resolveTex(
-      state.baseColorTextureId,
-      embeddedFallback?.baseColorTexture
-    ) as RedGPU.Resource.BitmapTexture;
-    material.normalTexture = resolveTex(
-      state.normalTextureId,
-      embeddedFallback?.normalTexture
-    ) as RedGPU.Resource.BitmapTexture;
-    material.specularTexture = resolveTex(
-      state.specularTextureId,
-      embeddedFallback?.specularTexture
-    ) as RedGPU.Resource.BitmapTexture;
-    material.emissiveTexture = resolveTex(
-      state.emissiveTextureId,
-      embeddedFallback?.emissiveTexture
-    ) as RedGPU.Resource.BitmapTexture;
-    material.aoTexture = resolveTex(
-      state.occlusionTextureId,
-      embeddedFallback?.occlusionTexture
-    ) as RedGPU.Resource.BitmapTexture;
-    material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
-    material.textureScale = [state.textureScaleU, state.textureScaleV];
-    applySamplerConfigToSingleSampler(
-      material.diffuseTextureSampler,
-      state.samplerOverrides?.baseColor
-    );
-    applySamplerConfigToSingleSampler(
-      material.normalTextureSampler,
-      state.samplerOverrides?.normal
-    );
-    applySamplerConfigToSingleSampler(
-      material.specularTextureSampler,
-      state.samplerOverrides?.specular
-    );
-    applySamplerConfigToSingleSampler(
-      material.emissiveTextureSampler,
-      state.samplerOverrides?.emissive
-    );
+    if (!prev || state.baseColorHex !== prev.baseColorHex) {
+      material.color.setColorByHEX(normalizeHexColor(state.baseColorHex, '#60a5fa'));
+    }
+    if (!prev || state.shininess !== prev.shininess) {
+      material.shininess = Math.max(1, Math.min(256, state.shininess));
+    }
+    if (!prev || state.specularColorHex !== prev.specularColorHex) {
+      material.specularColor.setColorByHEX(normalizeHexColor(state.specularColorHex, '#ffffff'));
+    }
+    if (!prev || state.specularFactor !== prev.specularFactor) {
+      material.specularStrength = Math.max(0, state.specularFactor);
+    }
+    if (!prev || state.emissiveHex !== prev.emissiveHex) {
+      material.emissiveColor.setColorByHEX(normalizeHexColor(state.emissiveHex, '#000000'));
+    }
+    if (!prev || state.emissiveStrength !== prev.emissiveStrength) {
+      material.emissiveStrength = Math.max(0, state.emissiveStrength);
+    }
+    if (!prev || state.normalScale !== prev.normalScale) {
+      material.normalScale = state.normalScale;
+    }
+    if (!prev || state.baseColorTextureId !== prev.baseColorTextureId) {
+      material.diffuseTexture = resolveTex(
+        state.baseColorTextureId,
+        embeddedFallback?.baseColorTexture
+      ) as RedGPU.Resource.BitmapTexture;
+    }
+    if (!prev || state.normalTextureId !== prev.normalTextureId) {
+      material.normalTexture = resolveTex(
+        state.normalTextureId,
+        embeddedFallback?.normalTexture
+      ) as RedGPU.Resource.BitmapTexture;
+    }
+    if (!prev || state.specularTextureId !== prev.specularTextureId) {
+      material.specularTexture = resolveTex(
+        state.specularTextureId,
+        embeddedFallback?.specularTexture
+      ) as RedGPU.Resource.BitmapTexture;
+    }
+    if (!prev || state.emissiveTextureId !== prev.emissiveTextureId) {
+      material.emissiveTexture = resolveTex(
+        state.emissiveTextureId,
+        embeddedFallback?.emissiveTexture
+      ) as RedGPU.Resource.BitmapTexture;
+    }
+    if (!prev || state.occlusionTextureId !== prev.occlusionTextureId) {
+      material.aoTexture = resolveTex(
+        state.occlusionTextureId,
+        embeddedFallback?.occlusionTexture
+      ) as RedGPU.Resource.BitmapTexture;
+    }
+    if (
+      !prev ||
+      state.textureOffsetU !== prev.textureOffsetU ||
+      state.textureOffsetV !== prev.textureOffsetV
+    ) {
+      material.textureOffset = [state.textureOffsetU, state.textureOffsetV];
+    }
+    if (
+      !prev ||
+      state.textureScaleU !== prev.textureScaleU ||
+      state.textureScaleV !== prev.textureScaleV
+    ) {
+      material.textureScale = [state.textureScaleU, state.textureScaleV];
+    }
+    if (!prev || state.samplerOverrides?.baseColor !== prev.samplerOverrides?.baseColor) {
+      applySamplerConfigToSingleSampler(
+        material.diffuseTextureSampler,
+        state.samplerOverrides?.baseColor
+      );
+    }
+    if (!prev || state.samplerOverrides?.normal !== prev.samplerOverrides?.normal) {
+      applySamplerConfigToSingleSampler(
+        material.normalTextureSampler,
+        state.samplerOverrides?.normal
+      );
+    }
+    if (!prev || state.samplerOverrides?.specular !== prev.samplerOverrides?.specular) {
+      applySamplerConfigToSingleSampler(
+        material.specularTextureSampler,
+        state.samplerOverrides?.specular
+      );
+    }
+    if (!prev || state.samplerOverrides?.emissive !== prev.samplerOverrides?.emissive) {
+      applySamplerConfigToSingleSampler(
+        material.emissiveTextureSampler,
+        state.samplerOverrides?.emissive
+      );
+    }
   }
 }
 

@@ -5,24 +5,24 @@ export interface SpriteSheetGridPreviewProps {
   imageUrl: string;
   segmentW: number;
   segmentH: number;
-  totalFrame: number;
   startIndex: number;
-  playbackState?: 'play' | 'pause' | 'stop' | null;
+  endIndex: number;
   disabled?: boolean;
   onSelectStartIndex?: (index: number) => void;
+  onSelectEndIndex?: (index: number) => void;
 }
 
 export function SpriteSheetGridPreview({
   imageUrl,
   segmentW,
   segmentH,
-  totalFrame,
   startIndex,
-  playbackState = null,
+  endIndex,
   disabled = false,
   onSelectStartIndex,
+  onSelectEndIndex,
 }: SpriteSheetGridPreviewProps) {
-  const grid = sanitizeSpriteSheetGrid(segmentW, segmentH, totalFrame, startIndex);
+  const grid = sanitizeSpriteSheetGrid(segmentW, segmentH, startIndex, endIndex);
   const cols = grid.segmentW;
   const rows = grid.segmentH;
   const maxCells = cols * rows;
@@ -31,6 +31,10 @@ export function SpriteSheetGridPreview({
 
   const startCol = grid.startIndex % cols;
   const startRow = Math.floor(grid.startIndex / cols);
+  const endCol = grid.endIndex % cols;
+  const endRow = Math.floor(grid.endIndex / cols);
+  const rangeMin = Math.min(grid.startIndex, grid.endIndex);
+  const rangeMax = Math.max(grid.startIndex, grid.endIndex);
 
   const verticalLines: number[] = [];
   for (let c = 1; c < cols; c += 1) {
@@ -45,7 +49,7 @@ export function SpriteSheetGridPreview({
     index: number;
     x: number;
     y: number;
-    inactive: boolean;
+    outsideRange: boolean;
   }> = [];
   for (let idx = 0; idx < maxCells; idx += 1) {
     const col = idx % cols;
@@ -54,11 +58,13 @@ export function SpriteSheetGridPreview({
       index: idx,
       x: col * cellW,
       y: row * cellH,
-      inactive: idx >= grid.totalFrame,
+      outsideRange: idx < rangeMin || idx > rangeMax,
     });
   }
 
-  const canPickCell = !disabled && Boolean(onSelectStartIndex);
+  const canPickStart = !disabled && Boolean(onSelectStartIndex);
+  const canPickEnd = !disabled && Boolean(onSelectEndIndex);
+  const canPickCell = canPickStart || canPickEnd;
 
   return (
     <div className={styles.container} data-testid="sprite-sheet-grid-preview">
@@ -74,37 +80,50 @@ export function SpriteSheetGridPreview({
             className={styles.overlay}
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
-            aria-label={`Sprite sheet ${cols} by ${rows} grid, ${grid.totalFrame} frames, start frame ${grid.startIndex}`}
+            aria-label={`Sprite sheet ${cols} by ${rows} grid, range ${grid.startIndex} to ${grid.endIndex}`}
           >
-          {cells.map((cell) =>
-            cell.inactive ? (
-              <rect
-                key={`inactive-${cell.index}`}
-                x={cell.x}
-                y={cell.y}
-                width={cellW}
-                height={cellH}
-                className={styles.inactiveCell}
-              />
-            ) : (
-              <rect
-                key={`cell-${cell.index}`}
-                x={cell.x}
-                y={cell.y}
-                width={cellW}
-                height={cellH}
-                fill="transparent"
-                className={canPickCell ? styles.cellInteractive : styles.cellDisabled}
-                onClick={
-                  canPickCell && onSelectStartIndex
-                    ? () => onSelectStartIndex(cell.index)
-                    : undefined
-                }
-              >
-                <title>{`Frame #${cell.index}`}</title>
-              </rect>
-            )
-          )}
+          {cells.map((cell) => (
+            <rect
+              key={`cell-${cell.index}`}
+              x={cell.x}
+              y={cell.y}
+              width={cellW}
+              height={cellH}
+              className={
+                cell.outsideRange
+                  ? `${canPickCell ? styles.cellInteractive : styles.cellDisabled} ${styles.outsideRangeCell}`
+                  : canPickCell
+                    ? styles.cellInteractive
+                    : styles.cellDisabled
+              }
+              data-outside-range={cell.outsideRange ? 'true' : undefined}
+              onClick={
+                canPickCell
+                  ? (event) => {
+                      if (event.shiftKey && onSelectEndIndex) {
+                        onSelectEndIndex(cell.index);
+                      } else if (onSelectStartIndex) {
+                        onSelectStartIndex(cell.index);
+                      }
+                    }
+                  : undefined
+              }
+              onContextMenu={
+                canPickEnd && onSelectEndIndex
+                  ? (event) => {
+                      event.preventDefault();
+                      onSelectEndIndex(cell.index);
+                    }
+                  : undefined
+              }
+            >
+              <title>
+                {canPickEnd
+                  ? `Frame #${cell.index} (Click: Start, Shift+Click / Right-Click: End)`
+                  : `Frame #${cell.index}`}
+              </title>
+            </rect>
+          ))}
 
           {verticalLines.map((x, idx) => (
             <line
@@ -128,6 +147,17 @@ export function SpriteSheetGridPreview({
             />
           ))}
 
+          {grid.endIndex !== grid.startIndex ? (
+            <rect
+              x={endCol * cellW}
+              y={endRow * cellH}
+              width={cellW}
+              height={cellH}
+              className={styles.endCell}
+              data-testid="sprite-sheet-end-cell"
+            />
+          ) : null}
+
           <rect
             x={startCol * cellW}
             y={startRow * cellH}
@@ -146,28 +176,18 @@ export function SpriteSheetGridPreview({
             data-testid="sprite-sheet-start-dot"
             aria-hidden="true"
           />
+          {grid.endIndex !== grid.startIndex ? (
+            <span
+              className={styles.endDot}
+              style={{
+                left: `${(endCol + 1) * cellW}%`,
+                top: `${(endRow + 1) * cellH}%`,
+              }}
+              data-testid="sprite-sheet-end-dot"
+              aria-hidden="true"
+            />
+          ) : null}
         </div>
-      </div>
-
-      <div className={styles.metaRow}>
-        <span className={styles.metaStats}>
-          <span>{`${cols}×${rows}`}</span>
-          <span>{`${grid.totalFrame}/${maxCells} frames`}</span>
-          <span className={styles.startLegend}>
-            <span className={styles.startLegendDot} aria-hidden="true" />
-            <span>{`Start #${grid.startIndex}`}</span>
-          </span>
-        </span>
-        {playbackState ? (
-          <span
-            className={
-              playbackState === 'play' ? `${styles.badge} ${styles.badgePlay}` : styles.badge
-            }
-            data-testid="sprite-sheet-playback-badge"
-          >
-            {playbackState}
-          </span>
-        ) : null}
       </div>
     </div>
   );

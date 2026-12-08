@@ -10,6 +10,9 @@ export interface NumberScrubberProps {
   value: number;
   mixed?: boolean;
   step?: number;
+  min?: number;
+  max?: number;
+  integer?: boolean;
   accentColor?: string;
   disabled?: boolean;
   onChange: (nextValue: number, mergeKey?: string) => void;
@@ -31,11 +34,22 @@ export function NumberScrubber({
   value,
   mixed = false,
   step = 0.1,
+  min,
+  max,
+  integer = false,
   accentColor,
   disabled = false,
   onChange,
 }: NumberScrubberProps) {
-  const [text, setText] = useState(() => (mixed ? '—' : formatNumber(value)));
+  const clampAndRound = (raw: number): number => {
+    let next = integer ? Math.round(raw) : Math.round(raw * 1000) / 1000;
+    if (min !== undefined && next < min) next = min;
+    if (max !== undefined && next > max) next = max;
+    return integer ? Math.round(next) : next;
+  };
+  const formatDisplay = (v: number): string =>
+    integer ? formatNumericWithCommas(Math.round(v), 0) : formatNumber(v);
+  const [text, setText] = useState(() => (mixed ? '—' : formatDisplay(value)));
   const [isEditing, setIsEditing] = useState(false);
   const skipNextBlurCommitRef = useRef(false);
   const dragSessionRef = useRef<{
@@ -46,20 +60,20 @@ export function NumberScrubber({
 
   useEffect(() => {
     if (!isEditing) {
-      setText(mixed ? '—' : formatNumber(value));
+      setText(mixed ? '—' : formatDisplay(value));
     }
-  }, [value, mixed, isEditing]);
+  }, [value, mixed, isEditing, integer]);
 
   const commitText = () => {
     const parsed = parseMathExpression(text);
     if (parsed !== null) {
-      const rounded = Math.round(parsed * 1000) / 1000;
-      setText(formatNumber(rounded));
+      const rounded = clampAndRound(parsed);
+      setText(formatDisplay(rounded));
       if (mixed || rounded !== value) {
         onChange(rounded);
       }
     } else {
-      setText(mixed ? '—' : formatNumber(value));
+      setText(mixed ? '—' : formatDisplay(value));
     }
   };
 
@@ -77,10 +91,11 @@ export function NumberScrubber({
   const handleBadgePointerMove = (event: React.PointerEvent<HTMLSpanElement>) => {
     const session = dragSessionRef.current;
     if (!session) return;
-    const multiplier = event.shiftKey ? 0.1 : 1;
-    const delta = (event.clientX - session.startX) * step * multiplier;
-    const nextValue = Math.round((session.startValue + delta) * 1000) / 1000;
-    setText(formatNumber(nextValue));
+    const dx = event.clientX - session.startX;
+    const multiplier = integer ? (event.shiftKey ? 0.25 : 0.5) : event.shiftKey ? 0.1 : 1;
+    const delta = dx * step * multiplier;
+    const nextValue = clampAndRound(session.startValue + delta);
+    setText(formatDisplay(nextValue));
     onChange(nextValue, session.mergeKey);
   };
 
@@ -118,7 +133,7 @@ export function NumberScrubber({
           if (mixed) {
             setText('');
           } else {
-            setText(formatRawNumber(value));
+            setText(integer ? String(Math.round(value)) : formatRawNumber(value));
             const target = event.currentTarget;
             requestAnimationFrame(() => target.select());
           }
@@ -137,7 +152,7 @@ export function NumberScrubber({
             event.currentTarget.blur();
           } else if (event.key === 'Escape') {
             skipNextBlurCommitRef.current = true;
-            setText(mixed ? '—' : formatNumber(value));
+            setText(mixed ? '—' : formatDisplay(value));
             event.currentTarget.blur();
           }
         }}

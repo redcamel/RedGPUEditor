@@ -15,24 +15,31 @@ import {
 } from '../../../../src/editor/core/commands/SetSpritePropertyCommand';
 
 describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
-  it('sanitizeSpriteSheetGrid clamps invalid grid dimensions and startIndex safely', () => {
-    expect(sanitizeSpriteSheetGrid(0, -2, 50, 10)).toEqual({
+  it('sanitizeSpriteSheetGrid clamps invalid grid dimensions, startIndex, and endIndex safely', () => {
+    expect(sanitizeSpriteSheetGrid(0, -2, 10)).toEqual({
       segmentW: 1,
       segmentH: 1,
-      totalFrame: 1,
       startIndex: 0,
+      endIndex: 0,
     });
-    expect(sanitizeSpriteSheetGrid(4, 3, 20, 15)).toEqual({
+    expect(sanitizeSpriteSheetGrid(4, 3, 15)).toEqual({
       segmentW: 4,
       segmentH: 3,
-      totalFrame: 12,
       startIndex: 11,
+      endIndex: 11,
     });
-    expect(sanitizeSpriteSheetGrid(5, 3, 10, -3)).toEqual({
+    expect(sanitizeSpriteSheetGrid(5, 3, -3, 99)).toEqual({
       segmentW: 5,
       segmentH: 3,
-      totalFrame: 10,
       startIndex: 0,
+      endIndex: 14,
+    });
+    // Allows reverse playback ranges (startIndex > endIndex)
+    expect(sanitizeSpriteSheetGrid(5, 3, 14, 7)).toEqual({
+      segmentW: 5,
+      segmentH: 3,
+      startIndex: 14,
+      endIndex: 7,
     });
   });
 
@@ -108,8 +115,8 @@ describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
       ...live,
       segmentW: 3,
       segmentH: 2,
-      totalFrame: 99, // clamped to 6
-      startIndex: 10, // clamped to 5
+      startIndex: 10, // clamped to 5 (3 * 2 - 1)
+      endIndex: 2, // reverse playback (5 -> 2)
       frameRate: 24,
       loop: false,
     };
@@ -128,14 +135,17 @@ describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
       })
     );
 
-    expect(live.totalFrame).toBe(6);
+    expect(live.segmentW).toBe(3);
+    expect(live.segmentH).toBe(2);
     expect(live.startIndex).toBe(5);
+    expect(live.endIndex).toBe(2);
     expect(live.frameRate).toBe(24);
     expect(live.loop).toBe(false);
 
     history.undo();
     expect(live.segmentW).toBe(4);
-    expect(live.totalFrame).toBe(8);
+    expect(live.segmentH).toBe(2);
+    expect(live.endIndex).toBe(7);
     expect(live.loop).toBe(true);
   });
 });

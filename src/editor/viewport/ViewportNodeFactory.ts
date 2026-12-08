@@ -117,6 +117,7 @@ export interface ViewportNodeFactoryDeps {
   getSavedWireCastShadowMap: () => WeakMap<object, boolean>;
   getEnvironmentAssetId: () => string | null;
   getUserSceneChildren: (container?: { children: RedGPU.Display.Mesh[] }) => RedGPU.Display.Mesh[];
+  onSpriteSheetPlaybackChanged?: (nodeId: string) => void;
   findParentContainer: (target: object) => SceneContainerLike<RedGPU.Display.Mesh> | null;
   applyShadingToSubtree: (root: object, mode: ShadingMode) => void;
   applyLakeState: (mesh: RedGPU.Display.Mesh, state: LakeSnapshot) => boolean;
@@ -164,6 +165,7 @@ export class ViewportNodeFactory {
       applyShadingToSubtree: deps.applyShadingToSubtree,
       attachClickPicking: (mesh, id) => this.#attachClickPicking(mesh, id),
       applyInitialFlags: (node, options) => this.#applyInitialFlags(node, options),
+      onSpriteSheetPlaybackChanged: deps.onSpriteSheetPlaybackChanged,
     });
     this.#gizmoIcons = new ViewportGizmoIconManager();
     this.#particle = new ViewportParticleNodeHelper({
@@ -840,8 +842,13 @@ export class ViewportNodeFactory {
     }
   }
 
+  syncSpriteSheetPlaybackStates(): void {
+    this.#billboard.syncSpriteSheetPlaybackStates();
+  }
+
   resetOnUnmount(): void {
     this.#gltf.resetOnUnmount();
+    this.#billboard.resetOnUnmount();
     this.#textureCache.resetOnUnmount();
     this.#gizmoIcons.clear();
   }

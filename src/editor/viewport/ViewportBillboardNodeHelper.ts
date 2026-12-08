@@ -46,11 +46,14 @@ export interface ViewportBillboardNodeHelperDeps {
   applyShadingToSubtree: (root: object, mode: ShadingMode) => void;
   attachClickPicking: (mesh: RedGPU.Display.Mesh, id: string) => void;
   applyInitialFlags: (node: object, options?: CreateBillboardNodeOptions) => void;
+  onSpriteSheetPlaybackChanged?: (nodeId: string) => void;
 }
 
 export class ViewportBillboardNodeHelper {
   #deps: ViewportBillboardNodeHelperDeps;
   #destroyedTextFields: WeakSet<object> = new WeakSet();
+  #trackedSpriteSheets: Set<RedGPU.Display.SpriteSheet3D> = new Set();
+  #lastSheetState: WeakMap<RedGPU.Display.SpriteSheet3D, string> = new WeakMap();
 
   constructor(deps: ViewportBillboardNodeHelperDeps) {
     this.#deps = deps;
@@ -108,10 +111,12 @@ export class ViewportBillboardNodeHelper {
       resolvedUrl,
       spriteSheetState.segmentW,
       spriteSheetState.segmentH,
-      spriteSheetState.totalFrame,
-      spriteSheetState.startIndex,
-      spriteSheetState.loop,
-      spriteSheetState.frameRate
+      {
+        startIndex: spriteSheetState.startIndex,
+        endIndex: spriteSheetState.endIndex,
+        loop: spriteSheetState.loop,
+        frameRate: spriteSheetState.frameRate,
+      }
     );
     const sheet = new RedGPU.Display.SpriteSheet3D(ctx, info);
     sheet.name = options?.name ?? `SpriteSheet3D_${this.#deps.idMap.size + 1}`;
@@ -129,6 +134,8 @@ export class ViewportBillboardNodeHelper {
     };
     this.#deps.nodeMetaMap.set(sheet, metadata);
     this.#deps.attachClickPicking(sheet, id);
+    this.#trackedSpriteSheets.add(sheet);
+    this.#lastSheetState.set(sheet, sheet.state);
     const shadingMode = this.#deps.getShadingMode();
     if (shadingMode !== SHADING_MODE.LIT) {
       this.#deps.applyShadingToSubtree(sheet, shadingMode);
@@ -219,9 +226,11 @@ export class ViewportBillboardNodeHelper {
     const gridChanged =
       !prev ||
       prev.segmentW !== normalized.segmentW ||
-      prev.segmentH !== normalized.segmentH ||
-      prev.totalFrame !== normalized.totalFrame ||
-      prev.startIndex !== normalized.startIndex;
+      prev.segmentH !== normalized.segmentH;
+    const rangeChanged =
+      !prev ||
+      prev.startIndex !== normalized.startIndex ||
+      prev.endIndex !== normalized.endIndex;
 
     if (textureChanged || gridChanged) {
       const resolvedUrl =
@@ -232,12 +241,26 @@ export class ViewportBillboardNodeHelper {
         resolvedUrl,
         normalized.segmentW,
         normalized.segmentH,
-        normalized.totalFrame,
-        normalized.startIndex,
-        normalized.loop,
-        normalized.frameRate
+        {
+          startIndex: normalized.startIndex,
+          endIndex: normalized.endIndex,
+          loop: normalized.loop,
+          frameRate: normalized.frameRate,
+        }
       );
       mesh.spriteSheetInfo = nextInfo;
+    } else if (rangeChanged) {
+      mesh.startIndex = normalized.startIndex;
+      mesh.endIndex = normalized.endIndex;
+      if (prev.startIndex !== normalized.startIndex) {
+        mesh.currentIndex = normalized.startIndex;
+      } else {
+        const rangeMin = Math.min(normalized.startIndex, normalized.endIndex);
+        const rangeMax = Math.max(normalized.startIndex, normalized.endIndex);
+        if (mesh.currentIndex < rangeMin || mesh.currentIndex > rangeMax) {
+          mesh.currentIndex = normalized.startIndex;
+        }
+      }
     }
 
     mesh.loop = normalized.loop;
@@ -263,7 +286,29 @@ export class ViewportBillboardNodeHelper {
     } else {
       mesh.stop();
     }
+    this.#lastSheetState.set(mesh, mesh.state);
     return true;
+  }
+
+  syncSpriteSheetPlaybackStates(): void {
+    if (this.#trackedSpriteSheets.size === 0) return;
+    for (const sheet of this.#trackedSpriteSheets) {
+      const nextState = sheet.state;
+      const prevState = this.#lastSheetState.get(sheet);
+      if (prevState !== undefined && prevState !== nextState) {
+        this.#lastSheetState.set(sheet, nextState);
+        const nodeId = this.#deps.idMap.getId(sheet);
+        if (nodeId) {
+          this.#deps.onSpriteSheetPlaybackChanged?.(nodeId);
+        }
+      } else if (prevState === undefined) {
+        this.#lastSheetState.set(sheet, nextState);
+      }
+    }
+  }
+
+  resetOnUnmount(): void {
+    this.#trackedSpriteSheets.clear();
   }
 
   getSpriteSheetPlaybackState(mesh: RedGPU.Display.Mesh): 'play' | 'pause' | 'stop' | null {
@@ -303,6 +348,11 @@ export class ViewportBillboardNodeHelper {
   }
 
   disposeIfTextField(mesh: object): void {
+    if (mesh instanceof RedGPU.Display.SpriteSheet3D) {
+      this.#trackedSpriteSheets.delete(mesh);
+      this.#lastSheetState.delete(mesh);
+      return;
+    }
     if (mesh instanceof RedGPU.Display.TextField3D && !this.#destroyedTextFields.has(mesh)) {
       this.#destroyedTextFields.add(mesh);
       mesh.destroy();

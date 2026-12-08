@@ -302,6 +302,8 @@ export function InspectorTextFieldSection({
             icon={<MoveVertical size={12} />}
             value={textFieldState.lineHeight}
             step={0.05}
+            min={0.8}
+            max={3.0}
             disabled={isLocked}
             onChange={(val, mk) =>
               onUpdateTextField(
@@ -316,6 +318,8 @@ export function InspectorTextFieldSection({
             unit="px"
             value={textFieldState.letterSpacing}
             step={0.5}
+            min={-4}
+            max={24}
             disabled={isLocked}
             onChange={(val, mk) =>
               onUpdateTextField(
@@ -533,6 +537,9 @@ export function InspectorTextFieldSection({
                   value={radiusCorners[0]}
                   mixed={isRadiusMixed}
                   step={1}
+                  min={0}
+                  max={64}
+                  integer
                   disabled={isLocked}
                   onChange={(val, mk) =>
                     onUpdateTextField(
@@ -587,6 +594,9 @@ export function InspectorTextFieldSection({
                   unit="px"
                   value={radiusCorners[0]}
                   step={1}
+                  min={0}
+                  max={64}
+                  integer
                   disabled={isLocked}
                   onChange={(val, mk) => {
                     const next = Math.max(0, Math.min(64, Math.round(val)));
@@ -602,6 +612,9 @@ export function InspectorTextFieldSection({
                   unit="px"
                   value={radiusCorners[1]}
                   step={1}
+                  min={0}
+                  max={64}
+                  integer
                   disabled={isLocked}
                   onChange={(val, mk) => {
                     const next = Math.max(0, Math.min(64, Math.round(val)));
@@ -617,6 +630,9 @@ export function InspectorTextFieldSection({
                   unit="px"
                   value={radiusCorners[3]}
                   step={1}
+                  min={0}
+                  max={64}
+                  integer
                   disabled={isLocked}
                   onChange={(val, mk) => {
                     const next = Math.max(0, Math.min(64, Math.round(val)));
@@ -632,6 +648,9 @@ export function InspectorTextFieldSection({
                   unit="px"
                   value={radiusCorners[2]}
                   step={1}
+                  min={0}
+                  max={64}
+                  integer
                   disabled={isLocked}
                   onChange={(val, mk) => {
                     const next = Math.max(0, Math.min(64, Math.round(val)));

@@ -249,8 +249,8 @@ export interface SpriteSheet3DSnapshot {
   textureAssetId: string | null;
   segmentW: number;
   segmentH: number;
-  totalFrame: number;
   startIndex: number;
+  endIndex: number;
   loop: boolean;
   frameRate: number;
   useBillboard: boolean;
@@ -268,19 +268,27 @@ function clampInt(value: number, min: number, max: number): number {
 export function sanitizeSpriteSheetGrid(
   segmentW: number,
   segmentH: number,
-  totalFrame: number,
-  startIndex: number
-): { segmentW: number; segmentH: number; totalFrame: number; startIndex: number } {
+  startIndex: number,
+  endIndex?: number
+): {
+  segmentW: number;
+  segmentH: number;
+  startIndex: number;
+  endIndex: number;
+} {
   const safeW = clampInt(segmentW, 1, 32);
   const safeH = clampInt(segmentH, 1, 32);
-  const maxFrames = safeW * safeH;
-  const safeTotal = clampInt(totalFrame, 1, maxFrames);
-  const safeStart = clampInt(startIndex, 0, Math.max(0, safeTotal - 1));
+  const maxIdx = Math.max(0, safeW * safeH - 1);
+  const safeStart = clampInt(startIndex, 0, maxIdx);
+  const safeEnd =
+    typeof endIndex === 'number' && Number.isFinite(endIndex)
+      ? clampInt(endIndex, 0, maxIdx)
+      : maxIdx;
   return {
     segmentW: safeW,
     segmentH: safeH,
-    totalFrame: safeTotal,
     startIndex: safeStart,
+    endIndex: safeEnd,
   };
 }
 
@@ -303,8 +311,8 @@ export function createDefaultSpriteSheet3DSnapshot(): SpriteSheet3DSnapshot {
     textureAssetId: null,
     segmentW: 4,
     segmentH: 2,
-    totalFrame: 8,
     startIndex: 0,
+    endIndex: 7,
     loop: true,
     frameRate: 12,
     useBillboard: true,
@@ -320,13 +328,21 @@ export function cloneSpriteSheet3DSnapshot(
   const grid = sanitizeSpriteSheetGrid(
     src.segmentW,
     src.segmentH,
-    src.totalFrame,
-    src.startIndex
+    src.startIndex,
+    src.endIndex
   );
   return {
-    ...src,
-    ...grid,
+    textureAssetId: src.textureAssetId,
+    segmentW: grid.segmentW,
+    segmentH: grid.segmentH,
+    startIndex: grid.startIndex,
+    endIndex: grid.endIndex,
+    loop: Boolean(src.loop),
     frameRate: clampInt(src.frameRate, 0, 240),
+    useBillboard: Boolean(src.useBillboard),
+    usePixelSize: Boolean(src.usePixelSize),
+    worldSize: src.worldSize,
+    pixelSize: src.pixelSize,
   };
 }
 

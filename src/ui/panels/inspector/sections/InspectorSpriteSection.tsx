@@ -1,4 +1,4 @@
-import { Pause, Play, Square } from 'lucide-react';
+import { ArrowLeftRight, Gauge, Pause, Play, Repeat, Square } from 'lucide-react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import { isExternalTextureAssetId } from '../../../../editor/core/LookDevTypes';
 import {
@@ -11,6 +11,8 @@ import {
 import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from '../../../../editor/viewport/ViewportMaterialBridge';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { EditorTooltip } from '../../../components/EditorTooltip';
+import { NumberScrubber } from '../../../components/NumberScrubber';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -175,20 +177,24 @@ export function InspectorSpriteSheet3DSection({
   onControlPlayback,
 }: InspectorSpriteSheet3DSectionProps) {
   const sizeMode: SpriteSizeMode = sheetState.usePixelSize ? 'pixel' : 'world';
-  const maxFrames = Math.max(1, sheetState.segmentW * sheetState.segmentH);
-  const maxStartIndex = Math.max(0, sheetState.totalFrame - 1);
+  const maxFrameIndex = Math.max(0, sheetState.segmentW * sheetState.segmentH - 1);
   const previewUrl =
     previewImageUrl ?? resolvePreviewUrl(sheetState.textureAssetId, textureAssets);
 
   const updateGrid = (
     nextW: number,
     nextH: number,
-    nextTotal: number,
     nextStart: number,
+    nextEnd: number,
     mergeKey?: string
   ) => {
-    const sanitized = sanitizeSpriteSheetGrid(nextW, nextH, nextTotal, nextStart);
+    const sanitized = sanitizeSpriteSheetGrid(nextW, nextH, nextStart, nextEnd);
     onUpdateSheet(sanitized, mergeKey);
+  };
+
+  const resolveNextEndForGrid = (nextW: number, nextH: number): number => {
+    const wasFullEnd = sheetState.endIndex === maxFrameIndex;
+    return wasFullEnd ? Math.max(0, nextW * nextH - 1) : sheetState.endIndex;
   };
 
   return (
@@ -213,210 +219,250 @@ export function InspectorSpriteSheet3DSection({
         imageUrl={previewUrl}
         segmentW={sheetState.segmentW}
         segmentH={sheetState.segmentH}
-        totalFrame={sheetState.totalFrame}
         startIndex={sheetState.startIndex}
-        playbackState={playbackState}
+        endIndex={sheetState.endIndex}
         disabled={isLocked}
         onSelectStartIndex={(idx) => onUpdateSheet({ startIndex: idx })}
+        onSelectEndIndex={(idx) => onUpdateSheet({ endIndex: idx })}
       />
 
-      <PropertyRow label="Playback">
-        <div className={styles.transportRow}>
-          <button
-            type="button"
-            className={
-              playbackState === 'play'
-                ? `${styles.transportBtn} ${styles.transportBtnActive}`
-                : styles.transportBtn
-            }
-            data-testid="sprite-sheet-play"
-            aria-label="Play Sprite Sheet"
-            onClick={() => onControlPlayback('play')}
-          >
-            <Play size={12} />
-            <span>Play</span>
-          </button>
-          <button
-            type="button"
-            className={
-              playbackState === 'pause'
-                ? `${styles.transportBtn} ${styles.transportBtnActive}`
-                : styles.transportBtn
-            }
-            data-testid="sprite-sheet-pause"
-            aria-label="Pause Sprite Sheet"
-            onClick={() => onControlPlayback('pause')}
-          >
-            <Pause size={12} />
-            <span>Pause</span>
-          </button>
-          <button
-            type="button"
-            className={
-              playbackState === 'stop'
-                ? `${styles.transportBtn} ${styles.transportBtnActive}`
-                : styles.transportBtn
-            }
-            data-testid="sprite-sheet-stop"
-            aria-label="Stop Sprite Sheet"
-            onClick={() => onControlPlayback('stop')}
-          >
-            <Square size={11} />
-            <span>Stop</span>
-          </button>
+      <PropertyRow
+        label="Playback"
+        isModified={
+          isNumberModified(sheetState.frameRate, DEFAULT_SPRITE_SHEET_3D.frameRate) ||
+          sheetState.loop !== DEFAULT_SPRITE_SHEET_3D.loop
+        }
+        resetDisabled={isLocked}
+        onReset={() =>
+          onUpdateSheet({
+            frameRate: DEFAULT_SPRITE_SHEET_3D.frameRate,
+            loop: DEFAULT_SPRITE_SHEET_3D.loop,
+          })
+        }
+      >
+        <div className={styles.playbackRow}>
+          <div className={styles.transportRow} role="group" aria-label="Sprite Sheet Playback">
+            <EditorTooltip content="Play">
+              <button
+                type="button"
+                className={
+                  playbackState === 'play'
+                    ? `${styles.transportBtn} ${styles.transportBtnActive}`
+                    : styles.transportBtn
+                }
+                data-testid="sprite-sheet-play"
+                aria-label="Play Sprite Sheet"
+                aria-pressed={playbackState === 'play'}
+                onClick={() => onControlPlayback('play')}
+              >
+                <Play size={11} fill="currentColor" />
+              </button>
+            </EditorTooltip>
+            <EditorTooltip content="Pause">
+              <button
+                type="button"
+                className={
+                  playbackState === 'pause'
+                    ? `${styles.transportBtn} ${styles.transportBtnActive}`
+                    : styles.transportBtn
+                }
+                data-testid="sprite-sheet-pause"
+                aria-label="Pause Sprite Sheet"
+                aria-pressed={playbackState === 'pause'}
+                onClick={() => onControlPlayback('pause')}
+              >
+                <Pause size={11} fill="currentColor" />
+              </button>
+            </EditorTooltip>
+            <EditorTooltip content="Stop">
+              <button
+                type="button"
+                className={
+                  playbackState === 'stop'
+                    ? `${styles.transportBtn} ${styles.transportBtnActive}`
+                    : styles.transportBtn
+                }
+                data-testid="sprite-sheet-stop"
+                aria-label="Stop Sprite Sheet"
+                aria-pressed={playbackState === 'stop'}
+                onClick={() => onControlPlayback('stop')}
+              >
+                <Square size={10} fill="currentColor" />
+              </button>
+            </EditorTooltip>
+          </div>
+          <EditorTooltip content={sheetState.loop ? 'Loop: On' : 'Loop: Off'}>
+            <button
+              type="button"
+              className={
+                sheetState.loop
+                  ? `${styles.loopToggleBtn} ${styles.loopToggleBtnActive}`
+                  : styles.loopToggleBtn
+              }
+              aria-label="Sprite Sheet Loop"
+              aria-pressed={sheetState.loop}
+              disabled={isLocked}
+              onClick={() => onUpdateSheet({ loop: !sheetState.loop })}
+            >
+              <Repeat size={12} />
+            </button>
+          </EditorTooltip>
+          <div className={styles.fpsScrubberWrap}>
+            <NumberScrubber
+              label="FPS"
+              icon={<Gauge size={12} />}
+              unit="fps"
+              value={sheetState.frameRate}
+              step={1}
+              min={0}
+              max={240}
+              integer
+              disabled={isLocked}
+              onChange={(val, mk) =>
+                onUpdateSheet({ frameRate: Math.max(0, Math.min(240, Math.round(val))) }, mk)
+              }
+            />
+          </div>
         </div>
       </PropertyRow>
 
       <PropertyRow
-        label="FPS"
-        isModified={isNumberModified(sheetState.frameRate, DEFAULT_SPRITE_SHEET_3D.frameRate)}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateSheet({ frameRate: DEFAULT_SPRITE_SHEET_3D.frameRate })}
-      >
-        <SliderInput
-          value={sheetState.frameRate}
-          min={0}
-          max={60}
-          hardMin={0}
-          hardMax={240}
-          step={1}
-          precision={0}
-          unit="fps"
-          disabled={isLocked}
-          mergeKeyPrefix={`sheet-fps-${targetId}`}
-          ariaLabel="Sprite Sheet FPS"
-          onChange={(val, mk) => onUpdateSheet({ frameRate: Math.max(0, Math.round(val)) }, mk)}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Loop"
-        isModified={sheetState.loop !== DEFAULT_SPRITE_SHEET_3D.loop}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateSheet({ loop: DEFAULT_SPRITE_SHEET_3D.loop })}
-      >
-        <ToggleInput
-          checked={sheetState.loop}
-          disabled={isLocked}
-          ariaLabel="Sprite Sheet Loop"
-          onChange={(checked) => onUpdateSheet({ loop: checked })}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Columns (W)"
-        isModified={isNumberModified(sheetState.segmentW, DEFAULT_SPRITE_SHEET_3D.segmentW)}
+        label="Grid"
+        isModified={
+          isNumberModified(sheetState.segmentW, DEFAULT_SPRITE_SHEET_3D.segmentW) ||
+          isNumberModified(sheetState.segmentH, DEFAULT_SPRITE_SHEET_3D.segmentH)
+        }
         resetDisabled={isLocked}
         onReset={() =>
           updateGrid(
             DEFAULT_SPRITE_SHEET_3D.segmentW,
-            sheetState.segmentH,
-            DEFAULT_SPRITE_SHEET_3D.segmentW * sheetState.segmentH,
-            sheetState.startIndex
-          )
-        }
-      >
-        <SliderInput
-          value={sheetState.segmentW}
-          min={1}
-          max={16}
-          hardMin={1}
-          hardMax={32}
-          step={1}
-          precision={0}
-          disabled={isLocked}
-          mergeKeyPrefix={`sheet-segw-${targetId}`}
-          ariaLabel="Sprite Sheet Columns"
-          onChange={(val, mk) => {
-            const nextW = Math.max(1, Math.round(val));
-            updateGrid(nextW, sheetState.segmentH, nextW * sheetState.segmentH, sheetState.startIndex, mk);
-          }}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Rows (H)"
-        isModified={isNumberModified(sheetState.segmentH, DEFAULT_SPRITE_SHEET_3D.segmentH)}
-        resetDisabled={isLocked}
-        onReset={() =>
-          updateGrid(
-            sheetState.segmentW,
             DEFAULT_SPRITE_SHEET_3D.segmentH,
-            sheetState.segmentW * DEFAULT_SPRITE_SHEET_3D.segmentH,
-            sheetState.startIndex
+            sheetState.startIndex,
+            resolveNextEndForGrid(
+              DEFAULT_SPRITE_SHEET_3D.segmentW,
+              DEFAULT_SPRITE_SHEET_3D.segmentH
+            )
           )
         }
       >
-        <SliderInput
-          value={sheetState.segmentH}
-          min={1}
-          max={16}
-          hardMin={1}
-          hardMax={32}
-          step={1}
-          precision={0}
-          disabled={isLocked}
-          mergeKeyPrefix={`sheet-segh-${targetId}`}
-          ariaLabel="Sprite Sheet Rows"
-          onChange={(val, mk) => {
-            const nextH = Math.max(1, Math.round(val));
-            updateGrid(sheetState.segmentW, nextH, sheetState.segmentW * nextH, sheetState.startIndex, mk);
-          }}
-        />
+        <div className={styles.gridPair}>
+          <NumberScrubber
+            label="W"
+            value={sheetState.segmentW}
+            step={1}
+            min={1}
+            max={32}
+            integer
+            disabled={isLocked}
+            onChange={(val, mk) => {
+              const nextW = Math.max(1, Math.min(32, Math.round(val)));
+              updateGrid(
+                nextW,
+                sheetState.segmentH,
+                sheetState.startIndex,
+                resolveNextEndForGrid(nextW, sheetState.segmentH),
+                mk
+              );
+            }}
+          />
+          <NumberScrubber
+            label="H"
+            value={sheetState.segmentH}
+            step={1}
+            min={1}
+            max={32}
+            integer
+            disabled={isLocked}
+            onChange={(val, mk) => {
+              const nextH = Math.max(1, Math.min(32, Math.round(val)));
+              updateGrid(
+                sheetState.segmentW,
+                nextH,
+                sheetState.startIndex,
+                resolveNextEndForGrid(sheetState.segmentW, nextH),
+                mk
+              );
+            }}
+          />
+        </div>
       </PropertyRow>
 
       <PropertyRow
-        label="Total Frames"
-        isModified={isNumberModified(sheetState.totalFrame, DEFAULT_SPRITE_SHEET_3D.totalFrame)}
+        label="Range"
+        isModified={sheetState.startIndex !== 0 || sheetState.endIndex !== maxFrameIndex}
         resetDisabled={isLocked}
-        onReset={() =>
-          updateGrid(
-            sheetState.segmentW,
-            sheetState.segmentH,
-            maxFrames,
-            sheetState.startIndex
-          )
-        }
+        onReset={() => onUpdateSheet({ startIndex: 0, endIndex: maxFrameIndex })}
       >
-        <SliderInput
-          value={sheetState.totalFrame}
-          min={1}
-          max={maxFrames}
-          hardMin={1}
-          hardMax={maxFrames}
-          step={1}
-          precision={0}
-          disabled={isLocked}
-          mergeKeyPrefix={`sheet-total-${targetId}`}
-          ariaLabel="Sprite Sheet Total Frames"
-          onChange={(val, mk) =>
-            updateGrid(sheetState.segmentW, sheetState.segmentH, val, sheetState.startIndex, mk)
-          }
-        />
+        <div className={styles.rangeRow}>
+          <NumberScrubber
+            label="Start"
+            accentColor="var(--ed-accent-secondary)"
+            value={sheetState.startIndex}
+            step={1}
+            min={0}
+            max={maxFrameIndex}
+            integer
+            disabled={isLocked || maxFrameIndex === 0}
+            onChange={(val, mk) =>
+              updateGrid(
+                sheetState.segmentW,
+                sheetState.segmentH,
+                val,
+                sheetState.endIndex,
+                mk
+              )
+            }
+          />
+          <EditorTooltip
+            content={
+              sheetState.startIndex > sheetState.endIndex
+                ? 'Reverse Playback (Swap Start ↔ End)'
+                : 'Swap Start ↔ End'
+            }
+          >
+            <button
+              type="button"
+              className={
+                sheetState.startIndex > sheetState.endIndex
+                  ? `${styles.loopToggleBtn} ${styles.loopToggleBtnActive}`
+                  : styles.loopToggleBtn
+              }
+              aria-label="Swap Start and End Frame"
+              aria-pressed={sheetState.startIndex > sheetState.endIndex}
+              disabled={isLocked || sheetState.startIndex === sheetState.endIndex}
+              onClick={() =>
+                onUpdateSheet({
+                  startIndex: sheetState.endIndex,
+                  endIndex: sheetState.startIndex,
+                })
+              }
+            >
+              <ArrowLeftRight size={12} />
+            </button>
+          </EditorTooltip>
+          <NumberScrubber
+            label="End"
+            accentColor="var(--ed-status-warn)"
+            value={sheetState.endIndex}
+            step={1}
+            min={0}
+            max={maxFrameIndex}
+            integer
+            disabled={isLocked || maxFrameIndex === 0}
+            onChange={(val, mk) =>
+              updateGrid(
+                sheetState.segmentW,
+                sheetState.segmentH,
+                sheetState.startIndex,
+                val,
+                mk
+              )
+            }
+          />
+        </div>
       </PropertyRow>
 
-      <PropertyRow
-        label="Start Index"
-        isModified={isNumberModified(sheetState.startIndex, DEFAULT_SPRITE_SHEET_3D.startIndex)}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateSheet({ startIndex: DEFAULT_SPRITE_SHEET_3D.startIndex })}
-      >
-        <SliderInput
-          value={sheetState.startIndex}
-          min={0}
-          max={Math.max(1, maxStartIndex)}
-          hardMin={0}
-          hardMax={maxStartIndex}
-          step={1}
-          precision={0}
-          disabled={isLocked || maxStartIndex === 0}
-          mergeKeyPrefix={`sheet-start-${targetId}`}
-          ariaLabel="Sprite Sheet Start Index"
-          onChange={(val, mk) =>
-            updateGrid(sheetState.segmentW, sheetState.segmentH, sheetState.totalFrame, val, mk)
-          }
-        />
-      </PropertyRow>
+      <div className={styles.sectionDivider} role="separator" />
 
       <PropertyRow
         label="Billboard"

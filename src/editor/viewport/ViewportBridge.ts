@@ -203,6 +203,12 @@ export class ViewportBridge {
         this.#interaction.bindPickingHandler(targetMesh, lockTarget, resolveSelectId),
       isAltPointerDown: () => this.#interaction.isAltPointerDown(),
       isGltfRootOrSubnodeSelected: (rootId) => this.#interaction.isGltfRootOrSubnodeSelected(rootId),
+      onSpriteSheetPlaybackChanged: (nodeId) => {
+        this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+          targetId: nodeId,
+          property: 'spriteSheet',
+        });
+      },
     });
 
     this.#marquee = new ViewportMarqueeController({
@@ -538,6 +544,7 @@ export class ViewportBridge {
             this.#envSim.syncLightsFromProxies();
             this.#cameraManager.syncPipCameraFromProxy();
             this.#shaderShading.advanceActiveShaderTime(dt);
+            this.#nodeFactory.syncSpriteSheetPlaybackStates();
             gizmo.update();
             overlays.update();
             this.#nodeFactory.syncGizmoIconScales(

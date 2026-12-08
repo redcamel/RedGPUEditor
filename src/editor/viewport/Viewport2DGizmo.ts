@@ -9,6 +9,7 @@ import {
   HANDLE_SIGNS_Y,
   computeHandleResize2D,
   computeTargetsScreenBounds2D,
+  computeWorld2DMatrix,
   hitTestGizmo2D,
   resolveGizmo2DCursor,
   type Gizmo2DHandle,
@@ -107,6 +108,8 @@ export class Viewport2DGizmo {
   #hh: number = 40;
   #rotRad: number = 0;
   #boundsStack: object[] = [];
+  #ancestorChainScratch: object[] = [];
+  #worldMatScratch: Float32Array = new Float32Array(6);
   #groupBoundsScratch: Float32Array = new Float32Array(4);
   #resizeScratch: Float32Array = new Float32Array(4);
 
@@ -214,7 +217,14 @@ export class Viewport2DGizmo {
 
     if (
       (isMulti || isGroup) &&
-      computeTargetsScreenBounds2D(this.#targets, this.#boundsStack, this.#groupBoundsScratch)
+      computeTargetsScreenBounds2D(
+        this.#targets,
+        this.#scene2D,
+        this.#boundsStack,
+        this.#ancestorChainScratch,
+        this.#worldMatScratch,
+        this.#groupBoundsScratch
+      )
     ) {
       const minX = this.#groupBoundsScratch[0];
       const minY = this.#groupBoundsScratch[1];
@@ -228,21 +238,24 @@ export class Viewport2DGizmo {
     } else {
       const rawW = 'width' in node && typeof node.width === 'number' ? Math.max(16, node.width) : 80;
       const rawH = 'height' in node && typeof node.height === 'number' ? Math.max(16, node.height) : 80;
-      const m = node.modelMatrix;
-      let absScaleX = Math.max(0.05, Math.abs(node.scaleX));
-      let absScaleY = Math.max(0.05, Math.abs(node.scaleY));
-      if (m && m.length >= 16) {
-        cx = m[12];
-        cy = m[13];
-        const worldSx = Math.hypot(m[0], m[1]);
-        const worldSy = Math.hypot(m[4], m[5]);
-        if (worldSx > 1e-4) {
-          absScaleX = Math.max(0.05, worldSx);
-          rotDeg = Math.atan2(m[1], m[0]) * RAD_TO_DEG;
-        }
-        if (worldSy > 1e-4) {
-          absScaleY = Math.max(0.05, worldSy);
-        }
+      computeWorld2DMatrix(
+        node,
+        this.#scene2D,
+        this.#ancestorChainScratch,
+        this.#worldMatScratch
+      );
+      const a = this.#worldMatScratch[0];
+      const b = this.#worldMatScratch[1];
+      const c = this.#worldMatScratch[2];
+      const d = this.#worldMatScratch[3];
+      cx = this.#worldMatScratch[4];
+      cy = this.#worldMatScratch[5];
+      const worldSx = Math.hypot(a, b);
+      const worldSy = Math.hypot(c, d);
+      const absScaleX = worldSx > 1e-4 ? Math.max(0.05, worldSx) : Math.max(0.05, Math.abs(node.scaleX));
+      const absScaleY = worldSy > 1e-4 ? Math.max(0.05, worldSy) : Math.max(0.05, Math.abs(node.scaleY));
+      if (worldSx > 1e-4) {
+        rotDeg = Math.atan2(b, a) * RAD_TO_DEG;
       }
       w = rawW * absScaleX;
       h = rawH * absScaleY;
@@ -428,6 +441,7 @@ export class Viewport2DGizmo {
           });
         }
         this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
+        this.update();
         return;
       }
 
@@ -446,6 +460,7 @@ export class Viewport2DGizmo {
           });
         }
         this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
+        this.update();
         return;
       }
 
@@ -485,6 +500,7 @@ export class Viewport2DGizmo {
         });
       }
       this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
+      this.update();
       return;
     }
 
@@ -506,6 +522,7 @@ export class Viewport2DGizmo {
         },
         mergeKey
       );
+      this.update();
       return;
     }
 
@@ -520,6 +537,7 @@ export class Viewport2DGizmo {
         { rotation: Math.round(nextDeg * 10) / 10 },
         mergeKey
       );
+      this.update();
       return;
     }
 
@@ -581,6 +599,7 @@ export class Viewport2DGizmo {
         mergeKey
       );
     }
+    this.update();
   }
 
   endDrag(): void {

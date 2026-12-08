@@ -48,9 +48,10 @@ export interface ScreenBoundsNodeLike {
   height?: number;
   x?: number;
   y?: number;
+  rotation?: number;
   scaleX?: number;
   scaleY?: number;
-  modelMatrix?: Float32Array | number[];
+  parent?: object | null;
   children?: object[];
 }
 
@@ -61,13 +62,85 @@ export interface Resize2DResult {
   shiftWorldY: number;
 }
 
+const DEG_TO_RAD_2D = Math.PI / 180;
+
+/**
+ * Computes the live 2D world affine matrix [a, b, c, d, tx, ty] directly from
+ * node & ancestor (x, y, rotation, scaleX, scaleY) properties so the 2D gizmo
+ * has zero 1-frame lag behind RedGPU's deferred `modelMatrix` update.
+ * Zero-GC: reuses caller-provided `chainBuf` and `out6` (Float32Array(6)).
+ */
+export function computeWorld2DMatrix(
+  node: object,
+  sceneRoot: object | null,
+  chainBuf: object[],
+  out6: Float32Array
+): void {
+  chainBuf.length = 0;
+  let cur: object | null | undefined = node;
+  let guard = 0;
+  while (cur && cur !== sceneRoot && guard < 128) {
+    chainBuf.push(cur);
+    cur = (cur as ScreenBoundsNodeLike).parent ?? null;
+    guard += 1;
+  }
+
+  let a = 1;
+  let b = 0;
+  let c = 0;
+  let d = 1;
+  let tx = 0;
+  let ty = 0;
+
+  for (let i = chainBuf.length - 1; i >= 0; i -= 1) {
+    const n = chainBuf[i] as ScreenBoundsNodeLike;
+    const lx = typeof n.x === 'number' ? n.x : 0;
+    const ly = typeof n.y === 'number' ? n.y : 0;
+    const lsx = typeof n.scaleX === 'number' ? n.scaleX : 1;
+    const lsy = typeof n.scaleY === 'number' ? n.scaleY : 1;
+    const lrot = typeof n.rotation === 'number' ? n.rotation * DEG_TO_RAD_2D : 0;
+    const cos = Math.cos(lrot);
+    const sin = Math.sin(lrot);
+
+    const la = cos * lsx;
+    const lb = sin * lsx;
+    const lc = -sin * lsy;
+    const ld = cos * lsy;
+
+    const na = a * la + c * lb;
+    const nb = b * la + d * lb;
+    const nc = a * lc + c * ld;
+    const nd = b * lc + d * ld;
+    const ntx = a * lx + c * ly + tx;
+    const nty = b * lx + d * ly + ty;
+
+    a = na;
+    b = nb;
+    c = nc;
+    d = nd;
+    tx = ntx;
+    ty = nty;
+  }
+
+  chainBuf.length = 0;
+  out6[0] = a;
+  out6[1] = b;
+  out6[2] = c;
+  out6[3] = d;
+  out6[4] = tx;
+  out6[5] = ty;
+}
+
 /**
  * Computes the combined screen-space AABB [minX, minY, maxX, maxY] across
  * all target 2D nodes and their non-internal visual descendants (Zero-GC).
  */
 export function computeTargetsScreenBounds2D(
   targets: Array<{ node: object }>,
+  sceneRoot: object | null,
   stack: object[],
+  chainBuf: object[],
+  matScratch: Float32Array,
   out: Float32Array
 ): boolean {
   stack.length = 0;
@@ -89,17 +162,11 @@ export function computeTargetsScreenBounds2D(
     if (typeof candidate.width === 'number' && typeof candidate.height === 'number') {
       const halfW = Math.max(1, candidate.width) * 0.5;
       const halfH = Math.max(1, candidate.height) * 0.5;
-      const m = candidate.modelMatrix;
-      let tx = typeof candidate.x === 'number' ? candidate.x : 0;
-      let ty = typeof candidate.y === 'number' ? candidate.y : 0;
-      let ex = halfW * Math.max(0.05, Math.abs(candidate.scaleX ?? 1));
-      let ey = halfH * Math.max(0.05, Math.abs(candidate.scaleY ?? 1));
-      if (m && m.length >= 16) {
-        tx = m[12];
-        ty = m[13];
-        ex = Math.abs(m[0] * halfW) + Math.abs(m[4] * halfH);
-        ey = Math.abs(m[1] * halfW) + Math.abs(m[5] * halfH);
-      }
+      computeWorld2DMatrix(candidate, sceneRoot, chainBuf, matScratch);
+      const tx = matScratch[4];
+      const ty = matScratch[5];
+      const ex = Math.abs(matScratch[0] * halfW) + Math.abs(matScratch[2] * halfH);
+      const ey = Math.abs(matScratch[1] * halfW) + Math.abs(matScratch[3] * halfH);
       if (tx - ex < minX) minX = tx - ex;
       if (ty - ey < minY) minY = ty - ey;
       if (tx + ex > maxX) maxX = tx + ex;

@@ -10,11 +10,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
-import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import { NODE_KIND, is2DNodeKind, type NodeKind } from '../../../editor/core/PrimitiveTypes';
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { EditorTooltip } from '../../components/EditorTooltip';
@@ -27,9 +25,8 @@ import {
   type UI2DContextMenuActions,
 } from './buildUI2DContextMenu';
 import { HierarchyUI2DRow, type Flat2DRow } from './HierarchyUI2DRow';
+import { useHierarchyUI2DDragDrop } from './useHierarchyUI2DDragDrop';
 import styles from './HierarchyUI2DSection.module.css';
-
-const UI2D_DRAG_MIME = 'application/x-redgpu-ui2d-node';
 
 export interface HierarchyUI2DSectionProps {
   selectedIds: string[];
@@ -58,23 +55,11 @@ export function HierarchyUI2DSection({
   const skipNextBlurRef = useRef(false);
   const prevCountRef = useRef(0);
   const lastAnchorIdRef = useRef<string | null>(null);
-  const draggingIdRef = useRef<string | null>(null);
   const dragToggleRef = useRef<{
     kind: 'visible' | 'locked';
     targetValue: boolean;
     appliedIds: Set<string>;
   } | null>(null);
-  const [dropTarget, setDropTarget] = useState<{
-    id: string;
-    placement: DropPlacement;
-  } | null>(null);
-  const [rootDropActive, setRootDropActive] = useState(false);
-
-  const clearDragState = () => {
-    draggingIdRef.current = null;
-    setDropTarget(null);
-    setRootDropActive(false);
-  };
 
   useEffect(() => {
     const clearDragToggle = () => {
@@ -127,87 +112,6 @@ export function HierarchyUI2DSection({
   const cancelRename = () => {
     skipNextBlurRef.current = true;
     setEditingId(null);
-  };
-
-  const getDraggedIds = (event: DragEvent): string[] => {
-    const rawId = draggingIdRef.current || event.dataTransfer.getData(UI2D_DRAG_MIME);
-    if (!rawId) return [];
-    if (selectedIds.includes(rawId)) {
-      const rowIdSet = new Set(rows.map((r) => r.id));
-      const multi = selectedIds.filter((id) => rowIdSet.has(id));
-      if (multi.length > 0) return multi;
-    }
-    return [rawId];
-  };
-
-  const handleRowDragStart = (row: Flat2DRow, event: DragEvent<HTMLDivElement>) => {
-    if (editingId === row.id || row.locked || row.inheritedLocked) {
-      event.preventDefault();
-      return;
-    }
-    draggingIdRef.current = row.id;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData(UI2D_DRAG_MIME, row.id);
-    event.dataTransfer.setData('text/plain', row.name);
-  };
-
-  const handleRowDragOver = (row: Flat2DRow, event: DragEvent<HTMLDivElement>) => {
-    const draggedIds = getDraggedIds(event);
-    if (draggedIds.length === 0 || draggedIds.includes(row.id)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = 'move';
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
-    let placement: DropPlacement = DROP_PLACEMENT.INSIDE;
-    if (ratio < 0.25) {
-      placement = DROP_PLACEMENT.BEFORE;
-    } else if (ratio > 0.75) {
-      placement = DROP_PLACEMENT.AFTER;
-    }
-    setRootDropActive(false);
-    setDropTarget((prev) =>
-      prev && prev.id === row.id && prev.placement === placement
-        ? prev
-        : { id: row.id, placement }
-    );
-  };
-
-  const handleRowDrop = (row: Flat2DRow, event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const draggedIds = getDraggedIds(event);
-    const placement =
-      dropTarget?.id === row.id ? dropTarget.placement : DROP_PLACEMENT.INSIDE;
-    clearDragState();
-    if (draggedIds.length === 0 || draggedIds.includes(row.id)) return;
-
-    const orderedIds =
-      placement === DROP_PLACEMENT.AFTER ? draggedIds.slice().reverse() : draggedIds;
-    for (let i = 0; i < orderedIds.length; i += 1) {
-      app.reparentRelative(orderedIds[i], row.id, placement, false);
-    }
-  };
-
-  const handleRootDragOver = (event: DragEvent<HTMLDivElement>) => {
-    const draggedIds = getDraggedIds(event);
-    if (draggedIds.length === 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = 'move';
-    setDropTarget(null);
-    setRootDropActive(true);
-  };
-
-  const handleRootDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const draggedIds = getDraggedIds(event);
-    clearDragState();
-    if (draggedIds.length === 0) return;
-    for (let i = 0; i < draggedIds.length; i += 1) {
-      app.reparentRelative(draggedIds[i], null, DROP_PLACEMENT.INSIDE, false);
-    }
   };
 
   const toggleNodeExpanded = (id: string) => {
@@ -322,6 +226,26 @@ export function HierarchyUI2DSection({
     walk(roots, 0, null, true, false, false, []);
     return { rows: out, totalCount: count, expandableIds: expandable, rowById: byId };
   }, [app, revision, normalizedQuery, collapsedIds]);
+
+  const {
+    dropTarget,
+    rootDropActive,
+    clearDragState,
+    handleRowDragStart,
+    handleRowDragOver,
+    handleRowDragLeave,
+    handleRowDrop,
+    handleRootDragOver,
+    handleRootDragLeave,
+    handleRootDrop,
+  } = useHierarchyUI2DDragDrop({
+    rows,
+    selectedIds,
+    editingId,
+    onReparent: (sourceId, targetId, placement) => {
+      app.reparentRelative(sourceId, targetId, placement, false);
+    },
+  });
 
   const handleExpandAll = () => {
     setCollapsedIds(new Set());
@@ -498,7 +422,7 @@ export function HierarchyUI2DSection({
       <div
         className={rootDropActive ? `${styles.header} ${styles.headerDropRoot}` : styles.header}
         onDragOver={handleRootDragOver}
-        onDragLeave={() => setRootDropActive(false)}
+        onDragLeave={handleRootDragLeave}
         onDrop={handleRootDrop}
       >
         <button
@@ -639,9 +563,7 @@ export function HierarchyUI2DSection({
                     onDragStart={(event) => handleRowDragStart(row, event)}
                     onDragEnd={clearDragState}
                     onDragOver={(event) => handleRowDragOver(row, event)}
-                    onDragLeave={() => {
-                      setDropTarget((prev) => (prev?.id === row.id ? null : prev));
-                    }}
+                    onDragLeave={() => handleRowDragLeave(row.id)}
                     onDrop={(event) => handleRowDrop(row, event)}
                     onPointerEnter={() => handleRowPointerEnter(row)}
                     onClick={(event) => {
@@ -702,7 +624,7 @@ export function HierarchyUI2DSection({
                     : styles.rootDropZone
                 }
                 onDragOver={handleRootDragOver}
-                onDragLeave={() => setRootDropActive(false)}
+                onDragLeave={handleRootDragLeave}
                 onDrop={handleRootDrop}
               >
                 {rootDropActive ? 'Drop here to move to UI 2D Root' : null}

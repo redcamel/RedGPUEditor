@@ -14,7 +14,10 @@ import {
 } from '../core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { AutoSaveStore } from '../serialization/AutoSaveStore';
-import { deserializeScene } from '../serialization/SceneDeserializer';
+import {
+  deserializeScene,
+  type DeserializedNodeFactory,
+} from '../serialization/SceneDeserializer';
 import { serializeScene } from '../serialization/SceneSerializer';
 import type { SerializedSharedMaterial } from '../serialization/SceneSchema';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
@@ -107,88 +110,8 @@ export class ScenePersistenceController {
       this.#clearUserScene();
 
       deserializeScene<RedGPU.Display.Mesh>(rawJson, {
-        createNode: ({
-          id,
-          name,
-          nodeKind,
-          visible,
-          locked,
-          scaleLocked,
-          transform,
-          primitiveKind,
-          colorHex,
-          pbr,
-          sharedMaterialId,
-          light,
-          camera,
-          lake,
-          sprite,
-          spriteSheet,
-          textField,
-          particle,
-          customShader,
-          meshRenderState,
-          modelAssetId,
-          gltfSubnodeOverrides,
-        }) => {
-          const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
-          if (resolvedKind === NODE_KIND.GLTF_MODEL && modelAssetId) {
-            const groupContainer = this.#ctx.viewport.createSceneNode(NODE_KIND.GROUP, {
-              id,
-              name,
-              visible,
-              locked,
-              scaleLocked,
-            });
-            if (!groupContainer) return null;
-            this.#deps.applyTransformSnapshot(groupContainer.node, transform);
-            pendingGltfRestores.push(async () => {
-              await this.#replacePlaceholderWithGltfAsync(
-                groupContainer.node,
-                id,
-                name,
-                modelAssetId,
-                transform,
-                visible,
-                locked,
-                scaleLocked,
-                meshRenderState,
-                gltfSubnodeOverrides
-              );
-            });
-            return groupContainer.node;
-          }
-
-          const created = this.#ctx.viewport.createSceneNode(resolvedKind, {
-            id,
-            name,
-            colorHex,
-            visible,
-            locked,
-            scaleLocked,
-            sharedMaterialId,
-            pbrState: pbr,
-            lightState: light,
-            cameraState: camera,
-            lakeState: lake,
-            spriteState: sprite,
-            spriteSheetState: spriteSheet,
-            textFieldState: textField,
-            particleState: particle,
-            customShaderState: customShader,
-            meshRenderState,
-          });
-          if (!created) return null;
-          this.#deps.applyTransformSnapshot(created.node, transform);
-          if (customShader?.enabled) {
-            pendingShaderRestores.push(async () => {
-              if (this.#ctx.viewport.scene === scene) {
-                await this.#ctx.viewport.applyCustomShaderStateAsync(created.node, customShader);
-              }
-            });
-          }
-          return created.node;
-        },
+        createNode: (params) =>
+          this.#createImported3DNode(params, scene, pendingGltfRestores, pendingShaderRestores),
         attachChild: (parent, child) => {
           if (parent) {
             parent.addChild(child);
@@ -197,26 +120,16 @@ export class ScenePersistenceController {
             this.#ctx.viewport.syncWaterRegistration(child, true);
           }
         },
-        createNode2D: ({
-          id,
-          name,
-          nodeKind,
-          visible,
-          locked,
-          transform2D,
-          sprite2D,
-          spriteSheet2D,
-          textField2D,
-        }) => {
-          const created = this.#ctx.viewport.ui2d.create2DNode(nodeKind, {
-            id,
-            name,
-            visible,
-            locked,
-            transform2D,
-            sprite2D,
-            spriteSheet2D,
-            textField2D,
+        createNode2D: (params) => {
+          const created = this.#ctx.viewport.ui2d.create2DNode(params.nodeKind, {
+            id: params.id,
+            name: params.name,
+            visible: params.visible,
+            locked: params.locked,
+            transform2D: params.transform2D,
+            sprite2D: params.sprite2D,
+            spriteSheet2D: params.spriteSheet2D,
+            textField2D: params.textField2D,
           });
           return created?.node ?? null;
         },
@@ -253,6 +166,103 @@ export class ScenePersistenceController {
       this.#suppressAutoSave = false;
     }
 
+    this.#runPendingAsyncRestores(scene, pendingGltfRestores, pendingShaderRestores);
+  }
+
+  #createImported3DNode(
+    params: Parameters<DeserializedNodeFactory<RedGPU.Display.Mesh>['createNode']>[0],
+    scene: RedGPU.Display.Scene,
+    pendingGltfRestores: Array<() => Promise<void>>,
+    pendingShaderRestores: Array<() => Promise<void>>
+  ): RedGPU.Display.Mesh | null {
+    const {
+      id,
+      name,
+      nodeKind,
+      visible,
+      locked,
+      scaleLocked,
+      transform,
+      primitiveKind,
+      colorHex,
+      pbr,
+      sharedMaterialId,
+      light,
+      camera,
+      lake,
+      sprite,
+      spriteSheet,
+      textField,
+      particle,
+      customShader,
+      meshRenderState,
+      modelAssetId,
+      gltfSubnodeOverrides,
+    } = params;
+    const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
+    if (resolvedKind === NODE_KIND.GLTF_MODEL && modelAssetId) {
+      const groupContainer = this.#ctx.viewport.createSceneNode(NODE_KIND.GROUP, {
+        id,
+        name,
+        visible,
+        locked,
+        scaleLocked,
+      });
+      if (!groupContainer) return null;
+      this.#deps.applyTransformSnapshot(groupContainer.node, transform);
+      pendingGltfRestores.push(async () => {
+        await this.#replacePlaceholderWithGltfAsync(
+          groupContainer.node,
+          id,
+          name,
+          modelAssetId,
+          transform,
+          visible,
+          locked,
+          scaleLocked,
+          meshRenderState,
+          gltfSubnodeOverrides
+        );
+      });
+      return groupContainer.node;
+    }
+
+    const created = this.#ctx.viewport.createSceneNode(resolvedKind, {
+      id,
+      name,
+      colorHex,
+      visible,
+      locked,
+      scaleLocked,
+      sharedMaterialId,
+      pbrState: pbr,
+      lightState: light,
+      cameraState: camera,
+      lakeState: lake,
+      spriteState: sprite,
+      spriteSheetState: spriteSheet,
+      textFieldState: textField,
+      particleState: particle,
+      customShaderState: customShader,
+      meshRenderState,
+    });
+    if (!created) return null;
+    this.#deps.applyTransformSnapshot(created.node, transform);
+    if (customShader?.enabled) {
+      pendingShaderRestores.push(async () => {
+        if (this.#ctx.viewport.scene === scene) {
+          await this.#ctx.viewport.applyCustomShaderStateAsync(created.node, customShader);
+        }
+      });
+    }
+    return created.node;
+  }
+
+  #runPendingAsyncRestores(
+    scene: RedGPU.Display.Scene,
+    pendingGltfRestores: Array<() => Promise<void>>,
+    pendingShaderRestores: Array<() => Promise<void>>
+  ): void {
     if (pendingGltfRestores.length > 0) {
       this.#pendingAsyncRestores += 1;
       void Promise.all(pendingGltfRestores.map((task) => task()))

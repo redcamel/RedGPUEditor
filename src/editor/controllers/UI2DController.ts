@@ -660,26 +660,11 @@ export class UI2DController {
     const insertIndex = firstParent.children.indexOf(topLevel[0].node);
     const isGroupRoot = (firstParent as unknown) === (scene2D as unknown);
 
-    const resolveScreen2DPos = (container: object): { x: number; y: number } => {
-      let x = 0;
-      let y = 0;
-      let cur: object | null = container;
-      let guard = 0;
-      while (cur && cur !== (scene2D as unknown) && guard < 128) {
-        const c = cur as Partial<HierarchyNodeLike>;
-        if (typeof c.x === 'number') x += c.x;
-        if (typeof c.y === 'number') y += c.y;
-        cur = (c.parent as object | null) ?? null;
-        guard += 1;
-      }
-      return { x, y };
-    };
-
     const memberScreenPos: Array<{ x: number; y: number }> = [];
     let sumX = 0;
     let sumY = 0;
     for (let i = 0; i < topLevel.length; i += 1) {
-      const pos = resolveScreen2DPos(topLevel[i].node);
+      const pos = this.#resolveScreen2DPosition(topLevel[i].node, scene2D);
       memberScreenPos.push(pos);
       sumX += pos.x;
       sumY += pos.y;
@@ -690,39 +675,15 @@ export class UI2DController {
     const firstTr =
       ui2d.getTransform2DState(topLevel[0].node) ?? createDefaultTransform2DSnapshot();
 
-    let groupTransform2D = createDefaultTransform2DSnapshot();
-    if (isGroupRoot) {
-      if (topLevel.length === 1) {
-        groupTransform2D = cloneTransform2DSnapshot({
-          anchor: firstTr.anchor,
-          offsetX: firstTr.offsetX,
-          offsetY: firstTr.offsetY,
-        });
-      } else {
-        const converted = convertAnchorPreservingPosition2D(
-          cloneTransform2DSnapshot({
-            anchor: UI_ANCHOR_2D.TOP_LEFT,
-            offsetX: groupScreenX,
-            offsetY: groupScreenY,
-          }),
-          firstTr.anchor,
-          ui2d.viewportWidth,
-          ui2d.viewportHeight
-        );
-        groupTransform2D = cloneTransform2DSnapshot({
-          anchor: converted.anchor,
-          offsetX: Math.round(converted.offsetX),
-          offsetY: Math.round(converted.offsetY),
-        });
-      }
-    } else {
-      const parentScreen = resolveScreen2DPos(firstParent);
-      groupTransform2D = cloneTransform2DSnapshot({
-        anchor: UI_ANCHOR_2D.CENTER,
-        offsetX: Math.round(groupScreenX - parentScreen.x),
-        offsetY: Math.round(groupScreenY - parentScreen.y),
-      });
-    }
+    const groupTransform2D = this.#computeGroup2DTransform(
+      isGroupRoot,
+      topLevel.length,
+      firstTr,
+      firstParent,
+      scene2D,
+      groupScreenX,
+      groupScreenY
+    );
 
     const createdGroup = ui2d.create2DNode(NODE_KIND.GROUP_2D, {
       transform2D: groupTransform2D,
@@ -789,7 +750,7 @@ export class UI2DController {
 
       const parent = this.#ctx.viewport.findParentContainer(node);
       if (!parent) continue;
-      const container = parent as unknown as SceneContainerLike<object>;
+      const container = asSceneContainer<object>(parent);
       let group = byParent.get(container);
       if (!group) {
         group = new Set<object>();
@@ -831,5 +792,62 @@ export class UI2DController {
       })
     );
     return true;
+  }
+
+  #resolveScreen2DPosition(container: object, scene2D: object): { x: number; y: number } {
+    let x = 0;
+    let y = 0;
+    let cur: object | null = container;
+    let guard = 0;
+    while (cur && cur !== scene2D && guard < 128) {
+      const c = cur as Partial<HierarchyNodeLike>;
+      if (typeof c.x === 'number') x += c.x;
+      if (typeof c.y === 'number') y += c.y;
+      cur = (c.parent as object | null) ?? null;
+      guard += 1;
+    }
+    return { x, y };
+  }
+
+  #computeGroup2DTransform(
+    isGroupRoot: boolean,
+    memberCount: number,
+    firstTr: Transform2DSnapshot,
+    firstParent: object,
+    scene2D: object,
+    groupScreenX: number,
+    groupScreenY: number
+  ): Transform2DSnapshot {
+    if (isGroupRoot) {
+      if (memberCount === 1) {
+        return cloneTransform2DSnapshot({
+          anchor: firstTr.anchor,
+          offsetX: firstTr.offsetX,
+          offsetY: firstTr.offsetY,
+        });
+      }
+      const ui2d = this.#ctx.viewport.ui2d;
+      const converted = convertAnchorPreservingPosition2D(
+        cloneTransform2DSnapshot({
+          anchor: UI_ANCHOR_2D.TOP_LEFT,
+          offsetX: groupScreenX,
+          offsetY: groupScreenY,
+        }),
+        firstTr.anchor,
+        ui2d.viewportWidth,
+        ui2d.viewportHeight
+      );
+      return cloneTransform2DSnapshot({
+        anchor: converted.anchor,
+        offsetX: Math.round(converted.offsetX),
+        offsetY: Math.round(converted.offsetY),
+      });
+    }
+    const parentScreen = this.#resolveScreen2DPosition(firstParent, scene2D);
+    return cloneTransform2DSnapshot({
+      anchor: UI_ANCHOR_2D.CENTER,
+      offsetX: Math.round(groupScreenX - parentScreen.x),
+      offsetY: Math.round(groupScreenY - parentScreen.y),
+    });
   }
 }

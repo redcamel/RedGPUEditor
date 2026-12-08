@@ -55,10 +55,19 @@ export function PropertyRow({
       ]
     : null;
 
+  const isConditionallyDisabled = Boolean(disabledReason);
+  const rowClassName = [
+    styles.row,
+    isModified && !isConditionallyDisabled ? styles.rowModified : '',
+    isConditionallyDisabled ? styles.rowDisabled : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div
-      className={isModified ? `${styles.row} ${styles.rowModified}` : styles.row}
-      data-modified={isModified ? 'true' : undefined}
+      className={rowClassName}
+      data-modified={isModified && !isConditionallyDisabled ? 'true' : undefined}
     >
       {menuEntries ? (
         <EditorContextMenu entries={menuEntries}>{labelElement}</EditorContextMenu>
@@ -66,8 +75,13 @@ export function PropertyRow({
         labelElement
       )}
       <div className={styles.content}>
-        {children}
-        {disabledReason ? <div className={styles.disabledReason}>{disabledReason}</div> : null}
+        {disabledReason ? (
+          <div className={styles.disabledReason} title={disabledReason}>
+            {disabledReason}
+          </div>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

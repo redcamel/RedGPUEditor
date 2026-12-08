@@ -224,6 +224,12 @@ export class Viewport2DGizmo {
       this.#edgeMat.color.setColorByHEX(frameColor);
       this.#appliedFrameColor = frameColor;
     }
+
+    this.#resolveFrameBounds(isMulti, isGroup, node);
+    this.#applyGizmoVisuals();
+  }
+
+  #resolveFrameBounds(isMulti: boolean, isGroup: boolean, node: UI2DNodeObject): void {
     let cx = node.x;
     let cy = node.y;
     let w = 80;
@@ -318,20 +324,24 @@ export class Viewport2DGizmo {
       h = rawH * absScaleY;
     }
 
-    const hw = w * 0.5;
-    const hh = h * 0.5;
-
     this.#cx = cx;
     this.#cy = cy;
-    this.#hw = hw;
-    this.#hh = hh;
+    this.#hw = w * 0.5;
+    this.#hh = h * 0.5;
     this.#rotRad = rotDeg * DEG_TO_RAD;
+  }
 
-    this.#root.x = cx;
-    this.#root.y = cy;
-    this.#root.rotation = rotDeg;
+  #applyGizmoVisuals(): void {
+    if (!this.#root || !this.#scene2D) return;
+    const hw = this.#hw;
+    const hh = this.#hh;
+    const w = hw * 2;
+    const h = hh * 2;
 
-    // 4 frame edges: top, bottom, left, right
+    this.#root.x = this.#cx;
+    this.#root.y = this.#cy;
+    this.#root.rotation = this.#rotRad * RAD_TO_DEG;
+
     const eTop = this.#edges[0];
     eTop.setSize(w + BORDER_THICKNESS, BORDER_THICKNESS);
     eTop.x = 0;
@@ -402,62 +412,68 @@ export class Viewport2DGizmo {
 
   beginDrag(handle: Gizmo2DHandle, cssX: number, cssY: number): boolean {
     if (handle === GIZMO_2D_HANDLE.NONE || this.#targets.length === 0) return false;
-
     if (this.#targets.length > 1) {
-      const selectedNodeSet = new Set<object>();
-      for (let i = 0; i < this.#targets.length; i += 1) {
-        selectedNodeSet.add(this.#targets[i].node);
-      }
-      this.#multiDragSnapshots.length = 0;
-      for (let i = 0; i < this.#targets.length; i += 1) {
-        const entry = this.#targets[i];
-        if (this.#deps.isLocked(entry.node)) continue;
-        // Skip descendants whose ancestor is also in the selection to prevent double-transform
-        let anc = (entry.node as { parent?: object | null }).parent ?? null;
-        let hasSelectedAncestor = false;
-        while (anc) {
-          if (selectedNodeSet.has(anc)) {
-            hasSelectedAncestor = true;
-            break;
-          }
-          anc = (anc as { parent?: object | null }).parent ?? null;
-        }
-        if (hasSelectedAncestor) continue;
-        const tr = this.#deps.getTransform2D(entry.node);
-        if (!tr) continue;
-        computeWorld2DMatrix(
-          entry.node,
-          this.#scene2D,
-          this.#ancestorChainScratch,
-          this.#worldMatScratch
-        );
-        this.#multiDragSnapshots.push({
-          id: entry.id,
-          offsetX: tr.offsetX,
-          offsetY: tr.offsetY,
-          worldX: this.#worldMatScratch[4],
-          worldY: this.#worldMatScratch[5],
-          rotation: tr.rotation,
-          scaleX: tr.scaleX,
-          scaleY: tr.scaleY,
-        });
-      }
-      if (this.#multiDragSnapshots.length === 0) return false;
-      this.#draggingHandle = handle;
-      this.#dragSessionId += 1;
-      this.#dragStartCssX = cssX;
-      this.#dragStartCssY = cssY;
-      this.#dragPivotCssX = this.#cx;
-      this.#dragPivotCssY = this.#cy;
-      this.#dragStartWidth = Math.max(16, this.#hw * 2);
-      this.#dragStartHeight = Math.max(16, this.#hh * 2);
-      this.#dragStartAngleRad = Math.atan2(
-        cssY - this.#dragPivotCssY,
-        cssX - this.#dragPivotCssX
-      );
-      return true;
+      return this.#beginMultiDrag(handle, cssX, cssY);
     }
+    return this.#beginSingleDrag(handle, cssX, cssY);
+  }
 
+  #beginMultiDrag(handle: Gizmo2DHandle, cssX: number, cssY: number): boolean {
+    const selectedNodeSet = new Set<object>();
+    for (let i = 0; i < this.#targets.length; i += 1) {
+      selectedNodeSet.add(this.#targets[i].node);
+    }
+    this.#multiDragSnapshots.length = 0;
+    for (let i = 0; i < this.#targets.length; i += 1) {
+      const entry = this.#targets[i];
+      if (this.#deps.isLocked(entry.node)) continue;
+      // Skip descendants whose ancestor is also in the selection to prevent double-transform
+      let anc = (entry.node as { parent?: object | null }).parent ?? null;
+      let hasSelectedAncestor = false;
+      while (anc) {
+        if (selectedNodeSet.has(anc)) {
+          hasSelectedAncestor = true;
+          break;
+        }
+        anc = (anc as { parent?: object | null }).parent ?? null;
+      }
+      if (hasSelectedAncestor) continue;
+      const tr = this.#deps.getTransform2D(entry.node);
+      if (!tr) continue;
+      computeWorld2DMatrix(
+        entry.node,
+        this.#scene2D,
+        this.#ancestorChainScratch,
+        this.#worldMatScratch
+      );
+      this.#multiDragSnapshots.push({
+        id: entry.id,
+        offsetX: tr.offsetX,
+        offsetY: tr.offsetY,
+        worldX: this.#worldMatScratch[4],
+        worldY: this.#worldMatScratch[5],
+        rotation: tr.rotation,
+        scaleX: tr.scaleX,
+        scaleY: tr.scaleY,
+      });
+    }
+    if (this.#multiDragSnapshots.length === 0) return false;
+    this.#draggingHandle = handle;
+    this.#dragSessionId += 1;
+    this.#dragStartCssX = cssX;
+    this.#dragStartCssY = cssY;
+    this.#dragPivotCssX = this.#cx;
+    this.#dragPivotCssY = this.#cy;
+    this.#dragStartWidth = Math.max(16, this.#hw * 2);
+    this.#dragStartHeight = Math.max(16, this.#hh * 2);
+    this.#dragStartAngleRad = Math.atan2(
+      cssY - this.#dragPivotCssY,
+      cssX - this.#dragPivotCssX
+    );
+    return true;
+  }
+
+  #beginSingleDrag(handle: Gizmo2DHandle, cssX: number, cssY: number): boolean {
     if (!this.#targetNode || !this.#targetId) return false;
     if (this.#deps.isLocked(this.#targetNode)) return false;
 
@@ -479,7 +495,6 @@ export class Viewport2DGizmo {
     const worldSx = Math.max(0.05, Math.hypot(wA, wB));
     const worldSy = Math.max(0.05, Math.hypot(wC, wD));
 
-    // Compute inverse 2x2 linear matrix of target's parent for world-delta -> local-delta conversion
     const parentNode = (this.#targetNode as { parent?: object | null }).parent ?? null;
     if (parentNode && parentNode !== (this.#scene2D as unknown)) {
       computeWorld2DMatrix(
@@ -551,103 +566,7 @@ export class Viewport2DGizmo {
     const handle = this.#draggingHandle;
 
     if (this.#multiDragSnapshots.length > 0) {
-      const batchMergeKey = `ui2d:batch:${handle}:${this.#dragSessionId}`;
-      if (handle === GIZMO_2D_HANDLE.BODY) {
-        let dx = cssX - this.#dragStartCssX;
-        let dy = cssY - this.#dragStartCssY;
-        if (shiftKey) {
-          if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-          else dx = 0;
-        }
-        const entries: BatchTransform2DPatchEntry[] = [];
-        for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
-          const snap = this.#multiDragSnapshots[i];
-          entries.push({
-            nodeId: snap.id,
-            patch: {
-              offsetX: Math.round(snap.offsetX + dx),
-              offsetY: Math.round(snap.offsetY + dy),
-            },
-          });
-        }
-        this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
-        this.update();
-        return;
-      }
-
-      if (handle === GIZMO_2D_HANDLE.ROTATE) {
-        const curAngle = Math.atan2(
-          cssY - this.#dragPivotCssY,
-          cssX - this.#dragPivotCssX
-        );
-        let deltaDeg = (curAngle - this.#dragStartAngleRad) * RAD_TO_DEG;
-        if (shiftKey) {
-          deltaDeg = Math.round(deltaDeg / 15) * 15;
-        }
-        const deltaRad = deltaDeg * DEG_TO_RAD;
-        const cosD = Math.cos(deltaRad);
-        const sinD = Math.sin(deltaRad);
-        const entries: BatchTransform2DPatchEntry[] = [];
-        for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
-          const snap = this.#multiDragSnapshots[i];
-          const relX = snap.worldX - this.#dragPivotCssX;
-          const relY = snap.worldY - this.#dragPivotCssY;
-          const orbitDx = relX * cosD - relY * sinD - relX;
-          const orbitDy = relX * sinD + relY * cosD - relY;
-          entries.push({
-            nodeId: snap.id,
-            patch: {
-              offsetX: Math.round(snap.offsetX + orbitDx),
-              offsetY: Math.round(snap.offsetY + orbitDy),
-              rotation: Math.round((snap.rotation + deltaDeg) * 10) / 10,
-            },
-          });
-        }
-        this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
-        this.update();
-        return;
-      }
-
-      const idx = HANDLE_KEYS.indexOf(handle);
-      if (idx < 0) return;
-      const dx = cssX - this.#dragStartCssX;
-      const dy = cssY - this.#dragStartCssY;
-      const baseW = Math.max(16, this.#dragStartWidth);
-      const baseH = Math.max(16, this.#dragStartHeight);
-      computeHandleResize2D(
-        idx,
-        dx,
-        dy,
-        0,
-        baseW,
-        baseH,
-        16,
-        shiftKey,
-        altKey,
-        this.#resizeScratch
-      );
-      const factorX = this.#resizeScratch[0] / baseW;
-      const factorY = this.#resizeScratch[1] / baseH;
-      const shiftX = this.#resizeScratch[2];
-      const shiftY = this.#resizeScratch[3];
-      const entries: BatchTransform2DPatchEntry[] = [];
-      for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
-        const snap = this.#multiDragSnapshots[i];
-        const relX = snap.worldX - this.#dragPivotCssX;
-        const relY = snap.worldY - this.#dragPivotCssY;
-        const worldDx = shiftX + relX * (factorX - 1);
-        const worldDy = shiftY + relY * (factorY - 1);
-        entries.push({
-          nodeId: snap.id,
-          patch: {
-            offsetX: Math.round(snap.offsetX + worldDx),
-            offsetY: Math.round(snap.offsetY + worldDy),
-            scaleX: Math.max(0.05, Math.round(snap.scaleX * factorX * 100) / 100),
-            scaleY: Math.max(0.05, Math.round(snap.scaleY * factorY * 100) / 100),
-          },
-        });
-      }
-      this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
+      this.#updateMultiDrag(handle, cssX, cssY, shiftKey, altKey);
       this.update();
       return;
     }
@@ -656,75 +575,198 @@ export class Viewport2DGizmo {
     const mergeKey = `ui2d:${this.#targetId}:${handle}:${this.#dragSessionId}`;
 
     if (handle === GIZMO_2D_HANDLE.BODY) {
+      this.#updateSingleBodyDrag(this.#targetId, cssX, cssY, shiftKey, mergeKey);
+    } else if (handle === GIZMO_2D_HANDLE.ROTATE) {
+      this.#updateSingleRotateDrag(this.#targetId, cssX, cssY, shiftKey, mergeKey);
+    } else {
+      this.#updateSingleResizeDrag(
+        this.#targetId,
+        this.#targetNode,
+        handle,
+        cssX,
+        cssY,
+        shiftKey,
+        altKey,
+        mergeKey
+      );
+    }
+    this.update();
+  }
+
+  #updateMultiDrag(
+    handle: Gizmo2DHandle,
+    cssX: number,
+    cssY: number,
+    shiftKey: boolean,
+    altKey: boolean
+  ): void {
+    const batchMergeKey = `ui2d:batch:${handle}:${this.#dragSessionId}`;
+    if (handle === GIZMO_2D_HANDLE.BODY) {
       let dx = cssX - this.#dragStartCssX;
       let dy = cssY - this.#dragStartCssY;
       if (shiftKey) {
         if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
         else dx = 0;
       }
-      const localDx = this.#dragParentInvA * dx + this.#dragParentInvC * dy;
-      const localDy = this.#dragParentInvB * dx + this.#dragParentInvD * dy;
-      this.#deps.onCommitTransform2D(
-        this.#targetId,
-        {
-          offsetX: Math.round(this.#dragStartOffsetX + localDx),
-          offsetY: Math.round(this.#dragStartOffsetY + localDy),
-        },
-        mergeKey
-      );
-      this.update();
+      const entries: BatchTransform2DPatchEntry[] = [];
+      for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
+        const snap = this.#multiDragSnapshots[i];
+        entries.push({
+          nodeId: snap.id,
+          patch: {
+            offsetX: Math.round(snap.offsetX + dx),
+            offsetY: Math.round(snap.offsetY + dy),
+          },
+        });
+      }
+      this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
       return;
     }
 
     if (handle === GIZMO_2D_HANDLE.ROTATE) {
-      const curAngle = Math.atan2(
-        cssY - this.#dragPivotCssY,
-        cssX - this.#dragPivotCssX
-      );
+      const curAngle = Math.atan2(cssY - this.#dragPivotCssY, cssX - this.#dragPivotCssX);
       let deltaDeg = (curAngle - this.#dragStartAngleRad) * RAD_TO_DEG;
-      let nextDeg = this.#dragStartRotDeg + deltaDeg;
       if (shiftKey) {
-        nextDeg = Math.round(nextDeg / 15) * 15;
-        deltaDeg = nextDeg - this.#dragStartRotDeg;
+        deltaDeg = Math.round(deltaDeg / 15) * 15;
       }
-      const relX = this.#dragStartWorldX - this.#dragPivotCssX;
-      const relY = this.#dragStartWorldY - this.#dragPivotCssY;
-      if (Math.abs(relX) > 0.5 || Math.abs(relY) > 0.5) {
-        const deltaRad = deltaDeg * DEG_TO_RAD;
-        const cosD = Math.cos(deltaRad);
-        const sinD = Math.sin(deltaRad);
+      const deltaRad = deltaDeg * DEG_TO_RAD;
+      const cosD = Math.cos(deltaRad);
+      const sinD = Math.sin(deltaRad);
+      const entries: BatchTransform2DPatchEntry[] = [];
+      for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
+        const snap = this.#multiDragSnapshots[i];
+        const relX = snap.worldX - this.#dragPivotCssX;
+        const relY = snap.worldY - this.#dragPivotCssY;
         const orbitDx = relX * cosD - relY * sinD - relX;
         const orbitDy = relX * sinD + relY * cosD - relY;
-        const localDx = this.#dragParentInvA * orbitDx + this.#dragParentInvC * orbitDy;
-        const localDy = this.#dragParentInvB * orbitDx + this.#dragParentInvD * orbitDy;
-        this.#deps.onCommitTransform2D(
-          this.#targetId,
-          {
-            offsetX: Math.round(this.#dragStartOffsetX + localDx),
-            offsetY: Math.round(this.#dragStartOffsetY + localDy),
-            rotation: Math.round(nextDeg * 10) / 10,
+        entries.push({
+          nodeId: snap.id,
+          patch: {
+            offsetX: Math.round(snap.offsetX + orbitDx),
+            offsetY: Math.round(snap.offsetY + orbitDy),
+            rotation: Math.round((snap.rotation + deltaDeg) * 10) / 10,
           },
-          mergeKey
-        );
-      } else {
-        this.#deps.onCommitTransform2D(
-          this.#targetId,
-          { rotation: Math.round(nextDeg * 10) / 10 },
-          mergeKey
-        );
+        });
       }
-      this.update();
+      this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
       return;
     }
 
-    // 8-handle resize (PowerPoint opposite-edge anchor by default, Alt for center-symmetric, Shift for corner aspect lock)
     const idx = HANDLE_KEYS.indexOf(handle);
     if (idx < 0) return;
     const dx = cssX - this.#dragStartCssX;
     const dy = cssY - this.#dragStartCssY;
     const baseW = Math.max(16, this.#dragStartWidth);
     const baseH = Math.max(16, this.#dragStartHeight);
-    const kind = this.#deps.getNodeKind(this.#targetNode);
+    computeHandleResize2D(idx, dx, dy, 0, baseW, baseH, 16, shiftKey, altKey, this.#resizeScratch);
+    const factorX = this.#resizeScratch[0] / baseW;
+    const factorY = this.#resizeScratch[1] / baseH;
+    const shiftX = this.#resizeScratch[2];
+    const shiftY = this.#resizeScratch[3];
+    const entries: BatchTransform2DPatchEntry[] = [];
+    for (let i = 0; i < this.#multiDragSnapshots.length; i += 1) {
+      const snap = this.#multiDragSnapshots[i];
+      const relX = snap.worldX - this.#dragPivotCssX;
+      const relY = snap.worldY - this.#dragPivotCssY;
+      const worldDx = shiftX + relX * (factorX - 1);
+      const worldDy = shiftY + relY * (factorY - 1);
+      entries.push({
+        nodeId: snap.id,
+        patch: {
+          offsetX: Math.round(snap.offsetX + worldDx),
+          offsetY: Math.round(snap.offsetY + worldDy),
+          scaleX: Math.max(0.05, Math.round(snap.scaleX * factorX * 100) / 100),
+          scaleY: Math.max(0.05, Math.round(snap.scaleY * factorY * 100) / 100),
+        },
+      });
+    }
+    this.#deps.onCommitBatchTransform2D(entries, batchMergeKey);
+  }
+
+  #updateSingleBodyDrag(
+    targetId: string,
+    cssX: number,
+    cssY: number,
+    shiftKey: boolean,
+    mergeKey: string
+  ): void {
+    let dx = cssX - this.#dragStartCssX;
+    let dy = cssY - this.#dragStartCssY;
+    if (shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
+    const localDx = this.#dragParentInvA * dx + this.#dragParentInvC * dy;
+    const localDy = this.#dragParentInvB * dx + this.#dragParentInvD * dy;
+    this.#deps.onCommitTransform2D(
+      targetId,
+      {
+        offsetX: Math.round(this.#dragStartOffsetX + localDx),
+        offsetY: Math.round(this.#dragStartOffsetY + localDy),
+      },
+      mergeKey
+    );
+  }
+
+  #updateSingleRotateDrag(
+    targetId: string,
+    cssX: number,
+    cssY: number,
+    shiftKey: boolean,
+    mergeKey: string
+  ): void {
+    const curAngle = Math.atan2(cssY - this.#dragPivotCssY, cssX - this.#dragPivotCssX);
+    let deltaDeg = (curAngle - this.#dragStartAngleRad) * RAD_TO_DEG;
+    let nextDeg = this.#dragStartRotDeg + deltaDeg;
+    if (shiftKey) {
+      nextDeg = Math.round(nextDeg / 15) * 15;
+      deltaDeg = nextDeg - this.#dragStartRotDeg;
+    }
+    const relX = this.#dragStartWorldX - this.#dragPivotCssX;
+    const relY = this.#dragStartWorldY - this.#dragPivotCssY;
+    if (Math.abs(relX) > 0.5 || Math.abs(relY) > 0.5) {
+      const deltaRad = deltaDeg * DEG_TO_RAD;
+      const cosD = Math.cos(deltaRad);
+      const sinD = Math.sin(deltaRad);
+      const orbitDx = relX * cosD - relY * sinD - relX;
+      const orbitDy = relX * sinD + relY * cosD - relY;
+      const localDx = this.#dragParentInvA * orbitDx + this.#dragParentInvC * orbitDy;
+      const localDy = this.#dragParentInvB * orbitDx + this.#dragParentInvD * orbitDy;
+      this.#deps.onCommitTransform2D(
+        targetId,
+        {
+          offsetX: Math.round(this.#dragStartOffsetX + localDx),
+          offsetY: Math.round(this.#dragStartOffsetY + localDy),
+          rotation: Math.round(nextDeg * 10) / 10,
+        },
+        mergeKey
+      );
+      return;
+    }
+    this.#deps.onCommitTransform2D(
+      targetId,
+      { rotation: Math.round(nextDeg * 10) / 10 },
+      mergeKey
+    );
+  }
+
+  #updateSingleResizeDrag(
+    targetId: string,
+    targetNode: UI2DNodeObject,
+    handle: Gizmo2DHandle,
+    cssX: number,
+    cssY: number,
+    shiftKey: boolean,
+    altKey: boolean,
+    mergeKey: string
+  ): void {
+    const idx = HANDLE_KEYS.indexOf(handle);
+    if (idx < 0) return;
+    const dx = cssX - this.#dragStartCssX;
+    const dy = cssY - this.#dragStartCssY;
+    const baseW = Math.max(16, this.#dragStartWidth);
+    const baseH = Math.max(16, this.#dragStartHeight);
+    const kind = this.#deps.getNodeKind(targetNode);
     const minSize = kind === NODE_KIND.SPRITE_2D ? 8 : 16;
 
     computeHandleResize2D(
@@ -742,6 +784,8 @@ export class Viewport2DGizmo {
 
     const nextScreenW = this.#resizeScratch[0];
     const nextScreenH = this.#resizeScratch[1];
+    const cosFwd = Math.cos(this.#dragStartGizmoRotRad);
+    const sinFwd = Math.sin(this.#dragStartGizmoRotRad);
 
     if (kind === NODE_KIND.SPRITE_2D) {
       const nextW = Math.max(8, Math.round(nextScreenW / this.#dragStartWorldScaleX));
@@ -752,14 +796,12 @@ export class Viewport2DGizmo {
       const appliedShiftLocalY = altKey
         ? 0
         : HANDLE_SIGNS_Y[idx] * (nextH * this.#dragStartWorldScaleY - baseH) * 0.5;
-      const cosFwd = Math.cos(this.#dragStartGizmoRotRad);
-      const sinFwd = Math.sin(this.#dragStartGizmoRotRad);
       const appliedWorldX = appliedShiftLocalX * cosFwd - appliedShiftLocalY * sinFwd;
       const appliedWorldY = appliedShiftLocalX * sinFwd + appliedShiftLocalY * cosFwd;
       const localDx = this.#dragParentInvA * appliedWorldX + this.#dragParentInvC * appliedWorldY;
       const localDy = this.#dragParentInvB * appliedWorldX + this.#dragParentInvD * appliedWorldY;
       this.#deps.onCommitResizeSprite2D(
-        this.#targetId,
+        targetId,
         {
           offsetX: Math.round(this.#dragStartOffsetX + localDx),
           offsetY: Math.round(this.#dragStartOffsetY + localDy),
@@ -767,45 +809,43 @@ export class Viewport2DGizmo {
         { width: nextW, height: nextH },
         mergeKey
       );
-    } else {
-      const factorX = nextScreenW / baseW;
-      const factorY = nextScreenH / baseH;
-      const nextScaleX = Math.max(0.05, Math.round(this.#dragStartScaleX * factorX * 100) / 100);
-      const nextScaleY = Math.max(0.05, Math.round(this.#dragStartScaleY * factorY * 100) / 100);
-      const appliedFactorX =
-        Math.abs(this.#dragStartScaleX) > 1e-4 ? nextScaleX / this.#dragStartScaleX : factorX;
-      const appliedFactorY =
-        Math.abs(this.#dragStartScaleY) > 1e-4 ? nextScaleY / this.#dragStartScaleY : factorY;
-      const relX = this.#dragStartWorldX - this.#dragPivotCssX;
-      const relY = this.#dragStartWorldY - this.#dragPivotCssY;
-      const cosFwd = Math.cos(this.#dragStartGizmoRotRad);
-      const sinFwd = Math.sin(this.#dragStartGizmoRotRad);
-      const relAxisX = relX * cosFwd + relY * sinFwd;
-      const relAxisY = -relX * sinFwd + relY * cosFwd;
-      const anchorShiftAxisX = altKey
-        ? 0
-        : HANDLE_SIGNS_X[idx] * baseW * (appliedFactorX - 1) * 0.5;
-      const anchorShiftAxisY = altKey
-        ? 0
-        : HANDLE_SIGNS_Y[idx] * baseH * (appliedFactorY - 1) * 0.5;
-      const totalAxisX = anchorShiftAxisX + relAxisX * (appliedFactorX - 1);
-      const totalAxisY = anchorShiftAxisY + relAxisY * (appliedFactorY - 1);
-      const worldDx = totalAxisX * cosFwd - totalAxisY * sinFwd;
-      const worldDy = totalAxisX * sinFwd + totalAxisY * cosFwd;
-      const localDx = this.#dragParentInvA * worldDx + this.#dragParentInvC * worldDy;
-      const localDy = this.#dragParentInvB * worldDx + this.#dragParentInvD * worldDy;
-      this.#deps.onCommitTransform2D(
-        this.#targetId,
-        {
-          offsetX: Math.round(this.#dragStartOffsetX + localDx),
-          offsetY: Math.round(this.#dragStartOffsetY + localDy),
-          scaleX: nextScaleX,
-          scaleY: nextScaleY,
-        },
-        mergeKey
-      );
+      return;
     }
-    this.update();
+
+    const factorX = nextScreenW / baseW;
+    const factorY = nextScreenH / baseH;
+    const nextScaleX = Math.max(0.05, Math.round(this.#dragStartScaleX * factorX * 100) / 100);
+    const nextScaleY = Math.max(0.05, Math.round(this.#dragStartScaleY * factorY * 100) / 100);
+    const appliedFactorX =
+      Math.abs(this.#dragStartScaleX) > 1e-4 ? nextScaleX / this.#dragStartScaleX : factorX;
+    const appliedFactorY =
+      Math.abs(this.#dragStartScaleY) > 1e-4 ? nextScaleY / this.#dragStartScaleY : factorY;
+    const relX = this.#dragStartWorldX - this.#dragPivotCssX;
+    const relY = this.#dragStartWorldY - this.#dragPivotCssY;
+    const relAxisX = relX * cosFwd + relY * sinFwd;
+    const relAxisY = -relX * sinFwd + relY * cosFwd;
+    const anchorShiftAxisX = altKey
+      ? 0
+      : HANDLE_SIGNS_X[idx] * baseW * (appliedFactorX - 1) * 0.5;
+    const anchorShiftAxisY = altKey
+      ? 0
+      : HANDLE_SIGNS_Y[idx] * baseH * (appliedFactorY - 1) * 0.5;
+    const totalAxisX = anchorShiftAxisX + relAxisX * (appliedFactorX - 1);
+    const totalAxisY = anchorShiftAxisY + relAxisY * (appliedFactorY - 1);
+    const worldDx = totalAxisX * cosFwd - totalAxisY * sinFwd;
+    const worldDy = totalAxisX * sinFwd + totalAxisY * cosFwd;
+    const localDx = this.#dragParentInvA * worldDx + this.#dragParentInvC * worldDy;
+    const localDy = this.#dragParentInvB * worldDx + this.#dragParentInvD * worldDy;
+    this.#deps.onCommitTransform2D(
+      targetId,
+      {
+        offsetX: Math.round(this.#dragStartOffsetX + localDx),
+        offsetY: Math.round(this.#dragStartOffsetY + localDy),
+        scaleX: nextScaleX,
+        scaleY: nextScaleY,
+      },
+      mergeKey
+    );
   }
 
   endDrag(): void {
@@ -816,6 +856,8 @@ export class Viewport2DGizmo {
   dispose(): void {
     this.#draggingHandle = GIZMO_2D_HANDLE.NONE;
     this.#multiDragSnapshots.length = 0;
+    this.#boundsStack.length = 0;
+    this.#ancestorChainScratch.length = 0;
     this.#targets = [];
     this.#detachRoot();
     this.#edges.length = 0;

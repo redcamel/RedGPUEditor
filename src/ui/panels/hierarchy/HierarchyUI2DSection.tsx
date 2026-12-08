@@ -3,11 +3,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
-  Eye,
-  EyeOff,
-  Lock,
   Plus,
-  Unlock,
 } from 'lucide-react';
 import {
   useEffect,
@@ -23,35 +19,17 @@ import { NODE_KIND, is2DNodeKind, type NodeKind } from '../../../editor/core/Pri
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { EditorTooltip } from '../../components/EditorTooltip';
 import { useEditorApp } from '../../EditorAppContext';
-import { NODE_KIND_ICON_TONE, getNodeKindUiMeta } from '../../nodeKindMeta';
+import { getNodeKindUiMeta } from '../../nodeKindMeta';
 import {
   UI_2D_CREATE_KINDS,
   buildUI2DEmptyContextMenu,
   buildUI2DRowContextMenu,
   type UI2DContextMenuActions,
 } from './buildUI2DContextMenu';
+import { HierarchyUI2DRow, type Flat2DRow } from './HierarchyUI2DRow';
 import styles from './HierarchyUI2DSection.module.css';
 
 const UI2D_DRAG_MIME = 'application/x-redgpu-ui2d-node';
-
-interface Flat2DRow {
-  id: string;
-  parentId: string | null;
-  firstChildId: string | null;
-  name: string;
-  kind: NodeKind;
-  depth: number;
-  visible: boolean;
-  locked: boolean;
-  inheritedHidden: boolean;
-  inheritedLocked: boolean;
-  hasChildren: boolean;
-  isExpanded: boolean;
-  isLastChild: boolean;
-  ancestorContinues: boolean[];
-  isFrontMost: boolean;
-  isBackMost: boolean;
-}
 
 export interface HierarchyUI2DSectionProps {
   selectedIds: string[];
@@ -625,20 +603,9 @@ export function HierarchyUI2DSection({
               </div>
             ) : (
               rows.map((row) => {
-                const meta = getNodeKindUiMeta(row.kind);
-                const Icon = meta.icon;
                 const selected = selectedIds.includes(row.id);
-                const isEditing = editingId === row.id;
-                const effectiveHidden = !row.visible || row.inheritedHidden;
                 const effectiveLocked = row.locked || row.inheritedLocked;
-                const isDropHere = dropTarget?.id === row.id;
-                const dropClass = isDropHere
-                  ? dropTarget.placement === DROP_PLACEMENT.BEFORE
-                    ? styles.rowDropBefore
-                    : dropTarget.placement === DROP_PLACEMENT.AFTER
-                      ? styles.rowDropAfter
-                      : styles.rowDropInside
-                  : '';
+                const activePlacement = dropTarget?.id === row.id ? dropTarget.placement : null;
                 const rowMenuEntries = buildUI2DRowContextMenu(
                   {
                     id: row.id,
@@ -654,242 +621,76 @@ export function HierarchyUI2DSection({
                 );
 
                 return (
-                  <EditorContextMenu key={row.id} entries={rowMenuEntries}>
-                    <div
-                      role="treeitem"
-                      aria-level={row.depth + 1}
-                      aria-selected={selected}
-                      aria-expanded={row.hasChildren ? row.isExpanded : undefined}
-                      draggable={!isEditing && !effectiveLocked}
-                      className={[
-                        styles.row,
-                        selected ? styles.rowSelected : '',
-                        effectiveHidden ? styles.rowDimmed : '',
-                        effectiveLocked ? styles.rowLocked : '',
-                        dropClass,
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onContextMenu={(event) => {
-                        event.stopPropagation();
-                        if (!selectedIds.includes(row.id)) {
-                          app.state.setSelection([row.id]);
-                          lastAnchorIdRef.current = row.id;
-                        }
-                      }}
-                      onDragStart={(event) => handleRowDragStart(row, event)}
-                      onDragEnd={clearDragState}
-                      onDragOver={(event) => handleRowDragOver(row, event)}
-                      onDragLeave={() => {
-                        setDropTarget((prev) => (prev?.id === row.id ? null : prev));
-                      }}
-                      onDrop={(event) => handleRowDrop(row, event)}
-                      onPointerEnter={() => handleRowPointerEnter(row)}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        treeListRef.current?.focus();
-                        const isCtrl = event.ctrlKey || event.metaKey;
-                        if (event.shiftKey) {
-                          const anchorId =
-                            lastAnchorIdRef.current ??
-                            (selectedIds.length > 0 ? selectedIds[selectedIds.length - 1] : null);
-                          const anchorIdx = anchorId
-                            ? rows.findIndex((r) => r.id === anchorId)
-                            : -1;
-                          const targetIdx = rows.findIndex((r) => r.id === row.id);
-                          if (anchorIdx >= 0 && targetIdx >= 0) {
-                            const start = Math.min(anchorIdx, targetIdx);
-                            const end = Math.max(anchorIdx, targetIdx);
-                            const rangeIds = rows.slice(start, end + 1).map((r) => r.id);
-                            if (isCtrl) {
-                              const merged = Array.from(new Set([...selectedIds, ...rangeIds]));
-                              app.state.setSelection(merged);
-                            } else {
-                              app.state.setSelection(rangeIds);
-                            }
-                            return;
-                          }
-                        }
-                        if (isCtrl) {
-                          app.state.toggleSelection(row.id);
-                          lastAnchorIdRef.current = row.id;
-                          return;
-                        }
+                  <HierarchyUI2DRow
+                    key={row.id}
+                    row={row}
+                    selected={selected}
+                    isEditing={editingId === row.id}
+                    editingText={editingText}
+                    renameInputRef={renameInputRef}
+                    activePlacement={activePlacement}
+                    contextMenuEntries={rowMenuEntries}
+                    onContextSelect={() => {
+                      if (!selectedIds.includes(row.id)) {
                         app.state.setSelection([row.id]);
                         lastAnchorIdRef.current = row.id;
-                      }}
-                      onDoubleClick={(event) => {
-                        event.stopPropagation();
-                        if (effectiveLocked) return;
-                        setEditingId(row.id);
-                        setEditingText(row.name);
-                      }}
-                    >
-                      {row.depth > 0 ? (
-                        <span className={styles.treeGuides} aria-hidden="true">
-                          {row.ancestorContinues.map((continues, lvlIdx) => (
-                            <span
-                              key={lvlIdx}
-                              className={
-                                continues
-                                  ? `${styles.treeGuideCol} ${styles.treeGuideLine}`
-                                  : styles.treeGuideCol
-                              }
-                            />
-                          ))}
-                          <span
-                            className={[
-                              styles.treeGuideCol,
-                              styles.treeGuideBranch,
-                              row.isLastChild ? styles.treeGuideBranchLast : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                          />
-                        </span>
-                      ) : null}
-
-                      {row.hasChildren ? (
-                        <button
-                          type="button"
-                          className={styles.expandBtn}
-                          aria-label={row.isExpanded ? 'Collapse 2D Node' : 'Expand 2D Node'}
-                          aria-expanded={row.isExpanded}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            toggleNodeExpanded(row.id);
-                          }}
-                        >
-                          {row.isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                        </button>
-                      ) : (
-                        <span className={styles.expandSpacer} aria-hidden="true" />
-                      )}
-
-                      <span
-                        className={
-                          meta.iconTone === NODE_KIND_ICON_TONE.TEXT
-                            ? styles.rowIconText
-                            : meta.iconTone === NODE_KIND_ICON_TONE.DISPLAY
-                              ? styles.rowIconDisplay
-                              : styles.rowIcon
+                      }
+                    }}
+                    onDragStart={(event) => handleRowDragStart(row, event)}
+                    onDragEnd={clearDragState}
+                    onDragOver={(event) => handleRowDragOver(row, event)}
+                    onDragLeave={() => {
+                      setDropTarget((prev) => (prev?.id === row.id ? null : prev));
+                    }}
+                    onDrop={(event) => handleRowDrop(row, event)}
+                    onPointerEnter={() => handleRowPointerEnter(row)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      treeListRef.current?.focus();
+                      const isCtrl = event.ctrlKey || event.metaKey;
+                      if (event.shiftKey) {
+                        const anchorId =
+                          lastAnchorIdRef.current ??
+                          (selectedIds.length > 0 ? selectedIds[selectedIds.length - 1] : null);
+                        const anchorIdx = anchorId
+                          ? rows.findIndex((r) => r.id === anchorId)
+                          : -1;
+                        const targetIdx = rows.findIndex((r) => r.id === row.id);
+                        if (anchorIdx >= 0 && targetIdx >= 0) {
+                          const start = Math.min(anchorIdx, targetIdx);
+                          const end = Math.max(anchorIdx, targetIdx);
+                          const rangeIds = rows.slice(start, end + 1).map((r) => r.id);
+                          if (isCtrl) {
+                            const merged = Array.from(new Set([...selectedIds, ...rangeIds]));
+                            app.state.setSelection(merged);
+                          } else {
+                            app.state.setSelection(rangeIds);
+                          }
+                          return;
                         }
-                      >
-                        <Icon size={14} />
-                      </span>
-
-                      {isEditing ? (
-                        <input
-                          ref={renameInputRef}
-                          type="text"
-                          className={styles.renameInput}
-                          value={editingText}
-                          onClick={(event) => event.stopPropagation()}
-                          onDoubleClick={(event) => event.stopPropagation()}
-                          onChange={(event) => setEditingText(event.target.value)}
-                          onBlur={commitRename}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.currentTarget.blur();
-                            } else if (event.key === 'Escape') {
-                              cancelRename();
-                            }
-                          }}
-                        />
-                      ) : (
-                        <span className={styles.rowName}>{row.name}</span>
-                      )}
-
-                      <span className={styles.rowActions}>
-                        <EditorTooltip
-                          content={
-                            row.inheritedHidden
-                              ? 'Hidden by parent'
-                              : row.visible
-                                ? 'Hide Node'
-                                : 'Show Node'
-                          }
-                          side="right"
-                          sideOffset={38}
-                        >
-                          <button
-                            type="button"
-                            className={[
-                              styles.flagBtn,
-                              row.visible ? styles.flagBtnVisible : styles.flagBtnHidden,
-                              row.inheritedHidden ? styles.flagBtnInherited : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                            aria-label={row.visible ? 'Hide 2D Node' : 'Show 2D Node'}
-                            onPointerDown={(event) => {
-                              if (event.button !== 0) return;
-                              event.stopPropagation();
-                              event.preventDefault();
-                              handleFlagPointerDown(row, 'visible');
-                            }}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                app.setNodeVisibility(row.id, !row.visible);
-                              }
-                            }}
-                          >
-                            {row.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                          </button>
-                        </EditorTooltip>
-                        <EditorTooltip
-                          content={
-                            row.inheritedLocked && !row.locked
-                              ? 'Locked by parent'
-                              : row.locked
-                                ? 'Unlock Node'
-                                : 'Lock Node'
-                          }
-                          side="right"
-                          sideOffset={14}
-                        >
-                          <button
-                            type="button"
-                            className={[
-                              styles.flagBtn,
-                              row.locked || row.inheritedLocked ? styles.flagBtnLocked : '',
-                              row.inheritedLocked && !row.locked ? styles.flagBtnInherited : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                            aria-label={row.locked ? 'Unlock 2D Node' : 'Lock 2D Node'}
-                            onPointerDown={(event) => {
-                              if (event.button !== 0) return;
-                              event.stopPropagation();
-                              event.preventDefault();
-                              handleFlagPointerDown(row, 'locked');
-                            }}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                app.setNodeLocked(row.id, !row.locked);
-                              }
-                            }}
-                          >
-                            {row.locked || row.inheritedLocked ? (
-                              <Lock size={14} />
-                            ) : (
-                              <Unlock size={14} />
-                            )}
-                          </button>
-                        </EditorTooltip>
-                      </span>
-                    </div>
-                  </EditorContextMenu>
+                      }
+                      if (isCtrl) {
+                        app.state.toggleSelection(row.id);
+                        lastAnchorIdRef.current = row.id;
+                        return;
+                      }
+                      app.state.setSelection([row.id]);
+                      lastAnchorIdRef.current = row.id;
+                    }}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      if (effectiveLocked) return;
+                      setEditingId(row.id);
+                      setEditingText(row.name);
+                    }}
+                    onToggleExpand={() => toggleNodeExpanded(row.id)}
+                    onEditingTextChange={setEditingText}
+                    onCommitRename={commitRename}
+                    onCancelRename={cancelRename}
+                    onToggleVisibility={() => app.setNodeVisibility(row.id, !row.visible)}
+                    onToggleLocked={() => app.setNodeLocked(row.id, !row.locked)}
+                    onFlagPointerDown={(kind) => handleFlagPointerDown(row, kind)}
+                  />
                 );
               })
             )}

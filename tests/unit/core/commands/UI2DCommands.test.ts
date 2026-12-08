@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EDITOR_EVENT, EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
+import { markEditorInternal } from '../../../../src/editor/core/EditorInternalTag';
 import { HistoryManager } from '../../../../src/editor/core/HistoryManager';
 import { NODE_KIND, is2DNodeKind } from '../../../../src/editor/core/PrimitiveTypes';
 import {
@@ -36,7 +37,9 @@ import {
   GIZMO_2D_HANDLE,
   HANDLE_KEYS,
   ROTATE_2D_CURSOR,
+  computeGroupLocalBounds2D,
   computeHandleResize2D,
+  computeWorld2DMatrix,
   resolveGizmo2DCursor,
 } from '../../../../src/editor/viewport/Viewport2DGizmoMath';
 import {
@@ -576,5 +579,74 @@ describe('UI2DTypes & 2D Undo/Redo Commands', () => {
 
     history.redo();
     expect(parent.children).toEqual([b, c, a, gizmoInternal]);
+  });
+
+  it('computes live 2D world matrices and Group2D local OBB bounds excluding internal nodes', () => {
+    const scene2D = { name: 'scene2D', children: [] as object[] };
+    const group: {
+      x: number;
+      y: number;
+      rotation: number;
+      scaleX: number;
+      scaleY: number;
+      parent: object;
+      children: object[];
+    } = {
+      x: 100,
+      y: 200,
+      rotation: 90,
+      scaleX: 2,
+      scaleY: 2,
+      parent: scene2D,
+      children: [],
+    };
+    const childA = {
+      x: 30,
+      y: 0,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      width: 40,
+      height: 20,
+      parent: group,
+      children: [],
+    };
+    const childB = {
+      x: -10,
+      y: 20,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      width: 20,
+      height: 20,
+      parent: group,
+      children: [],
+    };
+    const internalGhost = markEditorInternal({
+      x: 9999,
+      y: 9999,
+      width: 500,
+      height: 500,
+      parent: group,
+      children: [],
+    });
+    group.children.push(childA, childB, internalGhost);
+
+    const chainBuf: object[] = [];
+    const worldMat = new Float32Array(6);
+    // Under group (pos 100,200, rot +90 deg, scale 2): local (30, 0) -> (0, 60) + (100, 200) = (100, 260)
+    computeWorld2DMatrix(childA, scene2D, chainBuf, worldMat);
+    expect(worldMat[4]).toBeCloseTo(100, 4);
+    expect(worldMat[5]).toBeCloseTo(260, 4);
+    expect(Math.hypot(worldMat[0], worldMat[1])).toBeCloseTo(2, 4);
+
+    // Group2D local OBB bounds: childA x=[10..50], y=[-10..10]; childB x=[-20..0], y=[10..30]; internalGhost excluded
+    const stack: object[] = [];
+    const bounds = new Float32Array(4);
+    expect(computeGroupLocalBounds2D(group, stack, chainBuf, worldMat, bounds)).toBe(true);
+    expect(bounds[0]).toBeCloseTo(-20, 4);
+    expect(bounds[1]).toBeCloseTo(-10, 4);
+    expect(bounds[2]).toBeCloseTo(50, 4);
+    expect(bounds[3]).toBeCloseTo(30, 4);
   });
 });

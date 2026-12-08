@@ -4,6 +4,7 @@ import {
   clampScale,
   closestPointParamOnAxis,
   composeAxisAngleMat3Deg,
+  composeLiveWorldMat4ColMajor,
   composeRotationMat3FromEulerDeg,
   computeConstantScreenScale,
   computeLocalAxisFromEulerDeg,
@@ -217,5 +218,33 @@ describe('GizmoMath', () => {
     expect(delta[0]).toBeCloseTo(0, 6);
     expect(delta[1]).toBeCloseTo(0, 6);
     expect(delta[2]).toBeCloseTo(0, 6);
+  });
+
+  it('composes live 3D world 4x4 column-major matrices for root and child nodes with zero frame lag', () => {
+    const parentMat = new Float32Array(16);
+    // Parent at (10, 0, 0), rotated +90 deg around Y, uniform scale 2
+    composeLiveWorldMat4ColMajor(null, 10, 0, 0, 0, 90, 0, 2, 2, 2, parentMat);
+    expect(parentMat[12]).toBeCloseTo(10, 5);
+    expect(parentMat[13]).toBeCloseTo(0, 5);
+    expect(parentMat[14]).toBeCloseTo(0, 5);
+
+    // Child at local (3, 1, 0), rotated +45 deg around Z
+    // Under parent (+90 deg Y, scale 2): local X maps to world -Z, so (3, 1, 0) -> (0, 2, -6) + (10, 0, 0) = (10, 2, -6)
+    const childWorld = new Float32Array(16);
+    composeLiveWorldMat4ColMajor(parentMat, 3, 1, 0, 0, 0, 45, 1, 1, 1, childWorld);
+    expect(childWorld[12]).toBeCloseTo(10, 5);
+    expect(childWorld[13]).toBeCloseTo(2, 5);
+    expect(childWorld[14]).toBeCloseTo(-6, 5);
+
+    // Verify Euler decomposition at non-gimbal-lock parent rotation (Ry=30, child Rz=45)
+    const parent30 = new Float32Array(16);
+    composeLiveWorldMat4ColMajor(null, 0, 0, 0, 0, 30, 0, 1, 1, 1, parent30);
+    const child30 = new Float32Array(16);
+    composeLiveWorldMat4ColMajor(parent30, 0, 0, 0, 0, 0, 45, 1, 1, 1, child30);
+    const outEuler = new Float32Array(3);
+    expect(extractEulerDegFromMat4ColMajor(child30, outEuler)).toBe(true);
+    expect(outEuler[0]).toBeCloseTo(0, 3);
+    expect(outEuler[1]).toBeCloseTo(30, 3);
+    expect(outEuler[2]).toBeCloseTo(45, 3);
   });
 });

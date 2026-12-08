@@ -14,6 +14,7 @@ import {
 import {
   GLTF_SUBNODE_ROLE,
   NODE_KIND,
+  is2DNodeKind,
   isGltfSubnodeMetadata,
   type EditorNodeMetadata,
   type MeshRenderStateSnapshot,
@@ -44,7 +45,9 @@ import type { BatchTransformItem } from '../core/commands/BatchTransformCommand'
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
+import type { Sprite2DSnapshot, Transform2DSnapshot } from '../core/UI2DTypes';
 import type { ParticlePlaybackAction } from './ViewportParticleNodeHelper';
+import { Viewport2DBridge } from './Viewport2DBridge';
 import { EditorCameraController } from './EditorCameraController';
 import {
   OffscreenPreviewRenderer,
@@ -87,6 +90,7 @@ export class ViewportBridge {
   #envSim: ViewportEnvSimBridge;
   #interaction: ViewportInteractionController;
   #nodeFactory: ViewportNodeFactory;
+  #ui2d: Viewport2DBridge;
 
   #canvas: HTMLCanvasElement | null = null;
   #redGPUContext: RedGPU.Context.RedGPUContext | null = null;
@@ -98,6 +102,12 @@ export class ViewportBridge {
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
   #onGizmoDuplicateForDrag: (() => boolean) | null = null;
+  #onCommitTransform2D:
+    | ((nodeId: string, patch: Partial<Transform2DSnapshot>, mergeKey: string) => void)
+    | null = null;
+  #onCommitSprite2D:
+    | ((nodeId: string, patch: Partial<Sprite2DSnapshot>, mergeKey: string) => void)
+    | null = null;
   #lastFrameTimeMs: number = 0;
   #renderer: RedGPU.Renderer | null = null;
   #offscreenPreview: OffscreenPreviewRenderer | null = null;
@@ -175,6 +185,7 @@ export class ViewportBridge {
       getTransformGizmo: () => this.#transformGizmo,
       getMarquee: () => this.#marquee,
       getConsoleStore: () => this.#consoleStore,
+      is2DInteracting: () => this.#ui2d.isDraggingGizmo || this.#ui2d.wasRecentlyInteracting(),
     });
 
     this.#nodeFactory = new ViewportNodeFactory({
@@ -211,6 +222,27 @@ export class ViewportBridge {
       },
     });
 
+    this.#ui2d = new Viewport2DBridge({
+      eventBus,
+      state,
+      idMap,
+      nodeMeta,
+      nodeMetaMap: this.#nodeMetaMap,
+      textureCache: this.#nodeFactory.textureCache,
+      getRedGPUContext: () => this.#redGPUContext,
+      applyInitialFlags: (node, options) => {
+        if (options?.visible !== undefined) this.#nodeMeta.setVisible(node, options.visible);
+        if (options?.locked !== undefined) this.#nodeMeta.setLocked(node, options.locked);
+        this.syncNodeFlags(node);
+      },
+      onCommitTransform2D: (nodeId, patch, mergeKey) => {
+        this.#onCommitTransform2D?.(nodeId, patch, mergeKey);
+      },
+      onCommitSprite2D: (nodeId, patch, mergeKey) => {
+        this.#onCommitSprite2D?.(nodeId, patch, mergeKey);
+      },
+    });
+
     this.#marquee = new ViewportMarqueeController({
       state,
       idMap,
@@ -224,10 +256,29 @@ export class ViewportBridge {
         Boolean(
           this.#transformGizmo?.isDragging ||
             this.#controller?.isInteracting ||
-            this.#cameraManager.isAnyOrthoInteracting()
+            this.#cameraManager.isAnyOrthoInteracting() ||
+            this.#ui2d.isDraggingGizmo
         ),
       getLastPointerDownModifiers: () => this.#interaction.lastPointerDownModifiers,
     });
+  }
+
+  get ui2d(): Viewport2DBridge {
+    return this.#ui2d;
+  }
+
+  setOnCommitTransform2D(
+    handler:
+      | ((nodeId: string, patch: Partial<Transform2DSnapshot>, mergeKey: string) => void)
+      | null
+  ): void {
+    this.#onCommitTransform2D = handler;
+  }
+
+  setOnCommitSprite2D(
+    handler: ((nodeId: string, patch: Partial<Sprite2DSnapshot>, mergeKey: string) => void) | null
+  ): void {
+    this.#onCommitSprite2D = handler;
   }
 
   get redGPUContext(): RedGPU.Context.RedGPUContext | null {
@@ -260,29 +311,31 @@ export class ViewportBridge {
 
   setBackgroundColor(r: number, g: number, b: number): void {
     this.#backgroundRgb = [r, g, b];
-    if (this.#redGPUContext && !this.#envSim.getEnvironmentState().useCustomBackground) {
-      this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(r, g, b, 1);
+    if (this.#scene && !this.#envSim.getEnvironmentState().useCustomBackground) {
+      this.#scene.backgroundColor = new RedGPU.Color.ColorRGBA(r, g, b, 1);
+      this.#scene.useBackgroundColor = true;
     }
   }
 
   #applyBackgroundColorOverride(hex: string | null): void {
-    if (!this.#redGPUContext) return;
+    if (!this.#scene) return;
     if (hex) {
       const rgb = hexToRgb01(hex);
-      this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(
+      this.#scene.backgroundColor = new RedGPU.Color.ColorRGBA(
         Math.round(rgb[0] * 255),
         Math.round(rgb[1] * 255),
         Math.round(rgb[2] * 255),
         1
       );
     } else {
-      this.#redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(
+      this.#scene.backgroundColor = new RedGPU.Color.ColorRGBA(
         this.#backgroundRgb[0],
         this.#backgroundRgb[1],
         this.#backgroundRgb[2],
         1
       );
     }
+    this.#scene.useBackgroundColor = true;
   }
 
   getPrimaryDirectionalLightNode(): RedGPU.Display.Mesh | null {
@@ -409,7 +462,7 @@ export class ViewportBridge {
     for (let i = 0; i < selectedIds.length; i += 1) {
       const id = selectedIds[i];
       const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
-      if (mesh) {
+      if (mesh && !is2DNodeKind(this.#nodeMetaMap.get(mesh)?.nodeKind)) {
         targets.push({ id, mesh });
       }
     }
@@ -442,14 +495,17 @@ export class ViewportBridge {
           }
 
           this.#redGPUContext = redGPUContext;
-          redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(
+          // Context background stays transparent (alpha=0) so View2D overlays alpha-blend over View3D
+          redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(0, 0, 0, 0);
+
+          const scene = new RedGPU.Display.Scene();
+          scene.backgroundColor = new RedGPU.Color.ColorRGBA(
             this.#backgroundRgb[0],
             this.#backgroundRgb[1],
             this.#backgroundRgb[2],
             1
           );
-
-          const scene = new RedGPU.Display.Scene();
+          scene.useBackgroundColor = true;
           const initialEnv = this.#envSim.getEnvironmentState();
           const ambientLight = new RedGPU.Light.AmbientLight(
             initialEnv.ambientColorHex,
@@ -478,8 +534,12 @@ export class ViewportBridge {
           view.axis = this.#cameraManager.showAxis;
           redGPUContext.addView(view);
 
+          // Attach 2D UI capture listener BEFORE 3D gizmo / camera / 3D selection so 2D overlay takes priority
+          this.#ui2d.attachCanvas(canvas);
           const gizmo = this.#createMainGizmo(redGPUContext, scene, view, camera, canvas);
-          controller.setInteractionBlockedChecker(() => gizmo.isDragging);
+          controller.setInteractionBlockedChecker(
+            () => gizmo.isDragging || this.#ui2d.isDraggingGizmo
+          );
           controller.setPointerRegionChecker((clientX, clientY) =>
             this.#cameraManager.isPointInMainView(clientX, clientY)
           );
@@ -552,6 +612,7 @@ export class ViewportBridge {
       if (this.#pendingWidth <= 0 || this.#pendingHeight <= 0) return;
       this.#redGPUContext.setSize(this.#pendingWidth, this.#pendingHeight);
       this.#cameraManager.syncOrthoBoundsOnResize();
+      this.#syncUI2DViewportRect(this.#pendingWidth, this.#pendingHeight);
     });
   }
 
@@ -564,6 +625,7 @@ export class ViewportBridge {
     }
     this.#interaction.abortCanvasEvents();
     this.#marquee.cancel();
+    this.#ui2d.unmount();
     if (this.#offscreenPreview) {
       this.#offscreenPreview.dispose();
       this.#offscreenPreview = null;
@@ -823,7 +885,7 @@ export class ViewportBridge {
   }
 
   syncLibraryAssetRefCounts(): boolean {
-    return this.#nodeFactory.syncLibraryAssetRefCounts();
+    return this.#nodeFactory.syncLibraryAssetRefCounts(this.#ui2d.root2DChildren);
   }
 
   releaseMeshAssets(mesh: object): void {
@@ -933,6 +995,12 @@ export class ViewportBridge {
 
   setViewportLayout(layout: ViewportLayout): void {
     this.#cameraManager.setViewportLayout(layout);
+    if (this.#canvas) {
+      const rect = this.#canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        this.#syncUI2DViewportRect(rect.width, rect.height);
+      }
+    }
   }
 
   get quadSplit(): { x: number; y: number } {
@@ -976,6 +1044,21 @@ export class ViewportBridge {
   }
 
   focusOnSelection(): void {
+    const selectedIds = this.#state.selectedIds;
+    if (selectedIds.length > 0) {
+      let has2D = false;
+      let has3D = false;
+      for (let i = 0; i < selectedIds.length; i += 1) {
+        const obj = this.#idMap.getObject(selectedIds[i]);
+        if (!obj) continue;
+        if (is2DNodeKind(this.#nodeMetaMap.get(obj)?.nodeKind)) {
+          has2D = true;
+        } else {
+          has3D = true;
+        }
+      }
+      if (has2D && !has3D) return;
+    }
     this.#cameraManager.focusOnSelection();
   }
 
@@ -1063,6 +1146,7 @@ export class ViewportBridge {
       const mesh = this.#idMap.getObject<RedGPU.Display.Mesh>(id);
       if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
       const meta = this.#nodeMetaMap.get(mesh);
+      if (is2DNodeKind(meta?.nodeKind)) continue;
       if (meta?.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT) continue;
       if (meta?.nodeKind === NODE_KIND.POINT_LIGHT && gizmoMode !== 'translate') {
         continue;
@@ -1186,6 +1270,7 @@ export class ViewportBridge {
       this.#nodeFactory.syncSpriteSheetPlaybackStates();
       gizmo.update();
       overlays.update();
+      this.#ui2d.update();
       this.#nodeFactory.syncGizmoIconScales(
         camera.x,
         camera.y,
@@ -1197,6 +1282,15 @@ export class ViewportBridge {
       this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
     });
     return renderer;
+  }
+
+  #syncUI2DViewportRect(totalWidth: number, totalHeight: number): void {
+    if (this.#cameraManager.viewportLayout === 'quad') {
+      const split = this.#cameraManager.quadSplit;
+      this.#ui2d.syncViewportRect(0, 0, totalWidth * split.x, totalHeight * split.y);
+    } else {
+      this.#ui2d.syncViewportRect(0, 0, totalWidth, totalHeight);
+    }
   }
 
   #emitViewportConfig(): void {

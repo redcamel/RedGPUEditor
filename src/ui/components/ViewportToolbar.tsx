@@ -4,6 +4,8 @@ import {
   Box as BoxIcon,
   Circle,
   Compass,
+  Eye,
+  EyeOff,
   Globe,
   Grid3x3,
   Layers,
@@ -17,8 +19,10 @@ import {
   Square,
   Sun,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { EDITOR_EVENT } from '../../editor/core/EditorEventBus';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../editor/core/EditorState';
+import { is2DNodeKind } from '../../editor/core/PrimitiveTypes';
 import {
   SHADING_MODE,
   VIEWPORT_LAYOUT,
@@ -27,6 +31,7 @@ import {
 import { useEditorApp } from '../EditorAppContext';
 import {
   useGizmoMode,
+  useSelectedIds,
   useSnapEnabled,
   useTransformSpace,
   useViewportConfig,
@@ -72,10 +77,27 @@ function isGBufferShadingMode(mode: ShadingMode): mode is Exclude<GBufferSelectV
 export function ViewportToolbar() {
   const app = useEditorApp();
   const gizmoMode = useGizmoMode();
+  const selectedIds = useSelectedIds();
   const space = useTransformSpace();
   const snapEnabled = useSnapEnabled();
   const viewportConfig = useViewportConfig();
   const lastShadingModeRef = useRef<BaseShadingMode>(SHADING_MODE.LIT);
+  const [ui2DOverlay, setUi2DOverlay] = useState<boolean>(() => app.getUI2DOverlayVisible());
+  const is2DSelection =
+    selectedIds.length > 0 &&
+    selectedIds.every((id) => {
+      const obj = app.idMap.getObject(id);
+      const meta = obj ? app.viewport.getNodeMetadata(obj) : null;
+      return is2DNodeKind(meta?.nodeKind);
+    });
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+      if (payload.property === 'ui2dOverlay') {
+        setUi2DOverlay(app.getUI2DOverlayVisible());
+      }
+    });
+  }, [app]);
 
   const currentMode = viewportConfig.shadingMode;
   const gbufferValue: GBufferSelectValue = isGBufferShadingMode(currentMode)
@@ -206,7 +228,9 @@ export function ViewportToolbar() {
       </div>
 
       <div className={styles.section}>
-        <div className={styles.segmentedGroup} role="group" aria-label="Transform Gizmo Mode">
+        {!is2DSelection ? (
+          <>
+            <div className={styles.segmentedGroup} role="group" aria-label="Transform Gizmo Mode">
           <EditorTooltip content="Select (Q)">
             <button
               type="button"
@@ -299,6 +323,29 @@ export function ViewportToolbar() {
             >
               <Magnet size={14} />
               <span>Snap</span>
+            </button>
+          </EditorTooltip>
+            </div>
+
+            <span className={styles.divider} />
+          </>
+        ) : null}
+
+        <div className={styles.group}>
+          <EditorTooltip content={ui2DOverlay ? 'Hide 2D UI Overlay' : 'Show 2D UI Overlay'}>
+            <button
+              type="button"
+              data-testid="viewport-toggle-2d-overlay"
+              className={
+                ui2DOverlay
+                  ? `${styles.button} ${styles.buttonSecondaryActive}`
+                  : styles.button
+              }
+              aria-label={ui2DOverlay ? 'Hide 2D UI Overlay' : 'Show 2D UI Overlay'}
+              onClick={() => app.setUI2DOverlayVisible(!ui2DOverlay)}
+            >
+              {ui2DOverlay ? <Eye size={14} /> : <EyeOff size={14} />}
+              <span>2D UI</span>
             </button>
           </EditorTooltip>
         </div>

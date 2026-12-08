@@ -13,9 +13,16 @@ import {
   createDefaultWindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import {
+  cloneSprite2DSnapshot,
+  cloneSpriteSheet2DSnapshot,
+  cloneTextField2DSnapshot,
+  cloneTransform2DSnapshot,
+} from '../core/UI2DTypes';
+import {
   SCENE_SCHEMA_VERSION,
   type SerializedAssetTable,
   type SerializedNode,
+  type SerializedNode2D,
   type SerializedScene,
 } from './SceneSchema';
 
@@ -78,6 +85,27 @@ function normalizeNodeRecursive(
   }
 
   return next;
+}
+
+function normalizeNode2DRecursive(rawNode: SerializedNode2D): SerializedNode2D {
+  return {
+    id: rawNode.id,
+    name: rawNode.name || rawNode.id,
+    nodeKind: rawNode.nodeKind,
+    ...(typeof rawNode.visible === 'boolean' ? { visible: rawNode.visible } : {}),
+    ...(typeof rawNode.locked === 'boolean' ? { locked: rawNode.locked } : {}),
+    transform2D: cloneTransform2DSnapshot(rawNode.transform2D),
+    ...(rawNode.sprite2D ? { sprite2D: cloneSprite2DSnapshot(rawNode.sprite2D) } : {}),
+    ...(rawNode.spriteSheet2D
+      ? { spriteSheet2D: cloneSpriteSheet2DSnapshot(rawNode.spriteSheet2D) }
+      : {}),
+    ...(rawNode.textField2D
+      ? { textField2D: cloneTextField2DSnapshot(rawNode.textField2D) }
+      : {}),
+    children: Array.isArray(rawNode.children)
+      ? rawNode.children.map((child) => normalizeNode2DRecursive(child))
+      : [],
+  };
 }
 
 export function migrateSchema(raw: unknown): SerializedScene {
@@ -166,6 +194,10 @@ export function migrateSchema(raw: unknown): SerializedScene {
           ...candidate.wind,
         })
       : createDefaultWindSnapshot();
+
+  if (Array.isArray(candidate.ui2d) && candidate.ui2d.length > 0) {
+    result.ui2d = candidate.ui2d.map((node) => normalizeNode2DRecursive(node));
+  }
 
   return result;
 }

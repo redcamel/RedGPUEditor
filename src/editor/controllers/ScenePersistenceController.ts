@@ -18,6 +18,7 @@ import { deserializeScene } from '../serialization/SceneDeserializer';
 import { serializeScene } from '../serialization/SceneSerializer';
 import type { SerializedSharedMaterial } from '../serialization/SceneSchema';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
+import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
 import { asSerializableNodeList } from '../viewport/redgpuInternalTypes';
 import type { EditorControllerContext } from './EditorControllerContext';
 
@@ -89,6 +90,7 @@ export class ScenePersistenceController {
       },
       shouldSkipChild: (node) => this.#ctx.viewport.isGltfInternalSubmesh(node),
       getGltfSubnodeOverrides: (node) => this.#ctx.viewport.getGltfSubnodeOverrides(node),
+      root2DChildren: asSerializableNodeList(this.#ctx.viewport.ui2d.root2DChildren),
     });
     return JSON.stringify(serialized, null, 2);
   }
@@ -194,6 +196,35 @@ export class ScenePersistenceController {
             scene.addChild(child);
             this.#ctx.viewport.syncWaterRegistration(child, true);
           }
+        },
+        createNode2D: ({
+          id,
+          name,
+          nodeKind,
+          visible,
+          locked,
+          transform2D,
+          sprite2D,
+          spriteSheet2D,
+          textField2D,
+        }) => {
+          const created = this.#ctx.viewport.ui2d.create2DNode(nodeKind, {
+            id,
+            name,
+            visible,
+            locked,
+            transform2D,
+            sprite2D,
+            spriteSheet2D,
+            textField2D,
+          });
+          return created?.node ?? null;
+        },
+        attachChild2D: (parent, child) => {
+          this.#ctx.viewport.ui2d.attach2DNode(
+            (parent as UI2DNodeObject | null) ?? null,
+            child as UI2DNodeObject
+          );
         },
         restoreSharedMaterial: (material) => {
           this.#deps.restoreSharedMaterial(material);
@@ -397,6 +428,7 @@ export class ScenePersistenceController {
 
     this.#ctx.history.clear();
     this.#ctx.state.clearSelection();
+    this.#ctx.viewport.ui2d.clearAll2DNodes();
     this.#ctx.viewport.setPipCameraNode(null);
     this.#ctx.viewport.applyEnvironmentAsset(null);
     this.#ctx.viewport.applyEnvironmentState(createDefaultEnvironmentSnapshot());

@@ -2,6 +2,12 @@ import type { AssetEntry } from '../../../../editor/core/AssetRegistry';
 import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
 import type { LightSnapshot } from '../../../../editor/core/LookDevTypes';
 import type { ParticleEmitterSnapshot } from '../../../../editor/core/ParticleTypes';
+import type {
+  Sprite2DSnapshot,
+  SpriteSheet2DSnapshot,
+  TextField2DSnapshot,
+  Transform2DSnapshot,
+} from '../../../../editor/core/UI2DTypes';
 import type { MeshRenderStateSnapshot } from '../../../../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../../../../editor/core/RenderDiagnosticsTypes';
 import type {
@@ -27,7 +33,13 @@ import {
   InspectorSpriteSheet3DSection,
 } from './InspectorSpriteSection';
 import { InspectorTextFieldSection } from './InspectorTextFieldSection';
+import { InspectorTransform2DSection } from './InspectorTransform2DSection';
 import { InspectorTransformSection } from './InspectorTransformSection';
+import {
+  InspectorSprite2DSection,
+  InspectorSpriteSheet2DSection,
+  InspectorTextField2DSection,
+} from './InspectorUI2DSection';
 
 export interface InspectorObjectTabContentProps {
   targetId: string;
@@ -65,6 +77,11 @@ export interface InspectorObjectTabContentProps {
   textFieldPixelSize: number | null;
   particleState: ParticleEmitterSnapshot | null;
   particlePlaying: boolean;
+  transform2DState: Transform2DSnapshot | null;
+  sprite2DState: Sprite2DSnapshot | null;
+  spriteSheet2DState: SpriteSheet2DSnapshot | null;
+  spriteSheet2DPlaybackState: 'play' | 'pause' | 'stop' | null;
+  textField2DState: TextField2DSnapshot | null;
   textureAssets: AssetEntry[];
 }
 
@@ -104,6 +121,11 @@ export function InspectorObjectTabContent({
   textFieldPixelSize,
   particleState,
   particlePlaying,
+  transform2DState,
+  sprite2DState,
+  spriteSheet2DState,
+  spriteSheet2DPlaybackState,
+  textField2DState,
   textureAssets,
 }: InspectorObjectTabContentProps) {
   const app = useEditorApp();
@@ -153,7 +175,59 @@ export function InspectorObjectTabContent({
 
   return (
     <>
-      {!anyJointSelected && !isDirectionalLightOnly ? (
+      {transform2DState ? (
+        <>
+          <InspectorTransform2DSection
+            targetId={targetId}
+            transform2D={transform2DState}
+            isLocked={isLocked}
+            onUpdateTransform2D={(patch, mergeKey) => {
+              if (isLocked) return;
+              app.setTransform2DState(targetId, patch, mergeKey);
+            }}
+          />
+          {sprite2DState ? (
+            <InspectorSprite2DSection
+              targetId={targetId}
+              state={sprite2DState}
+              textureAssets={textureAssets}
+              isLocked={isLocked}
+              onChange={(patch, mergeKey) => {
+                if (isLocked) return;
+                app.setSprite2DState(targetId, patch, mergeKey);
+              }}
+            />
+          ) : null}
+          {spriteSheet2DState ? (
+            <InspectorSpriteSheet2DSection
+              targetId={targetId}
+              state={spriteSheet2DState}
+              playbackState={spriteSheet2DPlaybackState}
+              textureAssets={textureAssets}
+              previewImageUrl={app.getAssetObjectUrl(spriteSheet2DState.textureAssetId)}
+              isLocked={isLocked}
+              onChange={(patch, mergeKey) => {
+                if (isLocked) return;
+                app.setSpriteSheet2DState(targetId, patch, mergeKey);
+              }}
+              onControlPlayback={(action) => app.controlSpriteSheet2DPlayback(targetId, action)}
+            />
+          ) : null}
+          {textField2DState ? (
+            <InspectorTextField2DSection
+              targetId={targetId}
+              state={textField2DState}
+              isLocked={isLocked}
+              onChange={(patch, mergeKey) => {
+                if (isLocked) return;
+                app.setTextField2DState(targetId, patch, mergeKey);
+              }}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {!transform2DState && !anyJointSelected && !isDirectionalLightOnly ? (
         <InspectorTransformSection
           targetId={targetId}
           selectedIds={selectedIds}

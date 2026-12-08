@@ -14,6 +14,12 @@ export {
 import type { CameraSnapshot } from './RenderDiagnosticsTypes';
 import type { ParticleEmitterSnapshot } from './ParticleTypes';
 import type {
+  Sprite2DSnapshot,
+  SpriteSheet2DSnapshot,
+  TextField2DSnapshot,
+  Transform2DSnapshot,
+} from './UI2DTypes';
+import type {
   CustomShaderSnapshot,
   LakeSnapshot,
   Sprite3DSnapshot,
@@ -44,6 +50,10 @@ export const NODE_KIND = Object.freeze({
   SPRITE_SHEET_3D: 'spriteSheet3D',
   TEXT_FIELD_3D: 'textField3D',
   PARTICLE_EMITTER: 'particleEmitter',
+  GROUP_2D: 'group2d',
+  SPRITE_2D: 'sprite2d',
+  SPRITE_SHEET_2D: 'spriteSheet2d',
+  TEXT_FIELD_2D: 'textField2d',
 } as const);
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
@@ -61,6 +71,15 @@ export function isLightNodeKind(kind: NodeKind | null | undefined): kind is Ligh
     kind === 'directionalLight' ||
     kind === 'pointLight' ||
     kind === 'spotLight'
+  );
+}
+
+export function is2DNodeKind(kind: NodeKind | null | undefined): boolean {
+  return (
+    kind === NODE_KIND.GROUP_2D ||
+    kind === NODE_KIND.SPRITE_2D ||
+    kind === NODE_KIND.SPRITE_SHEET_2D ||
+    kind === NODE_KIND.TEXT_FIELD_2D
   );
 }
 
@@ -85,6 +104,10 @@ export interface EditorNodeMetadata {
   spriteSheetState?: SpriteSheet3DSnapshot;
   textFieldState?: TextField3DSnapshot;
   particleState?: ParticleEmitterSnapshot;
+  transform2DState?: Transform2DSnapshot;
+  sprite2DState?: Sprite2DSnapshot;
+  spriteSheet2DState?: SpriteSheet2DSnapshot;
+  textField2DState?: TextField2DSnapshot;
   customShaderState?: CustomShaderSnapshot;
   meshRenderState?: MeshRenderStateSnapshot;
 }

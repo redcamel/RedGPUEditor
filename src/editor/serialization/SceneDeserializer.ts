@@ -23,6 +23,16 @@ import {
   cloneParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
 } from '../core/ParticleTypes';
+import {
+  cloneSprite2DSnapshot,
+  cloneSpriteSheet2DSnapshot,
+  cloneTextField2DSnapshot,
+  cloneTransform2DSnapshot,
+  type Sprite2DSnapshot,
+  type SpriteSheet2DSnapshot,
+  type TextField2DSnapshot,
+  type Transform2DSnapshot,
+} from '../core/UI2DTypes';
 import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
@@ -41,6 +51,7 @@ import {
 } from '../core/RuntimeSimulationTypes';
 import type {
   SerializedNode,
+  SerializedNode2D,
   SerializedScene,
   SerializedSharedMaterial,
 } from './SceneSchema';
@@ -73,6 +84,18 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   }): TNode | null;
   attachChild(parent: TNode | null, child: TNode): void;
+  createNode2D?: (params: {
+    id: string;
+    name: string;
+    nodeKind: NodeKind;
+    visible: boolean;
+    locked: boolean;
+    transform2D: Transform2DSnapshot;
+    sprite2D?: Sprite2DSnapshot;
+    spriteSheet2D?: SpriteSheet2DSnapshot;
+    textField2D?: TextField2DSnapshot;
+  }) => object | null;
+  attachChild2D?: (parent: object | null, child: object) => void;
   restoreSharedMaterial?: (material: SerializedSharedMaterial) => void;
   applyEnvironment?: (environmentAssetId: string | null) => void;
   applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
@@ -132,6 +155,31 @@ function hydrateNode<TNode>(
   }
 }
 
+function hydrateNode2D<TNode>(
+  node: SerializedNode2D,
+  parent: object | null,
+  factory: DeserializedNodeFactory<TNode>
+): void {
+  if (!factory.createNode2D) return;
+  const created = factory.createNode2D({
+    id: node.id,
+    name: node.name,
+    nodeKind: node.nodeKind,
+    visible: node.visible ?? true,
+    locked: node.locked ?? false,
+    transform2D: cloneTransform2DSnapshot(node.transform2D),
+    sprite2D: node.sprite2D ? cloneSprite2DSnapshot(node.sprite2D) : undefined,
+    spriteSheet2D: node.spriteSheet2D ? cloneSpriteSheet2DSnapshot(node.spriteSheet2D) : undefined,
+    textField2D: node.textField2D ? cloneTextField2DSnapshot(node.textField2D) : undefined,
+  });
+  if (!created) return;
+  factory.attachChild2D?.(parent, created);
+
+  for (let i = 0; i < node.children.length; i += 1) {
+    hydrateNode2D(node.children[i], created, factory);
+  }
+}
+
 export function deserializeScene<TNode>(
   rawJson: string | unknown,
   factory: DeserializedNodeFactory<TNode>
@@ -154,6 +202,12 @@ export function deserializeScene<TNode>(
 
   for (let i = 0; i < migrated.nodes.length; i += 1) {
     hydrateNode(migrated.nodes[i], migrated, null, factory);
+  }
+
+  if (migrated.ui2d && factory.createNode2D) {
+    for (let i = 0; i < migrated.ui2d.length; i += 1) {
+      hydrateNode2D(migrated.ui2d[i], null, factory);
+    }
   }
 
   factory.applyEnvironment?.(migrated.environmentAssetId ?? null);

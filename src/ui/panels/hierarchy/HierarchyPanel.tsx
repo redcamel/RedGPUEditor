@@ -20,6 +20,7 @@ import { HierarchyFilterBar } from './HierarchyFilterBar';
 import { HierarchyHeader } from './HierarchyHeader';
 import { HIERARCHY_FILTER, type HierarchyFilter } from './hierarchyFilterUtils';
 import { HierarchyTreeRow } from './HierarchyTreeRow';
+import { HierarchyUI2DSection } from './HierarchyUI2DSection';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 import { useHierarchyColumnConfig } from './useHierarchyColumnConfig';
 import { useHierarchyDragDrop } from './useHierarchyDragDrop';
@@ -418,6 +419,15 @@ export function HierarchyPanel() {
           </div>
         </div>
       </EditorContextMenu>
+
+      <HierarchyUI2DSection
+        selectedIds={selectedIds}
+        revision={revision}
+        searchQuery={searchQuery}
+        onAdd2DNode={(kind) => {
+          app.add2DNode(kind);
+        }}
+      />
     </div>
   );
 }

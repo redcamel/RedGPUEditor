@@ -5,6 +5,7 @@ import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
 import {
   NODE_KIND,
+  is2DNodeKind,
   isGltfSubnodeMetadata,
   isLightNodeKind,
 } from '../../../editor/core/PrimitiveTypes';
@@ -262,6 +263,23 @@ export function InspectorPanel() {
       ? app.getParticleEmitterState(targetId)
       : null;
   const particlePlaying = particleState ? (app.getParticlePlaybackState(targetId) ?? true) : false;
+  const is2DTarget = !isMultiSelect && is2DNodeKind(nodeMeta?.nodeKind);
+  const transform2DState = is2DTarget ? app.getTransform2DState(targetId) : null;
+  const sprite2DState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPRITE_2D
+      ? app.getSprite2DState(targetId)
+      : null;
+  const spriteSheet2DState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPRITE_SHEET_2D
+      ? app.getSpriteSheet2DState(targetId)
+      : null;
+  const spriteSheet2DPlaybackState = spriteSheet2DState
+    ? app.getSpriteSheet2DPlaybackState(targetId)
+    : null;
+  const textField2DState =
+    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.TEXT_FIELD_2D
+      ? app.getTextField2DState(targetId)
+      : null;
   const activeBillboardState = sprite3DState ?? spriteSheet3DState ?? textField3DState;
   const isPointLight = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.POINT_LIGHT;
   const isSpotLight = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPOT_LIGHT;
@@ -321,7 +339,10 @@ export function InspectorPanel() {
           event.dataTransfer.dropEffect = 'copy';
         } else if (
           !isLocked &&
-          (Boolean(sprite3DState) || Boolean(spriteSheet3DState)) &&
+          (Boolean(sprite3DState) ||
+            Boolean(spriteSheet3DState) ||
+            Boolean(sprite2DState) ||
+            Boolean(spriteSheet2DState)) &&
           hasDraggedAssetKind(event.dataTransfer, ASSET_KIND.TEXTURE)
         ) {
           event.preventDefault();
@@ -345,6 +366,14 @@ export function InspectorPanel() {
             event.preventDefault();
             event.stopPropagation();
             app.setSpriteSheet3DState(targetId, { textureAssetId: payload.id });
+          } else if (sprite2DState) {
+            event.preventDefault();
+            event.stopPropagation();
+            app.setSprite2DState(targetId, { textureAssetId: payload.id });
+          } else if (spriteSheet2DState) {
+            event.preventDefault();
+            event.stopPropagation();
+            app.setSpriteSheet2DState(targetId, { textureAssetId: payload.id });
           }
         }
       }}
@@ -438,6 +467,11 @@ export function InspectorPanel() {
           textFieldPixelSize={textFieldPixelSize}
           particleState={particleState}
           particlePlaying={particlePlaying}
+          transform2DState={transform2DState}
+          sprite2DState={sprite2DState}
+          spriteSheet2DState={spriteSheet2DState}
+          spriteSheet2DPlaybackState={spriteSheet2DPlaybackState}
+          textField2DState={textField2DState}
           textureAssets={textureAssets}
         />
       ) : null}

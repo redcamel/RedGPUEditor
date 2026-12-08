@@ -35,6 +35,14 @@ import {
   createDefaultParticleEmitterSnapshot,
 } from '../../../src/editor/core/ParticleTypes';
 import {
+  BLEND_MODE_2D,
+  UI_ANCHOR_2D,
+  createDefaultSprite2DSnapshot,
+  createDefaultSpriteSheet2DSnapshot,
+  createDefaultTextField2DSnapshot,
+  createDefaultTransform2DSnapshot,
+} from '../../../src/editor/core/UI2DTypes';
+import {
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
   createDefaultLakeSnapshot,
@@ -1422,5 +1430,122 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       attachChild: () => {},
     });
     expect(legacyRestoredBuiltin).toBe(PARTICLE_BUILTIN_TEXTURE.SOFT_GLOW);
+  });
+
+  it('preserves nested View2D ui2d hierarchy (Group2D, Sprite2D, SpriteSheet2D, TextField2D) across Round-Trip', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+
+    const group2D = createMockNode('HUD_Root');
+    const sprite2D = createMockNode('HUD_Badge');
+    const sheet2D = createMockNode('HUD_AnimIcon');
+    const text2D = createMockNode('HUD_Score');
+    group2D.children = [sprite2D, sheet2D, text2D];
+
+    idMap.register(group2D, 'ui-group-1');
+    idMap.register(sprite2D, 'ui-sprite-1');
+    idMap.register(sheet2D, 'ui-sheet-1');
+    idMap.register(text2D, 'ui-text-1');
+
+    const groupTransform = {
+      ...createDefaultTransform2DSnapshot(),
+      anchor: UI_ANCHOR_2D.TOP_LEFT,
+      offsetX: 32,
+      offsetY: 24,
+    };
+    const spriteState = {
+      ...createDefaultSprite2DSnapshot(),
+      width: 120,
+      height: 48,
+      textureAssetId: 'tex-hud-badge',
+      blendMode: BLEND_MODE_2D.SCREEN,
+    };
+    const sheetState = {
+      ...createDefaultSpriteSheet2DSnapshot(),
+      textureAssetId: 'tex-hud-sheet',
+      segmentW: 4,
+      segmentH: 2,
+      startIndex: 1,
+      endIndex: 6,
+      frameRate: 20,
+    };
+    const textState = {
+      ...createDefaultTextField2DSnapshot(),
+      text: 'HP 100%',
+      fontSize: 24,
+      useSmoothing: false,
+    };
+
+    metaMap.set(group2D, { nodeKind: NODE_KIND.GROUP_2D, transform2DState: groupTransform });
+    metaMap.set(sprite2D, {
+      nodeKind: NODE_KIND.SPRITE_2D,
+      transform2DState: createDefaultTransform2DSnapshot(),
+      sprite2DState: spriteState,
+    });
+    metaMap.set(sheet2D, {
+      nodeKind: NODE_KIND.SPRITE_SHEET_2D,
+      transform2DState: createDefaultTransform2DSnapshot(),
+      spriteSheet2DState: sheetState,
+    });
+    metaMap.set(text2D, {
+      nodeKind: NODE_KIND.TEXT_FIELD_2D,
+      transform2DState: createDefaultTransform2DSnapshot(),
+      textField2DState: textState,
+    });
+
+    const serialized = serializeScene([], {
+      sceneId: 'view2d-v018-scene',
+      root2DChildren: [group2D],
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getAssetInfo: (assetId) => ({ name: `${assetId}.png`, mimeType: 'image/png' }),
+    });
+
+    expect(serialized.ui2d).toHaveLength(1);
+    expect(serialized.assets.textures?.['tex-hud-badge']?.name).toBe('tex-hud-badge.png');
+    expect(serialized.assets.textures?.['tex-hud-sheet']?.name).toBe('tex-hud-sheet.png');
+
+    const restored2D: Record<string, unknown> = {};
+    const parentEdges: Array<[string | null, string]> = [];
+    deserializeScene<MockNode>(JSON.stringify(serialized), {
+      createNode: ({ name }) => createMockNode(name),
+      attachChild: () => {},
+      createNode2D: ({ id, name, nodeKind, transform2D, sprite2D, spriteSheet2D, textField2D }) => {
+        restored2D[id] = { nodeKind, transform2D, sprite2D, spriteSheet2D, textField2D };
+        return createMockNode(name);
+      },
+      attachChild2D: (parent, child) => {
+        parentEdges.push([
+          parent ? (parent as MockNode).name : null,
+          (child as MockNode).name,
+        ]);
+      },
+    });
+
+    expect(restored2D['ui-group-1']).toEqual({
+      nodeKind: NODE_KIND.GROUP_2D,
+      transform2D: groupTransform,
+      sprite2D: undefined,
+      spriteSheet2D: undefined,
+      textField2D: undefined,
+    });
+    expect(restored2D['ui-sprite-1']).toMatchObject({
+      nodeKind: NODE_KIND.SPRITE_2D,
+      sprite2D: spriteState,
+    });
+    expect(restored2D['ui-sheet-1']).toMatchObject({
+      nodeKind: NODE_KIND.SPRITE_SHEET_2D,
+      spriteSheet2D: sheetState,
+    });
+    expect(restored2D['ui-text-1']).toMatchObject({
+      nodeKind: NODE_KIND.TEXT_FIELD_2D,
+      textField2D: textState,
+    });
+    expect(parentEdges).toEqual([
+      [null, 'HUD_Root'],
+      ['HUD_Root', 'HUD_Badge'],
+      ['HUD_Root', 'HUD_AnimIcon'],
+      ['HUD_Root', 'HUD_Score'],
+    ]);
   });
 });

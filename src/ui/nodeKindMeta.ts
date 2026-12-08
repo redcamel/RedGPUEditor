@@ -22,6 +22,7 @@ export const NODE_KIND_FILTER_CATEGORY = Object.freeze({
   LIGHT: 'light',
   CAMERA: 'camera',
   GROUP: 'group',
+  UI: 'ui',
 } as const);
 
 export type NodeKindFilterCategory =
@@ -150,6 +151,35 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     icon: ParticleIcon,
     iconTone: NODE_KIND_ICON_TONE.PARTICLE,
     filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
+  },
+  [NODE_KIND.GROUP_2D]: {
+    label: 'Group 2D',
+    shortLabel: 'Group 2D',
+    icon: Folder,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.UI,
+  },
+  [NODE_KIND.SPRITE_2D]: {
+    label: 'Sprite 2D',
+    shortLabel: 'Sprite 2D',
+    icon: Image,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.UI,
+  },
+  [NODE_KIND.SPRITE_SHEET_2D]: {
+    label: 'Sprite Sheet 2D',
+    shortLabel: 'Sheet 2D',
+    icon: Film,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.UI,
+  },
+  [NODE_KIND.TEXT_FIELD_2D]: {
+    label: 'Text Field 2D',
+    createLabel: 'Text 2D',
+    shortLabel: 'Text 2D',
+    icon: Type,
+    iconTone: NODE_KIND_ICON_TONE.DISPLAY,
+    filterCategory: NODE_KIND_FILTER_CATEGORY.UI,
   },
 });
 

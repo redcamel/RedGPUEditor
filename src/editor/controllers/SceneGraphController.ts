@@ -7,7 +7,8 @@ import {
   asTransformTarget,
   getNodeParentContainer,
 } from '../core/redgpuTypeAdapters';
-import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
+import { NODE_KIND, is2DNodeKind, type NodeKind } from '../core/PrimitiveTypes';
+import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
@@ -459,11 +460,50 @@ export class SceneGraphController {
 
   #removeObjectById(id: string): boolean {
     const scene = this.#ctx.viewport.scene;
-    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(id);
-    if (!scene || !node) return false;
-    if (this.#ctx.viewport.isGltfInternalSubmesh(node)) return false;
-    if (this.#ctx.nodeMeta.isLocked(node)) return false;
+    const rawNode = this.#ctx.idMap.getObject<object>(id);
+    if (!scene || !rawNode) return false;
+    if (this.#ctx.viewport.isGltfInternalSubmesh(rawNode)) return false;
+    if (this.#ctx.nodeMeta.isLocked(rawNode)) return false;
 
+    const meta = this.#ctx.viewport.getNodeMetadata(rawNode);
+    if (is2DNodeKind(meta?.nodeKind)) {
+      const ui2dNode = rawNode as UI2DNodeObject;
+      const rawParent = (ui2dNode as { parent?: unknown }).parent;
+      const parent2D =
+        rawParent && rawParent !== this.#ctx.viewport.ui2d.scene2D
+          ? (rawParent as UI2DNodeObject)
+          : null;
+      const parentContainer = {
+        children: [ui2dNode],
+        addChild: (child: UI2DNodeObject) => {
+          this.#ctx.viewport.ui2d.attach2DNode(parent2D, child);
+        },
+        removeChild: (child: UI2DNodeObject) => {
+          this.#ctx.viewport.ui2d.detach2DNode(child);
+        },
+      };
+      this.#ctx.history.execute(
+        new RemoveObjectCommand<UI2DNodeObject>({
+          parent: parentContainer,
+          object: ui2dNode,
+          objectId: id,
+          eventBus: this.#ctx.eventBus,
+          onAttach: () => {
+            this.#ctx.syncAssetUsage();
+          },
+          onDetach: (detached) => {
+            this.#ctx.handleNodeDetached(detached);
+          },
+          onPermanentRemove: (removed, removedId) => {
+            this.#ctx.viewport.ui2d.dispose2DSubtree(removed);
+            this.#ctx.unregisterSubtreeIds(removed, removedId);
+          },
+        })
+      );
+      return true;
+    }
+
+    const node = rawNode as RedGPU.Display.Mesh;
     const parent =
       this.#ctx.viewport.findParentContainer(node) ??
       asSceneContainer(scene);
@@ -701,7 +741,8 @@ export class SceneGraphController {
       !scene ||
       !sourceNode ||
       this.#ctx.viewport.isGltfInternalSubmesh(sourceNode) ||
-      this.#ctx.nodeMeta.isLocked(sourceNode)
+      this.#ctx.nodeMeta.isLocked(sourceNode) ||
+      is2DNodeKind(this.#ctx.viewport.getNodeMetadata(sourceNode)?.nodeKind)
     ) {
       return null;
     }

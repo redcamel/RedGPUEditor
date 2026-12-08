@@ -47,6 +47,16 @@ export const CREATE_NODE_GROUPS: CreateNodeGroupSpec[] = [
     ],
   },
   {
+    id: 'ui-2d',
+    label: '2D UI (View2D)',
+    items: [
+      createItem('create-group-2d', NODE_KIND.GROUP_2D),
+      createItem('create-sprite-2d', NODE_KIND.SPRITE_2D),
+      createItem('create-sprite-sheet-2d', NODE_KIND.SPRITE_SHEET_2D),
+      createItem('create-text-field-2d', NODE_KIND.TEXT_FIELD_2D),
+    ],
+  },
+  {
     id: 'environment',
     label: 'Environment',
     items: [createItem('create-water', NODE_KIND.WATER_LAKE)],

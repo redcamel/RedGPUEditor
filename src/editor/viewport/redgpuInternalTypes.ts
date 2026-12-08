@@ -122,8 +122,10 @@ export function asSerializableNodeList(nodes: object[]): SerializableNodeLike[] 
   return nodes as unknown as SerializableNodeLike[];
 }
 
-export function asSceneContainerLike(node: object): SceneContainerLike<RedGPU.Display.Mesh> {
-  return node as unknown as SceneContainerLike<RedGPU.Display.Mesh>;
+export function asSceneContainerLike<TChild = RedGPU.Display.Mesh>(
+  node: object
+): SceneContainerLike<TChild> {
+  return node as unknown as SceneContainerLike<TChild>;
 }
 
 export function asPositionLike(node: unknown): { x?: number; y?: number; z?: number } {

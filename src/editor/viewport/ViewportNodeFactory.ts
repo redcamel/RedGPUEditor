@@ -204,6 +204,10 @@ export class ViewportNodeFactory {
     return this.#gltf.isInternalSubmesh(node);
   }
 
+  get textureCache(): ViewportTextureCache {
+    return this.#textureCache;
+  }
+
   setTextureSourceResolver(
     resolver: (assetId: string) => { rawUrl: string; mimeType: string } | null
   ): void {
@@ -768,8 +772,27 @@ export class ViewportNodeFactory {
     this.#gizmoIcons.syncScales(camX, camY, camZ, fovDeg, viewportHeightPx);
   }
 
-  syncLibraryAssetRefCounts(): boolean {
+  syncLibraryAssetRefCounts(extra2DRoots?: object[]): boolean {
     const counts = new Map<string, number>();
+
+    const walk2D = (list: object[]) => {
+      for (let i = 0; i < list.length; i += 1) {
+        const node = list[i];
+        const meta = this.#deps.nodeMetaMap.get(node);
+        const s2dTex = meta?.sprite2DState?.textureAssetId ?? null;
+        if (isExternalTextureAssetId(s2dTex)) {
+          counts.set(s2dTex, (counts.get(s2dTex) ?? 0) + 1);
+        }
+        const ss2dTex = meta?.spriteSheet2DState?.textureAssetId ?? null;
+        if (isExternalTextureAssetId(ss2dTex)) {
+          counts.set(ss2dTex, (counts.get(ss2dTex) ?? 0) + 1);
+        }
+        const children = (node as { children?: object[] }).children;
+        if (Array.isArray(children) && children.length > 0) {
+          walk2D(children);
+        }
+      }
+    };
 
     const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
       const nodes = this.#deps.getUserSceneChildren(container);
@@ -808,6 +831,9 @@ export class ViewportNodeFactory {
 
     if (this.#deps.getScene()) {
       walk();
+    }
+    if (extra2DRoots && extra2DRoots.length > 0) {
+      walk2D(extra2DRoots);
     }
     const envAssetId = this.#deps.getEnvironmentAssetId();
     if (envAssetId) {

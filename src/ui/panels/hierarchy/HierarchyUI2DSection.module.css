@@ -1,0 +1,196 @@
+.section {
+  flex-shrink: 0;
+  border-top: 1px solid var(--ed-border);
+  background: var(--ed-bg-1);
+  display: flex;
+  flex-direction: column;
+  max-height: 42%;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--ed-bg-2);
+  border-bottom: 1px solid var(--ed-border-subtle);
+  user-select: none;
+}
+
+.headerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.headerBtn:hover {
+  color: var(--ed-accent-secondary);
+}
+
+.countBadge {
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 999px;
+  background: var(--ed-bg-0);
+  border: 1px solid var(--ed-border);
+  color: var(--ed-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.quickAddWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.quickAddBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--ed-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ed-text-secondary);
+  cursor: pointer;
+}
+
+.quickAddBtn:hover {
+  background: var(--ed-bg-1);
+  border-color: var(--ed-border);
+  color: var(--ed-text-primary);
+}
+
+.quickAddMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 40;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: var(--ed-radius-md);
+  background: var(--ed-bg-2);
+  border: 1px solid var(--ed-border-strong);
+  box-shadow: var(--ed-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quickAddItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  cursor: pointer;
+  text-align: left;
+}
+
+.quickAddItem:hover {
+  background: var(--ed-bg-1);
+  color: var(--ed-accent-secondary);
+}
+
+.list {
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding-right: 6px;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  cursor: pointer;
+  user-select: none;
+}
+
+.row:hover {
+  background: var(--ed-bg-2);
+}
+
+.rowSelected {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 20%, var(--ed-bg-2));
+  color: var(--ed-text-primary);
+}
+
+.rowDimmed {
+  opacity: 0.5;
+}
+
+.rowIcon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ed-accent-secondary);
+  flex-shrink: 0;
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.flagBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.flagBtn:hover {
+  background: var(--ed-bg-1);
+  color: var(--ed-text-primary);
+}
+
+.flagBtnActive {
+  color: var(--ed-status-warn);
+}
+
+.empty {
+  padding: 8px 10px;
+  color: var(--ed-text-muted);
+  font-size: 11px;
+}

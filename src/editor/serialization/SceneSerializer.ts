@@ -20,6 +20,12 @@ import {
 } from '../core/RenderDiagnosticsTypes';
 import { cloneParticleEmitterSnapshot } from '../core/ParticleTypes';
 import {
+  cloneSprite2DSnapshot,
+  cloneSpriteSheet2DSnapshot,
+  cloneTextField2DSnapshot,
+  cloneTransform2DSnapshot,
+} from '../core/UI2DTypes';
+import {
   cloneGltfSubnodeOverrides,
   computeMeshRenderStateDelta,
 } from '../core/GltfHierarchyUtils';
@@ -38,6 +44,7 @@ import {
   SCENE_SCHEMA_VERSION,
   type SerializedAssetTable,
   type SerializedNode,
+  type SerializedNode2D,
   type SerializedScene,
   type SerializedSharedMaterial,
 } from './SceneSchema';
@@ -61,6 +68,7 @@ export interface SerializeSceneContext {
   listSharedMaterials?: () => SerializedSharedMaterial[];
   shouldSkipChild?: (node: object) => boolean;
   getGltfSubnodeOverrides?: (node: object) => Record<string, GltfSubnodeOverride> | undefined;
+  root2DChildren?: SerializableNodeLike[];
 }
 
 function registerTextureAsset(
@@ -247,6 +255,57 @@ function serializeNode(
   return result;
 }
 
+function serializeNode2D(
+  node: SerializableNodeLike,
+  ctx: SerializeSceneContext,
+  assets: SerializedAssetTable
+): SerializedNode2D | null {
+  if (isEditorInternal(node) || ctx.shouldSkipChild?.(node)) return null;
+
+  const id = ctx.getNodeId(node);
+  const meta = ctx.getNodeMetadata?.(node) ?? null;
+  const flags = ctx.getNodeFlags?.(node);
+  const children: SerializedNode2D[] = [];
+  if (Array.isArray(node.children)) {
+    for (let i = 0; i < node.children.length; i += 1) {
+      const child = serializeNode2D(node.children[i], ctx, assets);
+      if (child) children.push(child);
+    }
+  }
+
+  const result: SerializedNode2D = {
+    id,
+    name: node.name || id,
+    nodeKind: meta?.nodeKind ?? NODE_KIND.GROUP_2D,
+    transform2D: cloneTransform2DSnapshot(meta?.transform2DState),
+    children,
+  };
+
+  if (meta?.sprite2DState) {
+    const cloned = cloneSprite2DSnapshot(meta.sprite2DState);
+    result.sprite2D = cloned;
+    if (isExternalTextureAssetId(cloned.textureAssetId)) {
+      registerTextureAsset(cloned.textureAssetId, ctx, assets);
+    }
+  }
+  if (meta?.spriteSheet2DState) {
+    const cloned = cloneSpriteSheet2DSnapshot(meta.spriteSheet2DState);
+    result.spriteSheet2D = cloned;
+    if (isExternalTextureAssetId(cloned.textureAssetId)) {
+      registerTextureAsset(cloned.textureAssetId, ctx, assets);
+    }
+  }
+  if (meta?.textField2DState) {
+    result.textField2D = cloneTextField2DSnapshot(meta.textField2DState);
+  }
+  if (flags) {
+    result.visible = flags.visible;
+    result.locked = flags.locked;
+  }
+
+  return result;
+}
+
 export function serializeScene(
   rootChildren: SerializableNodeLike[],
   ctx: SerializeSceneContext
@@ -285,12 +344,23 @@ export function serializeScene(
     }
   }
 
+  const ui2d: SerializedNode2D[] = [];
+  if (Array.isArray(ctx.root2DChildren)) {
+    for (let i = 0; i < ctx.root2DChildren.length; i += 1) {
+      const serialized = serializeNode2D(ctx.root2DChildren[i], ctx, assets);
+      if (serialized) {
+        ui2d.push(serialized);
+      }
+    }
+  }
+
   const sceneResult: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: ctx.sceneId,
     ...(Object.keys(sharedMaterials).length > 0 ? { sharedMaterials } : {}),
     assets,
     nodes,
+    ...(ui2d.length > 0 ? { ui2d } : {}),
   };
 
   if (ctx.environmentAssetId) {

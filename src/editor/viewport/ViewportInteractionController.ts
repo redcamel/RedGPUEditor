@@ -23,6 +23,7 @@ export interface ViewportInteractionControllerDeps {
   getTransformGizmo: () => TransformGizmo | null;
   getMarquee: () => ViewportMarqueeController;
   getConsoleStore: () => ConsoleLogStore | null;
+  is2DInteracting?: () => boolean;
 }
 
 export class ViewportInteractionController {
@@ -253,7 +254,7 @@ export class ViewportInteractionController {
         );
         this.#lastPointerDragDist = dist;
         if (!this.#deps.cameraManager.isPointInMainView(event.clientX, event.clientY)) return;
-        if (gizmo.wasRecentlyDragging() || dist >= 4) return;
+        if (gizmo.wasRecentlyDragging() || this.#deps.is2DInteracting?.() || dist >= 4) return;
         if (
           event.ctrlKey ||
           event.metaKey ||
@@ -274,7 +275,11 @@ export class ViewportInteractionController {
           void waitGpu().then(() => {
             requestAnimationFrame(() => {
               if (canvasEvents.signal.aborted || seq !== this.#pointerDownSeq) return;
-              if (!this.#meshClickedSincePointerDown && !gizmo.wasRecentlyDragging()) {
+              if (
+                !this.#meshClickedSincePointerDown &&
+                !gizmo.wasRecentlyDragging() &&
+                !this.#deps.is2DInteracting?.()
+              ) {
                 this.#deps.state.clearSelection();
               }
             });
@@ -294,7 +299,11 @@ export class ViewportInteractionController {
   ): void {
     node.addListener?.(RedGPU.Picking.PICKING_EVENT_TYPE.CLICK, () => {
       if (isEditorInternal(lockTarget) || this.#deps.nodeMeta.isLocked(lockTarget)) return;
-      if (this.#deps.getTransformGizmo()?.wasRecentlyDragging() || this.#lastPointerDragDist >= 4) {
+      if (
+        this.#deps.getTransformGizmo()?.wasRecentlyDragging() ||
+        this.#deps.is2DInteracting?.() ||
+        this.#lastPointerDragDist >= 4
+      ) {
         return;
       }
       this.#meshClickedSincePointerDown = true;

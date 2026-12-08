@@ -19,12 +19,31 @@ import type {
   GeneralPostEffectParamValue,
 } from './core/PostEffectCatalog';
 import {
+  is2DNodeKind,
   isGltfSubnodeMetadata,
   type MeshRenderStateSnapshot,
   type NodeKind,
 } from './core/PrimitiveTypes';
 import type { ParticleEmitterSnapshot } from './core/ParticleTypes';
+import {
+  cloneSprite2DSnapshot,
+  cloneSpriteSheet2DSnapshot,
+  cloneTextField2DSnapshot,
+  cloneTransform2DSnapshot,
+  type Sprite2DSnapshot,
+  type SpriteSheet2DSnapshot,
+  type TextField2DSnapshot,
+  type Transform2DSnapshot,
+} from './core/UI2DTypes';
+import { SetTransform2DCommand } from './core/commands/SetTransform2DCommand';
+import {
+  SetSprite2DPropertyCommand,
+  SetSpriteSheet2DPropertyCommand,
+  SetTextField2DPropertyCommand,
+} from './core/commands/SetUI2DPropertyCommand';
+import { AddObjectCommand } from './core/commands/AddObjectCommand';
 import type { ParticlePlaybackAction } from './viewport/ViewportParticleNodeHelper';
+import type { UI2DNodeObject } from './viewport/Viewport2DNodeHelper';
 import type {
   CameraSnapshot,
   PerformanceMetricsSnapshot,
@@ -206,6 +225,12 @@ export class EditorApp {
         this.focusSelectedObjects();
       },
     });
+    this.#viewport.setOnCommitTransform2D((nodeId, patch, mergeKey) => {
+      this.setTransform2DState(nodeId, patch, mergeKey);
+    });
+    this.#viewport.setOnCommitSprite2D((nodeId, patch, mergeKey) => {
+      this.setSprite2DState(nodeId, patch, mergeKey);
+    });
     this.#bindViewportPrefsPersistence();
     this.#eventUnsubscribers.push(
       this.#viewport.onReady(() => {
@@ -309,6 +334,13 @@ export class EditorApp {
   // --- Scene Graph & Transform ---
 
   addNode(kind: NodeKind, parentId?: string | null): string | null {
+    if (is2DNodeKind(kind)) {
+      const parentObj = parentId ? this.#idMap.getObject<object>(parentId) : null;
+      const parentMeta = parentObj ? this.#viewport.getNodeMetadata(parentObj) : null;
+      const valid2DParentId =
+        parentId && is2DNodeKind(parentMeta?.nodeKind) ? parentId : null;
+      return this.add2DNode(kind, valid2DParentId);
+    }
     return this.#sceneGraph.addNode(kind, parentId);
   }
 
@@ -785,6 +817,209 @@ export class EditorApp {
 
   getParticlePlaybackState(nodeId: string): boolean | null {
     return this.#lookDev.getParticlePlaybackState(nodeId);
+  }
+
+  // --- View2D UI Overlay (v0.0.18) ---
+
+  getRoot2DChildren(): UI2DNodeObject[] {
+    return this.#viewport.ui2d.root2DChildren;
+  }
+
+  getUI2DOverlayVisible(): boolean {
+    return this.#viewport.ui2d.showOverlay;
+  }
+
+  setUI2DOverlayVisible(visible: boolean): void {
+    this.#viewport.ui2d.setShowOverlay(visible);
+    this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+      targetId: this.#state.sceneId,
+      property: 'ui2dOverlay',
+    });
+  }
+
+  add2DNode(kind: NodeKind, parentId: string | null = null): string | null {
+    const created = this.#viewport.ui2d.create2DNode(kind);
+    if (!created) return null;
+
+    const parentNode = parentId
+      ? this.#idMap.getObject<UI2DNodeObject>(parentId) ?? null
+      : null;
+
+    const parentContainer = {
+      children: [] as UI2DNodeObject[],
+      addChild: (child: UI2DNodeObject) => {
+        this.#viewport.ui2d.attach2DNode(parentNode, child);
+      },
+      removeChild: (child: UI2DNodeObject) => {
+        this.#viewport.ui2d.detach2DNode(child);
+      },
+    };
+
+    this.#history.execute(
+      new AddObjectCommand<UI2DNodeObject>({
+        parent: parentContainer,
+        object: created.node,
+        objectId: created.id,
+        eventBus: this.#eventBus,
+        onPermanentDiscard: (node) => {
+          this.#viewport.ui2d.dispose2DSubtree(node);
+        },
+      })
+    );
+    this.#state.setSelection([created.id]);
+    this.#syncAssetUsage(true);
+    return created.id;
+  }
+
+  getTransform2DState(nodeId: string): Transform2DSnapshot | null {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node) return null;
+    return this.#viewport.ui2d.getTransform2DState(node);
+  }
+
+  setTransform2DState(
+    nodeId: string,
+    patch: Partial<Transform2DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node || this.#isEffectivelyLocked(node)) return false;
+    const prev = this.#viewport.ui2d.getTransform2DState(node);
+    if (!prev) return false;
+    const next = cloneTransform2DSnapshot({ ...prev, ...patch });
+    this.#history.execute(
+      new SetTransform2DCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => this.#viewport.ui2d.applyTransform2DState(target, state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getSprite2DState(nodeId: string): Sprite2DSnapshot | null {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node) return null;
+    return this.#viewport.ui2d.getSprite2DState(node);
+  }
+
+  setSprite2DState(
+    nodeId: string,
+    patch: Partial<Sprite2DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node || this.#isEffectivelyLocked(node)) return false;
+    const prev = this.#viewport.ui2d.getSprite2DState(node);
+    if (!prev) return false;
+    const next = cloneSprite2DSnapshot({ ...prev, ...patch });
+    this.#history.execute(
+      new SetSprite2DPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => {
+          const ok = this.#viewport.ui2d.applySprite2DState(target, state);
+          if (ok && prev.textureAssetId !== state.textureAssetId) {
+            this.#syncAssetUsage(true);
+          }
+          return ok;
+        },
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  getSpriteSheet2DState(nodeId: string): SpriteSheet2DSnapshot | null {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node) return null;
+    return this.#viewport.ui2d.getSpriteSheet2DState(node);
+  }
+
+  setSpriteSheet2DState(
+    nodeId: string,
+    patch: Partial<SpriteSheet2DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node || this.#isEffectivelyLocked(node)) return false;
+    const prev = this.#viewport.ui2d.getSpriteSheet2DState(node);
+    if (!prev) return false;
+    const next = cloneSpriteSheet2DSnapshot({ ...prev, ...patch });
+    this.#history.execute(
+      new SetSpriteSheet2DPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => {
+          const ok = this.#viewport.ui2d.applySpriteSheet2DState(target, state);
+          if (ok && prev.textureAssetId !== state.textureAssetId) {
+            this.#syncAssetUsage(true);
+          }
+          return ok;
+        },
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
+  }
+
+  controlSpriteSheet2DPlayback(nodeId: string, action: 'play' | 'pause' | 'stop'): boolean {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node) return false;
+    const ok = this.#viewport.ui2d.controlSpriteSheet2DPlayback(node, action);
+    if (ok) {
+      this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'spriteSheet2d',
+      });
+    }
+    return ok;
+  }
+
+  getSpriteSheet2DPlaybackState(nodeId: string): 'play' | 'pause' | 'stop' | null {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node) return null;
+    return this.#viewport.ui2d.getSpriteSheet2DPlaybackState(node);
+  }
+
+  getTextField2DState(nodeId: string): TextField2DSnapshot | null {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node) return null;
+    return this.#viewport.ui2d.getTextField2DState(node);
+  }
+
+  setTextField2DState(
+    nodeId: string,
+    patch: Partial<TextField2DSnapshot>,
+    mergeKey?: string
+  ): boolean {
+    const node = this.#idMap.getObject<object>(nodeId);
+    if (!node || this.#isEffectivelyLocked(node)) return false;
+    const prev = this.#viewport.ui2d.getTextField2DState(node);
+    if (!prev) return false;
+    const next = cloneTextField2DSnapshot({ ...prev, ...patch });
+    this.#history.execute(
+      new SetTextField2DPropertyCommand({
+        node,
+        nodeId,
+        prev,
+        next,
+        applyFn: (target, state) => this.#viewport.ui2d.applyTextField2DState(target, state),
+        eventBus: this.#eventBus,
+        mergeKey,
+      })
+    );
+    return true;
   }
 
   getAssetObjectUrl(assetId: string | null): string | null {

@@ -15,6 +15,12 @@ import type {
 } from '../core/RenderDiagnosticsTypes';
 import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
 import type {
+  Sprite2DSnapshot,
+  SpriteSheet2DSnapshot,
+  TextField2DSnapshot,
+  Transform2DSnapshot,
+} from '../core/UI2DTypes';
+import type {
   CustomShaderSnapshot,
   GltfSubnodeOverride,
   LakeSnapshot,
@@ -88,6 +94,19 @@ export interface SerializedNode {
   children: SerializedNode[];
 }
 
+export interface SerializedNode2D {
+  id: string;
+  name: string;
+  nodeKind: NodeKind;
+  visible?: boolean;
+  locked?: boolean;
+  transform2D: Transform2DSnapshot;
+  sprite2D?: Sprite2DSnapshot;
+  spriteSheet2D?: SpriteSheet2DSnapshot;
+  textField2D?: TextField2DSnapshot;
+  children: SerializedNode2D[];
+}
+
 export interface SerializedScene {
   schemaVersion: string;
   sceneId: string;
@@ -98,4 +117,5 @@ export interface SerializedScene {
   sharedMaterials?: Record<string, SerializedSharedMaterial>;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
+  ui2d?: SerializedNode2D[];
 }

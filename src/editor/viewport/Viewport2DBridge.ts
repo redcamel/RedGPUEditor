@@ -1,0 +1,458 @@
+import * as RedGPU from 'redgpu';
+import { EDITOR_EVENT, type EditorEventBus } from '../core/EditorEventBus';
+import { isEditorInternal } from '../core/EditorInternalTag';
+import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
+import type { EditorState } from '../core/EditorState';
+import { is2DNodeKind, type EditorNodeMetadata, type NodeKind } from '../core/PrimitiveTypes';
+import type { SceneNodeMeta } from '../core/SceneNodeMeta';
+import type {
+  Sprite2DSnapshot,
+  SpriteSheet2DSnapshot,
+  TextField2DSnapshot,
+  Transform2DSnapshot,
+} from '../core/UI2DTypes';
+import { GIZMO_2D_HANDLE, Viewport2DGizmo } from './Viewport2DGizmo';
+import {
+  Viewport2DNodeHelper,
+  type Create2DNodeOptions,
+  type UI2DNodeObject,
+} from './Viewport2DNodeHelper';
+import type { ViewportTextureCache } from './ViewportTextureCache';
+import { asSceneContainerLike } from './redgpuInternalTypes';
+
+export interface Viewport2DBridgeDeps {
+  eventBus: EditorEventBus;
+  state: EditorState;
+  idMap: EditorObjectIdMap;
+  nodeMeta: SceneNodeMeta;
+  nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
+  textureCache: ViewportTextureCache;
+  getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
+  applyInitialFlags: (node: object, options?: { visible?: boolean; locked?: boolean }) => void;
+  onCommitTransform2D: (
+    nodeId: string,
+    patch: Partial<Transform2DSnapshot>,
+    mergeKey: string
+  ) => void;
+  onCommitSprite2D: (
+    nodeId: string,
+    patch: Partial<Sprite2DSnapshot>,
+    mergeKey: string
+  ) => void;
+}
+
+export class Viewport2DBridge {
+  #deps: Viewport2DBridgeDeps;
+  #helper: Viewport2DNodeHelper;
+  #gizmo: Viewport2DGizmo;
+  #raycaster2D: RedGPU.Picking.Raycaster2D = new RedGPU.Picking.Raycaster2D();
+
+  #scene2D: RedGPU.Display.Scene | null = null;
+  #view2D: RedGPU.Display.View2D | null = null;
+  #viewAttached: boolean = false;
+
+  #rectX: number = 0;
+  #rectY: number = 0;
+  #rectW: number = 1280;
+  #rectH: number = 720;
+
+  #showOverlay: boolean = true;
+  #canvas: HTMLCanvasElement | null = null;
+  #unbindCanvasListeners: (() => void) | null = null;
+  #unsubSelection: (() => void) | null = null;
+  #lastInteractAtMs: number = 0;
+
+  constructor(deps: Viewport2DBridgeDeps) {
+    this.#deps = deps;
+    this.#helper = new Viewport2DNodeHelper({
+      idMap: deps.idMap,
+      nodeMetaMap: deps.nodeMetaMap,
+      textureCache: deps.textureCache,
+      getRedGPUContext: deps.getRedGPUContext,
+      applyInitialFlags: deps.applyInitialFlags,
+    });
+    this.#gizmo = new Viewport2DGizmo({
+      getTransform2D: (node) => this.#helper.getTransform2DState(node),
+      getSprite2D: (node) => this.#helper.getSprite2DState(node),
+      getNodeKind: (node) => this.#deps.nodeMetaMap.get(node)?.nodeKind ?? null,
+      isLocked: (node) => this.#deps.nodeMeta.isLocked(node),
+      onCommitTransform2D: deps.onCommitTransform2D,
+      onCommitSprite2D: deps.onCommitSprite2D,
+    });
+
+    this.#unsubSelection = deps.eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, () => {
+      this.#syncGizmoTarget();
+    });
+  }
+
+  get scene2D(): RedGPU.Display.Scene | null {
+    return this.#scene2D;
+  }
+
+  get root2DChildren(): UI2DNodeObject[] {
+    if (!this.#scene2D) return [];
+    const out: UI2DNodeObject[] = [];
+    const raw = this.#scene2D.children;
+    for (let i = 0; i < raw.length; i += 1) {
+      const child = raw[i];
+      if (!isEditorInternal(child)) {
+        out.push(child as UI2DNodeObject);
+      }
+    }
+    return out;
+  }
+
+  get showOverlay(): boolean {
+    return this.#showOverlay;
+  }
+
+  get isDraggingGizmo(): boolean {
+    return this.#gizmo.isDragging;
+  }
+
+  wasRecentlyInteracting(windowMs: number = 300): boolean {
+    if (this.#gizmo.isDragging) return true;
+    return performance.now() - this.#lastInteractAtMs <= windowMs;
+  }
+
+  get viewportWidth(): number {
+    return this.#rectW;
+  }
+
+  get viewportHeight(): number {
+    return this.#rectH;
+  }
+
+  attachCanvas(canvas: HTMLCanvasElement): void {
+    this.#detachCanvas();
+    this.#canvas = canvas;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (!this.#showOverlay || !this.#viewAttached || event.button !== 0 || !this.#canvas) return;
+      const rect = this.#canvas.getBoundingClientRect();
+      const localX = event.clientX - rect.left - this.#rectX;
+      const localY = event.clientY - rect.top - this.#rectY;
+      if (localX < 0 || localY < 0 || localX > this.#rectW || localY > this.#rectH) return;
+
+      const handle = this.#gizmo.hitTest(localX, localY);
+      if (handle !== GIZMO_2D_HANDLE.NONE) {
+        if (this.#gizmo.beginDrag(handle, localX, localY)) {
+          this.#lastInteractAtMs = performance.now();
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          this.#canvas.setPointerCapture?.(event.pointerId);
+          return;
+        }
+      }
+
+      const hitId = this.pick2DAtLocalPoint(localX, localY);
+      if (hitId) {
+        this.#lastInteractAtMs = performance.now();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.#deps.state.setSelection([hitId]);
+        this.#syncGizmoTarget();
+        const bodyHandle = this.#gizmo.hitTest(localX, localY);
+        if (bodyHandle !== GIZMO_2D_HANDLE.NONE) {
+          this.#gizmo.beginDrag(bodyHandle, localX, localY);
+          this.#canvas.setPointerCapture?.(event.pointerId);
+        }
+      }
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!this.#gizmo.isDragging || !this.#canvas) return;
+      const rect = this.#canvas.getBoundingClientRect();
+      const localX = event.clientX - rect.left - this.#rectX;
+      const localY = event.clientY - rect.top - this.#rectY;
+      this.#gizmo.updateDrag(localX, localY, event.shiftKey);
+      event.preventDefault();
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      if (!this.#gizmo.isDragging) return;
+      this.#lastInteractAtMs = performance.now();
+      this.#gizmo.endDrag();
+      try {
+        this.#canvas?.releasePointerCapture?.(event.pointerId);
+      } catch {
+        // ignore if pointer was not captured
+      }
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    this.#unbindCanvasListeners = () => {
+      canvas.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }
+
+  setShowOverlay(visible: boolean): void {
+    if (this.#showOverlay === visible) return;
+    this.#showOverlay = visible;
+    this.#syncViewAttachment();
+    this.#syncGizmoTarget();
+  }
+
+  syncViewportRect(x: number, y: number, width: number, height: number): void {
+    this.#rectX = Math.max(0, Math.round(x));
+    this.#rectY = Math.max(0, Math.round(y));
+    this.#rectW = Math.max(1, Math.round(width));
+    this.#rectH = Math.max(1, Math.round(height));
+
+    if (this.#view2D) {
+      this.#view2D.setPosition(this.#rectX, this.#rectY);
+      this.#view2D.setSize(this.#rectW, this.#rectH);
+    }
+    this.reflowAnchoredRoots();
+    this.#gizmo.update();
+  }
+
+  create2DNode(
+    nodeKind: NodeKind,
+    options?: Create2DNodeOptions
+  ): { node: UI2DNodeObject; id: string; metadata: EditorNodeMetadata } | null {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!ctx) return null;
+    const created = this.#helper.create2DNode(ctx, nodeKind, options);
+    if (!created) return null;
+    this.#ensureSceneAndView(ctx);
+    return created;
+  }
+
+  attach2DNode(parent: UI2DNodeObject | null, child: UI2DNodeObject): void {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!ctx) return;
+    this.#ensureSceneAndView(ctx);
+    if (!this.#scene2D) return;
+    if (parent) {
+      asSceneContainerLike<object>(parent).addChild(child);
+    } else {
+      asSceneContainerLike<object>(this.#scene2D).addChild(child);
+    }
+    const tr = this.#helper.getTransform2DState(child);
+    if (tr) {
+      this.#helper.applyTransform2D(child, tr, this.#rectW, this.#rectH, parent === null);
+    }
+    this.#syncViewAttachment();
+    this.#syncGizmoTarget();
+  }
+
+  detach2DNode(node: UI2DNodeObject): void {
+    const parent = (node as { parent?: { removeChild?: (c: object) => void } }).parent;
+    if (parent && typeof parent.removeChild === 'function') {
+      parent.removeChild(node);
+    } else if (this.#scene2D) {
+      asSceneContainerLike<object>(this.#scene2D).removeChild(node);
+    }
+    this.#syncViewAttachment();
+    this.#syncGizmoTarget();
+  }
+
+  dispose2DSubtree(node: object): void {
+    const children = (node as { children?: object[] }).children;
+    if (Array.isArray(children)) {
+      for (let i = 0; i < children.length; i += 1) {
+        this.dispose2DSubtree(children[i]);
+      }
+    }
+    this.#helper.dispose2DNode(node);
+  }
+
+  clearAll2DNodes(): void {
+    if (!this.#scene2D) return;
+    const roots = this.root2DChildren;
+    const container = asSceneContainerLike<object>(this.#scene2D);
+    for (let i = 0; i < roots.length; i += 1) {
+      container.removeChild(roots[i]);
+      this.dispose2DSubtree(roots[i]);
+    }
+    this.#gizmo.setTarget(null, null);
+    this.#syncViewAttachment();
+  }
+
+  getTransform2DState(node: object): Transform2DSnapshot | null {
+    return this.#helper.getTransform2DState(node);
+  }
+
+  applyTransform2DState(node: object, state: Transform2DSnapshot): boolean {
+    const isRoot = (node as { parent?: unknown }).parent === this.#scene2D;
+    const ok = this.#helper.applyTransform2D(
+      node as UI2DNodeObject,
+      state,
+      this.#rectW,
+      this.#rectH,
+      isRoot
+    );
+    if (ok) {
+      this.#gizmo.update();
+    }
+    return ok;
+  }
+
+  getSprite2DState(node: object): Sprite2DSnapshot | null {
+    return this.#helper.getSprite2DState(node);
+  }
+
+  applySprite2DState(node: object, state: Sprite2DSnapshot): boolean {
+    const ok = this.#helper.applySprite2DState(node, state);
+    if (ok) this.#gizmo.update();
+    return ok;
+  }
+
+  getSpriteSheet2DState(node: object): SpriteSheet2DSnapshot | null {
+    return this.#helper.getSpriteSheet2DState(node);
+  }
+
+  applySpriteSheet2DState(node: object, state: SpriteSheet2DSnapshot): boolean {
+    const ok = this.#helper.applySpriteSheet2DState(node, state);
+    if (ok) this.#gizmo.update();
+    return ok;
+  }
+
+  controlSpriteSheet2DPlayback(node: object, action: 'play' | 'pause' | 'stop'): boolean {
+    return this.#helper.controlSpriteSheet2DPlayback(node, action);
+  }
+
+  getSpriteSheet2DPlaybackState(node: object): 'play' | 'pause' | 'stop' | null {
+    return this.#helper.getSpriteSheet2DPlaybackState(node);
+  }
+
+  getTextField2DState(node: object): TextField2DSnapshot | null {
+    return this.#helper.getTextField2DState(node);
+  }
+
+  applyTextField2DState(node: object, state: TextField2DSnapshot): boolean {
+    const ok = this.#helper.applyTextField2DState(node, state);
+    if (ok) this.#gizmo.update();
+    return ok;
+  }
+
+  reflowAnchoredRoots(): void {
+    if (!this.#scene2D) return;
+    const children = this.#scene2D.children;
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i];
+      if (isEditorInternal(child)) continue;
+      const tr = this.#helper.getTransform2DState(child);
+      if (tr) {
+        this.#helper.applyTransform2D(
+          child as UI2DNodeObject,
+          tr,
+          this.#rectW,
+          this.#rectH,
+          true
+        );
+      }
+    }
+  }
+
+  pick2DAtLocalPoint(localX: number, localY: number): string | null {
+    if (!this.#view2D || !this.#scene2D || !this.#viewAttached) return null;
+    this.#raycaster2D.setFromCamera(localX, localY, this.#view2D);
+    const hits = this.#raycaster2D.intersectObjects(this.#scene2D.children, true);
+    if (!hits || hits.length === 0) return null;
+    // Last drawn non-internal node is visually on top
+    for (let i = hits.length - 1; i >= 0; i -= 1) {
+      const obj = hits[i]?.object;
+      if (!obj || isEditorInternal(obj)) continue;
+      const id = this.#deps.idMap.getId(obj);
+      if (id) return id;
+    }
+    return null;
+  }
+
+  update(): void {
+    if (this.#viewAttached) {
+      this.#gizmo.update();
+    }
+  }
+
+  unmount(): void {
+    this.#detachCanvas();
+    this.#gizmo.dispose();
+    if (this.#viewAttached && this.#view2D) {
+      const ctx = this.#deps.getRedGPUContext();
+      if (ctx) {
+        try {
+          ctx.removeView(this.#view2D);
+        } catch {
+          // ignore if already removed during context teardown
+        }
+      }
+    }
+    this.#viewAttached = false;
+    this.#view2D = null;
+    this.#scene2D = null;
+  }
+
+  dispose(): void {
+    this.unmount();
+    this.#unsubSelection?.();
+    this.#unsubSelection = null;
+  }
+
+  #ensureSceneAndView(ctx: RedGPU.Context.RedGPUContext): void {
+    if (!this.#scene2D) {
+      const scene2D = new RedGPU.Display.Scene();
+      scene2D.useBackgroundColor = false;
+      this.#scene2D = scene2D;
+    }
+    if (!this.#view2D) {
+      const view2D = new RedGPU.Display.View2D(ctx, this.#scene2D, 'EditorUI2DView');
+      view2D.setPosition(this.#rectX, this.#rectY);
+      view2D.setSize(this.#rectW, this.#rectH);
+      this.#view2D = view2D;
+    }
+    this.#gizmo.attachToScene(ctx, this.#scene2D);
+  }
+
+  #syncViewAttachment(): void {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!ctx || !this.#view2D) return;
+    const has2DContent = this.root2DChildren.length > 0;
+    const shouldAttach = has2DContent && this.#showOverlay;
+
+    if (shouldAttach && !this.#viewAttached) {
+      ctx.addView(this.#view2D);
+      this.#viewAttached = true;
+      this.#view2D.setPosition(this.#rectX, this.#rectY);
+      this.#view2D.setSize(this.#rectW, this.#rectH);
+    } else if (!shouldAttach && this.#viewAttached) {
+      try {
+        ctx.removeView(this.#view2D);
+      } catch {
+        // ignore if already removed
+      }
+      this.#viewAttached = false;
+    }
+  }
+
+  #syncGizmoTarget(): void {
+    const ids = this.#deps.state.selectedIds;
+    if (ids.length !== 1 || !this.#showOverlay) {
+      this.#gizmo.setTarget(null, null);
+      return;
+    }
+    const id = ids[0];
+    const obj = this.#deps.idMap.getObject<UI2DNodeObject>(id);
+    const meta = obj ? this.#deps.nodeMetaMap.get(obj) : null;
+    if (!obj || !meta || !is2DNodeKind(meta.nodeKind)) {
+      this.#gizmo.setTarget(null, null);
+      return;
+    }
+    this.#gizmo.setTarget(id, obj);
+  }
+
+  #detachCanvas(): void {
+    if (this.#unbindCanvasListeners) {
+      this.#unbindCanvasListeners();
+      this.#unbindCanvasListeners = null;
+    }
+    this.#canvas = null;
+  }
+}

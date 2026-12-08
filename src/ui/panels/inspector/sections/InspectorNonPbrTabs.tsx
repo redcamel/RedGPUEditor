@@ -7,6 +7,7 @@ import { AssetSlot } from '../../../components/AssetSlot';
 import { ColorInput } from '../../../components/ColorInput';
 import { NumberScrubber } from '../../../components/NumberScrubber';
 import { PanelCard } from '../../../components/PanelCard';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -63,6 +64,7 @@ export function InspectorNonPbrTabs({
           onChange={(v) => onUpdatePbr({ alphaBlend: Number(v) })}
         />
       </PropertyRow>
+      <PropertyDivider />
       <PropertyRow label="Use Tint">
         <ToggleInput
           checked={pbrState.useTint}
@@ -167,6 +169,7 @@ export function InspectorNonPbrTabs({
               onChange={(hex, mk) => onUpdatePbr({ baseColorHex: hex }, mk)}
             />
           </PropertyRow>
+          <PropertyDivider />
           {renderOpacityAndTint()}
         </PanelCard>
       </div>
@@ -187,7 +190,9 @@ export function InspectorNonPbrTabs({
               onChange={(assetId) => onUpdatePbr({ baseColorTextureId: assetId })}
             />
           </PropertyRow>
+          <PropertyDivider />
           {renderUvControls()}
+          <PropertyDivider />
           {renderOpacityAndTint()}
         </PanelCard>
       </div>
@@ -253,6 +258,7 @@ export function InspectorNonPbrTabs({
             onChange={(v, mk) => onUpdatePbr({ specularFactor: v }, mk)}
           />
         </PropertyRow>
+        <PropertyDivider />
         <PropertyRow
           label="Emissive"
           isModified={isHexColorModified(pbrState.emissiveHex, '#000000')}
@@ -280,6 +286,7 @@ export function InspectorNonPbrTabs({
             onChange={(v, mk) => onUpdatePbr({ emissiveStrength: v }, mk)}
           />
         </PropertyRow>
+        <PropertyDivider />
         {renderOpacityAndTint()}
       </PanelCard>
 

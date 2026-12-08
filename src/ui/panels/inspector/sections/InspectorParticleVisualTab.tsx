@@ -12,6 +12,7 @@ import {
 import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -196,6 +197,8 @@ export function InspectorParticleVisualTab({
           />
         </PropertyRow>
 
+        <PropertyDivider />
+
         <PropertyRow
           label="Start Size"
           isModified={
@@ -298,6 +301,8 @@ export function InspectorParticleVisualTab({
             />
           </div>
         </PropertyRow>
+
+        <PropertyDivider />
 
         <PropertyRow
           label="Start Rot (rad)"

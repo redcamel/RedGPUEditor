@@ -5,6 +5,7 @@ import {
   type MeshRenderStateSnapshot,
 } from '../../../../editor/core/PrimitiveTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { ToggleInput } from '../../../components/ToggleInput';
@@ -89,6 +90,7 @@ export function InspectorMeshRendererSection({
               onChange={(cullMode) => onUpdateMeshRender({ cullMode })}
             />
           </PropertyRow>
+          <PropertyDivider />
         </>
       ) : null}
       <PropertyRow
@@ -127,6 +129,7 @@ export function InspectorMeshRendererSection({
           onChange={(checked) => onUpdateMeshRender({ receiveShadow: checked })}
         />
       </PropertyRow>
+      <PropertyDivider />
       <PropertyRow
         label="Frustum Cull"
         isModified={

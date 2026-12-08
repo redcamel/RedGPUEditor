@@ -13,6 +13,7 @@ import type { ParticlePlaybackAction } from '../../../../editor/viewport/Viewpor
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { NumberScrubber } from '../../../components/NumberScrubber';
 import { ParticleIcon } from '../../../components/ParticleIcon';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -247,6 +248,8 @@ export function InspectorParticleSection({
               />
             </PropertyRow>
 
+            <PropertyDivider />
+
             <PropertyRow
               label="Rate"
               isModified={isNumberModified(state.rate, DEFAULT_PARTICLE.rate)}
@@ -297,6 +300,8 @@ export function InspectorParticleSection({
                 onChange={(loop) => onChange({ loop })}
               />
             </PropertyRow>
+
+            <PropertyDivider />
 
             <PropertyRow
               label="Lifetime (s)"

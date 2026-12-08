@@ -6,6 +6,7 @@ import {
 } from '../../../../editor/core/ParticleTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -167,6 +168,7 @@ export function InspectorParticlePhysicsTab({
             }
           />
         </PropertyRow>
+        <PropertyDivider />
         <PropertyRow
           label="Use Scene Wind"
           isModified={state.useWind !== DEFAULT_PARTICLE.useWind}

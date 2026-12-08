@@ -20,6 +20,7 @@ import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { EditorTooltip } from '../../../components/EditorTooltip';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -152,6 +153,8 @@ export function InspectorTextFieldSection({
           }}
         />
       </div>
+
+      <PropertyDivider />
 
       <PropertyRow
         label="Font Family"
@@ -345,6 +348,8 @@ export function InspectorTextFieldSection({
           onChange={(color, mk) => onUpdateTextField({ color }, mk)}
         />
       </PropertyRow>
+
+      <PropertyDivider />
 
       <PropertyRow
         label="Background"
@@ -665,6 +670,8 @@ export function InspectorTextFieldSection({
           </div>
         </PropertyRow>
       ) : null}
+
+      <PropertyDivider />
 
       <PropertyRow
         label="Billboard"

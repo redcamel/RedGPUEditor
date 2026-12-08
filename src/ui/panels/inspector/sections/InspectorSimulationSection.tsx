@@ -4,6 +4,7 @@ import {
 } from '../../../../editor/core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SliderInput } from '../../../components/SliderInput';
@@ -53,6 +54,7 @@ export function InspectorLakeSection({
           onChange={(hex, mk) => onUpdateLake({ deepColorHex: hex }, mk)}
         />
       </PropertyRow>
+      <PropertyDivider />
       <PropertyRow
         label="Wave Amp"
         isModified={isNumberModified(lakeState.waveAmplitude, DEFAULT_LAKE.waveAmplitude)}

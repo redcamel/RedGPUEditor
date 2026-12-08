@@ -15,6 +15,7 @@ import {
   detectMatchingLightPresetId,
 } from '../../../components/lightDiagramMath';
 import { PointFalloffDiagram } from '../../../components/PointFalloffDiagram';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -124,6 +125,7 @@ export function InspectorLightSection({
           onChange={(val, mk) => onUpdateLight({ intensity: val }, mk)}
         />
       </PropertyRow>
+      <PropertyDivider />
       {lightState.kind === 'directionalLight' ? (
         <>
           <SunTimeOfDayControl
@@ -267,6 +269,7 @@ export function InspectorLightSection({
           </PropertyRow>
         </>
       ) : null}
+      <PropertyDivider />
       <PropertyRow
         label="Debug Gizmo"
         isModified={lightState.enableDebugger !== defaultLight.enableDebugger}
@@ -361,6 +364,7 @@ export function InspectorCameraSection({
           />
         </PropertyRow>
       )}
+      <PropertyDivider />
       <PropertyRow
         label="Near"
         isModified={isNumberModified(cameraState.near, DEFAULT_CAMERA.near)}
@@ -411,6 +415,7 @@ export function InspectorCameraSection({
           }
         />
       </PropertyRow>
+      <PropertyDivider />
       <PropertyRow
         label="Debug Gizmo"
         isModified={cameraState.enableDebugger !== DEFAULT_CAMERA.enableDebugger}

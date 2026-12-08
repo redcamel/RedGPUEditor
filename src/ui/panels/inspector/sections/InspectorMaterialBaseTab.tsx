@@ -7,6 +7,7 @@ import {
 } from '../../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../../components/ColorInput';
 import { PanelCard } from '../../../components/PanelCard';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
@@ -167,6 +168,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           onChange={(val, mk) => onUpdatePbr({ ior: val }, mk)}
         />
       </PropertyRow>
+      <PropertyDivider />
       <PropertyRow
         label="Emissive"
         isModified={
@@ -209,6 +211,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           onChange={(val, mk) => onUpdatePbr({ emissiveStrength: val }, mk)}
         />
       </PropertyRow>
+      <PropertyDivider />
       <PropertyRow
         label="Normal Scale"
         isModified={
@@ -347,6 +350,7 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
               />
             </PropertyRow>
           ) : null}
+          <PropertyDivider />
           <PropertyRow
             label="2-Pass Render"
             isModified={

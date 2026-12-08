@@ -13,6 +13,7 @@ import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { EditorTooltip } from '../../../components/EditorTooltip';
 import { NumberScrubber } from '../../../components/NumberScrubber';
+import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -75,6 +76,8 @@ export function InspectorSprite3DSection({
           onChange={(nextId) => onUpdateSprite({ textureAssetId: nextId })}
         />
       </PropertyRow>
+
+      <PropertyDivider />
 
       <PropertyRow
         label="Billboard"
@@ -462,7 +465,7 @@ export function InspectorSpriteSheet3DSection({
         </div>
       </PropertyRow>
 
-      <div className={styles.sectionDivider} role="separator" />
+      <PropertyDivider />
 
       <PropertyRow
         label="Billboard"

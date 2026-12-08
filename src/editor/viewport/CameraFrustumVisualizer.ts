@@ -5,15 +5,20 @@ import { EditorDebuggerColorMaterial } from './gizmo/EditorDebuggerColorMaterial
 
 const FRUSTUM_WIRE_COLOR = '#5b8af0';
 const VERTEX_STRIDE = 8; // pos(3) + normal(3) + uv(2)
-const MAX_SEGMENTS = 24;
+const MAX_SEGMENTS = 192;
 const MAX_VERTICES = MAX_SEGMENTS * 2;
 const DEG_TO_HALF_RAD = (0.5 * Math.PI) / 180;
 const FRUSTUM_ASPECT = 16 / 9;
 const MAX_VISUAL_FAR = 18;
 const MIN_VISUAL_FAR = 0.5;
 
+export interface CameraFrustumTarget {
+  mesh: RedGPU.Display.Mesh;
+  state: CameraSnapshot;
+}
+
 /**
- * Zero-GC UE5/Blender-style 3D Camera Frustum visualizer for a selected Camera node.
+ * Zero-GC UE5/Blender-style 3D Camera Frustum visualizer for selected and pinned Camera nodes.
  * Supports both Perspective (FOV) and Orthographic (orthoZoom) projections with an Up-arrow indicator.
  */
 export class CameraFrustumVisualizer {
@@ -25,8 +30,8 @@ export class CameraFrustumVisualizer {
   #attached: boolean = false;
   #cursor: number = 0;
 
-  #targetMesh: RedGPU.Display.Mesh | null = null;
-  #targetState: CameraSnapshot | null = null;
+  #targets: CameraFrustumTarget[] = [];
+  #lastCount: number = -1;
   #lastHash: number = NaN;
 
   constructor(ctx: RedGPU.Context.RedGPUContext, scene: RedGPU.Display.Scene) {
@@ -34,20 +39,22 @@ export class CameraFrustumVisualizer {
     this.#scene = scene;
   }
 
-  setTarget(mesh: RedGPU.Display.Mesh | null, state: CameraSnapshot | null): void {
-    this.#targetMesh = mesh;
-    this.#targetState = state;
-    if (!mesh || !state) {
+  setTargets(targets: CameraFrustumTarget[]): void {
+    this.#targets.length = 0;
+    for (let i = 0; i < targets.length; i += 1) {
+      this.#targets.push(targets[i]);
+    }
+    if (this.#targets.length === 0) {
       this.hide();
       return;
     }
-    this.#lastHash = NaN;
+    this.#lastCount = -1;
     this.update();
   }
 
   hide(): void {
-    this.#targetMesh = null;
-    this.#targetState = null;
+    this.#targets.length = 0;
+    this.#lastCount = -1;
     this.#lastHash = NaN;
     if (this.#mesh && this.#attached) {
       this.#scene.removeChild(this.#mesh);
@@ -56,10 +63,69 @@ export class CameraFrustumVisualizer {
   }
 
   update(): void {
-    const mesh = this.#targetMesh;
-    const state = this.#targetState;
-    if (!mesh || !state) return;
+    const count = this.#targets.length;
+    if (count === 0) return;
 
+    let hash = count * 137.0;
+    for (let i = 0; i < count; i += 1) {
+      const { mesh, state } = this.#targets[i];
+      const mat = mesh.modelMatrix;
+      const wx = mat && mat.length >= 16 ? mat[12] : mesh.x;
+      const wy = mat && mat.length >= 16 ? mat[13] : mesh.y;
+      const wz = mat && mat.length >= 16 ? mat[14] : mesh.z;
+      const salt = (i + 1) * 19.13;
+      const rotSig =
+        mat && mat.length >= 16
+          ? mat[0] * 13.7 +
+            mat[1] * 17.1 +
+            mat[2] * 19.3 +
+            mat[4] * 23.9 +
+            mat[5] * 29.3 +
+            mat[6] * 31.7 +
+            mat[8] * 37.1 +
+            mat[9] * 41.3 +
+            mat[10] * 43.9
+          : 0;
+      hash +=
+        (wx * 3.1 +
+          wy * 5.7 +
+          wz * 11.3 +
+          rotSig +
+          (state.projection === 'orthographic' ? 1000 : 0) +
+          state.near * 47.3 +
+          state.far * 53.1 +
+          state.fov * 59.7 +
+          state.orthoZoom * 61.3) *
+        salt;
+    }
+
+    if (this.#attached && this.#lastCount === count && Math.abs(hash - this.#lastHash) < 1e-4) {
+      return;
+    }
+    this.#lastCount = count;
+    this.#lastHash = hash;
+
+    this.#ensureMesh();
+    if (!this.#mesh || !this.#buffer) return;
+
+    this.#cursor = 0;
+    for (let i = 0; i < count; i += 1) {
+      this.#pushCameraFrustum(this.#targets[i].mesh, this.#targets[i].state);
+    }
+
+    const usedFloats = this.#cursor * VERTEX_STRIDE;
+    if (usedFloats < this.#vertexData.length) {
+      this.#vertexData.fill(0, usedFloats);
+    }
+    this.#buffer.updateAllData(this.#vertexData);
+
+    if (!this.#attached) {
+      this.#scene.addChild(this.#mesh);
+      this.#attached = true;
+    }
+  }
+
+  #pushCameraFrustum(mesh: RedGPU.Display.Mesh, state: CameraSnapshot): void {
     const mat = mesh.modelMatrix;
     let wx = mesh.x;
     let wy = mesh.y;
@@ -79,23 +145,36 @@ export class CameraFrustumVisualizer {
       wy = mat[13];
       wz = mat[14];
 
-      // Column 0 = +X (Right)
-      const rLen = Math.hypot(mat[0], mat[1], mat[2]) || 1;
-      rx = mat[0] / rLen;
-      ry = mat[1] / rLen;
-      rz = mat[2] / rLen;
-
-      // Column 1 = +Y (Up)
-      const uLen = Math.hypot(mat[4], mat[5], mat[6]) || 1;
-      ux = mat[4] / uLen;
-      uy = mat[5] / uLen;
-      uz = mat[6] / uLen;
-
-      // Column 2 = +Z (Back), so Forward = -Z in WebGPU right-handed coordinates
+      // Column 2 = +Z (Back), so Forward = -Z in WebGPU right-handed coordinates.
       const zLen = Math.hypot(mat[8], mat[9], mat[10]) || 1;
       fx = -mat[8] / zLen;
       fy = -mat[9] / zLen;
       fz = -mat[10] / zLen;
+
+      // Match RedGPU PerspectiveCamera.lookAt() fixed worldUp = [0, 1, 0] basis exactly.
+      let upRefX = 0;
+      let upRefY = 1;
+      let upRefZ = 0;
+      let cx = fy * upRefZ - fz * upRefY;
+      let cy = fz * upRefX - fx * upRefZ;
+      let cz = fx * upRefY - fy * upRefX;
+      if (Math.hypot(cx, cy, cz) < 1e-4) {
+        upRefX = 0;
+        upRefY = 0;
+        upRefZ = fy > 0 ? 1 : -1;
+        cx = fy * upRefZ - fz * upRefY;
+        cy = fz * upRefX - fx * upRefZ;
+        cz = fx * upRefY - fy * upRefX;
+      }
+      const rLen = Math.hypot(cx, cy, cz) || 1;
+      rx = cx / rLen;
+      ry = cy / rLen;
+      rz = cz / rLen;
+
+      // True camera up = cross(right, forward)
+      ux = ry * fz - rz * fy;
+      uy = rz * fx - rx * fz;
+      uz = rx * fy - ry * fx;
     }
 
     const isOrtho = state.projection === 'orthographic';
@@ -103,33 +182,6 @@ export class CameraFrustumVisualizer {
     const far = Math.max(near + MIN_VISUAL_FAR, Math.min(MAX_VISUAL_FAR, state.far));
     const fov = Math.max(5, Math.min(160, state.fov));
     const orthoHalfH = Math.max(0.2, Math.min(50, state.orthoZoom));
-
-    const hash =
-      wx * 3.1 +
-      wy * 5.7 +
-      wz * 11.3 +
-      rx * 13.7 +
-      ry * 17.1 +
-      rz * 19.3 +
-      ux * 23.9 +
-      uy * 29.3 +
-      uz * 31.7 +
-      fx * 37.1 +
-      fy * 41.3 +
-      fz * 43.9 +
-      (isOrtho ? 1000 : 0) +
-      near * 47.3 +
-      far * 53.1 +
-      fov * 59.7 +
-      orthoHalfH * 61.3;
-
-    if (this.#attached && Math.abs(hash - this.#lastHash) < 1e-4) {
-      return;
-    }
-    this.#lastHash = hash;
-
-    this.#ensureMesh();
-    if (!this.#mesh || !this.#buffer) return;
 
     let nearHalfH: number;
     let nearHalfW: number;
@@ -193,8 +245,6 @@ export class CameraFrustumVisualizer {
     const fBLy = fcy - ry * farHalfW - uy * farHalfH;
     const fBLz = fcz - rz * farHalfW - uz * farHalfH;
 
-    this.#cursor = 0;
-
     // Near rectangle
     this.#pushSeg(nTLx, nTLy, nTLz, nTRx, nTRy, nTRz);
     this.#pushSeg(nTRx, nTRy, nTRz, nBRx, nBRy, nBRz);
@@ -218,44 +268,6 @@ export class CameraFrustumVisualizer {
       this.#pushSeg(wx, wy, wz, fTRx, fTRy, fTRz);
       this.#pushSeg(wx, wy, wz, fBRx, fBRy, fBRz);
       this.#pushSeg(wx, wy, wz, fBLx, fBLy, fBLz);
-    }
-
-    // Up-direction triangle indicator above the top edge (at ~35% frustum depth for crisp readability)
-    const upDist = Math.min(far, Math.max(near + 0.6, far * 0.25));
-    const upHalfH = isOrtho ? orthoHalfH : upDist * Math.tan(fov * DEG_TO_HALF_RAD);
-    const upHalfW = upHalfH * FRUSTUM_ASPECT;
-    const triHalfBase = Math.min(upHalfW * 0.35, 0.7);
-    const triHeight = triHalfBase * 0.85;
-    const triBaseY = upHalfH + triHeight * 0.18;
-    const tcx = wx + fx * upDist;
-    const tcy = wy + fy * upDist;
-    const tcz = wz + fz * upDist;
-
-    const pLx = tcx - rx * triHalfBase + ux * triBaseY;
-    const pLy = tcy - ry * triHalfBase + uy * triBaseY;
-    const pLz = tcz - rz * triHalfBase + uz * triBaseY;
-
-    const pRx = tcx + rx * triHalfBase + ux * triBaseY;
-    const pRy = tcy + ry * triHalfBase + uy * triBaseY;
-    const pRz = tcz + rz * triHalfBase + uz * triBaseY;
-
-    const pTx = tcx + ux * (triBaseY + triHeight);
-    const pTy = tcy + uy * (triBaseY + triHeight);
-    const pTz = tcz + uz * (triBaseY + triHeight);
-
-    this.#pushSeg(pLx, pLy, pLz, pRx, pRy, pRz);
-    this.#pushSeg(pLx, pLy, pLz, pTx, pTy, pTz);
-    this.#pushSeg(pRx, pRy, pRz, pTx, pTy, pTz);
-
-    const usedFloats = this.#cursor * VERTEX_STRIDE;
-    if (usedFloats < this.#vertexData.length) {
-      this.#vertexData.fill(0, usedFloats);
-    }
-    this.#buffer.updateAllData(this.#vertexData);
-
-    if (!this.#attached) {
-      this.#scene.addChild(this.#mesh);
-      this.#attached = true;
     }
   }
 

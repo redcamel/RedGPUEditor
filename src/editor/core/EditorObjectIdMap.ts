@@ -47,6 +47,10 @@ export class EditorObjectIdMap {
     return this.#idToObject.size;
   }
 
+  values(): IterableIterator<object> {
+    return this.#idToObject.values();
+  }
+
   clear(): void {
     for (const target of this.#idToObject.values()) {
       this.#objectToId.delete(target);

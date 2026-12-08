@@ -30,6 +30,10 @@ interface InspectorTransformSectionProps {
   isGltfSubnode: boolean;
   rotationDisabledReason?: string | null;
   scaleDisabledReason?: string | null;
+  hideHeaderActions?: boolean;
+  hideRotation?: boolean;
+  hideScale?: boolean;
+  derivedDirection?: { x: number; y: number; z: number } | null;
 }
 
 export function InspectorTransformSection({
@@ -41,6 +45,10 @@ export function InspectorTransformSection({
   isGltfSubnode,
   rotationDisabledReason = null,
   scaleDisabledReason = null,
+  hideHeaderActions = false,
+  hideRotation = false,
+  hideScale = false,
+  derivedDirection = null,
 }: InspectorTransformSectionProps) {
   const app = useEditorApp();
   const isMultiSelect = selectedIds.length > 1;
@@ -346,42 +354,44 @@ export function InspectorTransformSection({
       title="Transform"
       defaultOpen={true}
       headerActions={
-        <>
-          <EditorTooltip content="Copy Transform">
+        hideHeaderActions ? undefined : (
+          <>
+            <EditorTooltip content="Copy Transform">
+              <button
+                type="button"
+                className={styles.sectionActionButton}
+                data-testid="transform-copy-btn"
+                aria-label="Copy Transform"
+                onClick={copyTransform}
+              >
+                <Copy size={13} />
+              </button>
+            </EditorTooltip>
+            <EditorTooltip content="Paste Transform">
+              <button
+                type="button"
+                className={styles.sectionActionButton}
+                data-testid="transform-paste-btn"
+                aria-label="Paste Transform"
+                disabled={isLocked || !hasCopiedTransform}
+                onClick={pasteTransform}
+              >
+                <ClipboardPaste size={13} />
+              </button>
+            </EditorTooltip>
             <button
               type="button"
               className={styles.sectionActionButton}
-              data-testid="transform-copy-btn"
-              aria-label="Copy Transform"
-              onClick={copyTransform}
+              data-testid="transform-reset-btn"
+              aria-label="Reset Transform"
+              disabled={isLocked}
+              onClick={resetTransform}
             >
-              <Copy size={13} />
+              <RotateCcw size={13} />
+              <span>Reset</span>
             </button>
-          </EditorTooltip>
-          <EditorTooltip content="Paste Transform">
-            <button
-              type="button"
-              className={styles.sectionActionButton}
-              data-testid="transform-paste-btn"
-              aria-label="Paste Transform"
-              disabled={isLocked || !hasCopiedTransform}
-              onClick={pasteTransform}
-            >
-              <ClipboardPaste size={13} />
-            </button>
-          </EditorTooltip>
-          <button
-            type="button"
-            className={styles.sectionActionButton}
-            data-testid="transform-reset-btn"
-            aria-label="Reset Transform"
-            disabled={isLocked}
-            onClick={resetTransform}
-          >
-            <RotateCcw size={13} />
-            <span>Reset</span>
-          </button>
-        </>
+          </>
+        )
       }
     >
       <PropertyRow
@@ -402,68 +412,90 @@ export function InspectorTransformSection({
           onChange={(axis, value, mergeKey) => updateTransformField(axis, value, mergeKey)}
         />
       </PropertyRow>
-      <PropertyRow
-        label="Rotation"
-        isModified={isRotationModified}
-        resetDisabled={isLocked || Boolean(rotationDisabledReason)}
-        disabledReason={rotationDisabledReason}
-        onReset={() => resetTransformGroup('rotation')}
-      >
-        <VectorInput
-          x={transform.rotationX}
-          y={transform.rotationY}
-          z={transform.rotationZ}
-          mixedX={Boolean(mixedFields?.rotationX)}
-          mixedY={Boolean(mixedFields?.rotationY)}
-          mixedZ={Boolean(mixedFields?.rotationZ)}
-          step={1}
-          disabled={isLocked || Boolean(rotationDisabledReason)}
-          onChange={(axis, value, mergeKey) => {
-            const field = axis === 'x' ? 'rotationX' : axis === 'y' ? 'rotationY' : 'rotationZ';
-            updateTransformField(field, value, mergeKey);
-          }}
-        />
-      </PropertyRow>
-      <PropertyRow
-        label="Scale"
-        isModified={isScaleModified}
-        resetDisabled={isLocked || Boolean(scaleDisabledReason)}
-        disabledReason={scaleDisabledReason}
-        onReset={() => resetTransformGroup('scale')}
-        labelAction={
-          <EditorTooltip
-            content={scaleLocked ? 'Uniform Scale Lock (On)' : 'Uniform Scale Lock (Off)'}
-          >
-            <button
-              type="button"
-              className={
-                scaleLocked
-                  ? `${styles.scaleLockButton} ${styles.scaleLockButtonActive}`
-                  : styles.scaleLockButton
-              }
-              data-testid="transform-scale-lock-btn"
-              aria-label="Toggle Uniform Scale Lock"
-              aria-pressed={scaleLocked}
-              disabled={isLocked || Boolean(scaleDisabledReason)}
-              onClick={toggleScaleLock}
+      {!hideRotation ? (
+        <PropertyRow
+          label="Rotation"
+          isModified={isRotationModified}
+          resetDisabled={isLocked || Boolean(rotationDisabledReason)}
+          disabledReason={rotationDisabledReason}
+          onReset={() => resetTransformGroup('rotation')}
+        >
+          <VectorInput
+            x={transform.rotationX}
+            y={transform.rotationY}
+            z={transform.rotationZ}
+            mixedX={Boolean(mixedFields?.rotationX)}
+            mixedY={Boolean(mixedFields?.rotationY)}
+            mixedZ={Boolean(mixedFields?.rotationZ)}
+            step={1}
+            disabled={isLocked || Boolean(rotationDisabledReason)}
+            onChange={(axis, value, mergeKey) => {
+              const field = axis === 'x' ? 'rotationX' : axis === 'y' ? 'rotationY' : 'rotationZ';
+              updateTransformField(field, value, mergeKey);
+            }}
+          />
+        </PropertyRow>
+      ) : null}
+      {derivedDirection ? (
+        <PropertyRow label="Direction">
+          <div className={styles.derivedVecGrid}>
+            <div className={styles.derivedVecCell}>
+              <span className={`${styles.derivedVecBadge} ${styles.derivedVecBadgeX}`}>X</span>
+              <span className={styles.derivedVecValue}>{derivedDirection.x.toFixed(3)}</span>
+            </div>
+            <div className={styles.derivedVecCell}>
+              <span className={`${styles.derivedVecBadge} ${styles.derivedVecBadgeY}`}>Y</span>
+              <span className={styles.derivedVecValue}>{derivedDirection.y.toFixed(3)}</span>
+            </div>
+            <div className={styles.derivedVecCell}>
+              <span className={`${styles.derivedVecBadge} ${styles.derivedVecBadgeZ}`}>Z</span>
+              <span className={styles.derivedVecValue}>{derivedDirection.z.toFixed(3)}</span>
+            </div>
+          </div>
+        </PropertyRow>
+      ) : null}
+      {!hideScale ? (
+        <PropertyRow
+          label="Scale"
+          isModified={isScaleModified}
+          resetDisabled={isLocked || Boolean(scaleDisabledReason)}
+          disabledReason={scaleDisabledReason}
+          onReset={() => resetTransformGroup('scale')}
+          labelAction={
+            <EditorTooltip
+              content={scaleLocked ? 'Uniform Scale Lock (On)' : 'Uniform Scale Lock (Off)'}
             >
-              {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
-            </button>
-          </EditorTooltip>
-        }
-      >
-        <VectorInput
-          x={transform.scaleX}
-          y={transform.scaleY}
-          z={transform.scaleZ}
-          mixedX={Boolean(mixedFields?.scaleX)}
-          mixedY={Boolean(mixedFields?.scaleY)}
-          mixedZ={Boolean(mixedFields?.scaleZ)}
-          step={0.05}
-          disabled={isLocked || Boolean(scaleDisabledReason)}
-          onChange={updateScaleField}
-        />
-      </PropertyRow>
+              <button
+                type="button"
+                className={
+                  scaleLocked
+                    ? `${styles.scaleLockButton} ${styles.scaleLockButtonActive}`
+                    : styles.scaleLockButton
+                }
+                data-testid="transform-scale-lock-btn"
+                aria-label="Toggle Uniform Scale Lock"
+                aria-pressed={scaleLocked}
+                disabled={isLocked || Boolean(scaleDisabledReason)}
+                onClick={toggleScaleLock}
+              >
+                {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
+              </button>
+            </EditorTooltip>
+          }
+        >
+          <VectorInput
+            x={transform.scaleX}
+            y={transform.scaleY}
+            z={transform.scaleZ}
+            mixedX={Boolean(mixedFields?.scaleX)}
+            mixedY={Boolean(mixedFields?.scaleY)}
+            mixedZ={Boolean(mixedFields?.scaleZ)}
+            step={0.05}
+            disabled={isLocked || Boolean(scaleDisabledReason)}
+            onChange={updateScaleField}
+          />
+        </PropertyRow>
+      ) : null}
     </CollapsibleSection>
   );
 }

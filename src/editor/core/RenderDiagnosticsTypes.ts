@@ -168,6 +168,7 @@ export interface CameraSnapshot {
   near: number;
   far: number;
   orthoZoom: number;
+  enableDebugger: boolean;
 }
 
 export interface VramBreakdown {
@@ -358,11 +359,15 @@ export function createDefaultCameraSnapshot(): CameraSnapshot {
     near: 0.1,
     far: 1000,
     orthoZoom: 1,
+    enableDebugger: false,
   };
 }
 
 export function cloneCameraSnapshot(src: CameraSnapshot): CameraSnapshot {
-  return { ...src };
+  return {
+    ...src,
+    enableDebugger: Boolean(src.enableDebugger),
+  };
 }
 
 export function createEmptyPerformanceMetrics(): PerformanceMetricsSnapshot {

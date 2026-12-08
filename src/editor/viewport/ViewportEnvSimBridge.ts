@@ -189,9 +189,28 @@ export class ViewportEnvSimBridge {
         light.z = proxy.z;
       } else if (binding.kind === 'spotLight') {
         const light = binding.light as RedGPU.Light.SpotLight;
+        const mat = (proxy as unknown as { modelMatrix?: Float32Array }).modelMatrix;
+        if (mat && mat.length >= 16) {
+          const dx = -mat[4];
+          const dy = -mat[5];
+          const dz = -mat[6];
+          const len = Math.hypot(dx, dy, dz);
+          if (len > 1e-5) {
+            light.x = mat[12];
+            light.y = mat[13];
+            light.z = mat[14];
+            light.directionX = dx / len;
+            light.directionY = dy / len;
+            light.directionZ = dz / len;
+            continue;
+          }
+        }
         light.x = proxy.x;
         light.y = proxy.y;
         light.z = proxy.z;
+        light.directionX = 0;
+        light.directionY = -1;
+        light.directionZ = 0;
       }
     }
   }
@@ -204,6 +223,17 @@ export class ViewportEnvSimBridge {
       return cloneLightSnapshot(meta.lightState);
     }
     return createDefaultLightSnapshot(binding.kind, meta.colorHex);
+  }
+
+  getSpotLightDirection(mesh: RedGPU.Display.Mesh): { x: number; y: number; z: number } | null {
+    const binding = this.#nodeLightMap.get(mesh);
+    if (!binding || binding.kind !== 'spotLight') return null;
+    const light = binding.light as RedGPU.Light.SpotLight;
+    return {
+      x: light.directionX,
+      y: light.directionY,
+      z: light.directionZ,
+    };
   }
 
   applyLightState(mesh: RedGPU.Display.Mesh, nextState: LightSnapshot): boolean {

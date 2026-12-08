@@ -3,7 +3,7 @@ import { AssetRegistry } from '../core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { isEditorInternal } from '../core/EditorInternalTag';
 import { EditorObjectIdMap } from '../core/EditorObjectIdMap';
-import { EditorState } from '../core/EditorState';
+import { EditorState, GIZMO_MODE } from '../core/EditorState';
 import {
   hexToRgb01,
   type EmbeddedPbrTextureLabels,
@@ -43,7 +43,10 @@ import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
-import { CameraFrustumVisualizer } from './CameraFrustumVisualizer';
+import {
+  CameraFrustumVisualizer,
+  type CameraFrustumTarget,
+} from './CameraFrustumVisualizer';
 import { LightVisualizer, type LightVisualizerTarget } from './LightVisualizer';
 import { DropPlacementMarker } from './DropPlacementMarker';
 import { DropTargetHighlighter } from './DropTargetHighlighter';
@@ -73,6 +76,7 @@ import {
 } from './ViewportNodeFactory';
 import { ViewportPerfMonitor } from './ViewportPerfMonitor';
 import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
+import { GIZMO_AXIS_MASK } from './gizmo/GizmoTypes';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 import { asSceneContainerLike } from './redgpuInternalTypes';
 
@@ -505,6 +509,17 @@ export class ViewportBridge {
               this.#interaction.emitGizmoDragFeedback(active, clientX, clientY, label);
             },
             isScaleLocked: (mesh) => this.#nodeMeta.isScaleLocked(mesh),
+            getAllowedAxisMask: (targets, mode) => {
+              if (mode === GIZMO_MODE.ROTATE) {
+                for (let i = 0; i < targets.length; i += 1) {
+                  const meta = this.#nodeMetaMap.get(targets[i].mesh);
+                  if (meta?.nodeKind === NODE_KIND.CAMERA) {
+                    return GIZMO_AXIS_MASK.X | GIZMO_AXIS_MASK.Y;
+                  }
+                }
+              }
+              return GIZMO_AXIS_MASK.ALL;
+            },
             resolveViewAtPoint: (clientX, clientY, out) =>
               this.#cameraManager.resolveViewAtPoint(clientX, clientY, out),
           });
@@ -531,6 +546,7 @@ export class ViewportBridge {
           const cameraFrustumVisualizer = new CameraFrustumVisualizer(redGPUContext, scene);
           const selectedGizmoSet = new Set<object>();
           const activeLightTargets: LightVisualizerTarget[] = [];
+          const activeCameraTargets: CameraFrustumTarget[] = [];
           const syncSelectionVisualizers = () => {
             const targets = this.getSelectedTargets();
             selectedGizmoSet.clear();
@@ -540,7 +556,9 @@ export class ViewportBridge {
             this.#nodeFactory.syncGizmoIconVisibility(selectedGizmoSet);
 
             let selectedLightMesh: RedGPU.Display.Mesh | null = null;
+            let selectedCameraMesh: RedGPU.Display.Mesh | null = null;
             activeLightTargets.length = 0;
+            activeCameraTargets.length = 0;
 
             if (targets.length === 1) {
               const targetMesh = targets[0].mesh;
@@ -552,9 +570,8 @@ export class ViewportBridge {
               }
               const cameraState = this.#cameraManager.getCameraState(targetMesh);
               if (cameraState) {
-                cameraFrustumVisualizer.setTarget(targetMesh, cameraState);
-              } else {
-                cameraFrustumVisualizer.hide();
+                selectedCameraMesh = targetMesh;
+                activeCameraTargets.push({ mesh: targetMesh, state: cameraState });
               }
               const binding = this.#envSim.getLightBinding(targetMesh);
               if (binding) {
@@ -563,11 +580,16 @@ export class ViewportBridge {
               }
             } else {
               particleShapeVisualizer.hide();
-              cameraFrustumVisualizer.hide();
             }
 
             this.#envSim.collectPinnedLightTargets(activeLightTargets, selectedLightMesh);
             lightVisualizer.setTargets(activeLightTargets);
+
+            this.#cameraManager.collectPinnedCameraTargets(
+              activeCameraTargets,
+              selectedCameraMesh
+            );
+            cameraFrustumVisualizer.setTargets(activeCameraTargets);
           };
           this.#particleVisUnsubscribers.push(
             this.#eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, syncSelectionVisualizers),
@@ -997,6 +1019,10 @@ export class ViewportBridge {
     return this.#envSim.getLightState(mesh);
   }
 
+  getSpotLightDirection(mesh: RedGPU.Display.Mesh): { x: number; y: number; z: number } | null {
+    return this.#envSim.getSpotLightDirection(mesh);
+  }
+
   applyLightState(mesh: RedGPU.Display.Mesh, nextState: LightSnapshot): boolean {
     return this.#envSim.applyLightState(mesh, nextState);
   }
@@ -1204,13 +1230,13 @@ export class ViewportBridge {
       if (!mesh || this.#nodeMeta.isLocked(mesh)) continue;
       const meta = this.#nodeMetaMap.get(mesh);
       if (meta?.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT) continue;
-      if (
-        (meta?.nodeKind === NODE_KIND.POINT_LIGHT || meta?.nodeKind === NODE_KIND.SPOT_LIGHT) &&
-        gizmoMode !== 'translate'
-      ) {
+      if (meta?.nodeKind === NODE_KIND.POINT_LIGHT && gizmoMode !== 'translate') {
         continue;
       }
-      if (meta?.nodeKind === NODE_KIND.CAMERA && gizmoMode === 'scale') {
+      if (
+        (meta?.nodeKind === NODE_KIND.CAMERA || meta?.nodeKind === NODE_KIND.SPOT_LIGHT) &&
+        gizmoMode === 'scale'
+      ) {
         continue;
       }
       if (isGltfSubnodeMetadata(meta)) {

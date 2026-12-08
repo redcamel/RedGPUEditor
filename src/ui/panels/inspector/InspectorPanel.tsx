@@ -1,5 +1,5 @@
 import { Box, Palette } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import type { LightSnapshot, PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
@@ -98,6 +98,16 @@ export function InspectorPanel() {
   const assetsRevision = useAssetsRevision();
   const envRevision = useEnvironmentRevision();
   const [inlineBackdrops, setInlineBackdrops] = useState<Record<string, PreviewBackdrop>>({});
+  const [spotDirTick, setSpotDirTick] = useState(0);
+
+  useEffect(() => {
+    if (!targetId) return;
+    const obj = app.idMap.getObject<RedGPU.Display.Mesh>(targetId);
+    const meta = obj ? app.viewport.getNodeMetadata(obj) : null;
+    if (meta?.nodeKind !== NODE_KIND.SPOT_LIGHT) return;
+    const raf = requestAnimationFrame(() => setSpotDirTick((t) => t + 1));
+    return () => cancelAnimationFrame(raf);
+  }, [app, targetId, revision]);
 
   const textureAssets = useMemo(() => {
     void assetsRevision;
@@ -275,21 +285,17 @@ export function InspectorPanel() {
       : null;
   const particlePlaying = particleState ? (app.getParticlePlaybackState(targetId) ?? true) : false;
   const activeBillboardState = sprite3DState ?? spriteSheet3DState ?? textField3DState;
-  const isPositionalLight =
-    !isMultiSelect &&
-    (nodeMeta?.nodeKind === NODE_KIND.POINT_LIGHT || nodeMeta?.nodeKind === NODE_KIND.SPOT_LIGHT);
-  const rotationDisabledReason = isPositionalLight
-    ? 'Position-only light (Rotation ignored)'
-    : activeBillboardState?.useBillboard
-      ? 'Ignored while Billboard is enabled'
+  const isPointLight = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.POINT_LIGHT;
+  const isSpotLight = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPOT_LIGHT;
+  void spotDirTick;
+  const spotDirection = isSpotLight ? app.viewport.getSpotLightDirection(mesh) : null;
+  const rotationDisabledReason = activeBillboardState?.useBillboard
+    ? 'Ignored while Billboard is enabled'
+    : null;
+  const scaleDisabledReason =
+    activeBillboardState?.useBillboard && activeBillboardState?.usePixelSize
+      ? 'Ignored while Billboard + Pixel Size is enabled'
       : null;
-  const scaleDisabledReason = isPositionalLight
-    ? 'Position-only light (Scale ignored)'
-    : isCameraTarget
-      ? 'Camera ignores Scale'
-      : activeBillboardState?.useBillboard && activeBillboardState?.usePixelSize
-        ? 'Ignored while Billboard + Pixel Size is enabled'
-        : null;
   const gltfInfo =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnode
       ? app.getGltfInspection(targetId)
@@ -472,6 +478,10 @@ export function InspectorPanel() {
               isGltfSubnode={isGltfSubnode}
               rotationDisabledReason={rotationDisabledReason}
               scaleDisabledReason={scaleDisabledReason}
+              hideHeaderActions={isCameraTarget || isPointLight || isSpotLight}
+              hideRotation={isPointLight}
+              hideScale={isCameraTarget || isPointLight || isSpotLight}
+              derivedDirection={spotDirection}
             />
           ) : null}
 

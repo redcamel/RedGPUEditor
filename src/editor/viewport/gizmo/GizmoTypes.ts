@@ -11,6 +11,14 @@ export const GIZMO_AXIS = Object.freeze({
 
 export type GizmoAxis = (typeof GIZMO_AXIS)[keyof typeof GIZMO_AXIS];
 
+export const GIZMO_AXIS_MASK = Object.freeze({
+  NONE: 0,
+  X: 1,
+  Y: 2,
+  Z: 4,
+  ALL: 7,
+} as const);
+
 export interface GizmoSnapConfig {
   enabled: boolean;
   translateStep: number;

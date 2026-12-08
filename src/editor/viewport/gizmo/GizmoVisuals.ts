@@ -4,7 +4,7 @@ import { markEditorInternal } from '../../core/EditorInternalTag';
 import type { GizmoMode } from '../../core/EditorEventBus';
 import { GIZMO_MODE } from '../../core/EditorState';
 import { asRedGPUMesh } from '../redgpuInternalTypes';
-import { GIZMO_AXIS, GIZMO_COLORS, type GizmoAxis } from './GizmoTypes';
+import { GIZMO_AXIS, GIZMO_AXIS_MASK, GIZMO_COLORS, type GizmoAxis } from './GizmoTypes';
 
 const RAD_TO_DEG = 180 / Math.PI;
 const ROTATE_RING_THICKNESS = 0.018;
@@ -95,21 +95,49 @@ export class GizmoVisuals {
     this.#rootGroup.scaleZ = scale;
   }
 
-  syncModeVisibility(mode: GizmoMode, isDragging: boolean, activeAxis: GizmoAxis): void {
+  syncModeVisibility(
+    mode: GizmoMode,
+    isDragging: boolean,
+    activeAxis: GizmoAxis,
+    axisMask: number = GIZMO_AXIS_MASK.ALL
+  ): void {
     this.#setGroupVisible(this.#translateGroup, mode === GIZMO_MODE.TRANSLATE);
     this.#setGroupVisible(this.#rotateGroup, mode === GIZMO_MODE.ROTATE);
     this.#setGroupVisible(this.#scaleGroup, mode === GIZMO_MODE.SCALE);
-    this.syncRotateVisualState(mode, isDragging, activeAxis);
+    this.syncRotateVisualState(mode, isDragging, activeAxis, axisMask);
     this.syncDragGuideLines(isDragging, activeAxis);
   }
 
-  syncRotateVisualState(mode: GizmoMode, isDragging: boolean, activeAxis: GizmoAxis): void {
+  syncRotateVisualState(
+    mode: GizmoMode,
+    isDragging: boolean,
+    activeAxis: GizmoAxis,
+    axisMask: number = GIZMO_AXIS_MASK.ALL
+  ): void {
     const draggingRotate = isDragging && mode === GIZMO_MODE.ROTATE;
     const active = draggingRotate ? activeAxis : GIZMO_AXIS.NONE;
 
-    this.#applyRotateAxisState(draggingRotate, active === GIZMO_AXIS.X, this.#rotateArcX, this.#rotateFullX);
-    this.#applyRotateAxisState(draggingRotate, active === GIZMO_AXIS.Y, this.#rotateArcY, this.#rotateFullY);
-    this.#applyRotateAxisState(draggingRotate, active === GIZMO_AXIS.Z, this.#rotateArcZ, this.#rotateFullZ);
+    this.#applyRotateAxisState(
+      (axisMask & GIZMO_AXIS_MASK.X) !== 0,
+      draggingRotate,
+      active === GIZMO_AXIS.X,
+      this.#rotateArcX,
+      this.#rotateFullX
+    );
+    this.#applyRotateAxisState(
+      (axisMask & GIZMO_AXIS_MASK.Y) !== 0,
+      draggingRotate,
+      active === GIZMO_AXIS.Y,
+      this.#rotateArcY,
+      this.#rotateFullY
+    );
+    this.#applyRotateAxisState(
+      (axisMask & GIZMO_AXIS_MASK.Z) !== 0,
+      draggingRotate,
+      active === GIZMO_AXIS.Z,
+      this.#rotateArcZ,
+      this.#rotateFullZ
+    );
 
     if (this.#rotateSilhouetteMat) {
       this.#rotateSilhouetteMat.opacity = draggingRotate
@@ -205,11 +233,17 @@ export class GizmoVisuals {
   }
 
   #applyRotateAxisState(
+    enabled: boolean,
     draggingRotate: boolean,
     isActive: boolean,
     arc: RedGPU.Display.Mesh | null,
     full: RedGPU.Display.Mesh | null
   ): void {
+    if (!enabled) {
+      this.#setMeshVisible(arc, false);
+      this.#setMeshVisible(full, false);
+      return;
+    }
     if (!draggingRotate) {
       this.#setMeshVisible(arc, true);
       this.#setMeshVisible(full, false);

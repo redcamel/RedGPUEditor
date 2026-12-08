@@ -426,6 +426,20 @@ export function InspectorCameraSection({
           }
         />
       </PropertyRow>
+      <PropertyRow
+        label="Debug Gizmo"
+        isModified={cameraState.enableDebugger !== DEFAULT_CAMERA.enableDebugger}
+        resetDisabled={isLocked}
+        onReset={() => onUpdateCamera({ enableDebugger: DEFAULT_CAMERA.enableDebugger })}
+      >
+        <ToggleInput
+          checked={cameraState.enableDebugger}
+          disabled={isLocked}
+          label={cameraState.enableDebugger ? 'Always Show' : 'Selected Only'}
+          ariaLabel="Toggle Camera Debug Gizmo"
+          onChange={(checked) => onUpdateCamera({ enableDebugger: checked })}
+        />
+      </PropertyRow>
       <PropertyRow label="Preview">
         <button
           type="button"

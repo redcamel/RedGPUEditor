@@ -202,6 +202,18 @@ export class ViewportCameraManager {
     return meta.cameraState ? cloneCameraSnapshot(meta.cameraState) : createDefaultCameraSnapshot();
   }
 
+  collectPinnedCameraTargets(
+    out: Array<{ mesh: RedGPU.Display.Mesh; state: CameraSnapshot }>,
+    excludeMesh?: RedGPU.Display.Mesh | null
+  ): void {
+    for (const obj of this.#deps.idMap.values()) {
+      if (obj === excludeMesh) continue;
+      const meta = this.#deps.nodeMetaMap.get(obj);
+      if (meta?.nodeKind !== NODE_KIND.CAMERA || !meta.cameraState?.enableDebugger) continue;
+      out.push({ mesh: obj as RedGPU.Display.Mesh, state: meta.cameraState });
+    }
+  }
+
   applyCameraState(mesh: RedGPU.Display.Mesh, nextState: CameraSnapshot): boolean {
     const meta = this.#deps.nodeMetaMap.get(mesh);
     if (!meta || meta.nodeKind !== NODE_KIND.CAMERA) return false;
@@ -535,10 +547,24 @@ export class ViewportCameraManager {
     if (!mesh) return;
 
     const cam = pipView.camera as RedGPU.Camera.PerspectiveCamera;
-    cam.setPosition(mesh.x, mesh.y, mesh.z);
-    cam.rotationX = mesh.rotationX;
-    cam.rotationY = mesh.rotationY;
-    cam.rotationZ = mesh.rotationZ;
+    const mat = mesh.modelMatrix;
+    let wx = mesh.x;
+    let wy = mesh.y;
+    let wz = mesh.z;
+    let fx = 0;
+    let fy = 0;
+    let fz = -1;
+    if (mat && mat.length >= 16) {
+      wx = mat[12];
+      wy = mat[13];
+      wz = mat[14];
+      const zLen = Math.hypot(mat[8], mat[9], mat[10]) || 1;
+      fx = -mat[8] / zLen;
+      fy = -mat[9] / zLen;
+      fz = -mat[10] / zLen;
+    }
+    cam.setPosition(wx, wy, wz);
+    cam.lookAt(wx + fx, wy + fy, wz + fz);
   }
 
   syncOrthoBoundsOnResize(): void {

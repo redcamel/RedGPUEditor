@@ -494,3 +494,69 @@
   height: 2px;
   background-color: var(--ed-accent-secondary);
 }
+
+.derivedVecGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ed-space-1);
+}
+
+.derivedVecCell {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: var(--ed-control-height);
+  background-color: var(--ed-bg-1);
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  overflow: hidden;
+}
+
+.derivedVecBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  height: 100%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: var(--ed-leading-tight);
+  white-space: nowrap;
+  user-select: none;
+  flex-shrink: 0;
+  border-right: 1px solid var(--ed-border-subtle);
+}
+
+.derivedVecBadgeX {
+  background-color: color-mix(in srgb, var(--ed-axis-x) 20%, transparent);
+  color: var(--ed-axis-x);
+}
+
+.derivedVecBadgeY {
+  background-color: color-mix(in srgb, var(--ed-axis-y) 20%, transparent);
+  color: var(--ed-axis-y);
+}
+
+.derivedVecBadgeZ {
+  background-color: color-mix(in srgb, var(--ed-axis-z) 20%, transparent);
+  color: var(--ed-axis-z);
+}
+
+.derivedVecValue {
+  flex: 1;
+  min-width: 0;
+  padding: 0 5px;
+  color: var(--ed-text-secondary);
+  font-family: var(--ed-font-sans);
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: text;
+}

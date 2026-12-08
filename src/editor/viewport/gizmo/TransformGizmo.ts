@@ -1,5 +1,5 @@
 import type * as RedGPU from 'redgpu';
-import { EDITOR_EVENT, EditorEventBus } from '../../core/EditorEventBus';
+import { EDITOR_EVENT, EditorEventBus, type GizmoMode } from '../../core/EditorEventBus';
 import { EditorState, GIZMO_MODE, TRANSFORM_SPACE } from '../../core/EditorState';
 import type { BatchTransformItem } from '../../core/commands/BatchTransformCommand';
 import {
@@ -35,6 +35,7 @@ import {
 export type { GizmoTargetEntry } from './GizmoMath';
 import {
   GIZMO_AXIS,
+  GIZMO_AXIS_MASK,
   GIZMO_SNAP_DEFAULTS,
   type GizmoAxis,
   type GizmoSnapConfig,
@@ -55,6 +56,7 @@ export interface TransformGizmoOptions {
   onDuplicateForDrag?: () => boolean;
   onDragFeedback?: (active: boolean, clientX: number, clientY: number, label: string) => void;
   isScaleLocked?: (mesh: RedGPU.Display.Mesh) => boolean;
+  getAllowedAxisMask?: (targets: GizmoTargetEntry[], mode: GizmoMode) => number;
   resolveViewAtPoint?: (clientX: number, clientY: number, out: ViewportViewRegion) => boolean;
 }
 
@@ -88,6 +90,7 @@ export class TransformGizmo {
     | ((active: boolean, clientX: number, clientY: number, label: string) => void)
     | undefined;
   #isScaleLocked: ((mesh: RedGPU.Display.Mesh) => boolean) | undefined;
+  #getAllowedAxisMask: ((targets: GizmoTargetEntry[], mode: GizmoMode) => number) | undefined;
   #resolveViewAtPoint:
     | ((clientX: number, clientY: number, out: ViewportViewRegion) => boolean)
     | undefined;
@@ -100,6 +103,7 @@ export class TransformGizmo {
 
   #snapConfig: GizmoSnapConfig = { ...GIZMO_SNAP_DEFAULTS };
   #activeAxis: GizmoAxis = GIZMO_AXIS.NONE;
+  #currentAxisMask: number = GIZMO_AXIS_MASK.ALL;
   #isDragging: boolean = false;
   #lastDragEndMs: number = -Infinity;
   #dragMergeKey: string = '';
@@ -170,12 +174,18 @@ export class TransformGizmo {
     this.#onDuplicateForDrag = options.onDuplicateForDrag;
     this.#onDragFeedback = options.onDragFeedback;
     this.#isScaleLocked = options.isScaleLocked;
+    this.#getAllowedAxisMask = options.getAllowedAxisMask;
     this.#resolveViewAtPoint = options.resolveViewAtPoint;
 
     this.#visuals = new GizmoVisuals(options.redGPUContext, options.scene);
     this.#hitTester = new GizmoHitTester(this.#hitAxisX, this.#hitAxisY, this.#hitAxisZ);
 
-    this.#visuals.syncModeVisibility(this.#state.gizmoMode, this.#isDragging, this.#activeAxis);
+    this.#visuals.syncModeVisibility(
+      this.#state.gizmoMode,
+      this.#isDragging,
+      this.#activeAxis,
+      this.#currentAxisMask
+    );
     this.#bindEvents();
   }
 
@@ -200,6 +210,17 @@ export class TransformGizmo {
     if (targets.length === 0 || this.#state.gizmoMode === GIZMO_MODE.SELECT) {
       this.#visuals.setRootVisible(false);
       return;
+    }
+
+    const axisMask = this.#resolveAxisMask(targets, this.#state.gizmoMode);
+    if (axisMask !== this.#currentAxisMask) {
+      this.#currentAxisMask = axisMask;
+      this.#visuals.syncModeVisibility(
+        this.#state.gizmoMode,
+        this.#isDragging,
+        this.#activeAxis,
+        axisMask
+      );
     }
 
     let sumX = 0;
@@ -283,7 +304,14 @@ export class TransformGizmo {
           this.#visuals.setRootVisible(false);
           this.#canvas.style.cursor = '';
         }
-        this.#visuals.syncModeVisibility(this.#state.gizmoMode, this.#isDragging, this.#activeAxis);
+        const targets = this.#getSelectedTargets();
+        this.#currentAxisMask = this.#resolveAxisMask(targets, this.#state.gizmoMode);
+        this.#visuals.syncModeVisibility(
+          this.#state.gizmoMode,
+          this.#isDragging,
+          this.#activeAxis,
+          this.#currentAxisMask
+        );
       })
     );
 
@@ -477,12 +505,21 @@ export class TransformGizmo {
     }
   }
 
+  #resolveAxisMask(targets: GizmoTargetEntry[], mode: GizmoMode): number {
+    if (!this.#getAllowedAxisMask || targets.length === 0) {
+      return GIZMO_AXIS_MASK.ALL;
+    }
+    return this.#getAllowedAxisMask(targets, mode);
+  }
+
   #hitTestAxis(clientX: number, clientY: number): GizmoAxis {
     if (this.#state.gizmoMode === GIZMO_MODE.SELECT) return GIZMO_AXIS.NONE;
     const targets = this.#getSelectedTargets();
     if (targets.length === 0) return GIZMO_AXIS.NONE;
     if (!this.#computeMouseRay(clientX, clientY)) return GIZMO_AXIS.NONE;
 
+    const axisMask = this.#resolveAxisMask(targets, this.#state.gizmoMode);
+    this.#currentAxisMask = axisMask;
     this.#resolveCurrentBasis(targets);
     return this.#hitTester.hitTest(
       this.#state.gizmoMode,
@@ -490,7 +527,8 @@ export class TransformGizmo {
       this.#rayDir,
       this.#pivotPos,
       this.#rayCameraPos,
-      this.#currentScreenScale
+      this.#currentScreenScale,
+      axisMask
     );
   }
 
@@ -658,7 +696,7 @@ export class TransformGizmo {
     this.#activeAxis = axis;
     this.#dragMergeKey = `gizmo-drag-${Date.now()}`;
     this.#visuals.setHoveredAxis(axis);
-    this.#visuals.syncRotateVisualState(mode, true, axis);
+    this.#visuals.syncRotateVisualState(mode, true, axis, this.#currentAxisMask);
     this.#visuals.syncDragGuideLines(true, axis);
 
     this.#canvas.style.cursor = 'grabbing';
@@ -963,7 +1001,12 @@ export class TransformGizmo {
     this.#dragTargets = [];
     this.#canvas.style.cursor = '';
     this.#visuals.setHoveredAxis(GIZMO_AXIS.NONE);
-    this.#visuals.syncRotateVisualState(this.#state.gizmoMode, false, GIZMO_AXIS.NONE);
+    this.#visuals.syncRotateVisualState(
+      this.#state.gizmoMode,
+      false,
+      GIZMO_AXIS.NONE,
+      this.#currentAxisMask
+    );
     this.#visuals.syncDragGuideLines(false, GIZMO_AXIS.NONE);
     this.#onDragFeedback?.(false, 0, 0, '');
   }

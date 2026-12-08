@@ -5,7 +5,7 @@ import {
   distanceRayToSegment,
   intersectRayPlane,
 } from './GizmoMath';
-import { GIZMO_AXIS, type GizmoAxis } from './GizmoTypes';
+import { GIZMO_AXIS, GIZMO_AXIS_MASK, type GizmoAxis } from './GizmoTypes';
 
 export class GizmoHitTester {
   #hitSegA: Float32Array = new Float32Array(3);
@@ -13,28 +13,47 @@ export class GizmoHitTester {
   #hitPlanePoint: Float32Array = new Float32Array(3);
   #hitPlanes: Array<{
     axis: GizmoAxis;
+    mask: number;
     normal: Float32Array;
     u: Float32Array;
     v: Float32Array;
   }>;
-  #hitRings: Array<{ axis: GizmoAxis; normal: Float32Array }>;
-  #hitLinearAxes: Array<{ axis: GizmoAxis; dir: Float32Array }>;
+  #hitRings: Array<{ axis: GizmoAxis; mask: number; normal: Float32Array }>;
+  #hitLinearAxes: Array<{ axis: GizmoAxis; mask: number; dir: Float32Array }>;
 
   constructor(axisX: Float32Array, axisY: Float32Array, axisZ: Float32Array) {
     this.#hitPlanes = [
-      { axis: GIZMO_AXIS.XY, normal: axisZ, u: axisX, v: axisY },
-      { axis: GIZMO_AXIS.YZ, normal: axisX, u: axisY, v: axisZ },
-      { axis: GIZMO_AXIS.XZ, normal: axisY, u: axisX, v: axisZ },
+      {
+        axis: GIZMO_AXIS.XY,
+        mask: GIZMO_AXIS_MASK.X | GIZMO_AXIS_MASK.Y,
+        normal: axisZ,
+        u: axisX,
+        v: axisY,
+      },
+      {
+        axis: GIZMO_AXIS.YZ,
+        mask: GIZMO_AXIS_MASK.Y | GIZMO_AXIS_MASK.Z,
+        normal: axisX,
+        u: axisY,
+        v: axisZ,
+      },
+      {
+        axis: GIZMO_AXIS.XZ,
+        mask: GIZMO_AXIS_MASK.X | GIZMO_AXIS_MASK.Z,
+        normal: axisY,
+        u: axisX,
+        v: axisZ,
+      },
     ];
     this.#hitRings = [
-      { axis: GIZMO_AXIS.X, normal: axisX },
-      { axis: GIZMO_AXIS.Y, normal: axisY },
-      { axis: GIZMO_AXIS.Z, normal: axisZ },
+      { axis: GIZMO_AXIS.X, mask: GIZMO_AXIS_MASK.X, normal: axisX },
+      { axis: GIZMO_AXIS.Y, mask: GIZMO_AXIS_MASK.Y, normal: axisY },
+      { axis: GIZMO_AXIS.Z, mask: GIZMO_AXIS_MASK.Z, normal: axisZ },
     ];
     this.#hitLinearAxes = [
-      { axis: GIZMO_AXIS.X, dir: axisX },
-      { axis: GIZMO_AXIS.Y, dir: axisY },
-      { axis: GIZMO_AXIS.Z, dir: axisZ },
+      { axis: GIZMO_AXIS.X, mask: GIZMO_AXIS_MASK.X, dir: axisX },
+      { axis: GIZMO_AXIS.Y, mask: GIZMO_AXIS_MASK.Y, dir: axisY },
+      { axis: GIZMO_AXIS.Z, mask: GIZMO_AXIS_MASK.Z, dir: axisZ },
     ];
   }
 
@@ -44,9 +63,10 @@ export class GizmoHitTester {
     rayDir: Float32Array,
     pivotPos: Float32Array,
     cameraPos: Float32Array,
-    screenScale: number
+    screenScale: number,
+    axisMask: number = GIZMO_AXIS_MASK.ALL
   ): GizmoAxis {
-    if (mode === GIZMO_MODE.SELECT) return GIZMO_AXIS.NONE;
+    if (mode === GIZMO_MODE.SELECT || axisMask === GIZMO_AXIS_MASK.NONE) return GIZMO_AXIS.NONE;
     const s = screenScale;
     const px = pivotPos[0];
     const py = pivotPos[1];
@@ -58,6 +78,7 @@ export class GizmoHitTester {
       const planeMax = 0.54 * s;
       for (let i = 0; i < this.#hitPlanes.length; i += 1) {
         const p = this.#hitPlanes[i];
+        if ((axisMask & p.mask) !== p.mask) continue;
         if (intersectRayPlane(rayOrigin, rayDir, pivotPos, p.normal, this.#hitPlanePoint)) {
           const dx = this.#hitPlanePoint[0] - px;
           const dy = this.#hitPlanePoint[1] - py;
@@ -71,7 +92,15 @@ export class GizmoHitTester {
       }
 
       // 2. Axis arrows (X, Y, Z)
-      return this.#hitTestLinearAxes(rayOrigin, rayDir, pivotPos, 0.08 * s, 1.28 * s, 0.16 * s);
+      return this.#hitTestLinearAxes(
+        rayOrigin,
+        rayDir,
+        pivotPos,
+        0.08 * s,
+        1.28 * s,
+        0.16 * s,
+        axisMask
+      );
     }
 
     if (mode === GIZMO_MODE.ROTATE) {
@@ -104,6 +133,7 @@ export class GizmoHitTester {
 
       for (let i = 0; i < this.#hitRings.length; i += 1) {
         const r = this.#hitRings[i];
+        if ((axisMask & r.mask) === 0) continue;
         const nx = r.normal[0];
         const ny = r.normal[1];
         const nz = r.normal[2];
@@ -158,10 +188,18 @@ export class GizmoHitTester {
     }
 
     // Scale mode: center uniform cube first, then X/Y/Z handles
-    if (distanceRayToPoint(rayOrigin, rayDir, pivotPos) <= 0.24 * s) {
+    if (axisMask === GIZMO_AXIS_MASK.ALL && distanceRayToPoint(rayOrigin, rayDir, pivotPos) <= 0.24 * s) {
       return GIZMO_AXIS.XYZ;
     }
-    return this.#hitTestLinearAxes(rayOrigin, rayDir, pivotPos, 0.12 * s, 1.18 * s, 0.16 * s);
+    return this.#hitTestLinearAxes(
+      rayOrigin,
+      rayDir,
+      pivotPos,
+      0.12 * s,
+      1.18 * s,
+      0.16 * s,
+      axisMask
+    );
   }
 
   #hitTestLinearAxes(
@@ -170,7 +208,8 @@ export class GizmoHitTester {
     pivotPos: Float32Array,
     startOffset: number,
     endOffset: number,
-    threshold: number
+    threshold: number,
+    axisMask: number
   ): GizmoAxis {
     const px = pivotPos[0];
     const py = pivotPos[1];
@@ -180,6 +219,7 @@ export class GizmoHitTester {
 
     for (let i = 0; i < this.#hitLinearAxes.length; i += 1) {
       const a = this.#hitLinearAxes[i];
+      if ((axisMask & a.mask) === 0) continue;
       this.#hitSegA[0] = px + a.dir[0] * startOffset;
       this.#hitSegA[1] = py + a.dir[1] * startOffset;
       this.#hitSegA[2] = pz + a.dir[2] * startOffset;

@@ -3,6 +3,7 @@ import environmentsJson from '../../public/presets/environments.json';
 import renderingJson from '../../public/presets/rendering.json';
 import lightsJson from '../../public/presets/lights.json';
 import particlesJson from '../../public/presets/particles.json';
+import textFieldsJson from '../../public/presets/textFields.json';
 import {
   hydratePresetStore,
   type EnvironmentsPresetFile,
@@ -10,6 +11,7 @@ import {
   type MaterialsPresetFile,
   type ParticlesPresetFile,
   type RenderingPresetFile,
+  type TextFieldsPresetFile,
 } from '../../src/editor/core/PresetStore';
 
 hydratePresetStore({
@@ -18,4 +20,5 @@ hydratePresetStore({
   rendering: renderingJson as unknown as RenderingPresetFile,
   lights: lightsJson as unknown as LightsPresetFile,
   particles: particlesJson as unknown as ParticlesPresetFile,
+  textFields: textFieldsJson as unknown as TextFieldsPresetFile,
 });

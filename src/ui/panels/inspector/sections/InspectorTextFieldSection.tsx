@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { textFieldPresetsStore } from '../../../../editor/core/PresetStore';
 import {
   createDefaultTextField3DSnapshot,
   type TextField3DSnapshot,
@@ -15,61 +16,14 @@ import { SelectInput, type SelectOption } from '../../../components/SelectInput'
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from './InspectorTextFieldSection.module.css';
+import {
+  TextFieldPresetPickerPopover,
+  detectMatchingTextFieldPresetId,
+} from './TextFieldPresetPickerPopover';
 
 const DEFAULT_TEXT_FIELD = Object.freeze(createDefaultTextField3DSnapshot());
 
 type TextFieldSizeMode = 'world' | 'pixel';
-type TextFieldPresetId = 'custom' | 'cleanLabel' | 'darkBadge' | 'glassPill' | 'warningTag';
-
-const TEXT_FIELD_STYLE_PRESETS: Record<
-  Exclude<TextFieldPresetId, 'custom'>,
-  Partial<TextField3DSnapshot>
-> = Object.freeze({
-  cleanLabel: {
-    fontWeight: 'normal',
-    fontStyle: 'normal',
-    color: '#ffffff',
-    background: '#111827',
-    backgroundOpacity: 0,
-    padding: 0,
-    borderRadius: 0,
-  },
-  darkBadge: {
-    fontWeight: 'bold',
-    fontStyle: 'normal',
-    color: '#f8fafc',
-    background: '#0f172a',
-    backgroundOpacity: 0.85,
-    padding: 14,
-    borderRadius: 10,
-  },
-  glassPill: {
-    fontWeight: 'bold',
-    fontStyle: 'normal',
-    color: '#0f172a',
-    background: '#f8fafc',
-    backgroundOpacity: 0.9,
-    padding: 12,
-    borderRadius: 24,
-  },
-  warningTag: {
-    fontWeight: 'bold',
-    fontStyle: 'normal',
-    color: '#111827',
-    background: '#f59e0b',
-    backgroundOpacity: 0.95,
-    padding: 12,
-    borderRadius: 8,
-  },
-});
-
-const PRESET_OPTIONS: SelectOption<TextFieldPresetId>[] = [
-  { value: 'custom', label: 'Custom', disabled: true },
-  { value: 'cleanLabel', label: 'Clean Label' },
-  { value: 'darkBadge', label: 'Dark Badge' },
-  { value: 'glassPill', label: 'Glass Pill' },
-  { value: 'warningTag', label: 'Warning Tag' },
-];
 
 const FONT_FAMILY_OPTIONS: SelectOption<string>[] = [
   { value: 'Arial', label: 'Arial' },
@@ -100,29 +54,6 @@ const SIZE_MODE_OPTIONS: SegmentedOption<TextFieldSizeMode>[] = [
   { value: 'pixel', label: 'Pixel', title: 'Screen-fixed pixel height (auto from font & padding)' },
 ];
 
-function detectActivePreset(state: TextField3DSnapshot): TextFieldPresetId {
-  const keys: Array<Exclude<TextFieldPresetId, 'custom'>> = [
-    'cleanLabel',
-    'darkBadge',
-    'glassPill',
-    'warningTag',
-  ];
-  for (let i = 0; i < keys.length; i += 1) {
-    const key = keys[i];
-    const preset = TEXT_FIELD_STYLE_PRESETS[key];
-    const matches =
-      state.fontWeight === preset.fontWeight &&
-      state.fontStyle === preset.fontStyle &&
-      state.color.toLowerCase() === (preset.color ?? '').toLowerCase() &&
-      state.background.toLowerCase() === (preset.background ?? '').toLowerCase() &&
-      Math.abs(state.backgroundOpacity - (preset.backgroundOpacity ?? 0)) < 0.02 &&
-      state.padding === preset.padding &&
-      state.borderRadius === preset.borderRadius;
-    if (matches) return key;
-  }
-  return 'custom';
-}
-
 export interface InspectorTextFieldSectionProps {
   targetId: string;
   textFieldState: TextField3DSnapshot;
@@ -140,24 +71,23 @@ export function InspectorTextFieldSection({
 }: InspectorTextFieldSectionProps) {
   const textSessionRef = useRef(0);
   const sizeMode: TextFieldSizeMode = textFieldState.usePixelSize ? 'pixel' : 'world';
-  const activePreset = detectActivePreset(textFieldState);
+  const matchedPresetId = detectMatchingTextFieldPresetId(textFieldState);
   const fontOptions = FONT_FAMILY_OPTIONS.some((opt) => opt.value === textFieldState.fontFamily)
     ? FONT_FAMILY_OPTIONS
     : [{ value: textFieldState.fontFamily, label: textFieldState.fontFamily }, ...FONT_FAMILY_OPTIONS];
 
+  const handleSelectPreset = (presetId: string) => {
+    const found = textFieldPresetsStore.find((p) => p.id === presetId);
+    if (found) onUpdateTextField(found.patch);
+  };
+
   return (
     <CollapsibleSection title="Text Field 3D" defaultOpen={true}>
       <PropertyRow label="Style Preset">
-        <SelectInput
-          value={activePreset}
-          options={PRESET_OPTIONS}
-          ariaLabel="Text Field 3D Style Preset"
+        <TextFieldPresetPickerPopover
+          matchedPresetId={matchedPresetId}
           disabled={isLocked}
-          dataTestId="textfield3d-preset-select"
-          onChange={(presetId) => {
-            if (presetId === 'custom') return;
-            onUpdateTextField(TEXT_FIELD_STYLE_PRESETS[presetId]);
-          }}
+          onSelectPreset={handleSelectPreset}
         />
       </PropertyRow>
 

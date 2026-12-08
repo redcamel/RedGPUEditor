@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "presets": [
+    {
+      "id": "cleanLabel",
+      "label": "Clean Label",
+      "group": "Minimal",
+      "description": "Transparent crisp white text label",
+      "patch": {
+        "fontWeight": "normal",
+        "fontStyle": "normal",
+        "color": "#ffffff",
+        "background": "#111827",
+        "backgroundOpacity": 0,
+        "padding": 0,
+        "borderRadius": 0
+      }
+    },
+    {
+      "id": "darkBadge",
+      "label": "Dark Badge",
+      "group": "Badge",
+      "description": "High-contrast slate card badge",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#f8fafc",
+        "background": "#0f172a",
+        "backgroundOpacity": 0.85,
+        "padding": 14,
+        "borderRadius": 10
+      }
+    },
+    {
+      "id": "glassPill",
+      "label": "Glass Pill",
+      "group": "Badge",
+      "description": "Bright rounded frosted pill tag",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#0f172a",
+        "background": "#f8fafc",
+        "backgroundOpacity": 0.9,
+        "padding": 12,
+        "borderRadius": 24
+      }
+    },
+    {
+      "id": "infoChip",
+      "label": "Info Chip",
+      "group": "Status",
+      "description": "Blue informational HUD callout",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#eff6ff",
+        "background": "#2563eb",
+        "backgroundOpacity": 0.92,
+        "padding": 12,
+        "borderRadius": 16
+      }
+    },
+    {
+      "id": "successTag",
+      "label": "Success Tag",
+      "group": "Status",
+      "description": "Emerald active/ready indicator tag",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#ecfdf5",
+        "background": "#059669",
+        "backgroundOpacity": 0.92,
+        "padding": 12,
+        "borderRadius": 10
+      }
+    },
+    {
+      "id": "warningTag",
+      "label": "Warning Tag",
+      "group": "Status",
+      "description": "Amber caution sign with dark text",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#111827",
+        "background": "#f59e0b",
+        "backgroundOpacity": 0.95,
+        "padding": 12,
+        "borderRadius": 8
+      }
+    },
+    {
+      "id": "dangerAlert",
+      "label": "Danger Alert",
+      "group": "Status",
+      "description": "High-visibility crimson alert banner",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#fff1f2",
+        "background": "#dc2626",
+        "backgroundOpacity": 0.95,
+        "padding": 12,
+        "borderRadius": 8
+      }
+    },
+    {
+      "id": "neonSign",
+      "label": "Neon Cyan",
+      "group": "Accent",
+      "description": "Cyberpunk cyan text on dark backing",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "italic",
+        "color": "#22d3ee",
+        "background": "#090d16",
+        "backgroundOpacity": 0.9,
+        "padding": 14,
+        "borderRadius": 6
+      }
+    }
+  ]
+}

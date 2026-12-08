@@ -8,6 +8,7 @@ import type {
   RenderingPresetDefinition,
   SpotLightPresetDefinition,
   StandardMaterialPresetDefinition,
+  TextFieldPresetDefinition,
 } from './PresetTypes';
 
 export const PRESET_SCHEMA_VERSION = 1 as const;
@@ -46,12 +47,18 @@ export interface ParticlesPresetFile {
   presets: ParticlePresetDefinition[];
 }
 
+export interface TextFieldsPresetFile {
+  schemaVersion: number;
+  presets: TextFieldPresetDefinition[];
+}
+
 export interface PresetHydrationPayload {
   materials?: MaterialsPresetFile | null;
   environments?: EnvironmentsPresetFile | null;
   rendering?: RenderingPresetFile | null;
   lights?: LightsPresetFile | null;
   particles?: ParticlesPresetFile | null;
+  textFields?: TextFieldsPresetFile | null;
 }
 
 export const standardMaterialPresetsStore: StandardMaterialPresetDefinition[] = [];
@@ -66,6 +73,7 @@ export const lightKelvinPresetsStore: LightKelvinPresetDefinition[] = [];
 export const pointLightPresetsStore: PointLightPresetDefinition[] = [];
 export const spotLightPresetsStore: SpotLightPresetDefinition[] = [];
 export const particlePresetsStore: ParticlePresetDefinition[] = [];
+export const textFieldPresetsStore: TextFieldPresetDefinition[] = [];
 
 let revision = 0;
 const listeners = new Set<() => void>();
@@ -182,6 +190,14 @@ export function hydratePresetStore(payload: PresetHydrationPayload): void {
     changed = true;
   }
 
+  if (payload.textFields && isValidSchemaVersion(payload.textFields)) {
+    replaceArrayContents(
+      textFieldPresetsStore,
+      filterValidEntries<TextFieldPresetDefinition>(payload.textFields.presets)
+    );
+    changed = true;
+  }
+
   if (changed) {
     notifyPresetListeners();
   }
@@ -210,14 +226,21 @@ function normalizeBaseUrl(baseUrl: string): string {
 
 export async function loadAllPresets(baseUrl: string = '/'): Promise<void> {
   const prefix = `${normalizeBaseUrl(baseUrl)}presets/`;
-  const [materialsResult, environmentsResult, renderingResult, lightsResult, particlesResult] =
-    await Promise.allSettled([
-      fetchPresetJson<MaterialsPresetFile>(`${prefix}materials.json`),
-      fetchPresetJson<EnvironmentsPresetFile>(`${prefix}environments.json`),
-      fetchPresetJson<RenderingPresetFile>(`${prefix}rendering.json`),
-      fetchPresetJson<LightsPresetFile>(`${prefix}lights.json`),
-      fetchPresetJson<ParticlesPresetFile>(`${prefix}particles.json`),
-    ]);
+  const [
+    materialsResult,
+    environmentsResult,
+    renderingResult,
+    lightsResult,
+    particlesResult,
+    textFieldsResult,
+  ] = await Promise.allSettled([
+    fetchPresetJson<MaterialsPresetFile>(`${prefix}materials.json`),
+    fetchPresetJson<EnvironmentsPresetFile>(`${prefix}environments.json`),
+    fetchPresetJson<RenderingPresetFile>(`${prefix}rendering.json`),
+    fetchPresetJson<LightsPresetFile>(`${prefix}lights.json`),
+    fetchPresetJson<ParticlesPresetFile>(`${prefix}particles.json`),
+    fetchPresetJson<TextFieldsPresetFile>(`${prefix}textFields.json`),
+  ]);
 
   hydratePresetStore({
     materials: materialsResult.status === 'fulfilled' ? materialsResult.value : null,
@@ -225,5 +248,6 @@ export async function loadAllPresets(baseUrl: string = '/'): Promise<void> {
     rendering: renderingResult.status === 'fulfilled' ? renderingResult.value : null,
     lights: lightsResult.status === 'fulfilled' ? lightsResult.value : null,
     particles: particlesResult.status === 'fulfilled' ? particlesResult.value : null,
+    textFields: textFieldsResult.status === 'fulfilled' ? textFieldsResult.value : null,
   });
 }

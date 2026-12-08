@@ -11,6 +11,7 @@ import type {
 } from './PostEffectCatalog';
 import type { ParticleEmitterSnapshot } from './ParticleTypes';
 import type { PostEffectSnapshot } from './RenderDiagnosticsTypes';
+import type { TextField3DSnapshot } from './RuntimeSimulationTypes';
 
 export interface EnvironmentPresetDefinition {
   id: string;
@@ -109,4 +110,12 @@ export interface ParticlePresetDefinition {
   description: string;
   thumbnail?: string;
   patch: Partial<ParticleEmitterSnapshot>;
+}
+
+export interface TextFieldPresetDefinition {
+  id: string;
+  label: string;
+  group: string;
+  description?: string;
+  patch: Partial<TextField3DSnapshot>;
 }

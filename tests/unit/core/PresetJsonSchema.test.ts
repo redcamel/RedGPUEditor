@@ -4,6 +4,7 @@ import environmentsJson from '../../../public/presets/environments.json';
 import renderingJson from '../../../public/presets/rendering.json';
 import lightsJson from '../../../public/presets/lights.json';
 import particlesJson from '../../../public/presets/particles.json';
+import textFieldsJson from '../../../public/presets/textFields.json';
 import {
   PRESET_SCHEMA_VERSION,
   getPresetRevision,
@@ -11,6 +12,7 @@ import {
   lightKelvinPresetsStore,
   pointLightPresetsStore,
   spotLightPresetsStore,
+  textFieldPresetsStore,
 } from '../../../src/editor/core/PresetStore';
 import { ENVIRONMENT_PRESETS } from '../../../src/editor/core/EnvironmentPresets';
 import { PARTICLE_PRESETS, resolveParticlePresetSnapshot } from '../../../src/editor/core/ParticlePresets';
@@ -24,12 +26,13 @@ import {
 } from '../../../src/editor/core/RenderingPresets';
 
 describe('External JSON Presets (public/presets/*.json)', () => {
-  it('validates schemaVersion and unique IDs for all 5 domain preset JSON files', () => {
+  it('validates schemaVersion and unique IDs for all 6 domain preset JSON files', () => {
     expect(materialsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(environmentsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(renderingJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(lightsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(particlesJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
+    expect(textFieldsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
 
     expect(STANDARD_MATERIAL_PRESETS.length).toBe(4);
     expect(PBR_PRESETS.length).toBeGreaterThanOrEqual(10);
@@ -43,6 +46,7 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     expect(pointLightPresetsStore.length).toBeGreaterThanOrEqual(5);
     expect(spotLightPresetsStore.length).toBeGreaterThanOrEqual(5);
     expect(PARTICLE_PRESETS.length).toBeGreaterThanOrEqual(6);
+    expect(textFieldPresetsStore.length).toBeGreaterThanOrEqual(4);
 
     const checkUniqueIds = (items: Array<{ id: string }>) => {
       const seen = new Set<string>();
@@ -63,8 +67,13 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     checkUniqueIds(lightKelvinPresetsStore);
     checkUniqueIds([...pointLightPresetsStore, ...spotLightPresetsStore]);
     checkUniqueIds(PARTICLE_PRESETS);
+    checkUniqueIds(textFieldPresetsStore);
 
-    for (const preset of [...pointLightPresetsStore, ...spotLightPresetsStore]) {
+    for (const preset of [
+      ...pointLightPresetsStore,
+      ...spotLightPresetsStore,
+      ...textFieldPresetsStore,
+    ]) {
       expect(preset.group.length).toBeGreaterThan(0);
     }
 

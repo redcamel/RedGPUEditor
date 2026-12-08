@@ -43,6 +43,7 @@ import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
+import { CameraFrustumVisualizer } from './CameraFrustumVisualizer';
 import { LightVisualizer, type LightVisualizerTarget } from './LightVisualizer';
 import { DropPlacementMarker } from './DropPlacementMarker';
 import { DropTargetHighlighter } from './DropTargetHighlighter';
@@ -103,6 +104,7 @@ export class ViewportBridge {
   #dropTargetHighlighter: DropTargetHighlighter | null = null;
   #particleShapeVisualizer: ParticleShapeVisualizer | null = null;
   #lightVisualizer: LightVisualizer | null = null;
+  #cameraFrustumVisualizer: CameraFrustumVisualizer | null = null;
   #particleVisUnsubscribers: Array<() => void> = [];
   #marquee: ViewportMarqueeController;
   #onApplyBatchTransform: ((items: BatchTransformItem[], mergeKey: string) => void) | null = null;
@@ -526,6 +528,7 @@ export class ViewportBridge {
           const dropTargetHighlighter = new DropTargetHighlighter(redGPUContext, scene);
           const particleShapeVisualizer = new ParticleShapeVisualizer(redGPUContext, scene);
           const lightVisualizer = new LightVisualizer(redGPUContext, scene);
+          const cameraFrustumVisualizer = new CameraFrustumVisualizer(redGPUContext, scene);
           const selectedGizmoSet = new Set<object>();
           const activeLightTargets: LightVisualizerTarget[] = [];
           const syncSelectionVisualizers = () => {
@@ -547,6 +550,12 @@ export class ViewportBridge {
               } else {
                 particleShapeVisualizer.hide();
               }
+              const cameraState = this.#cameraManager.getCameraState(targetMesh);
+              if (cameraState) {
+                cameraFrustumVisualizer.setTarget(targetMesh, cameraState);
+              } else {
+                cameraFrustumVisualizer.hide();
+              }
               const binding = this.#envSim.getLightBinding(targetMesh);
               if (binding) {
                 selectedLightMesh = targetMesh;
@@ -554,6 +563,7 @@ export class ViewportBridge {
               }
             } else {
               particleShapeVisualizer.hide();
+              cameraFrustumVisualizer.hide();
             }
 
             this.#envSim.collectPinnedLightTargets(activeLightTargets, selectedLightMesh);
@@ -566,6 +576,7 @@ export class ViewportBridge {
               if (
                 payload.property === 'particle' ||
                 payload.property === 'light' ||
+                payload.property === 'camera' ||
                 payload.property === 'environment'
               ) {
                 syncSelectionVisualizers();
@@ -592,6 +603,7 @@ export class ViewportBridge {
             dropTargetHighlighter.update();
             particleShapeVisualizer.update();
             lightVisualizer.update();
+            cameraFrustumVisualizer.update();
             this.#nodeFactory.syncGizmoIconScales(
               camera.x,
               camera.y,
@@ -611,6 +623,7 @@ export class ViewportBridge {
           this.#dropTargetHighlighter = dropTargetHighlighter;
           this.#particleShapeVisualizer = particleShapeVisualizer;
           this.#lightVisualizer = lightVisualizer;
+          this.#cameraFrustumVisualizer = cameraFrustumVisualizer;
           this.#view = view;
           this.#renderer = renderer;
 
@@ -709,6 +722,10 @@ export class ViewportBridge {
     if (this.#lightVisualizer) {
       this.#lightVisualizer.dispose();
       this.#lightVisualizer = null;
+    }
+    if (this.#cameraFrustumVisualizer) {
+      this.#cameraFrustumVisualizer.dispose();
+      this.#cameraFrustumVisualizer = null;
     }
     if (this.#transformGizmo) {
       this.#transformGizmo.dispose();

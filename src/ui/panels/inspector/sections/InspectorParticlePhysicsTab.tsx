@@ -3,7 +3,6 @@ import {
   createDefaultParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
 } from '../../../../editor/core/ParticleTypes';
-import { NumberScrubber } from '../../../components/NumberScrubber';
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
@@ -30,73 +29,6 @@ export function InspectorParticlePhysicsTab({
 
   return (
     <>
-      <PanelCard
-        storageKey="inspector.particle.gravity"
-        title="Gravity & Drag"
-        defaultOpen
-      >
-        <PropertyRow
-          label="Gravity"
-          isModified={
-            isNumberModified(state.gravityX, DEFAULT_PARTICLE.gravityX) ||
-            isNumberModified(state.gravityY, DEFAULT_PARTICLE.gravityY) ||
-            isNumberModified(state.gravityZ, DEFAULT_PARTICLE.gravityZ)
-          }
-          onReset={() =>
-            onChange({
-              gravityX: DEFAULT_PARTICLE.gravityX,
-              gravityY: DEFAULT_PARTICLE.gravityY,
-              gravityZ: DEFAULT_PARTICLE.gravityZ,
-            })
-          }
-        >
-          <div className={styles.vec3Grid}>
-            <NumberScrubber
-              label="X"
-              value={state.gravityX}
-              step={0.1}
-              accentColor="var(--ed-axis-x)"
-              disabled={isLocked}
-              onChange={(gravityX, mergeKey) => onChange({ gravityX }, mergeKey)}
-            />
-            <NumberScrubber
-              label="Y"
-              value={state.gravityY}
-              step={0.1}
-              accentColor="var(--ed-axis-y)"
-              disabled={isLocked}
-              onChange={(gravityY, mergeKey) => onChange({ gravityY }, mergeKey)}
-            />
-            <NumberScrubber
-              label="Z"
-              value={state.gravityZ}
-              step={0.1}
-              accentColor="var(--ed-axis-z)"
-              disabled={isLocked}
-              onChange={(gravityZ, mergeKey) => onChange({ gravityZ }, mergeKey)}
-            />
-          </div>
-        </PropertyRow>
-
-        <PropertyRow
-          label="Air Drag"
-          isModified={isNumberModified(state.drag, DEFAULT_PARTICLE.drag)}
-          onReset={() => onChange({ drag: DEFAULT_PARTICLE.drag })}
-        >
-          <SliderInput
-            value={state.drag}
-            min={0}
-            max={5}
-            hardMax={20}
-            step={0.05}
-            precision={2}
-            disabled={isLocked}
-            mergeKeyPrefix={`particle:${targetId}:drag`}
-            onChange={(drag, mergeKey) => onChange({ drag }, mergeKey)}
-          />
-        </PropertyRow>
-      </PanelCard>
-
       <PanelCard
         storageKey="inspector.particle.turbulence"
         title="Turbulence"

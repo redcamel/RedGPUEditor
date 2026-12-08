@@ -12,17 +12,23 @@ import {
   Square,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
-import type { AssetEntry } from '../../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
+  PARTICLE_BLEND_MODE,
+  PARTICLE_MESH_PRIMITIVE,
+  PARTICLE_RENDER_MODE,
   PARTICLE_SHAPE_TYPE,
   PARTICLE_SIMULATION_SPACE,
   createDefaultParticleEmitterSnapshot,
+  type ParticleBlendMode,
   type ParticleEmitterSnapshot,
+  type ParticleMeshPrimitive,
+  type ParticleRenderMode,
   type ParticleShapeType,
   type ParticleSimulationSpace,
 } from '../../../../editor/core/ParticleTypes';
 import type { ParticlePlaybackAction } from '../../../../editor/viewport/ViewportParticleNodeHelper';
+import { AssetSlot } from '../../../components/AssetSlot';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { EditorTooltip } from '../../../components/EditorTooltip';
 import { NumberScrubber } from '../../../components/NumberScrubber';
@@ -38,30 +44,35 @@ import { ToggleInput } from '../../../components/ToggleInput';
 import { InspectorParticlePhysicsTab } from './InspectorParticlePhysicsTab';
 import styles from './InspectorParticleSection.module.css';
 import {
+  InspectorParticleFlipbookCard,
   InspectorParticleVisualTab,
-  MESH_PRIMITIVE_OPTIONS,
 } from './InspectorParticleVisualTab';
 import { ParticlePresetPickerPopover } from './ParticlePresetPickerPopover';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
 
-const PARTICLE_TAB = Object.freeze({
-  EMIT: 'emit',
-  VISUAL: 'visual',
-  PHYSICS: 'physics',
-} as const);
-
-type ParticleTab = (typeof PARTICLE_TAB)[keyof typeof PARTICLE_TAB];
-
-const PARTICLE_TAB_OPTIONS: SegmentedOption<ParticleTab>[] = [
-  { value: PARTICLE_TAB.EMIT, label: 'Emit' },
-  { value: PARTICLE_TAB.VISUAL, label: 'Visual' },
-  { value: PARTICLE_TAB.PHYSICS, label: 'Physics' },
-];
-
 const SIM_SPACE_OPTIONS: SegmentedOption<ParticleSimulationSpace>[] = [
   { value: PARTICLE_SIMULATION_SPACE.WORLD, label: 'World' },
   { value: PARTICLE_SIMULATION_SPACE.LOCAL, label: 'Local' },
+];
+
+const RENDER_MODE_OPTIONS: SelectOption<ParticleRenderMode>[] = [
+  { value: PARTICLE_RENDER_MODE.BILLBOARD, label: 'Billboard' },
+  { value: PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD, label: 'Stretched Billboard' },
+  { value: PARTICLE_RENDER_MODE.MESH, label: '3D Mesh' },
+];
+
+const BLEND_MODE_OPTIONS: SelectOption<ParticleBlendMode>[] = [
+  { value: PARTICLE_BLEND_MODE.ADDITIVE, label: 'Additive' },
+  { value: PARTICLE_BLEND_MODE.ALPHA, label: 'Alpha' },
+  { value: PARTICLE_BLEND_MODE.PREMULTIPLIED, label: 'Premultiplied' },
+];
+
+const MESH_PRIMITIVE_OPTIONS: SelectOption<ParticleMeshPrimitive>[] = [
+  { value: PARTICLE_MESH_PRIMITIVE.BOX, label: 'Box' },
+  { value: PARTICLE_MESH_PRIMITIVE.SPHERE, label: 'Sphere' },
+  { value: PARTICLE_MESH_PRIMITIVE.CYLINDER, label: 'Cylinder' },
+  { value: PARTICLE_MESH_PRIMITIVE.TORUS, label: 'Torus' },
 ];
 
 const HEMISPHERE_ICON = (
@@ -115,8 +126,6 @@ export function InspectorParticleSection({
   onPlayback,
   onBurst,
 }: InspectorParticleSectionProps) {
-  const [activeTab, setActiveTab] = useState<ParticleTab>(PARTICLE_TAB.EMIT);
-
   const showRadius =
     state.shapeType === PARTICLE_SHAPE_TYPE.SPHERE ||
     state.shapeType === PARTICLE_SHAPE_TYPE.HEMISPHERE ||
@@ -235,25 +244,179 @@ export function InspectorParticleSection({
           </div>
         </PropertyRow>
 
-        <div className={styles.tabBarWrap} data-testid="particle-inspector-tabs">
+        <PropertyRow
+          label="Space"
+          isModified={state.simulationSpace !== DEFAULT_PARTICLE.simulationSpace}
+          onReset={() => onChange({ simulationSpace: DEFAULT_PARTICLE.simulationSpace })}
+        >
           <SegmentedControl
-            value={activeTab}
-            options={PARTICLE_TAB_OPTIONS}
-            ariaLabel="Particle inspector section tabs"
-            onChange={setActiveTab}
+            value={state.simulationSpace}
+            options={SIM_SPACE_OPTIONS}
+            ariaLabel="Simulation space"
+            disabled={isLocked}
+            onChange={(simulationSpace) => onChange({ simulationSpace })}
           />
-        </div>
+        </PropertyRow>
 
-        <div className={styles.tabPanel} role="tabpanel">
-          {/* TAB 1: EMIT (Emission + Emitter Shape) */}
-          {activeTab === PARTICLE_TAB.EMIT && (
-            <>
-              <PanelCard
-                storageKey="inspector.particle.emission"
-                title="Emission"
-                defaultOpen
-                meta={`${Math.round(state.rate)}/s`}
+        <div className={styles.moduleStack}>
+          <PanelCard
+            storageKey="inspector.particle.renderState"
+            title="Rendering"
+            defaultOpen
+            meta={`${
+              RENDER_MODE_OPTIONS.find((opt) => opt.value === state.renderMode)?.label ??
+              state.renderMode
+            } · ${
+              BLEND_MODE_OPTIONS.find((opt) => opt.value === state.blendMode)?.label ??
+              state.blendMode
+            }`}
+          >
+            <PropertyRow
+              label="Render Mode"
+              isModified={state.renderMode !== DEFAULT_PARTICLE.renderMode}
+              onReset={() => onChange({ renderMode: DEFAULT_PARTICLE.renderMode })}
+            >
+              <SelectInput
+                value={state.renderMode}
+                options={RENDER_MODE_OPTIONS}
+                ariaLabel="Render mode"
+                disabled={isLocked}
+                onChange={(renderMode) => onChange({ renderMode })}
+              />
+            </PropertyRow>
+
+            {state.renderMode === PARTICLE_RENDER_MODE.MESH && (
+              <PropertyRow
+                label="Mesh Primitive"
+                isModified={state.meshPrimitive !== DEFAULT_PARTICLE.meshPrimitive}
+                onReset={() => onChange({ meshPrimitive: DEFAULT_PARTICLE.meshPrimitive })}
               >
+                <SelectInput
+                  value={state.meshPrimitive}
+                  options={MESH_PRIMITIVE_OPTIONS}
+                  ariaLabel="Mesh primitive"
+                  disabled={isLocked}
+                  onChange={(meshPrimitive) => onChange({ meshPrimitive })}
+                />
+              </PropertyRow>
+            )}
+
+            {state.renderMode === PARTICLE_RENDER_MODE.STRETCHED_BILLBOARD && (
+              <>
+                <PropertyRow
+                  label="Stretch Length"
+                  isModified={isNumberModified(
+                    state.stretchLengthScale,
+                    DEFAULT_PARTICLE.stretchLengthScale
+                  )}
+                  onReset={() =>
+                    onChange({ stretchLengthScale: DEFAULT_PARTICLE.stretchLengthScale })
+                  }
+                >
+                  <SliderInput
+                    value={state.stretchLengthScale}
+                    min={0}
+                    max={5}
+                    hardMax={20}
+                    step={0.05}
+                    precision={2}
+                    disabled={isLocked}
+                    mergeKeyPrefix={`particle:${targetId}:stretchLen`}
+                    onChange={(stretchLengthScale, mergeKey) =>
+                      onChange({ stretchLengthScale }, mergeKey)
+                    }
+                  />
+                </PropertyRow>
+                <PropertyRow
+                  label="Stretch Speed"
+                  isModified={isNumberModified(
+                    state.stretchSpeedScale,
+                    DEFAULT_PARTICLE.stretchSpeedScale
+                  )}
+                  onReset={() =>
+                    onChange({ stretchSpeedScale: DEFAULT_PARTICLE.stretchSpeedScale })
+                  }
+                >
+                  <SliderInput
+                    value={state.stretchSpeedScale}
+                    min={0}
+                    max={2}
+                    hardMax={10}
+                    step={0.05}
+                    precision={2}
+                    disabled={isLocked}
+                    mergeKeyPrefix={`particle:${targetId}:stretchSpd`}
+                    onChange={(stretchSpeedScale, mergeKey) =>
+                      onChange({ stretchSpeedScale }, mergeKey)
+                    }
+                  />
+                </PropertyRow>
+              </>
+            )}
+
+            <PropertyRow
+              label="Blend Mode"
+              isModified={state.blendMode !== DEFAULT_PARTICLE.blendMode}
+              onReset={() => onChange({ blendMode: DEFAULT_PARTICLE.blendMode })}
+            >
+              <SelectInput
+                value={state.blendMode}
+                options={BLEND_MODE_OPTIONS}
+                ariaLabel="Blend mode"
+                disabled={isLocked}
+                onChange={(blendMode) => onChange({ blendMode })}
+              />
+            </PropertyRow>
+
+            <PropertyDivider />
+
+            <PropertyRow
+              label="Texture"
+              isModified={state.textureAssetId !== null}
+              onReset={() => onChange({ textureAssetId: null })}
+            >
+              <AssetSlot
+                acceptKind={ASSET_KIND.TEXTURE}
+                assetId={state.textureAssetId}
+                assets={textureAssets}
+                placeholder="Default Soft Glow"
+                disabled={isLocked}
+                onChange={(textureAssetId) => onChange({ textureAssetId })}
+              />
+            </PropertyRow>
+
+            <PropertyRow
+              label="Soft Edge"
+              isModified={isNumberModified(
+                state.softParticleDistance,
+                DEFAULT_PARTICLE.softParticleDistance
+              )}
+              onReset={() =>
+                onChange({ softParticleDistance: DEFAULT_PARTICLE.softParticleDistance })
+              }
+            >
+              <SliderInput
+                value={state.softParticleDistance}
+                min={0}
+                max={5}
+                hardMax={50}
+                step={0.05}
+                precision={2}
+                unit="m"
+                disabled={isLocked}
+                mergeKeyPrefix={`particle:${targetId}:softDist`}
+                onChange={(softParticleDistance, mergeKey) =>
+                  onChange({ softParticleDistance }, mergeKey)
+                }
+              />
+            </PropertyRow>
+          </PanelCard>
+          <PanelCard
+            storageKey="inspector.particle.emission"
+            title="Emission"
+            defaultOpen
+            meta={`${Math.round(state.rate)}/s`}
+          >
                 <PropertyRow
                   label="Max Count"
                   isModified={state.maxParticles !== DEFAULT_PARTICLE.maxParticles}
@@ -406,17 +569,66 @@ export function InspectorParticleSection({
                   />
                 </PropertyRow>
 
+                <PropertyDivider />
+
                 <PropertyRow
-                  label="Space"
-                  isModified={state.simulationSpace !== DEFAULT_PARTICLE.simulationSpace}
-                  onReset={() => onChange({ simulationSpace: DEFAULT_PARTICLE.simulationSpace })}
+                  label="Gravity"
+                  isModified={
+                    isNumberModified(state.gravityX, DEFAULT_PARTICLE.gravityX) ||
+                    isNumberModified(state.gravityY, DEFAULT_PARTICLE.gravityY) ||
+                    isNumberModified(state.gravityZ, DEFAULT_PARTICLE.gravityZ)
+                  }
+                  onReset={() =>
+                    onChange({
+                      gravityX: DEFAULT_PARTICLE.gravityX,
+                      gravityY: DEFAULT_PARTICLE.gravityY,
+                      gravityZ: DEFAULT_PARTICLE.gravityZ,
+                    })
+                  }
                 >
-                  <SegmentedControl
-                    value={state.simulationSpace}
-                    options={SIM_SPACE_OPTIONS}
-                    ariaLabel="Simulation space"
+                  <div className={styles.vec3Grid}>
+                    <NumberScrubber
+                      label="X"
+                      value={state.gravityX}
+                      step={0.1}
+                      accentColor="var(--ed-axis-x)"
+                      disabled={isLocked}
+                      onChange={(gravityX, mergeKey) => onChange({ gravityX }, mergeKey)}
+                    />
+                    <NumberScrubber
+                      label="Y"
+                      value={state.gravityY}
+                      step={0.1}
+                      accentColor="var(--ed-axis-y)"
+                      disabled={isLocked}
+                      onChange={(gravityY, mergeKey) => onChange({ gravityY }, mergeKey)}
+                    />
+                    <NumberScrubber
+                      label="Z"
+                      value={state.gravityZ}
+                      step={0.1}
+                      accentColor="var(--ed-axis-z)"
+                      disabled={isLocked}
+                      onChange={(gravityZ, mergeKey) => onChange({ gravityZ }, mergeKey)}
+                    />
+                  </div>
+                </PropertyRow>
+
+                <PropertyRow
+                  label="Air Drag"
+                  isModified={isNumberModified(state.drag, DEFAULT_PARTICLE.drag)}
+                  onReset={() => onChange({ drag: DEFAULT_PARTICLE.drag })}
+                >
+                  <SliderInput
+                    value={state.drag}
+                    min={0}
+                    max={5}
+                    hardMax={20}
+                    step={0.05}
+                    precision={2}
                     disabled={isLocked}
-                    onChange={(simulationSpace) => onChange({ simulationSpace })}
+                    mergeKeyPrefix={`particle:${targetId}:drag`}
+                    onChange={(drag, mergeKey) => onChange({ drag }, mergeKey)}
                   />
                 </PropertyRow>
               </PanelCard>
@@ -629,27 +841,27 @@ export function InspectorParticleSection({
                   />
                 </PropertyRow>
               </PanelCard>
-            </>
-          )}
 
-          {activeTab === PARTICLE_TAB.VISUAL && (
-            <InspectorParticleVisualTab
-              targetId={targetId}
-              state={state}
-              isLocked={isLocked}
-              textureAssets={textureAssets}
-              onChange={onChange}
-            />
-          )}
+          <InspectorParticleVisualTab
+            targetId={targetId}
+            state={state}
+            isLocked={isLocked}
+            onChange={onChange}
+          />
 
-          {activeTab === PARTICLE_TAB.PHYSICS && (
-            <InspectorParticlePhysicsTab
-              targetId={targetId}
-              state={state}
-              isLocked={isLocked}
-              onChange={onChange}
-            />
-          )}
+          <InspectorParticlePhysicsTab
+            targetId={targetId}
+            state={state}
+            isLocked={isLocked}
+            onChange={onChange}
+          />
+
+          <InspectorParticleFlipbookCard
+            targetId={targetId}
+            state={state}
+            isLocked={isLocked}
+            onChange={onChange}
+          />
         </div>
       </CollapsibleSection>
     </div>

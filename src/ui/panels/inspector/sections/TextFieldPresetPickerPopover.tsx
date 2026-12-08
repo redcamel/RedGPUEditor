@@ -12,6 +12,11 @@ import { usePresetRevision } from '../../../hooks/usePresetRevision';
 
 const PRESET_REFERENCE_FONT_SIZE = 72;
 
+export type TextFieldCommonSnapshot = Omit<
+  TextField3DSnapshot,
+  'useBillboard' | 'usePixelSize' | 'worldSize'
+>;
+
 export interface TextFieldPresetPickerPopoverProps {
   matchedPresetId: string;
   disabled?: boolean;
@@ -33,12 +38,12 @@ function scaleRadiusValue(value: TextFieldBorderRadius, scale: number): TextFiel
 export function resolveTextFieldPresetPatch(
   preset: TextFieldPresetDefinition,
   fontSize: number
-): Partial<TextField3DSnapshot> {
+): Partial<TextFieldCommonSnapshot> {
   const p = preset.patch;
   const safeFont = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : PRESET_REFERENCE_FONT_SIZE;
   const scale = safeFont / PRESET_REFERENCE_FONT_SIZE;
 
-  const next: Partial<TextField3DSnapshot> = { ...p };
+  const next: Partial<TextFieldCommonSnapshot> = { ...p };
   if (p.padding !== undefined) {
     next.padding = Math.max(0, Math.min(128, Math.round(p.padding * scale)));
   }
@@ -52,7 +57,7 @@ export function resolveTextFieldPresetPatch(
   return next;
 }
 
-export function detectMatchingTextFieldPresetId(state: TextField3DSnapshot): string {
+export function detectMatchingTextFieldPresetId(state: TextFieldCommonSnapshot): string {
   for (let i = 0; i < textFieldPresetsStore.length; i += 1) {
     const preset = textFieldPresetsStore[i];
     const p = resolveTextFieldPresetPatch(preset, state.fontSize);

@@ -3,7 +3,6 @@ import {
   createDefaultTextField3DSnapshot,
   getTextFieldBorderRadiusCorners,
   isSameTextFieldBorderRadius,
-  type TextField3DSnapshot,
 } from '../../../../editor/core/RuntimeSimulationTypes';
 import { ColorInput } from '../../../components/ColorInput';
 import { EditorTooltip } from '../../../components/EditorTooltip';
@@ -13,6 +12,7 @@ import { isHexColorModified, isNumberModified } from '../../../components/proper
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from './InspectorTextFieldSection.module.css';
+import type { TextFieldCommonSnapshot } from './TextFieldPresetPickerPopover';
 
 const DEFAULT_TEXT_FIELD = Object.freeze(createDefaultTextField3DSnapshot());
 
@@ -38,9 +38,9 @@ function renderCornerIcon(rotateDeg: number) {
 
 export interface InspectorTextFieldBoxSectionProps {
   targetId: string;
-  textFieldState: TextField3DSnapshot;
+  textFieldState: TextFieldCommonSnapshot;
   isLocked: boolean;
-  onUpdateTextField: (patch: Partial<TextField3DSnapshot>, mergeKey?: string) => void;
+  onUpdateTextField: (patch: Partial<TextFieldCommonSnapshot>, mergeKey?: string) => void;
 }
 
 export function InspectorTextFieldBoxSection({

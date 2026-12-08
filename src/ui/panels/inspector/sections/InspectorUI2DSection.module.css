@@ -96,57 +96,6 @@
   width: 100%;
 }
 
-.textarea {
-  width: 100%;
-  min-height: 60px;
-  padding: 6px 8px;
-  border-radius: var(--ed-radius-sm);
-  border: 1px solid var(--ed-border);
-  background: var(--ed-bg-0);
-  color: var(--ed-text-primary);
-  font-family: inherit;
-  font-size: var(--ed-text-xs);
-  resize: vertical;
-  box-sizing: border-box;
-}
-
-.textarea:focus {
-  outline: none;
-  border-color: var(--ed-accent-secondary);
-}
-
-.transportRow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.transportBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: var(--ed-control-height);
-  padding: 0 8px;
-  border-radius: var(--ed-radius-sm);
-  border: 1px solid var(--ed-border);
-  background: var(--ed-bg-0);
-  color: var(--ed-text-secondary);
-  font-size: var(--ed-text-xs);
-  cursor: pointer;
-}
-
-.transportBtn:hover:not(:disabled) {
-  background: var(--ed-bg-2);
-  color: var(--ed-text-primary);
-}
-
-.transportBtnActive {
-  background: color-mix(in srgb, var(--ed-accent-secondary) 20%, var(--ed-bg-2));
-  border-color: var(--ed-accent-secondary);
-  color: var(--ed-text-primary);
-}
-
 .sectionBadge {
   font-size: var(--ed-text-2xs);
   font-variant-numeric: tabular-nums;

@@ -31,6 +31,7 @@ import {
   TextFieldPresetPickerPopover,
   detectMatchingTextFieldPresetId,
   resolveTextFieldPresetPatch,
+  type TextFieldCommonSnapshot,
 } from './TextFieldPresetPickerPopover';
 
 const DEFAULT_TEXT_FIELD = Object.freeze(createDefaultTextField3DSnapshot());
@@ -56,23 +57,26 @@ const SIZE_MODE_OPTIONS: SegmentedOption<TextFieldSizeMode>[] = [
   { value: 'pixel', label: 'Pixel', title: 'Screen-fixed pixel height (auto from font & padding)' },
 ];
 
-export interface InspectorTextFieldSectionProps {
+export interface InspectorTextFieldCommonBodyProps {
   targetId: string;
-  textFieldState: TextField3DSnapshot;
-  runtimePixelSize: number | null;
+  labelPrefix: string;
+  placeholder: string;
+  textareaTestId: string;
+  textFieldState: TextFieldCommonSnapshot;
   isLocked: boolean;
-  onUpdateTextField: (patch: Partial<TextField3DSnapshot>, mergeKey?: string) => void;
+  onUpdateTextField: (patch: Partial<TextFieldCommonSnapshot>, mergeKey?: string) => void;
 }
 
-export function InspectorTextFieldSection({
+export function InspectorTextFieldCommonBody({
   targetId,
+  labelPrefix,
+  placeholder,
+  textareaTestId,
   textFieldState,
-  runtimePixelSize,
   isLocked,
   onUpdateTextField,
-}: InspectorTextFieldSectionProps) {
+}: InspectorTextFieldCommonBodyProps) {
   const textSessionRef = useRef(0);
-  const sizeMode: TextFieldSizeMode = textFieldState.usePixelSize ? 'pixel' : 'world';
   const matchedPresetId = detectMatchingTextFieldPresetId(textFieldState);
   const fontOptions = FONT_FAMILY_OPTIONS.some((opt) => opt.value === textFieldState.fontFamily)
     ? FONT_FAMILY_OPTIONS
@@ -84,7 +88,7 @@ export function InspectorTextFieldSection({
   };
 
   return (
-    <CollapsibleSection title="Text Field 3D" defaultOpen={true}>
+    <>
       <PropertyRow label="Style Preset">
         <TextFieldPresetPickerPopover
           matchedPresetId={matchedPresetId}
@@ -99,9 +103,9 @@ export function InspectorTextFieldSection({
           value={textFieldState.text}
           disabled={isLocked}
           rows={3}
-          placeholder="Enter 3D text (Enter for new line)..."
-          aria-label="Text Field 3D Content"
-          data-testid="textfield3d-textarea"
+          placeholder={placeholder}
+          aria-label={`${labelPrefix} Content`}
+          data-testid={textareaTestId}
           onFocus={() => {
             textSessionRef.current += 1;
           }}
@@ -125,7 +129,7 @@ export function InspectorTextFieldSection({
         <SelectInput
           value={textFieldState.fontFamily}
           options={fontOptions}
-          ariaLabel="Text Field 3D Font Family"
+          ariaLabel={`${labelPrefix} Font Family`}
           disabled={isLocked}
           onChange={(fontFamily) => onUpdateTextField({ fontFamily })}
         />
@@ -148,7 +152,7 @@ export function InspectorTextFieldSection({
           unit="px"
           disabled={isLocked}
           mergeKeyPrefix={`tf-size-${targetId}`}
-          ariaLabel="Text Field 3D Font Size"
+          ariaLabel={`${labelPrefix} Font Size`}
           onChange={(val, mk) => onUpdateTextField({ fontSize: Math.round(val) }, mk)}
         />
       </PropertyRow>
@@ -170,7 +174,7 @@ export function InspectorTextFieldSection({
         }
       >
         <div className={styles.formatRow}>
-          <div className={styles.formatGroup} role="group" aria-label="Text Field 3D Style">
+          <div className={styles.formatGroup} role="group" aria-label={`${labelPrefix} Style`}>
             <EditorTooltip content="Bold">
               <button
                 type="button"
@@ -212,7 +216,7 @@ export function InspectorTextFieldSection({
               </button>
             </EditorTooltip>
           </div>
-          <div className={styles.formatGroup} role="radiogroup" aria-label="Text Field 3D Text Align">
+          <div className={styles.formatGroup} role="radiogroup" aria-label={`${labelPrefix} Text Align`}>
             {ALIGN_ITEMS.map((item) => {
               const active = textFieldState.textAlign === item.value;
               const Icon =
@@ -304,7 +308,7 @@ export function InspectorTextFieldSection({
           value={textFieldState.color}
           disabled={isLocked}
           mergeKeyPrefix={`tf-color-${targetId}`}
-          ariaLabel="Text Field 3D Color"
+          ariaLabel={`${labelPrefix} Color`}
           onChange={(color, mk) => onUpdateTextField({ color }, mk)}
         />
       </PropertyRow>
@@ -313,6 +317,38 @@ export function InspectorTextFieldSection({
 
       <InspectorTextFieldBoxSection
         targetId={targetId}
+        textFieldState={textFieldState}
+        isLocked={isLocked}
+        onUpdateTextField={onUpdateTextField}
+      />
+    </>
+  );
+}
+
+export interface InspectorTextFieldSectionProps {
+  targetId: string;
+  textFieldState: TextField3DSnapshot;
+  runtimePixelSize: number | null;
+  isLocked: boolean;
+  onUpdateTextField: (patch: Partial<TextField3DSnapshot>, mergeKey?: string) => void;
+}
+
+export function InspectorTextFieldSection({
+  targetId,
+  textFieldState,
+  runtimePixelSize,
+  isLocked,
+  onUpdateTextField,
+}: InspectorTextFieldSectionProps) {
+  const sizeMode: TextFieldSizeMode = textFieldState.usePixelSize ? 'pixel' : 'world';
+
+  return (
+    <CollapsibleSection title="Text Field 3D" defaultOpen={true}>
+      <InspectorTextFieldCommonBody
+        targetId={targetId}
+        labelPrefix="Text Field 3D"
+        placeholder="Enter 3D text (Enter for new line)..."
+        textareaTestId="textfield3d-textarea"
         textFieldState={textFieldState}
         isLocked={isLocked}
         onUpdateTextField={onUpdateTextField}

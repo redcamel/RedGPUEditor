@@ -169,8 +169,22 @@ export interface InspectorSpriteSheet3DSectionProps {
   onControlPlayback: (action: 'play' | 'pause' | 'stop') => void;
 }
 
-export function InspectorSpriteSheet3DSection({
-  targetId,
+export type SpriteSheetCommonSnapshot = Pick<
+  SpriteSheet3DSnapshot,
+  'textureAssetId' | 'segmentW' | 'segmentH' | 'startIndex' | 'endIndex' | 'loop' | 'frameRate'
+>;
+
+export interface InspectorSpriteSheetCommonBodyProps {
+  sheetState: SpriteSheetCommonSnapshot;
+  playbackState: 'play' | 'pause' | 'stop' | null;
+  textureAssets: AssetEntry[];
+  previewImageUrl?: string | null;
+  isLocked: boolean;
+  onUpdateSheet: (patch: Partial<SpriteSheetCommonSnapshot>, mergeKey?: string) => void;
+  onControlPlayback: (action: 'play' | 'pause' | 'stop') => void;
+}
+
+export function InspectorSpriteSheetCommonBody({
   sheetState,
   playbackState,
   textureAssets,
@@ -178,8 +192,7 @@ export function InspectorSpriteSheet3DSection({
   isLocked,
   onUpdateSheet,
   onControlPlayback,
-}: InspectorSpriteSheet3DSectionProps) {
-  const sizeMode: SpriteSizeMode = sheetState.usePixelSize ? 'pixel' : 'world';
+}: InspectorSpriteSheetCommonBodyProps) {
   const maxFrameIndex = Math.max(0, sheetState.segmentW * sheetState.segmentH - 1);
   const previewUrl =
     previewImageUrl ?? resolvePreviewUrl(sheetState.textureAssetId, textureAssets);
@@ -201,7 +214,7 @@ export function InspectorSpriteSheet3DSection({
   };
 
   return (
-    <CollapsibleSection title="Sprite Sheet 3D" defaultOpen={true}>
+    <>
       <PropertyRow
         label="Sheet Texture"
         isModified={sheetState.textureAssetId !== DEFAULT_SPRITE_SHEET_3D.textureAssetId}
@@ -464,6 +477,33 @@ export function InspectorSpriteSheet3DSection({
           />
         </div>
       </PropertyRow>
+    </>
+  );
+}
+
+export function InspectorSpriteSheet3DSection({
+  targetId,
+  sheetState,
+  playbackState,
+  textureAssets,
+  previewImageUrl = null,
+  isLocked,
+  onUpdateSheet,
+  onControlPlayback,
+}: InspectorSpriteSheet3DSectionProps) {
+  const sizeMode: SpriteSizeMode = sheetState.usePixelSize ? 'pixel' : 'world';
+
+  return (
+    <CollapsibleSection title="Sprite Sheet 3D" defaultOpen={true}>
+      <InspectorSpriteSheetCommonBody
+        sheetState={sheetState}
+        playbackState={playbackState}
+        textureAssets={textureAssets}
+        previewImageUrl={previewImageUrl}
+        isLocked={isLocked}
+        onUpdateSheet={onUpdateSheet}
+        onControlPlayback={onControlPlayback}
+      />
 
       <PropertyDivider />
 

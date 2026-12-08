@@ -1,4 +1,12 @@
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from 'lucide-react';
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Italic,
+  MoveHorizontal,
+  MoveVertical,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { textFieldPresetsStore } from '../../../../editor/core/PresetStore';
 import {
@@ -22,6 +30,7 @@ import styles from './InspectorTextFieldSection.module.css';
 import {
   TextFieldPresetPickerPopover,
   detectMatchingTextFieldPresetId,
+  resolveTextFieldPresetPatch,
 } from './TextFieldPresetPickerPopover';
 
 const DEFAULT_TEXT_FIELD = Object.freeze(createDefaultTextField3DSnapshot());
@@ -83,11 +92,17 @@ export function InspectorTextFieldSection({
   onUpdateTextField,
 }: InspectorTextFieldSectionProps) {
   const textSessionRef = useRef(0);
-  const lastOpaqueBgRef = useRef(0.85);
+  const lastOpaqueBgRef = useRef(0.88);
   if (textFieldState.backgroundOpacity > 0.001) {
     lastOpaqueBgRef.current = textFieldState.backgroundOpacity;
   }
+  const lastBorderWidthRef = useRef(2);
+  if (textFieldState.borderWidth > 0) {
+    lastBorderWidthRef.current = textFieldState.borderWidth;
+  }
   const isBgTransparent = textFieldState.backgroundOpacity <= 0.001;
+  const hasBorder = textFieldState.borderWidth > 0;
+  const hasBox = !isBgTransparent || hasBorder;
   const radiusCorners = getTextFieldBorderRadiusCorners(textFieldState.borderRadius);
   const isRadiusMixed = !(
     radiusCorners[0] === radiusCorners[1] &&
@@ -104,7 +119,7 @@ export function InspectorTextFieldSection({
 
   const handleSelectPreset = (presetId: string) => {
     const found = textFieldPresetsStore.find((p) => p.id === presetId);
-    if (found) onUpdateTextField(found.patch);
+    if (found) onUpdateTextField(resolveTextFieldPresetPatch(found, textFieldState.fontSize));
   };
 
   return (
@@ -268,46 +283,48 @@ export function InspectorTextFieldSection({
       </PropertyRow>
 
       <PropertyRow
-        label="Line Height"
-        isModified={isNumberModified(textFieldState.lineHeight, DEFAULT_TEXT_FIELD.lineHeight)}
+        label="Spacing"
+        isModified={
+          isNumberModified(textFieldState.lineHeight, DEFAULT_TEXT_FIELD.lineHeight) ||
+          isNumberModified(textFieldState.letterSpacing, DEFAULT_TEXT_FIELD.letterSpacing)
+        }
         resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ lineHeight: DEFAULT_TEXT_FIELD.lineHeight })}
+        onReset={() =>
+          onUpdateTextField({
+            lineHeight: DEFAULT_TEXT_FIELD.lineHeight,
+            letterSpacing: DEFAULT_TEXT_FIELD.letterSpacing,
+          })
+        }
       >
-        <SliderInput
-          value={textFieldState.lineHeight}
-          min={0.8}
-          max={2.4}
-          hardMin={0.8}
-          hardMax={3.0}
-          step={0.05}
-          precision={2}
-          disabled={isLocked}
-          mergeKeyPrefix={`tf-lh-${targetId}`}
-          ariaLabel="Text Field 3D Line Height"
-          onChange={(val, mk) => onUpdateTextField({ lineHeight: val }, mk)}
-        />
-      </PropertyRow>
-
-      <PropertyRow
-        label="Letter Spacing"
-        isModified={isNumberModified(textFieldState.letterSpacing, DEFAULT_TEXT_FIELD.letterSpacing)}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ letterSpacing: DEFAULT_TEXT_FIELD.letterSpacing })}
-      >
-        <SliderInput
-          value={textFieldState.letterSpacing}
-          min={-4}
-          max={16}
-          hardMin={-4}
-          hardMax={24}
-          step={0.5}
-          precision={1}
-          unit="px"
-          disabled={isLocked}
-          mergeKeyPrefix={`tf-ls-${targetId}`}
-          ariaLabel="Text Field 3D Letter Spacing"
-          onChange={(val, mk) => onUpdateTextField({ letterSpacing: val }, mk)}
-        />
+        <div className={styles.spacingGrid}>
+          <NumberScrubber
+            label="Line Height"
+            icon={<MoveVertical size={12} />}
+            value={textFieldState.lineHeight}
+            step={0.05}
+            disabled={isLocked}
+            onChange={(val, mk) =>
+              onUpdateTextField(
+                { lineHeight: Math.max(0.8, Math.min(3.0, Math.round(val * 100) / 100)) },
+                mk
+              )
+            }
+          />
+          <NumberScrubber
+            label="Letter Spacing"
+            icon={<MoveHorizontal size={12} />}
+            unit="px"
+            value={textFieldState.letterSpacing}
+            step={0.5}
+            disabled={isLocked}
+            onChange={(val, mk) =>
+              onUpdateTextField(
+                { letterSpacing: Math.max(-4, Math.min(24, Math.round(val * 10) / 10)) },
+                mk
+              )
+            }
+          />
+        </div>
       </PropertyRow>
 
       <PropertyRow
@@ -403,28 +420,98 @@ export function InspectorTextFieldSection({
       ) : null}
 
       <PropertyRow
-        label="Padding"
-        isModified={isNumberModified(textFieldState.padding, DEFAULT_TEXT_FIELD.padding)}
+        label="Border"
+        isModified={
+          hasBorder ||
+          isHexColorModified(textFieldState.borderColor, DEFAULT_TEXT_FIELD.borderColor)
+        }
         resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ padding: DEFAULT_TEXT_FIELD.padding })}
+        onReset={() =>
+          onUpdateTextField({
+            borderWidth: DEFAULT_TEXT_FIELD.borderWidth,
+            borderColor: DEFAULT_TEXT_FIELD.borderColor,
+          })
+        }
       >
-        <SliderInput
-          value={textFieldState.padding}
-          min={0}
-          max={64}
-          hardMin={0}
-          hardMax={128}
-          step={1}
-          precision={0}
-          unit="px"
-          disabled={isLocked}
-          mergeKeyPrefix={`tf-pad-${targetId}`}
-          ariaLabel="Text Field 3D Padding"
-          onChange={(val, mk) => onUpdateTextField({ padding: Math.round(val) }, mk)}
-        />
+        <div className={styles.bgColorRow}>
+          <EditorTooltip content={hasBorder ? 'Disable Border' : 'Enable Border'}>
+            <div>
+              <ToggleInput
+                checked={hasBorder}
+                disabled={isLocked}
+                label={!hasBorder ? 'None' : undefined}
+                ariaLabel="Enable Text Field 3D Border"
+                onChange={(checked) =>
+                  onUpdateTextField({
+                    borderWidth: checked ? lastBorderWidthRef.current : 0,
+                  })
+                }
+              />
+            </div>
+          </EditorTooltip>
+          {hasBorder ? (
+            <div className={styles.bgColorInputWrap}>
+              <ColorInput
+                value={textFieldState.borderColor}
+                disabled={isLocked}
+                mergeKeyPrefix={`tf-bc-${targetId}`}
+                ariaLabel="Text Field 3D Border Color"
+                onChange={(borderColor, mk) => onUpdateTextField({ borderColor }, mk)}
+              />
+            </div>
+          ) : null}
+        </div>
       </PropertyRow>
 
-      {!isBgTransparent ? (
+      {hasBorder ? (
+        <PropertyRow
+          label="Border Width"
+          isModified={isNumberModified(textFieldState.borderWidth, DEFAULT_TEXT_FIELD.borderWidth)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateTextField({ borderWidth: DEFAULT_TEXT_FIELD.borderWidth })}
+        >
+          <SliderInput
+            value={textFieldState.borderWidth}
+            min={1}
+            max={12}
+            hardMin={0}
+            hardMax={16}
+            step={1}
+            precision={0}
+            unit="px"
+            disabled={isLocked}
+            mergeKeyPrefix={`tf-bw-${targetId}`}
+            ariaLabel="Text Field 3D Border Width"
+            onChange={(val, mk) => onUpdateTextField({ borderWidth: Math.round(val) }, mk)}
+          />
+        </PropertyRow>
+      ) : null}
+
+      {hasBox ? (
+        <PropertyRow
+          label="Padding"
+          isModified={isNumberModified(textFieldState.padding, DEFAULT_TEXT_FIELD.padding)}
+          resetDisabled={isLocked}
+          onReset={() => onUpdateTextField({ padding: DEFAULT_TEXT_FIELD.padding })}
+        >
+          <SliderInput
+            value={textFieldState.padding}
+            min={0}
+            max={64}
+            hardMin={0}
+            hardMax={128}
+            step={1}
+            precision={0}
+            unit="px"
+            disabled={isLocked}
+            mergeKeyPrefix={`tf-pad-${targetId}`}
+            ariaLabel="Text Field 3D Padding"
+            onChange={(val, mk) => onUpdateTextField({ padding: Math.round(val) }, mk)}
+          />
+        </PropertyRow>
+      ) : null}
+
+      {hasBox ? (
         <PropertyRow
           label="Radius"
           isModified={

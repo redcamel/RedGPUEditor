@@ -13,6 +13,7 @@ import {
   encodeTextFieldHtml,
   isSameTextFieldBorderRadius,
   resolveTextFieldBackgroundCss,
+  resolveTextFieldBorderCss,
   resolveTextFieldBorderRadiusCss,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
@@ -334,6 +335,9 @@ export class ViewportBillboardNodeHelper {
     }
     if (!prev || prev.background !== next.background || prev.backgroundOpacity !== next.backgroundOpacity) {
       tf.background = resolveTextFieldBackgroundCss(next.background, next.backgroundOpacity);
+    }
+    if (!prev || prev.borderWidth !== next.borderWidth || prev.borderColor !== next.borderColor) {
+      tf.border = resolveTextFieldBorderCss(next.borderWidth, next.borderColor);
     }
     if (!prev || prev.padding !== next.padding) {
       tf.padding = next.padding;

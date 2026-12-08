@@ -12,8 +12,27 @@
         "color": "#ffffff",
         "background": "#111827",
         "backgroundOpacity": 0,
+        "borderWidth": 0,
+        "borderColor": "#ffffff",
         "padding": 0,
         "borderRadius": 0
+      }
+    },
+    {
+      "id": "outlineTag",
+      "label": "Outline Tag",
+      "group": "Minimal",
+      "description": "Transparent framed HUD callout",
+      "patch": {
+        "fontWeight": "bold",
+        "fontStyle": "normal",
+        "color": "#f8fafc",
+        "background": "#0f172a",
+        "backgroundOpacity": 0,
+        "borderWidth": 3,
+        "borderColor": "#f8fafc",
+        "padding": 24,
+        "borderRadius": 16
       }
     },
     {
@@ -26,9 +45,11 @@
         "fontStyle": "normal",
         "color": "#f8fafc",
         "background": "#0f172a",
-        "backgroundOpacity": 0.85,
-        "padding": 14,
-        "borderRadius": 10
+        "backgroundOpacity": 0.88,
+        "borderWidth": 2,
+        "borderColor": "#334155",
+        "padding": 28,
+        "borderRadius": 18
       }
     },
     {
@@ -41,9 +62,11 @@
         "fontStyle": "normal",
         "color": "#0f172a",
         "background": "#f8fafc",
-        "backgroundOpacity": 0.9,
-        "padding": 12,
-        "borderRadius": 24
+        "backgroundOpacity": 0.92,
+        "borderWidth": 0,
+        "borderColor": "#ffffff",
+        "padding": 26,
+        "borderRadius": 48
       }
     },
     {
@@ -57,8 +80,10 @@
         "color": "#eff6ff",
         "background": "#2563eb",
         "backgroundOpacity": 0.92,
-        "padding": 12,
-        "borderRadius": 16
+        "borderWidth": 2,
+        "borderColor": "#60a5fa",
+        "padding": 24,
+        "borderRadius": 32
       }
     },
     {
@@ -72,8 +97,10 @@
         "color": "#ecfdf5",
         "background": "#059669",
         "backgroundOpacity": 0.92,
-        "padding": 12,
-        "borderRadius": 10
+        "borderWidth": 2,
+        "borderColor": "#34d399",
+        "padding": 24,
+        "borderRadius": 18
       }
     },
     {
@@ -87,8 +114,10 @@
         "color": "#111827",
         "background": "#f59e0b",
         "backgroundOpacity": 0.95,
-        "padding": 12,
-        "borderRadius": 8
+        "borderWidth": 2,
+        "borderColor": "#fbbf24",
+        "padding": 24,
+        "borderRadius": 14
       }
     },
     {
@@ -102,23 +131,27 @@
         "color": "#fff1f2",
         "background": "#dc2626",
         "backgroundOpacity": 0.95,
-        "padding": 12,
-        "borderRadius": 8
+        "borderWidth": 2,
+        "borderColor": "#f87171",
+        "padding": 24,
+        "borderRadius": 14
       }
     },
     {
       "id": "neonSign",
       "label": "Neon Cyan",
       "group": "Accent",
-      "description": "Cyberpunk cyan text on dark backing",
+      "description": "Cyberpunk cyan framed sign on dark backing",
       "patch": {
         "fontWeight": "bold",
         "fontStyle": "italic",
         "color": "#22d3ee",
         "background": "#090d16",
-        "backgroundOpacity": 0.9,
-        "padding": 14,
-        "borderRadius": 6
+        "backgroundOpacity": 0.92,
+        "borderWidth": 3,
+        "borderColor": "#22d3ee",
+        "padding": 28,
+        "borderRadius": 12
       }
     }
   ]

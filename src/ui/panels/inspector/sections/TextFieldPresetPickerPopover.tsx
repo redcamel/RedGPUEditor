@@ -5,9 +5,12 @@ import {
   getTextFieldBorderRadiusCorners,
   isSameTextFieldBorderRadius,
   type TextField3DSnapshot,
+  type TextFieldBorderRadius,
 } from '../../../../editor/core/RuntimeSimulationTypes';
 import { PresetPickerPopover } from '../../../components/PresetPickerPopover';
 import { usePresetRevision } from '../../../hooks/usePresetRevision';
+
+const PRESET_REFERENCE_FONT_SIZE = 72;
 
 export interface TextFieldPresetPickerPopoverProps {
   matchedPresetId: string;
@@ -15,10 +18,44 @@ export interface TextFieldPresetPickerPopoverProps {
   onSelectPreset: (presetId: string) => void;
 }
 
+function scaleRadiusValue(value: TextFieldBorderRadius, scale: number): TextFieldBorderRadius {
+  const clampR = (n: number) => Math.max(0, Math.min(64, Math.round(n * scale)));
+  if (Array.isArray(value)) {
+    const tl = clampR(value[0]);
+    const tr = clampR(value[1]);
+    const br = clampR(value[2]);
+    const bl = clampR(value[3]);
+    return tl === tr && tr === br && br === bl ? tl : [tl, tr, br, bl];
+  }
+  return clampR(value);
+}
+
+export function resolveTextFieldPresetPatch(
+  preset: TextFieldPresetDefinition,
+  fontSize: number
+): Partial<TextField3DSnapshot> {
+  const p = preset.patch;
+  const safeFont = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : PRESET_REFERENCE_FONT_SIZE;
+  const scale = safeFont / PRESET_REFERENCE_FONT_SIZE;
+
+  const next: Partial<TextField3DSnapshot> = { ...p };
+  if (p.padding !== undefined) {
+    next.padding = Math.max(0, Math.min(128, Math.round(p.padding * scale)));
+  }
+  if (p.borderRadius !== undefined) {
+    next.borderRadius = scaleRadiusValue(p.borderRadius, scale);
+  }
+  if (p.borderWidth !== undefined) {
+    next.borderWidth =
+      p.borderWidth <= 0 ? 0 : Math.max(1, Math.min(16, Math.round(p.borderWidth * scale)));
+  }
+  return next;
+}
+
 export function detectMatchingTextFieldPresetId(state: TextField3DSnapshot): string {
   for (let i = 0; i < textFieldPresetsStore.length; i += 1) {
     const preset = textFieldPresetsStore[i];
-    const p = preset.patch;
+    const p = resolveTextFieldPresetPatch(preset, state.fontSize);
     const matches =
       (p.fontWeight === undefined || state.fontWeight === p.fontWeight) &&
       (p.fontStyle === undefined || state.fontStyle === p.fontStyle) &&
@@ -27,6 +64,10 @@ export function detectMatchingTextFieldPresetId(state: TextField3DSnapshot): str
         state.background.toLowerCase() === p.background.toLowerCase()) &&
       (p.backgroundOpacity === undefined ||
         Math.abs(state.backgroundOpacity - p.backgroundOpacity) < 0.02) &&
+      (p.borderWidth === undefined || state.borderWidth === p.borderWidth) &&
+      (p.borderColor === undefined ||
+        (state.borderWidth === 0 && p.borderWidth === 0) ||
+        state.borderColor.toLowerCase() === p.borderColor.toLowerCase()) &&
       (p.padding === undefined || state.padding === p.padding) &&
       (p.borderRadius === undefined ||
         isSameTextFieldBorderRadius(state.borderRadius, p.borderRadius));
@@ -56,14 +97,23 @@ function renderTextFieldThumb(preset: TextFieldPresetDefinition) {
   const bgHex = p.background ?? '#0f172a';
   const bgOpacity = p.backgroundOpacity ?? 0;
   const [tl, tr, br, bl] = getTextFieldBorderRadiusCorners(p.borderRadius ?? 0);
-  const scaleCorner = (v: number) => `${Math.min(14, Math.round(v * 0.55))}px`;
+  const scaleCorner = (v: number) => `${Math.min(14, Math.round(v * 0.35))}px`;
   const radiusCss =
     tl === tr && tr === br && br === bl
       ? scaleCorner(tl)
       : `${scaleCorner(tl)} ${scaleCorner(tr)} ${scaleCorner(br)} ${scaleCorner(bl)}`;
   const hasBg = bgOpacity > 0.02;
-  const padX = hasBg ? Math.max(8, Math.min(14, Math.round((p.padding ?? 10) * 0.85))) : 4;
-  const padY = hasBg ? Math.max(3, Math.min(6, Math.round((p.padding ?? 10) * 0.35))) : 2;
+  const borderW = p.borderWidth ?? 0;
+  const borderColor = p.borderColor ?? '#ffffff';
+  const hasBox = hasBg || borderW > 0;
+  const padX = hasBox ? Math.max(8, Math.min(14, Math.round((p.padding ?? 20) * 0.42))) : 4;
+  const padY = hasBox ? Math.max(3, Math.min(6, Math.round((p.padding ?? 20) * 0.18))) : 2;
+  const borderCss =
+    borderW > 0
+      ? `${Math.max(1, Math.min(2, Math.round(borderW * 0.5)))}px solid ${borderColor}`
+      : hasBg
+        ? '1px solid rgba(255,255,255,0.12)'
+        : '1px dashed rgba(255,255,255,0.16)';
 
   return (
     <span
@@ -85,7 +135,7 @@ function renderTextFieldThumb(preset: TextFieldPresetDefinition) {
           padding: `${padY}px ${padX}px`,
           borderRadius: radiusCss,
           backgroundColor: hasBg ? hexToRgbaCss(bgHex, bgOpacity) : 'transparent',
-          border: hasBg ? '1px solid rgba(255,255,255,0.12)' : '1px dashed rgba(255,255,255,0.16)',
+          border: borderCss,
           color,
           fontWeight: p.fontWeight ?? 'normal',
           fontStyle: p.fontStyle ?? 'normal',

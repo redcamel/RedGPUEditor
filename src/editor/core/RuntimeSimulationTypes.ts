@@ -344,6 +344,8 @@ export interface TextField3DSnapshot {
   color: string;
   background: string;
   backgroundOpacity: number;
+  borderWidth: number;
+  borderColor: string;
   padding: number;
   borderRadius: TextFieldBorderRadius;
   letterSpacing: number;
@@ -369,6 +371,8 @@ export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
     color: '#ffffff',
     background: '#111827',
     backgroundOpacity: 0,
+    borderWidth: 0,
+    borderColor: '#ffffff',
     padding: 0,
     borderRadius: 0,
     letterSpacing: 0,
@@ -426,6 +430,13 @@ export function resolveTextFieldBorderRadiusCss(
   return `${tl}px ${tr}px ${br}px ${bl}px`;
 }
 
+export function resolveTextFieldBorderCss(width: number, color: string): string {
+  const w = clampInt(width, 0, 16);
+  if (w <= 0) return '';
+  const safeColor = typeof color === 'string' && color.trim().length > 0 ? color.trim() : '#ffffff';
+  return `${w}px solid ${safeColor}`;
+}
+
 export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DSnapshot {
   const weight: TextFieldFontWeight = src.fontWeight === 'bold' ? 'bold' : 'normal';
   const style: TextFieldFontStyle = src.fontStyle === 'italic' ? 'italic' : 'normal';
@@ -446,6 +457,11 @@ export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DS
         ? src.background
         : '#111827',
     backgroundOpacity: clampNum(src.backgroundOpacity, 0, 1, 0),
+    borderWidth: clampInt(typeof src.borderWidth === 'number' ? src.borderWidth : 0, 0, 16),
+    borderColor:
+      typeof src.borderColor === 'string' && src.borderColor.trim().length > 0
+        ? src.borderColor
+        : '#ffffff',
     padding: clampInt(src.padding, 0, 128),
     borderRadius: normalizeTextFieldBorderRadius(src.borderRadius),
     letterSpacing: clampNum(src.letterSpacing, -4, 24, 0),

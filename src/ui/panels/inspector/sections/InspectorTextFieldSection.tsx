@@ -1,14 +1,17 @@
 import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { textFieldPresetsStore } from '../../../../editor/core/PresetStore';
 import {
   createDefaultTextField3DSnapshot,
+  getTextFieldBorderRadiusCorners,
+  isSameTextFieldBorderRadius,
   type TextField3DSnapshot,
   type TextFieldTextAlign,
 } from '../../../../editor/core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { EditorTooltip } from '../../../components/EditorTooltip';
+import { NumberScrubber } from '../../../components/NumberScrubber';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
@@ -44,6 +47,26 @@ const SIZE_MODE_OPTIONS: SegmentedOption<TextFieldSizeMode>[] = [
   { value: 'pixel', label: 'Pixel', title: 'Screen-fixed pixel height (auto from font & padding)' },
 ];
 
+function renderCornerIcon(rotateDeg: number) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      style={rotateDeg !== 0 ? { transform: `rotate(${rotateDeg}deg)` } : undefined}
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 9.5V6.5C2.5 4.29 4.29 2.5 6.5 2.5H9.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export interface InspectorTextFieldSectionProps {
   targetId: string;
   textFieldState: TextField3DSnapshot;
@@ -65,6 +88,14 @@ export function InspectorTextFieldSection({
     lastOpaqueBgRef.current = textFieldState.backgroundOpacity;
   }
   const isBgTransparent = textFieldState.backgroundOpacity <= 0.001;
+  const radiusCorners = getTextFieldBorderRadiusCorners(textFieldState.borderRadius);
+  const isRadiusMixed = !(
+    radiusCorners[0] === radiusCorners[1] &&
+    radiusCorners[1] === radiusCorners[2] &&
+    radiusCorners[2] === radiusCorners[3]
+  );
+  const [independentCorners, setIndependentCorners] = useState(false);
+  const showIndependentCorners = independentCorners || isRadiusMixed;
   const sizeMode: TextFieldSizeMode = textFieldState.usePixelSize ? 'pixel' : 'world';
   const matchedPresetId = detectMatchingTextFieldPresetId(textFieldState);
   const fontOptions = FONT_FAMILY_OPTIONS.some((opt) => opt.value === textFieldState.fontFamily)
@@ -393,27 +424,141 @@ export function InspectorTextFieldSection({
         />
       </PropertyRow>
 
-      <PropertyRow
-        label="Radius"
-        isModified={isNumberModified(textFieldState.borderRadius, DEFAULT_TEXT_FIELD.borderRadius)}
-        resetDisabled={isLocked}
-        onReset={() => onUpdateTextField({ borderRadius: DEFAULT_TEXT_FIELD.borderRadius })}
-      >
-        <SliderInput
-          value={textFieldState.borderRadius}
-          min={0}
-          max={48}
-          hardMin={0}
-          hardMax={64}
-          step={1}
-          precision={0}
-          unit="px"
-          disabled={isLocked}
-          mergeKeyPrefix={`tf-rad-${targetId}`}
-          ariaLabel="Text Field 3D Border Radius"
-          onChange={(val, mk) => onUpdateTextField({ borderRadius: Math.round(val) }, mk)}
-        />
-      </PropertyRow>
+      {!isBgTransparent ? (
+        <PropertyRow
+          label="Radius"
+          isModified={
+            !isSameTextFieldBorderRadius(textFieldState.borderRadius, DEFAULT_TEXT_FIELD.borderRadius)
+          }
+          resetDisabled={isLocked}
+          onReset={() => {
+            setIndependentCorners(false);
+            onUpdateTextField({ borderRadius: DEFAULT_TEXT_FIELD.borderRadius });
+          }}
+        >
+          <div className={styles.radiusStack}>
+            <div className={styles.radiusRow}>
+              <div className={styles.radiusScrubberWrap}>
+                <NumberScrubber
+                  label="Corner Radius"
+                  icon={renderCornerIcon(0)}
+                  unit="px"
+                  value={radiusCorners[0]}
+                  mixed={isRadiusMixed}
+                  step={1}
+                  disabled={isLocked}
+                  onChange={(val, mk) =>
+                    onUpdateTextField(
+                      { borderRadius: Math.max(0, Math.min(64, Math.round(val))) },
+                      mk
+                    )
+                  }
+                />
+              </div>
+              <EditorTooltip
+                content={
+                  showIndependentCorners ? 'Uniform Corner Radius' : 'Independent Corners'
+                }
+              >
+                <button
+                  type="button"
+                  className={
+                    showIndependentCorners
+                      ? `${styles.radiusCornersBtn} ${styles.radiusCornersBtnActive}`
+                      : styles.radiusCornersBtn
+                  }
+                  aria-label="Toggle Independent Corners"
+                  aria-pressed={showIndependentCorners}
+                  disabled={isLocked}
+                  onClick={() => {
+                    if (showIndependentCorners) {
+                      setIndependentCorners(false);
+                      if (isRadiusMixed) {
+                        onUpdateTextField({ borderRadius: radiusCorners[0] });
+                      }
+                    } else {
+                      setIndependentCorners(true);
+                    }
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path
+                      d="M2 5.5V4C2 2.9 2.9 2 4 2H5.5M8.5 2H10C11.1 2 12 2.9 12 4V5.5M12 8.5V10C12 11.1 11.1 12 10 12H8.5M5.5 12H4C2.9 12 2 11.1 2 10V8.5"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              </EditorTooltip>
+            </div>
+            {showIndependentCorners ? (
+              <div className={styles.radiusCornersGrid}>
+                <NumberScrubber
+                  label="Top Left"
+                  icon={renderCornerIcon(0)}
+                  unit="px"
+                  value={radiusCorners[0]}
+                  step={1}
+                  disabled={isLocked}
+                  onChange={(val, mk) => {
+                    const next = Math.max(0, Math.min(64, Math.round(val)));
+                    onUpdateTextField(
+                      { borderRadius: [next, radiusCorners[1], radiusCorners[2], radiusCorners[3]] },
+                      mk
+                    );
+                  }}
+                />
+                <NumberScrubber
+                  label="Top Right"
+                  icon={renderCornerIcon(90)}
+                  unit="px"
+                  value={radiusCorners[1]}
+                  step={1}
+                  disabled={isLocked}
+                  onChange={(val, mk) => {
+                    const next = Math.max(0, Math.min(64, Math.round(val)));
+                    onUpdateTextField(
+                      { borderRadius: [radiusCorners[0], next, radiusCorners[2], radiusCorners[3]] },
+                      mk
+                    );
+                  }}
+                />
+                <NumberScrubber
+                  label="Bottom Left"
+                  icon={renderCornerIcon(270)}
+                  unit="px"
+                  value={radiusCorners[3]}
+                  step={1}
+                  disabled={isLocked}
+                  onChange={(val, mk) => {
+                    const next = Math.max(0, Math.min(64, Math.round(val)));
+                    onUpdateTextField(
+                      { borderRadius: [radiusCorners[0], radiusCorners[1], radiusCorners[2], next] },
+                      mk
+                    );
+                  }}
+                />
+                <NumberScrubber
+                  label="Bottom Right"
+                  icon={renderCornerIcon(180)}
+                  unit="px"
+                  value={radiusCorners[2]}
+                  step={1}
+                  disabled={isLocked}
+                  onChange={(val, mk) => {
+                    const next = Math.max(0, Math.min(64, Math.round(val)));
+                    onUpdateTextField(
+                      { borderRadius: [radiusCorners[0], radiusCorners[1], next, radiusCorners[3]] },
+                      mk
+                    );
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        </PropertyRow>
+      ) : null}
 
       <PropertyRow
         label="Billboard"

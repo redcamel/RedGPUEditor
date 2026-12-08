@@ -111,3 +111,62 @@
   flex: 1;
   min-width: 0;
 }
+
+.radiusStack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.radiusRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.radiusScrubberWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.radiusCornersBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ed-control-height);
+  height: var(--ed-control-height);
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-secondary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.radiusCornersBtn:hover:not(:disabled) {
+  color: var(--ed-text-primary);
+  border-color: var(--ed-border-strong);
+  background-color: var(--ed-bg-2);
+}
+
+.radiusCornersBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.radiusCornersBtnActive {
+  color: var(--ed-accent-secondary);
+  border-color: var(--ed-accent-secondary);
+  background-color: color-mix(in srgb, var(--ed-accent-secondary) 14%, var(--ed-bg-0));
+}
+
+.radiusCornersGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}

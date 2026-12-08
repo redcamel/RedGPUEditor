@@ -91,7 +91,7 @@ describe('TextFieldCommands & HTML/style helpers', () => {
 
     history.undo();
     expect(live.text).toBe('Text 3D');
-    expect(live.fontSize).toBe(24);
+    expect(live.fontSize).toBe(72);
 
     history.redo();
     expect(live.text).toBe('Stage 2\nHall B');

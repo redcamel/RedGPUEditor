@@ -333,6 +333,7 @@ export function cloneSpriteSheet3DSnapshot(
 export type TextFieldFontWeight = 'normal' | 'bold';
 export type TextFieldFontStyle = 'normal' | 'italic';
 export type TextFieldTextAlign = 'left' | 'center' | 'right';
+export type TextFieldBorderRadius = number | [number, number, number, number];
 
 export interface TextField3DSnapshot {
   text: string;
@@ -344,7 +345,7 @@ export interface TextField3DSnapshot {
   background: string;
   backgroundOpacity: number;
   padding: number;
-  borderRadius: number;
+  borderRadius: TextFieldBorderRadius;
   letterSpacing: number;
   lineHeight: number;
   textAlign: TextFieldTextAlign;
@@ -362,7 +363,7 @@ export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
   return {
     text: 'Text 3D',
     fontFamily: 'Arial',
-    fontSize: 24,
+    fontSize: 72,
     fontWeight: 'normal',
     fontStyle: 'normal',
     color: '#ffffff',
@@ -377,6 +378,52 @@ export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
     usePixelSize: false,
     worldSize: 1,
   };
+}
+
+export function normalizeTextFieldBorderRadius(
+  value: unknown
+): TextFieldBorderRadius {
+  if (Array.isArray(value) && value.length >= 4) {
+    const tl = clampInt(Number(value[0]), 0, 64);
+    const tr = clampInt(Number(value[1]), 0, 64);
+    const br = clampInt(Number(value[2]), 0, 64);
+    const bl = clampInt(Number(value[3]), 0, 64);
+    if (tl === tr && tr === br && br === bl) return tl;
+    return [tl, tr, br, bl];
+  }
+  return clampInt(typeof value === 'number' ? value : 0, 0, 64);
+}
+
+export function getTextFieldBorderRadiusCorners(
+  value: TextFieldBorderRadius
+): [number, number, number, number] {
+  if (Array.isArray(value)) {
+    return [value[0], value[1], value[2], value[3]];
+  }
+  return [value, value, value, value];
+}
+
+export function isSameTextFieldBorderRadius(
+  a: TextFieldBorderRadius,
+  b: TextFieldBorderRadius
+): boolean {
+  const ca = getTextFieldBorderRadiusCorners(a);
+  const cb = getTextFieldBorderRadiusCorners(b);
+  return ca[0] === cb[0] && ca[1] === cb[1] && ca[2] === cb[2] && ca[3] === cb[3];
+}
+
+export function resolveTextFieldBorderRadiusCss(
+  value: TextFieldBorderRadius
+): number | string {
+  if (!Array.isArray(value)) {
+    return clampInt(value, 0, 64);
+  }
+  const tl = clampInt(value[0], 0, 64);
+  const tr = clampInt(value[1], 0, 64);
+  const br = clampInt(value[2], 0, 64);
+  const bl = clampInt(value[3], 0, 64);
+  if (tl === tr && tr === br && br === bl) return tl;
+  return `${tl}px ${tr}px ${br}px ${bl}px`;
 }
 
 export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DSnapshot {
@@ -400,7 +447,7 @@ export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DS
         : '#111827',
     backgroundOpacity: clampNum(src.backgroundOpacity, 0, 1, 0),
     padding: clampInt(src.padding, 0, 128),
-    borderRadius: clampInt(src.borderRadius, 0, 64),
+    borderRadius: normalizeTextFieldBorderRadius(src.borderRadius),
     letterSpacing: clampNum(src.letterSpacing, -4, 24, 0),
     lineHeight: clampNum(src.lineHeight, 0.8, 3.0, 1.4),
     textAlign: align,

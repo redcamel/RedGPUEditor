@@ -11,7 +11,9 @@ import {
   createDefaultSpriteSheet3DSnapshot,
   createDefaultTextField3DSnapshot,
   encodeTextFieldHtml,
+  isSameTextFieldBorderRadius,
   resolveTextFieldBackgroundCss,
+  resolveTextFieldBorderRadiusCss,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
   type TextField3DSnapshot,
@@ -336,8 +338,8 @@ export class ViewportBillboardNodeHelper {
     if (!prev || prev.padding !== next.padding) {
       tf.padding = next.padding;
     }
-    if (!prev || prev.borderRadius !== next.borderRadius) {
-      tf.borderRadius = next.borderRadius;
+    if (!prev || !isSameTextFieldBorderRadius(prev.borderRadius, next.borderRadius)) {
+      tf.borderRadius = resolveTextFieldBorderRadiusCss(next.borderRadius);
     }
     if (!prev || prev.letterSpacing !== next.letterSpacing) {
       tf.letterSpacing = next.letterSpacing;

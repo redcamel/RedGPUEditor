@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatNumericWithCommas, parseMathExpression } from '../utils/parseMathExpression';
 import { EditorTooltip } from './EditorTooltip';
 import styles from './NumberScrubber.module.css';
 
 export interface NumberScrubberProps {
   label: string;
+  icon?: ReactNode;
+  unit?: string;
   value: number;
   mixed?: boolean;
   step?: number;
@@ -24,6 +26,8 @@ function formatRawNumber(value: number): string {
 
 export function NumberScrubber({
   label,
+  icon,
+  unit,
   value,
   mixed = false,
   step = 0.1,
@@ -101,7 +105,7 @@ export function NumberScrubber({
           onPointerUp={handleBadgePointerUp}
           onPointerCancel={handleBadgePointerUp}
         >
-          {label}
+          {icon ?? label}
         </span>
       </EditorTooltip>
       <input
@@ -138,6 +142,7 @@ export function NumberScrubber({
           }
         }}
       />
+      {unit ? <span className={styles.unit}>{unit}</span> : null}
     </div>
   );
 }

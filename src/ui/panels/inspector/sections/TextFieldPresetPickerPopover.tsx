@@ -1,7 +1,11 @@
 import { memo, useMemo } from 'react';
 import { textFieldPresetsStore } from '../../../../editor/core/PresetStore';
 import type { TextFieldPresetDefinition } from '../../../../editor/core/PresetTypes';
-import type { TextField3DSnapshot } from '../../../../editor/core/RuntimeSimulationTypes';
+import {
+  getTextFieldBorderRadiusCorners,
+  isSameTextFieldBorderRadius,
+  type TextField3DSnapshot,
+} from '../../../../editor/core/RuntimeSimulationTypes';
 import { PresetPickerPopover } from '../../../components/PresetPickerPopover';
 import { usePresetRevision } from '../../../hooks/usePresetRevision';
 
@@ -24,7 +28,8 @@ export function detectMatchingTextFieldPresetId(state: TextField3DSnapshot): str
       (p.backgroundOpacity === undefined ||
         Math.abs(state.backgroundOpacity - p.backgroundOpacity) < 0.02) &&
       (p.padding === undefined || state.padding === p.padding) &&
-      (p.borderRadius === undefined || state.borderRadius === p.borderRadius);
+      (p.borderRadius === undefined ||
+        isSameTextFieldBorderRadius(state.borderRadius, p.borderRadius));
     if (matches) return preset.id;
   }
   return '';
@@ -50,7 +55,12 @@ function renderTextFieldThumb(preset: TextFieldPresetDefinition) {
   const color = p.color ?? '#ffffff';
   const bgHex = p.background ?? '#0f172a';
   const bgOpacity = p.backgroundOpacity ?? 0;
-  const radius = Math.min(14, Math.round((p.borderRadius ?? 0) * 0.55));
+  const [tl, tr, br, bl] = getTextFieldBorderRadiusCorners(p.borderRadius ?? 0);
+  const scaleCorner = (v: number) => `${Math.min(14, Math.round(v * 0.55))}px`;
+  const radiusCss =
+    tl === tr && tr === br && br === bl
+      ? scaleCorner(tl)
+      : `${scaleCorner(tl)} ${scaleCorner(tr)} ${scaleCorner(br)} ${scaleCorner(bl)}`;
   const hasBg = bgOpacity > 0.02;
   const padX = hasBg ? Math.max(8, Math.min(14, Math.round((p.padding ?? 10) * 0.85))) : 4;
   const padY = hasBg ? Math.max(3, Math.min(6, Math.round((p.padding ?? 10) * 0.35))) : 2;
@@ -73,7 +83,7 @@ function renderTextFieldThumb(preset: TextFieldPresetDefinition) {
           alignItems: 'center',
           justifyContent: 'center',
           padding: `${padY}px ${padX}px`,
-          borderRadius: `${radius}px`,
+          borderRadius: radiusCss,
           backgroundColor: hasBg ? hexToRgbaCss(bgHex, bgOpacity) : 'transparent',
           border: hasBg ? '1px solid rgba(255,255,255,0.12)' : '1px dashed rgba(255,255,255,0.16)',
           color,

@@ -1,9 +1,11 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   PARTICLE_COLLISION_MODE,
   createDefaultParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
 } from '../../../../editor/core/ParticleTypes';
+import { useEditorApp } from '../../../EditorAppContext';
+import { useWindRevision } from '../../../hooks/useEditorState';
 import { PanelCard } from '../../../components/PanelCard';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
@@ -25,6 +27,13 @@ export function InspectorParticlePhysicsTab({
   isLocked,
   onChange,
 }: InspectorParticlePhysicsTabProps) {
+  const app = useEditorApp();
+  const windRevision = useWindRevision();
+  const globalWindEnabled = useMemo(() => {
+    void windRevision;
+    return app.getWindState().enabled;
+  }, [app, windRevision]);
+
   const turbulenceEnabled = state.curlNoiseStrength > 0.0001;
   const lastCurlStrengthRef = useRef(1.0);
   if (turbulenceEnabled) {
@@ -112,34 +121,57 @@ export function InspectorParticlePhysicsTab({
 
       <PanelCard
         storageKey="inspector.particle.wind"
-        title="Scene Wind"
+        title="Wind"
         defaultOpen={false}
         toggleChecked={state.useWind}
         toggleDisabled={isLocked}
-        toggleAriaLabel="Toggle Scene Wind"
+        toggleAriaLabel="Toggle Wind"
         onToggle={(useWind) => onChange({ useWind })}
-        meta={state.useWind ? `${state.windMultiplier.toFixed(1)}×` : 'Off'}
+        meta={
+          !state.useWind
+            ? 'Off'
+            : globalWindEnabled
+              ? `${state.windMultiplier.toFixed(1)}×`
+              : 'Global Off'
+        }
       >
         <PropertyRow
           label="Influence"
           isModified={isNumberModified(state.windMultiplier, DEFAULT_PARTICLE.windMultiplier)}
           onReset={() => onChange({ windMultiplier: DEFAULT_PARTICLE.windMultiplier })}
+          disabledReason={!globalWindEnabled ? 'Requires Wind enabled in Environment' : undefined}
         >
           <SliderInput
             value={state.windMultiplier}
             min={0}
-            max={5}
-            hardMax={20}
+            max={10}
+            hardMax={50}
             step={0.05}
             precision={2}
-            disabled={isLocked}
+            disabled={isLocked || !globalWindEnabled}
             mergeKeyPrefix={`particle:${targetId}:windMul`}
             onChange={(windMultiplier, mergeKey) => onChange({ windMultiplier }, mergeKey)}
           />
         </PropertyRow>
-        <div className={styles.hintBadge}>
-          Driven by Environment → Wind direction &amp; strength
-        </div>
+        {globalWindEnabled ? (
+          <div className={styles.hintBadge}>
+            Driven by Environment → Wind direction &amp; strength
+          </div>
+        ) : (
+          <div className={styles.windWarningRow}>
+            <span className={styles.windWarningText}>
+              Environment Wind is currently disabled.
+            </span>
+            <button
+              type="button"
+              className={styles.windEnableBtn}
+              disabled={isLocked}
+              onClick={() => app.setWindState({ enabled: true })}
+            >
+              Enable
+            </button>
+          </div>
+        )}
       </PanelCard>
 
       <PanelCard

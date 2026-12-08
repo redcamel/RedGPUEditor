@@ -200,6 +200,11 @@ export function InspectorNonPbrTabs({
   }
 
   // Phong Material
+  const phongEmissiveStrengthReason =
+    !isHexColorModified(pbrState.emissiveHex, '#000000') && !pbrState.emissiveTextureId
+      ? 'Requires Emissive Color or Map'
+      : null;
+
   return (
     <div className={styles.materialTabPanel} role="tabpanel">
       <PanelCard title="Phong Surface" storageKey="inspector-mat-phong-surface">
@@ -274,6 +279,8 @@ export function InspectorNonPbrTabs({
         <PropertyRow
           label="Emissive Str."
           isModified={isNumberModified(pbrState.emissiveStrength, 1)}
+          resetDisabled={isLocked || phongEmissiveStrengthReason !== null}
+          disabledReason={phongEmissiveStrengthReason}
           onReset={() => onUpdatePbr({ emissiveStrength: 1 })}
         >
           <SliderInput
@@ -281,7 +288,7 @@ export function InspectorNonPbrTabs({
             min={0}
             max={10}
             step={0.05}
-            disabled={isLocked}
+            disabled={isLocked || phongEmissiveStrengthReason !== null}
             mergeKeyPrefix={`pbr-emissive-str:${targetId}`}
             onChange={(v, mk) => onUpdatePbr({ emissiveStrength: v }, mk)}
           />

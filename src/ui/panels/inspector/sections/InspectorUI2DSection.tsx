@@ -11,9 +11,9 @@ import {
   type TextField2DSnapshot,
 } from '../../../../editor/core/UI2DTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
+import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { ColorInput } from '../../../components/ColorInput';
 import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PanelCard } from '../../../components/PanelCard';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
@@ -60,11 +60,15 @@ export function InspectorSprite2DSection({
   onChange,
 }: InspectorSprite2DSectionProps) {
   return (
-    <PanelCard
+    <CollapsibleSection
       storageKey="inspector.ui2d.sprite"
       title="Sprite 2D"
       defaultOpen
-      meta={`${Math.round(state.width)}×${Math.round(state.height)}px`}
+      badge={
+        <span className={styles.sectionBadge}>
+          {Math.round(state.width)}×{Math.round(state.height)}px
+        </span>
+      }
     >
       <PropertyRow
         label="Size"
@@ -163,7 +167,7 @@ export function InspectorSprite2DSection({
           onChange={(blendMode) => onChange({ blendMode })}
         />
       </PropertyRow>
-    </PanelCard>
+    </CollapsibleSection>
   );
 }
 
@@ -191,11 +195,15 @@ export function InspectorSpriteSheet2DSection({
   const maxIdx = Math.max(0, state.segmentW * state.segmentH - 1);
 
   return (
-    <PanelCard
+    <CollapsibleSection
       storageKey="inspector.ui2d.spritesheet"
       title="Sprite Sheet 2D"
       defaultOpen
-      meta={`${state.segmentW}×${state.segmentH} · ${state.frameRate}fps`}
+      badge={
+        <span className={styles.sectionBadge}>
+          {state.segmentW}×{state.segmentH} · {state.frameRate}fps
+        </span>
+      }
     >
       <PropertyRow
         label="Texture"
@@ -392,7 +400,7 @@ export function InspectorSpriteSheet2DSection({
           onChange={(blendMode) => onChange({ blendMode })}
         />
       </PropertyRow>
-    </PanelCard>
+    </CollapsibleSection>
   );
 }
 
@@ -410,11 +418,11 @@ export function InspectorTextField2DSection({
   onChange,
 }: InspectorTextField2DSectionProps) {
   return (
-    <PanelCard
+    <CollapsibleSection
       storageKey="inspector.ui2d.textfield"
       title="Text Field 2D"
       defaultOpen
-      meta={`${state.fontSize}px`}
+      badge={<span className={styles.sectionBadge}>{state.fontSize}px</span>}
     >
       <PropertyRow
         label="Text"
@@ -567,6 +575,6 @@ export function InspectorTextField2DSection({
           onChange={(blendMode) => onChange({ blendMode })}
         />
       </PropertyRow>
-    </PanelCard>
+    </CollapsibleSection>
   );
 }

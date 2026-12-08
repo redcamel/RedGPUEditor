@@ -6,8 +6,8 @@ import {
   type UIAnchor2D,
 } from '../../../../editor/core/UI2DTypes';
 import { useEditorApp } from '../../../EditorAppContext';
+import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PanelCard } from '../../../components/PanelCard';
 import { PropertyDivider } from '../../../components/PropertyDivider';
 import { PropertyRow } from '../../../components/PropertyRow';
 import { isNumberModified } from '../../../components/propertyResetUtils';
@@ -61,11 +61,11 @@ export function InspectorTransform2DSection({
   return (
     <>
       {isRoot ? (
-        <PanelCard
+        <CollapsibleSection
           storageKey="inspector.ui2d.screenPin"
           title="Screen Pin"
           defaultOpen
-          meta={activeAnchorLabel}
+          badge={<span className={styles.sectionBadge}>{activeAnchorLabel}</span>}
         >
           <div className={styles.anchorRow}>
             <div className={styles.anchorGrid} role="radiogroup" aria-label="2D UI Screen Pin">
@@ -131,14 +131,14 @@ export function InspectorTransform2DSection({
               />
             </div>
           </PropertyRow>
-        </PanelCard>
+        </CollapsibleSection>
       ) : null}
 
-      <PanelCard
+      <CollapsibleSection
         storageKey="inspector.ui2d.transform"
         title="2D Transform"
         defaultOpen
-        meta={isRoot ? undefined : 'Local'}
+        badge={isRoot ? undefined : <span className={styles.sectionBadge}>Local</span>}
       >
         {!isRoot ? (
           <PropertyRow
@@ -262,7 +262,7 @@ export function InspectorTransform2DSection({
             />
           </div>
         </PropertyRow>
-      </PanelCard>
+      </CollapsibleSection>
     </>
   );
 }

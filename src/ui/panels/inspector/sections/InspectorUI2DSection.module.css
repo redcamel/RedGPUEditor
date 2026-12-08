@@ -146,3 +146,10 @@
   border-color: var(--ed-accent-secondary);
   color: var(--ed-text-primary);
 }
+
+.sectionBadge {
+  font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ed-text-muted);
+  font-weight: 500;
+}

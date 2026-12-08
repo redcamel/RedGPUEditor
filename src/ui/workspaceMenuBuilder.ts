@@ -15,6 +15,7 @@ import { EDITOR_THEME_ID, type EditorThemeId } from './themes';
 
 export interface WorkspaceMenuBuilderDeps {
   app: EditorApp;
+  version: string;
   statusBar: RedDokiaStatusBarSchema;
   onRequestImportAssets: () => void;
   onRequestOpenSceneJson: () => void;
@@ -27,6 +28,7 @@ export function buildWorkspaceTopBarSchema(
 ): RedDokiaTopBarSchema {
   const {
     app,
+    version,
     statusBar,
     onRequestImportAssets,
     onRequestOpenSceneJson,
@@ -46,6 +48,7 @@ export function buildWorkspaceTopBarSchema(
   const topBar: RedDokiaTopBarSchema = {
     logoText: 'RG',
     title: 'RedGPU Editor',
+    badge: `v${version}`,
     menus: [
       {
         id: 'file',

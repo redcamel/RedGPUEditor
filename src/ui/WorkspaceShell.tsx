@@ -46,10 +46,11 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import packageJson from '../../package.json';
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
-const EDITOR_VERSION = '0.0.12';
+const EDITOR_VERSION = packageJson.version;
 
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   hierarchy: ListTree,
@@ -211,6 +212,7 @@ export function WorkspaceShell() {
 
     const topBar = buildWorkspaceTopBarSchema({
       app,
+      version: EDITOR_VERSION,
       statusBar,
       onRequestImportAssets: () => assetInputRef.current?.click(),
       onRequestOpenSceneJson: () => fileInputRef.current?.click(),

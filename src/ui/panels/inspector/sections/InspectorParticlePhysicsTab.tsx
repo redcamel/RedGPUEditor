@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   PARTICLE_COLLISION_MODE,
   createDefaultParticleEmitterSnapshot,
@@ -25,6 +26,10 @@ export function InspectorParticlePhysicsTab({
   onChange,
 }: InspectorParticlePhysicsTabProps) {
   const turbulenceEnabled = state.curlNoiseStrength > 0.0001;
+  const lastCurlStrengthRef = useRef(1.0);
+  if (turbulenceEnabled) {
+    lastCurlStrengthRef.current = state.curlNoiseStrength;
+  }
   const collisionEnabled = state.collisionMode === PARTICLE_COLLISION_MODE.PLANE;
 
   return (
@@ -36,24 +41,29 @@ export function InspectorParticlePhysicsTab({
         toggleChecked={turbulenceEnabled}
         toggleDisabled={isLocked}
         toggleAriaLabel="Toggle Turbulence"
-        onToggle={(enabled) => onChange({ curlNoiseStrength: enabled ? 1.0 : 0 })}
+        onToggle={(enabled) =>
+          onChange({ curlNoiseStrength: enabled ? lastCurlStrengthRef.current : 0 })
+        }
         meta={turbulenceEnabled ? state.curlNoiseStrength.toFixed(1) : 'Off'}
       >
         <PropertyRow
           label="Strength"
           isModified={isNumberModified(state.curlNoiseStrength, DEFAULT_PARTICLE.curlNoiseStrength)}
-          onReset={() => onChange({ curlNoiseStrength: DEFAULT_PARTICLE.curlNoiseStrength })}
+          onReset={() => onChange({ curlNoiseStrength: 1.0 })}
         >
           <SliderInput
             value={state.curlNoiseStrength}
-            min={0}
+            min={0.05}
             max={10}
+            hardMin={0.01}
             hardMax={50}
             step={0.05}
             precision={2}
             disabled={isLocked}
             mergeKeyPrefix={`particle:${targetId}:curlStr`}
-            onChange={(curlNoiseStrength, mergeKey) => onChange({ curlNoiseStrength }, mergeKey)}
+            onChange={(curlNoiseStrength, mergeKey) =>
+              onChange({ curlNoiseStrength: Math.max(0.01, curlNoiseStrength) }, mergeKey)
+            }
           />
         </PropertyRow>
         <PropertyRow

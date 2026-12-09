@@ -36,15 +36,10 @@ import {
   ASSET_VIEW_MODE,
   MATERIAL_SUB_FILTER_ALL,
   MODEL_SUB_FILTER_ALL,
-  collectMaterialSubFilterGroups,
-  collectModelSubFilterGroups,
   computeVirtualGridMetrics,
   computeVirtualListMetrics,
   loadAssetBrowserPrefs,
-  matchesMaterialSubFilter,
-  matchesModelSubFilter,
   saveAssetBrowserPrefs,
-  sortAssets,
   type AssetBrowserPrefs,
   type AssetSortBy,
   type MaterialSubFilterKey,
@@ -53,19 +48,10 @@ import {
 import { buildAssetContextMenu } from './buildAssetContextMenu';
 import { useAssetDeleteConfirm } from './useAssetDeleteConfirm';
 import { useAssetGridArea } from './useAssetGridArea';
+import { useAssetLibraryQuery } from './useAssetLibraryQuery';
 import { useAssetMarqueeSelection } from './useAssetMarqueeSelection';
 import { useAssetSelectionAndRename } from './useAssetSelectionAndRename';
 import styles from './AssetBrowserPanel.module.css';
-
-function isLibraryAsset(entry: AssetEntry): boolean {
-  if (entry.metadata?.source === 'imported') return true;
-  if (entry.kind === ASSET_KIND.MATERIAL && entry.metadata?.shared === true) return true;
-  return (
-    entry.kind === ASSET_KIND.GLTF ||
-    entry.kind === ASSET_KIND.TEXTURE ||
-    entry.kind === ASSET_KIND.HDR
-  );
-}
 
 export function AssetBrowserPanel() {
   const app = useEditorApp();
@@ -88,21 +74,23 @@ export function AssetBrowserPanel() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const handleAssetsRemovedRef = useRef<(removedIds: Set<string>) => void>(() => {});
 
-  const handleCardSizeChange = useCallback((nextSize: number) => {
+  const updatePrefs = useCallback((patch: Partial<AssetBrowserPrefs>) => {
     setPrefs((prev) => {
-      const next = { ...prev, cardSize: nextSize };
+      const next = { ...prev, ...patch };
       saveAssetBrowserPrefs(next);
       return next;
     });
   }, []);
 
-  const handleListRowHeightChange = useCallback((nextHeight: number) => {
-    setPrefs((prev) => {
-      const next = { ...prev, listRowHeight: nextHeight };
-      saveAssetBrowserPrefs(next);
-      return next;
-    });
-  }, []);
+  const handleCardSizeChange = useCallback(
+    (nextSize: number) => updatePrefs({ cardSize: nextSize }),
+    [updatePrefs]
+  );
+
+  const handleListRowHeightChange = useCallback(
+    (nextHeight: number) => updatePrefs({ listRowHeight: nextHeight }),
+    [updatePrefs]
+  );
 
   const gridAreaWidth = useAssetGridArea({
     gridAreaRef,
@@ -120,57 +108,37 @@ export function AssetBrowserPanel() {
     }
   }, [activeFolderKey, filterMode, modelSubFilter, materialSubFilter, searchQuery, prefs.viewMode]);
 
-  const libraryAssets = useMemo(() => {
-    void assetsRevision;
-    return app.assetRegistry.listByKind().filter(isLibraryAsset);
-  }, [app, assetsRevision]);
+  const resetModelSubFilter = useCallback(() => setModelSubFilter(MODEL_SUB_FILTER_ALL), []);
+  const resetMaterialSubFilter = useCallback(
+    () => setMaterialSubFilter(MATERIAL_SUB_FILTER_ALL),
+    []
+  );
 
-  const folders = useMemo(() => {
-    void assetsRevision;
-    return app.listAssetFolders();
-  }, [app, assetsRevision]);
-
-  const activeFolderId =
-    activeFolderKey !== VIRTUAL_FOLDER_ALL && activeFolderKey !== VIRTUAL_FOLDER_ROOT
-      ? activeFolderKey
-      : null;
-
-  const breadcrumbFolders = useMemo(() => {
-    void assetsRevision;
-    return activeFolderId ? app.getAssetFolderPath(activeFolderId) : [];
-  }, [app, activeFolderId, assetsRevision]);
-
-  const { rootAssetCount, folderAssetCounts } = useMemo(() => {
-    void assetsRevision;
-    let unfiled = 0;
-    const directCounts = new Map<string, number>();
-    for (let i = 0; i < libraryAssets.length; i += 1) {
-      const fId = app.getAssetFolderId(libraryAssets[i].id);
-      if (!fId) {
-        unfiled += 1;
-      } else {
-        directCounts.set(fId, (directCounts.get(fId) ?? 0) + 1);
-      }
-    }
-    const recursiveCounts = new Map<string, number>();
-    for (let i = 0; i < folders.length; i += 1) {
-      const descendants = app.getAssetDescendantFolderIds(folders[i].id);
-      let sum = 0;
-      for (const descId of descendants) {
-        sum += directCounts.get(descId) ?? 0;
-      }
-      recursiveCounts.set(folders[i].id, sum);
-    }
-    return { rootAssetCount: unfiled, folderAssetCounts: recursiveCounts };
-  }, [app, libraryAssets, folders, assetsRevision]);
-
-  const updatePrefs = useCallback((patch: Partial<AssetBrowserPrefs>) => {
-    setPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      saveAssetBrowserPrefs(next);
-      return next;
-    });
-  }, []);
+  const {
+    libraryAssets,
+    folders,
+    activeFolderId,
+    breadcrumbFolders,
+    rootAssetCount,
+    folderAssetCounts,
+    getFolderName,
+    modelSubFilterGroups,
+    materialSubFilterGroups,
+    filteredAssets,
+    unusedCount,
+  } = useAssetLibraryQuery({
+    app,
+    assetsRevision,
+    activeFolderKey,
+    filterMode,
+    modelSubFilter,
+    materialSubFilter,
+    searchQuery,
+    sortBy: prefs.sortBy,
+    sortDir: prefs.sortDir,
+    onResetModelSubFilter: resetModelSubFilter,
+    onResetMaterialSubFilter: resetMaterialSubFilter,
+  });
 
   const handleToggleSort = useCallback(
     (column: AssetSortBy) => {
@@ -196,102 +164,6 @@ export function AssetBrowserPanel() {
     []
   );
 
-  const folderNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (let i = 0; i < folders.length; i += 1) {
-      map.set(folders[i].id, folders[i].name);
-    }
-    return map;
-  }, [folders]);
-
-  const getFolderName = useCallback(
-    (assetId: string): string => {
-      const folderId = app.getAssetFolderId(assetId);
-      if (!folderId) return 'Unfiled';
-      return folderNameById.get(folderId) ?? 'Unfiled';
-    },
-    [app, folderNameById]
-  );
-
-  const folderScopedAssets = useMemo(() => {
-    void assetsRevision;
-    const allowedFolderIds = activeFolderId ? app.getAssetDescendantFolderIds(activeFolderId) : null;
-    if (activeFolderKey === VIRTUAL_FOLDER_ALL) {
-      return libraryAssets;
-    }
-    return libraryAssets.filter((entry) => {
-      if (activeFolderKey === VIRTUAL_FOLDER_ROOT) {
-        return app.getAssetFolderId(entry.id) === null;
-      }
-      if (allowedFolderIds) {
-        const entryFolderId = app.getAssetFolderId(entry.id);
-        return Boolean(entryFolderId && allowedFolderIds.has(entryFolderId));
-      }
-      return true;
-    });
-  }, [app, libraryAssets, activeFolderKey, activeFolderId, assetsRevision]);
-
-  const modelSubFilterGroups = useMemo(
-    () => collectModelSubFilterGroups(folderScopedAssets),
-    [folderScopedAssets]
-  );
-
-  useEffect(() => {
-    if (modelSubFilter === MODEL_SUB_FILTER_ALL) return;
-    const exists =
-      modelSubFilterGroups.formatOptions.some((o) => o.key === modelSubFilter) ||
-      modelSubFilterGroups.badgeOptions.some((o) => o.key === modelSubFilter);
-    if (!exists) {
-      setModelSubFilter(MODEL_SUB_FILTER_ALL);
-    }
-  }, [modelSubFilter, modelSubFilterGroups]);
-
-  const materialSubFilterGroups = useMemo(
-    () => collectMaterialSubFilterGroups(folderScopedAssets),
-    [folderScopedAssets]
-  );
-
-  useEffect(() => {
-    if (materialSubFilter === MATERIAL_SUB_FILTER_ALL) return;
-    const exists = materialSubFilterGroups.typeOptions.some((o) => o.key === materialSubFilter);
-    if (!exists) {
-      setMaterialSubFilter(MATERIAL_SUB_FILTER_ALL);
-    }
-  }, [materialSubFilter, materialSubFilterGroups]);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const filteredAssets = useMemo(() => {
-    const filtered = folderScopedAssets.filter((entry) => {
-      if (filterMode === ASSET_FILTER_MODE.MODELS && !matchesModelSubFilter(entry, modelSubFilter)) {
-        return false;
-      }
-      if (filterMode === ASSET_FILTER_MODE.TEXTURES && entry.kind !== ASSET_KIND.TEXTURE)
-        return false;
-      if (filterMode === ASSET_FILTER_MODE.HDR && entry.kind !== ASSET_KIND.HDR) return false;
-      if (
-        filterMode === ASSET_FILTER_MODE.MATERIALS &&
-        !matchesMaterialSubFilter(entry, materialSubFilter)
-      ) {
-        return false;
-      }
-      if (filterMode === ASSET_FILTER_MODE.UNUSED && entry.refCount > 0) return false;
-      if (normalizedQuery && !entry.name.toLowerCase().includes(normalizedQuery)) {
-        return false;
-      }
-      return true;
-    });
-    return sortAssets(filtered, prefs.sortBy, prefs.sortDir);
-  }, [
-    folderScopedAssets,
-    filterMode,
-    modelSubFilter,
-    materialSubFilter,
-    normalizedQuery,
-    prefs.sortBy,
-    prefs.sortDir,
-  ]);
-
   const importSourcesIntoCurrentFolder = async (sources: AssetImportSource[]) => {
     if (sources.length === 0) return;
     const imported = await app.importAssetFiles(sources);
@@ -301,16 +173,6 @@ export function AssetBrowserPanel() {
       }
     }
   };
-
-  const unusedCount = useMemo(() => {
-    let count = 0;
-    for (let i = 0; i < libraryAssets.length; i += 1) {
-      if (libraryAssets[i].refCount === 0) {
-        count += 1;
-      }
-    }
-    return count;
-  }, [libraryAssets]);
 
   const handleActivateAsset = (entry: AssetEntry) => {
     void app.preloadAssetBuffer(entry.id);

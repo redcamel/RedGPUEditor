@@ -72,3 +72,7 @@ export const CREATE_NODE_GROUPS: CreateNodeGroupSpec[] = [
     ],
   },
 ];
+
+export const CREATE_3D_NODE_GROUPS: CreateNodeGroupSpec[] = CREATE_NODE_GROUPS.filter(
+  (group) => group.id !== 'ui-2d'
+);

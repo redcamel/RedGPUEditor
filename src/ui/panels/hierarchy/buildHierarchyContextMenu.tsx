@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
 import type { ContextMenuEntry } from '../../components/ContextMenu';
-import { CREATE_NODE_GROUPS } from '../../createNodeCatalog';
+import { CREATE_3D_NODE_GROUPS } from '../../createNodeCatalog';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 
 export interface HierarchyContextMenuActions {
@@ -37,8 +37,8 @@ function buildCreateSubmenuEntries(
   onAddNode: (kind: NodeKind, parentId: string | null) => void
 ): ContextMenuEntry[] {
   const entries: ContextMenuEntry[] = [];
-  for (let g = 0; g < CREATE_NODE_GROUPS.length; g += 1) {
-    const group = CREATE_NODE_GROUPS[g];
+  for (let g = 0; g < CREATE_3D_NODE_GROUPS.length; g += 1) {
+    const group = CREATE_3D_NODE_GROUPS[g];
     if (g > 0) {
       entries.push({ type: 'divider', id: `div-${group.id}` });
     }

@@ -47,6 +47,10 @@
   color: var(--ed-accent-secondary);
 }
 
+.headerBtnDimmed {
+  opacity: 0.6;
+}
+
 .countBadge {
   padding: 0 5px;
   height: 16px;
@@ -90,6 +94,19 @@
   background: var(--ed-bg-1);
   border-color: var(--ed-border);
   color: var(--ed-text-primary);
+}
+
+.quickAddBtnVisible {
+  color: var(--ed-icon-active);
+}
+
+.quickAddBtnVisible:hover {
+  color: var(--ed-icon-active);
+}
+
+.quickAddBtnHidden {
+  color: var(--ed-text-muted);
+  opacity: 0.7;
 }
 
 .quickAddMenu {

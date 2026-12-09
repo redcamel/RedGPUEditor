@@ -3,6 +3,8 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  Eye,
+  EyeOff,
   Plus,
 } from 'lucide-react';
 import {
@@ -45,6 +47,7 @@ export function HierarchyUI2DSection({
 }: HierarchyUI2DSectionProps) {
   const app = useEditorApp();
   const [isOpen, setIsOpen] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState<boolean>(() => app.getUI2DOverlayVisible());
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -74,6 +77,14 @@ export function HierarchyUI2DSection({
       window.removeEventListener('blur', clearDragToggle);
     };
   }, []);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+      if (payload.property === 'ui2dOverlay') {
+        setOverlayVisible(app.getUI2DOverlayVisible());
+      }
+    });
+  }, [app]);
 
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.RENAME_REQUESTED, ({ targetId }) => {
@@ -223,9 +234,9 @@ export function HierarchyUI2DSection({
       }
     };
 
-    walk(roots, 0, null, true, false, false, []);
+    walk(roots, 0, null, true, !overlayVisible, false, []);
     return { rows: out, totalCount: count, expandableIds: expandable, rowById: byId };
-  }, [app, revision, normalizedQuery, collapsedIds]);
+  }, [app, revision, normalizedQuery, collapsedIds, overlayVisible]);
 
   const {
     dropTarget,
@@ -427,7 +438,11 @@ export function HierarchyUI2DSection({
       >
         <button
           type="button"
-          className={styles.headerBtn}
+          className={
+            overlayVisible
+              ? styles.headerBtn
+              : `${styles.headerBtn} ${styles.headerBtnDimmed}`
+          }
           aria-expanded={isOpen}
           onClick={() => setIsOpen((prev) => !prev)}
         >
@@ -437,6 +452,24 @@ export function HierarchyUI2DSection({
         </button>
 
         <div className={styles.headerActions}>
+          <EditorTooltip content={overlayVisible ? 'Hide 2D UI Overlay' : 'Show 2D UI Overlay'}>
+            <button
+              type="button"
+              className={[
+                styles.quickAddBtn,
+                overlayVisible ? styles.quickAddBtnVisible : styles.quickAddBtnHidden,
+              ].join(' ')}
+              aria-label={overlayVisible ? 'Hide 2D UI Overlay' : 'Show 2D UI Overlay'}
+              aria-pressed={!overlayVisible}
+              data-testid="hierarchy-ui2d-toggle-visibility"
+              onClick={(event) => {
+                event.stopPropagation();
+                app.setUI2DOverlayVisible(!overlayVisible);
+              }}
+            >
+              {overlayVisible ? <Eye size={13} /> : <EyeOff size={13} />}
+            </button>
+          </EditorTooltip>
           <EditorTooltip content="Expand All">
             <button
               type="button"

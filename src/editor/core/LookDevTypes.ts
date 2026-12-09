@@ -137,6 +137,52 @@ export const TINT_BLEND_MODE_KEYS = [
 
 export type TintBlendModeKey = (typeof TINT_BLEND_MODE_KEYS)[number];
 
+const VALID_TINT_BLEND_MODES: Set<string> = new Set(TINT_BLEND_MODE_KEYS);
+
+export interface TintSnapshot {
+  useTint: boolean;
+  tintHex: string;
+  tintAlpha: number;
+  tintBlendMode: TintBlendModeKey;
+}
+
+export const DEFAULT_TINT_SNAPSHOT: TintSnapshot = Object.freeze({
+  useTint: false,
+  tintHex: '#ff0000',
+  tintAlpha: 1,
+  tintBlendMode: 'MULTIPLY',
+});
+
+export function cloneTintSnapshot(src?: Partial<TintSnapshot> | null): TintSnapshot {
+  if (!src) return { ...DEFAULT_TINT_SNAPSHOT };
+  const rawAlpha = src.tintAlpha;
+  const clampedAlpha =
+    typeof rawAlpha === 'number' && Number.isFinite(rawAlpha)
+      ? Math.max(0, Math.min(1, rawAlpha))
+      : DEFAULT_TINT_SNAPSHOT.tintAlpha;
+  return {
+    useTint: src.useTint === undefined ? DEFAULT_TINT_SNAPSHOT.useTint : Boolean(src.useTint),
+    tintHex: normalizeHexColor(
+      src.tintHex ?? DEFAULT_TINT_SNAPSHOT.tintHex,
+      DEFAULT_TINT_SNAPSHOT.tintHex
+    ),
+    tintAlpha: clampedAlpha,
+    tintBlendMode:
+      typeof src.tintBlendMode === 'string' && VALID_TINT_BLEND_MODES.has(src.tintBlendMode)
+        ? (src.tintBlendMode as TintBlendModeKey)
+        : DEFAULT_TINT_SNAPSHOT.tintBlendMode,
+  };
+}
+
+export function areTintSnapshotsEqual(a: TintSnapshot, b: TintSnapshot): boolean {
+  return (
+    a.useTint === b.useTint &&
+    a.tintHex === b.tintHex &&
+    a.tintAlpha === b.tintAlpha &&
+    a.tintBlendMode === b.tintBlendMode
+  );
+}
+
 export const SAMPLER_ADDRESS_MODE = Object.freeze({
   CLAMP_TO_EDGE: 'clamp-to-edge',
   REPEAT: 'repeat',

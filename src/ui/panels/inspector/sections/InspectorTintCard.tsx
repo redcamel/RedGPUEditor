@@ -1,6 +1,8 @@
 import {
+  DEFAULT_TINT_SNAPSHOT,
   TINT_BLEND_MODE_KEYS,
   type TintBlendModeKey,
+  type TintSnapshot,
 } from '../../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../../components/ColorInput';
 import { PanelCard } from '../../../components/PanelCard';
@@ -9,13 +11,6 @@ import { isHexColorModified, isNumberModified } from '../../../components/proper
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
 
-export interface TintStateLike {
-  useTint: boolean;
-  tintHex: string;
-  tintAlpha: number;
-  tintBlendMode: TintBlendModeKey;
-}
-
 export interface TintMixedFields {
   useTint?: boolean;
   tintHex?: boolean;
@@ -23,14 +18,7 @@ export interface TintMixedFields {
   tintBlendMode?: boolean;
 }
 
-export const DEFAULT_TINT_STATE: TintStateLike = Object.freeze({
-  useTint: false,
-  tintHex: '#ff0000',
-  tintAlpha: 1,
-  tintBlendMode: 'MULTIPLY',
-});
-
-export const TINT_BLEND_MODE_OPTIONS: SelectOption<TintBlendModeKey>[] = TINT_BLEND_MODE_KEYS.map(
+const TINT_BLEND_MODE_OPTIONS: SelectOption<TintBlendModeKey>[] = TINT_BLEND_MODE_KEYS.map(
   (key) => ({
     value: key,
     label: key
@@ -42,7 +30,7 @@ export const TINT_BLEND_MODE_OPTIONS: SelectOption<TintBlendModeKey>[] = TINT_BL
 
 export interface InspectorTintCardProps {
   storageKey: string;
-  state: TintStateLike;
+  state: TintSnapshot;
   isLocked: boolean;
   mergePrefix: string;
   toggleDisabled?: boolean;
@@ -50,7 +38,7 @@ export interface InspectorTintCardProps {
   blendModeAriaLabel?: string;
   meta?: string | null;
   mixedFields?: TintMixedFields;
-  onChange: (patch: Partial<TintStateLike>, mergeKey?: string) => void;
+  onChange: (patch: Partial<TintSnapshot>, mergeKey?: string) => void;
 }
 
 export function InspectorTintCard({
@@ -80,10 +68,10 @@ export function InspectorTintCard({
         label="Tint Color"
         isModified={
           Boolean(mixedFields?.tintHex) ||
-          isHexColorModified(state.tintHex, DEFAULT_TINT_STATE.tintHex)
+          isHexColorModified(state.tintHex, DEFAULT_TINT_SNAPSHOT.tintHex)
         }
         resetDisabled={isLocked}
-        onReset={() => onChange({ tintHex: DEFAULT_TINT_STATE.tintHex })}
+        onReset={() => onChange({ tintHex: DEFAULT_TINT_SNAPSHOT.tintHex })}
       >
         <ColorInput
           value={state.tintHex}
@@ -99,10 +87,10 @@ export function InspectorTintCard({
         label="Tint Alpha"
         isModified={
           Boolean(mixedFields?.tintAlpha) ||
-          isNumberModified(state.tintAlpha, DEFAULT_TINT_STATE.tintAlpha)
+          isNumberModified(state.tintAlpha, DEFAULT_TINT_SNAPSHOT.tintAlpha)
         }
         resetDisabled={isLocked}
-        onReset={() => onChange({ tintAlpha: DEFAULT_TINT_STATE.tintAlpha })}
+        onReset={() => onChange({ tintAlpha: DEFAULT_TINT_SNAPSHOT.tintAlpha })}
       >
         <SliderInput
           value={state.tintAlpha}
@@ -122,10 +110,10 @@ export function InspectorTintCard({
         label="Blend Mode"
         isModified={
           Boolean(mixedFields?.tintBlendMode) ||
-          state.tintBlendMode !== DEFAULT_TINT_STATE.tintBlendMode
+          state.tintBlendMode !== DEFAULT_TINT_SNAPSHOT.tintBlendMode
         }
         resetDisabled={isLocked}
-        onReset={() => onChange({ tintBlendMode: DEFAULT_TINT_STATE.tintBlendMode })}
+        onReset={() => onChange({ tintBlendMode: DEFAULT_TINT_SNAPSHOT.tintBlendMode })}
       >
         <SelectInput
           value={state.tintBlendMode}

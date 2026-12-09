@@ -5,6 +5,7 @@ import {
   normalizeHexColor,
   type MaterialType,
   type PBRMaterialSnapshot,
+  type TintSnapshot,
 } from '../core/LookDevTypes';
 import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
 import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
@@ -32,6 +33,33 @@ const defaultBitmapTextureCache = new WeakMap<
   RedGPU.Context.RedGPUContext,
   RedGPU.Resource.BitmapTexture
 >();
+
+export interface TintableRedGPUMaterial {
+  useTint?: boolean;
+  tint?: { setColorByHEX: (hex: string) => void; a: number };
+  tintBlendMode?: string;
+}
+
+export function applyTintToRedGPUMaterial(
+  material: TintableRedGPUMaterial | null | undefined,
+  next: TintSnapshot,
+  prev: TintSnapshot | null
+): void {
+  if (!material) return;
+  if (!prev || next.useTint !== prev.useTint) {
+    material.useTint = next.useTint;
+  }
+  if (
+    material.tint &&
+    (!prev || next.tintHex !== prev.tintHex || next.tintAlpha !== prev.tintAlpha)
+  ) {
+    material.tint.setColorByHEX(next.tintHex);
+    material.tint.a = Math.max(0, Math.min(1, next.tintAlpha));
+  }
+  if (!prev || next.tintBlendMode !== prev.tintBlendMode) {
+    material.tintBlendMode = next.tintBlendMode;
+  }
+}
 
 export function getDefaultBitmapTexture(
   ctx: RedGPU.Context.RedGPUContext

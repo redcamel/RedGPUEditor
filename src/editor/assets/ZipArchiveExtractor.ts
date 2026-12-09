@@ -1,4 +1,13 @@
-import type { AssetImportSource } from './AssetImporter';
+import type { GltfSourceFormat } from './GltfPackagePacker';
+
+export interface AssetImportSource {
+  name: string;
+  buffer: ArrayBuffer;
+  mimeType?: string;
+  relativePath?: string;
+  runtimeExtension?: string;
+  gltfSourceFormat?: GltfSourceFormat;
+}
 
 const EOCD_SIGNATURE = 0x06054b50;
 const CD_SIGNATURE = 0x02014b50;

@@ -15,43 +15,17 @@ import {
   resolveTextFieldBackgroundCss,
   resolveTextFieldBorderCss,
   resolveTextFieldBorderRadiusCss,
-  type BillboardTintSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
   type TextField3DSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import {
   DEFAULT_SPRITE_SHEET_TEXTURE_URL,
+  applyTintToRedGPUMaterial,
   getDefaultBitmapTexture,
+  type TintableRedGPUMaterial,
 } from './ViewportMaterialBridge';
 import type { ViewportTextureCache } from './ViewportTextureCache';
-
-interface TintableBillboardMaterial {
-  useTint?: boolean;
-  tint?: { setColorByHEX: (hex: string) => void; a: number };
-  tintBlendMode?: string;
-}
-
-function applyTintToBillboardMaterial(
-  material: TintableBillboardMaterial | null | undefined,
-  next: BillboardTintSnapshot,
-  prev: BillboardTintSnapshot | null
-): void {
-  if (!material) return;
-  if (!prev || next.useTint !== prev.useTint) {
-    material.useTint = next.useTint;
-  }
-  if (
-    material.tint &&
-    (!prev || next.tintHex !== prev.tintHex || next.tintAlpha !== prev.tintAlpha)
-  ) {
-    material.tint.setColorByHEX(next.tintHex);
-    material.tint.a = Math.max(0, Math.min(1, next.tintAlpha));
-  }
-  if (!prev || next.tintBlendMode !== prev.tintBlendMode) {
-    material.tintBlendMode = next.tintBlendMode;
-  }
-}
 
 export interface CreateBillboardNodeOptions {
   id?: string;
@@ -97,7 +71,7 @@ export class ViewportBillboardNodeHelper {
     const texture =
       this.#deps.textureCache.acquire(spriteState.textureAssetId) ?? getDefaultBitmapTexture(ctx);
     const material = new RedGPU.Material.BitmapMaterial(ctx, texture);
-    applyTintToBillboardMaterial(material as TintableBillboardMaterial, spriteState, null);
+    applyTintToRedGPUMaterial(material as TintableRedGPUMaterial, spriteState, null);
     const materialAssetId = this.#deps.assetRegistry.register(ASSET_KIND.MATERIAL, material, {
       name: 'Sprite3DMaterial',
       initialRefCount: 1,
@@ -156,7 +130,7 @@ export class ViewportBillboardNodeHelper {
     sheet.usePixelSize = spriteSheetState.usePixelSize;
     sheet.worldSize = spriteSheetState.worldSize;
     sheet.pixelSize = spriteSheetState.pixelSize;
-    applyTintToBillboardMaterial(sheet.material as TintableBillboardMaterial, spriteSheetState, null);
+    applyTintToRedGPUMaterial(sheet.material as TintableRedGPUMaterial, spriteSheetState, null);
     const id = this.#deps.idMap.register(sheet, options?.id);
     const metadata: EditorNodeMetadata = {
       nodeKind: NODE_KIND.SPRITE_SHEET_3D,
@@ -226,7 +200,7 @@ export class ViewportBillboardNodeHelper {
       mesh.material.diffuseTexture =
         this.#deps.textureCache.acquire(normalized.textureAssetId) ?? getDefaultBitmapTexture(ctx);
     }
-    applyTintToBillboardMaterial(mesh.material as TintableBillboardMaterial, normalized, prev);
+    applyTintToRedGPUMaterial(mesh.material as TintableRedGPUMaterial, normalized, prev);
 
     meta.spriteState = normalized;
     return true;
@@ -300,7 +274,7 @@ export class ViewportBillboardNodeHelper {
     mesh.usePixelSize = normalized.usePixelSize;
     mesh.worldSize = normalized.worldSize;
     mesh.pixelSize = normalized.pixelSize;
-    applyTintToBillboardMaterial(mesh.material as TintableBillboardMaterial, normalized, prev);
+    applyTintToRedGPUMaterial(mesh.material as TintableRedGPUMaterial, normalized, prev);
 
     meta.spriteSheetState = normalized;
     return true;
@@ -445,6 +419,6 @@ export class ViewportBillboardNodeHelper {
     if (!prev || prev.worldSize !== next.worldSize) {
       tf.worldSize = next.worldSize;
     }
-    applyTintToBillboardMaterial(tf.material as TintableBillboardMaterial, next, prev);
+    applyTintToRedGPUMaterial(tf.material as TintableRedGPUMaterial, next, prev);
   }
 }

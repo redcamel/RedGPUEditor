@@ -1,9 +1,10 @@
 import { ASSET_KIND, AssetRegistry, type AssetEntry, type AssetKind } from '../core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { AssetBlobStore, type StoredAssetBlob } from './AssetBlobStore';
-import { packGltfPackages, type GltfSourceFormat } from './GltfPackagePacker';
+import { packGltfPackages } from './GltfPackagePacker';
 import { convertHdrToCubeFaceUrls } from './HdrEquirectConverter';
-import { extractZipArchives } from './ZipArchiveExtractor';
+import { extractZipArchives, type AssetImportSource } from './ZipArchiveExtractor';
+export type { AssetImportSource } from './ZipArchiveExtractor';
 import {
   DefaultThumbnailGenerator,
   detectGltfCompressionBadges,
@@ -15,15 +16,6 @@ export interface ClassifiedAssetFile {
   kind: AssetKind;
   extension: string;
   mimeType: string;
-}
-
-export interface AssetImportSource {
-  name: string;
-  buffer: ArrayBuffer;
-  mimeType?: string;
-  relativePath?: string;
-  runtimeExtension?: string;
-  gltfSourceFormat?: GltfSourceFormat;
 }
 
 export type AssetImportProgressPhase = 'reading' | 'unzipping' | 'packing' | 'importing';

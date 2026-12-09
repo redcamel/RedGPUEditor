@@ -1,52 +1,11 @@
 import {
-  TINT_BLEND_MODE_KEYS,
-  normalizeHexColor,
+  DEFAULT_TINT_SNAPSHOT,
+  cloneTintSnapshot,
   type MeshRenderStateSnapshot,
   type PBRMaterialSnapshot,
-  type TintBlendModeKey,
+  type TintSnapshot,
   type TransformSnapshot,
 } from './LookDevTypes';
-
-const VALID_BILLBOARD_TINT_BLEND_MODES = new Set<string>(TINT_BLEND_MODE_KEYS);
-
-export interface BillboardTintSnapshot {
-  useTint: boolean;
-  tintHex: string;
-  tintAlpha: number;
-  tintBlendMode: TintBlendModeKey;
-}
-
-export const DEFAULT_BILLBOARD_TINT: BillboardTintSnapshot = Object.freeze({
-  useTint: false,
-  tintHex: '#ff0000',
-  tintAlpha: 1,
-  tintBlendMode: 'MULTIPLY',
-});
-
-export function cloneBillboardTint(
-  src?: Partial<BillboardTintSnapshot> | null
-): BillboardTintSnapshot {
-  if (!src) return { ...DEFAULT_BILLBOARD_TINT };
-  return {
-    useTint:
-      src.useTint === undefined ? DEFAULT_BILLBOARD_TINT.useTint : Boolean(src.useTint),
-    tintHex: normalizeHexColor(
-      src.tintHex ?? DEFAULT_BILLBOARD_TINT.tintHex,
-      DEFAULT_BILLBOARD_TINT.tintHex
-    ),
-    tintAlpha: clampNum(
-      typeof src.tintAlpha === 'number' ? src.tintAlpha : DEFAULT_BILLBOARD_TINT.tintAlpha,
-      0,
-      1,
-      DEFAULT_BILLBOARD_TINT.tintAlpha
-    ),
-    tintBlendMode:
-      typeof src.tintBlendMode === 'string' &&
-      VALID_BILLBOARD_TINT_BLEND_MODES.has(src.tintBlendMode)
-        ? (src.tintBlendMode as TintBlendModeKey)
-        : DEFAULT_BILLBOARD_TINT.tintBlendMode,
-  };
-}
 
 export type ShaderUniformKind = 'float' | 'vec2' | 'vec3' | 'vec4' | 'color';
 
@@ -247,7 +206,7 @@ export function cloneCustomShaderSnapshot(src: CustomShaderSnapshot): CustomShad
   };
 }
 
-export interface Sprite3DSnapshot extends BillboardTintSnapshot {
+export interface Sprite3DSnapshot extends TintSnapshot {
   textureAssetId: string | null;
   useBillboard: boolean;
   usePixelSize: boolean;
@@ -255,7 +214,7 @@ export interface Sprite3DSnapshot extends BillboardTintSnapshot {
   pixelSize: number;
 }
 
-export interface SpriteSheet3DSnapshot extends BillboardTintSnapshot {
+export interface SpriteSheet3DSnapshot extends TintSnapshot {
   textureAssetId: string | null;
   segmentW: number;
   segmentH: number;
@@ -309,14 +268,14 @@ export function createDefaultSprite3DSnapshot(): Sprite3DSnapshot {
     usePixelSize: false,
     worldSize: 1,
     pixelSize: 128,
-    ...DEFAULT_BILLBOARD_TINT,
+    ...DEFAULT_TINT_SNAPSHOT,
   };
 }
 
 export function cloneSprite3DSnapshot(src: Sprite3DSnapshot): Sprite3DSnapshot {
   return {
     ...src,
-    ...cloneBillboardTint(src),
+    ...cloneTintSnapshot(src),
   };
 }
 
@@ -333,7 +292,7 @@ export function createDefaultSpriteSheet3DSnapshot(): SpriteSheet3DSnapshot {
     usePixelSize: false,
     worldSize: 1,
     pixelSize: 128,
-    ...DEFAULT_BILLBOARD_TINT,
+    ...DEFAULT_TINT_SNAPSHOT,
   };
 }
 
@@ -358,7 +317,7 @@ export function cloneSpriteSheet3DSnapshot(
     usePixelSize: Boolean(src.usePixelSize),
     worldSize: src.worldSize,
     pixelSize: src.pixelSize,
-    ...cloneBillboardTint(src),
+    ...cloneTintSnapshot(src),
   };
 }
 
@@ -367,7 +326,7 @@ export type TextFieldFontStyle = 'normal' | 'italic';
 export type TextFieldTextAlign = 'left' | 'center' | 'right';
 export type TextFieldBorderRadius = number | [number, number, number, number];
 
-export interface TextField3DSnapshot extends BillboardTintSnapshot {
+export interface TextField3DSnapshot extends TintSnapshot {
   text: string;
   fontFamily: string;
   fontSize: number;
@@ -413,7 +372,7 @@ export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
     useBillboard: true,
     usePixelSize: false,
     worldSize: 1,
-    ...DEFAULT_BILLBOARD_TINT,
+    ...DEFAULT_TINT_SNAPSHOT,
   };
 }
 
@@ -503,7 +462,7 @@ export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DS
     useBillboard: Boolean(src.useBillboard),
     usePixelSize: Boolean(src.usePixelSize),
     worldSize: clampNum(src.worldSize, 0.01, 500, 1),
-    ...cloneBillboardTint(src),
+    ...cloneTintSnapshot(src),
   };
 }
 

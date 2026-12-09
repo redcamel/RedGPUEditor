@@ -51,6 +51,7 @@ import {
 } from './assetBrowserUtils';
 import { buildAssetContextMenu } from './buildAssetContextMenu';
 import { useAssetDeleteConfirm } from './useAssetDeleteConfirm';
+import { useAssetSelectionAndRename } from './useAssetSelectionAndRename';
 import styles from './AssetBrowserPanel.module.css';
 
 function isLibraryAsset(entry: AssetEntry): boolean {
@@ -79,15 +80,11 @@ export function AssetBrowserPanel() {
   const [showFolderTree, setShowFolderTree] = useState(true);
   const [activeFolderKey, setActiveFolderKey] = useState<string>(VIRTUAL_FOLDER_ALL);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
-  const [anchorAssetId, setAnchorAssetId] = useState<string | null>(null);
-  const [renamingAssetId, setRenamingAssetId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
   const [gridAreaWidth, setGridAreaWidth] = useState(640);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const gridAreaRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const handleAssetsRemovedRef = useRef<(removedIds: Set<string>) => void>(() => {});
 
   useEffect(() => {
     const el = gridAreaRef.current;
@@ -117,21 +114,6 @@ export function AssetBrowserPanel() {
       el.scrollTop = 0;
     }
   }, [activeFolderKey, filterMode, modelSubFilter, materialSubFilter, searchQuery, prefs.viewMode]);
-
-  useEffect(() => {
-    if (!selectedAssetId) return;
-    setSelectedAssetIds((prev) => (prev.includes(selectedAssetId) ? prev : [selectedAssetId]));
-    setAnchorAssetId((prev) => prev ?? selectedAssetId);
-  }, [selectedAssetId]);
-
-  useEffect(() => {
-    if (!renamingAssetId) return;
-    const timer = setTimeout(() => {
-      renameInputRef.current?.focus();
-      renameInputRef.current?.select();
-    }, 40);
-    return () => clearTimeout(timer);
-  }, [renamingAssetId]);
 
   const libraryAssets = useMemo(() => {
     void assetsRevision;
@@ -336,8 +318,6 @@ export function AssetBrowserPanel() {
     }
   };
 
-  const selectedAssetIdSet = useMemo(() => new Set(selectedAssetIds), [selectedAssetIds]);
-
   const gridMetrics = useMemo(
     () => computeVirtualGridMetrics(gridAreaWidth, filteredAssets.length, prefs.cardSize),
     [gridAreaWidth, filteredAssets.length, prefs.cardSize]
@@ -363,45 +343,8 @@ export function AssetBrowserPanel() {
     virtualGrid.startIndex,
   ]);
 
-  const handleSelectAsset = useCallback(
-    (entry: AssetEntry, event: React.MouseEvent<HTMLElement>) => {
-      panelRef.current?.focus();
-      const isToggle = event.ctrlKey || event.metaKey;
-      const isRange = event.shiftKey;
-
-      if (isRange && anchorAssetId) {
-        const startIdx = filteredAssets.findIndex((item) => item.id === anchorAssetId);
-        const endIdx = filteredAssets.findIndex((item) => item.id === entry.id);
-        if (startIdx >= 0 && endIdx >= 0) {
-          const from = Math.min(startIdx, endIdx);
-          const to = Math.max(startIdx, endIdx);
-          const rangeIds = filteredAssets.slice(from, to + 1).map((item) => item.id);
-          setSelectedAssetIds(rangeIds);
-          app.state.setSelectedAsset(entry.id);
-          return;
-        }
-      }
-
-      if (isToggle) {
-        setSelectedAssetIds((prev) => {
-          const exists = prev.includes(entry.id);
-          const next = exists ? prev.filter((id) => id !== entry.id) : [...prev, entry.id];
-          app.state.setSelectedAsset(next.length > 0 ? next[next.length - 1] : null);
-          return next;
-        });
-        setAnchorAssetId(entry.id);
-        return;
-      }
-
-      setSelectedAssetIds([entry.id]);
-      setAnchorAssetId(entry.id);
-      app.state.setSelectedAsset(entry.id);
-    },
-    [anchorAssetId, app, filteredAssets]
-  );
-
-  const handleAssetsRemoved = useCallback((removedIds: Set<string>) => {
-    setSelectedAssetIds((prev) => prev.filter((id) => !removedIds.has(id)));
+  const handleAssetsRemovedForwarder = useCallback((removedIds: Set<string>) => {
+    handleAssetsRemovedRef.current(removedIds);
   }, []);
 
   const {
@@ -412,63 +355,30 @@ export function AssetBrowserPanel() {
     cancelDeleteConfirm,
   } = useAssetDeleteConfirm({
     app,
-    onAssetsRemoved: handleAssetsRemoved,
+    onAssetsRemoved: handleAssetsRemovedForwarder,
   });
 
-  useEffect(() => {
-    const panelEl = panelRef.current;
-    if (!panelEl) return;
-
-    const handleNativeKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (selectedAssetIds.length === 0) return;
-
-      if (event.key === 'F2') {
-        if (selectedAssetIds.length === 1) {
-          const entry = app.assetRegistry.get(selectedAssetIds[0]);
-          if (entry) {
-            event.preventDefault();
-            event.stopPropagation();
-            setRenamingAssetId(entry.id);
-            setRenameDraft(entry.name);
-          }
-        }
-        return;
-      }
-
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        event.preventDefault();
-        event.stopPropagation();
-        requestDeleteAssets(selectedAssetIds);
-      }
-    };
-
-    panelEl.addEventListener('keydown', handleNativeKeyDown);
-    return () => {
-      panelEl.removeEventListener('keydown', handleNativeKeyDown);
-    };
-  }, [app, selectedAssetIds, requestDeleteAssets]);
-
-  const startRenameAsset = (entry: AssetEntry) => {
-    setRenamingAssetId(entry.id);
-    setRenameDraft(entry.name);
-  };
-
-  const commitRenameAsset = (assetId: string) => {
-    const nextName = renameDraft.trim();
-    setRenamingAssetId(null);
-    if (nextName) {
-      app.renameAsset(assetId, nextName);
-    }
-  };
+  const {
+    selectedAssetIds,
+    selectedAssetIdSet,
+    renamingAssetId,
+    renameDraft,
+    renameInputRef,
+    setRenameDraft,
+    handleSelectAsset,
+    clearSelection,
+    handleAssetsRemoved,
+    startRenameAsset,
+    commitRenameAsset,
+    cancelRenameAsset,
+  } = useAssetSelectionAndRename({
+    app,
+    selectedAssetId,
+    filteredAssets,
+    panelRef,
+    onRequestDeleteAssets: requestDeleteAssets,
+  });
+  handleAssetsRemovedRef.current = handleAssetsRemoved;
 
   return (
     <div
@@ -630,13 +540,7 @@ export function AssetBrowserPanel() {
           <div
             ref={gridAreaRef}
             className={styles.gridArea}
-            onClick={() => {
-              if (selectedAssetIds.length > 0) {
-                setSelectedAssetIds([]);
-                setAnchorAssetId(null);
-                app.state.setSelectedAsset(null);
-              }
-            }}
+            onClick={clearSelection}
           >
         {filteredAssets.length === 0 ? (
           <div className={styles.empty}>
@@ -677,7 +581,7 @@ export function AssetBrowserPanel() {
             }}
             onRenameDraftChange={setRenameDraft}
             onCommitRename={commitRenameAsset}
-            onCancelRename={() => setRenamingAssetId(null)}
+            onCancelRename={cancelRenameAsset}
           />
         ) : (
           <div
@@ -718,7 +622,7 @@ export function AssetBrowserPanel() {
                   }}
                   onRenameDraftChange={setRenameDraft}
                   onCommitRename={commitRenameAsset}
-                  onCancelRename={() => setRenamingAssetId(null)}
+                  onCancelRename={cancelRenameAsset}
                 />
               ))}
             </div>

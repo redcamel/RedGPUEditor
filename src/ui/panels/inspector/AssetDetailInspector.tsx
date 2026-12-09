@@ -241,10 +241,9 @@ export function AssetDetailInspector({ app, assetId, revision }: AssetDetailInsp
       </div>
 
       {confirmDeleteOpen ? (() => {
-        const content = buildAssetDeleteConfirmContent(
-          [{ name: entry.name, inUse: !isUnused }],
-          'delete'
-        );
+        const content = buildAssetDeleteConfirmContent([
+          { name: entry.name, inUse: !isUnused },
+        ]);
         return (
           <ConfirmDialog
             open

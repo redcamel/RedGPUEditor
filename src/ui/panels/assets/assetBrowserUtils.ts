@@ -178,22 +178,9 @@ function formatCandidateItems(candidates: AssetDeleteCandidate[]): {
 }
 
 export function buildAssetDeleteConfirmContent(
-  candidates: AssetDeleteCandidate[],
-  mode: 'delete' | 'purge' = 'delete'
+  candidates: AssetDeleteCandidate[]
 ): AssetDeleteConfirmContent {
   const count = candidates.length;
-  if (mode === 'purge') {
-    const { items, overflowCount } = formatCandidateItems(candidates);
-    return {
-      title: `Purge ${count} unused asset${count === 1 ? '' : 's'}?`,
-      description:
-        'All unused assets will be permanently removed from the project library and cannot be undone.',
-      items,
-      overflowCount,
-      confirmLabel: `Purge (${count})`,
-    };
-  }
-
   let inUseCount = 0;
   for (let i = 0; i < candidates.length; i += 1) {
     if (candidates[i].inUse) inUseCount += 1;

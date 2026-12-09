@@ -92,7 +92,7 @@ export function useAssetDeleteConfirm({
   }, []);
 
   const confirmContent = pending
-    ? buildAssetDeleteConfirmContent(pending.candidates, 'delete')
+    ? buildAssetDeleteConfirmContent(pending.candidates)
     : null;
 
   return {

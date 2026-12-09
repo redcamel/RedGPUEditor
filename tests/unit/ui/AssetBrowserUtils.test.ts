@@ -115,56 +115,46 @@ describe('assetBrowserUtils', () => {
     ).toBe('HDR');
   });
 
-  it('builds single, batch, mixed, in-use, and purge delete confirmation content', () => {
-    const single = buildAssetDeleteConfirmContent([{ name: 'Lamp.gltf', inUse: false }], 'delete');
+  it('builds single, batch, mixed, in-use, and overflow delete confirmation content', () => {
+    const single = buildAssetDeleteConfirmContent([{ name: 'Lamp.gltf', inUse: false }]);
     expect(single.title).toBe('Delete "Lamp.gltf"?');
     expect(single.items).toEqual([]);
     expect(single.overflowCount).toBe(0);
     expect(single.confirmLabel).toBe('Delete');
     expect(single.secondaryLabel).toBeUndefined();
 
-    const batch = buildAssetDeleteConfirmContent(
-      [
-        { name: 'a.glb', inUse: false },
-        { name: 'b.glb', inUse: false },
-        { name: 'c.glb', inUse: false },
-      ],
-      'delete'
-    );
+    const batch = buildAssetDeleteConfirmContent([
+      { name: 'a.glb', inUse: false },
+      { name: 'b.glb', inUse: false },
+      { name: 'c.glb', inUse: false },
+    ]);
     expect(batch.title).toBe('Delete 3 unused assets?');
     expect(batch.items).toEqual(['a.glb', 'b.glb', 'c.glb']);
     expect(batch.confirmLabel).toBe('Delete (3)');
     expect(batch.secondaryLabel).toBeUndefined();
 
-    const mixed = buildAssetDeleteConfirmContent(
-      [
-        { name: 'a.glb', inUse: false },
-        { name: 'b.glb', inUse: true },
-        { name: 'c.glb', inUse: true },
-      ],
-      'delete'
-    );
+    const mixed = buildAssetDeleteConfirmContent([
+      { name: 'a.glb', inUse: false },
+      { name: 'b.glb', inUse: true },
+      { name: 'c.glb', inUse: true },
+    ]);
     expect(mixed.title).toBe('Delete 3 selected assets?');
     expect(mixed.items).toEqual(['a.glb', 'b.glb (In Use)', 'c.glb (In Use)']);
     expect(mixed.secondaryLabel).toBe('Delete Unused Only (1)');
     expect(mixed.confirmLabel).toBe('Delete All (3)');
 
-    const allInUse = buildAssetDeleteConfirmContent(
-      [{ name: 'Lamp.gltf', inUse: true }],
-      'delete'
-    );
+    const allInUse = buildAssetDeleteConfirmContent([{ name: 'Lamp.gltf', inUse: true }]);
     expect(allInUse.title).toBe('Delete "Lamp.gltf" (In Use)?');
     expect(allInUse.confirmLabel).toBe('Force Delete');
     expect(allInUse.secondaryLabel).toBeUndefined();
 
-    const purge = buildAssetDeleteConfirmContent(
-      ['1', '2', '3', '4', '5', '6', '7'].map((name) => ({ name, inUse: false })),
-      'purge'
+    const overflow = buildAssetDeleteConfirmContent(
+      ['1', '2', '3', '4', '5', '6', '7'].map((name) => ({ name, inUse: false }))
     );
-    expect(purge.title).toBe('Purge 7 unused assets?');
-    expect(purge.items).toEqual(['1', '2', '3', '4', '5']);
-    expect(purge.overflowCount).toBe(2);
-    expect(purge.confirmLabel).toBe('Purge (7)');
+    expect(overflow.title).toBe('Delete 7 unused assets?');
+    expect(overflow.items).toEqual(['1', '2', '3', '4', '5']);
+    expect(overflow.overflowCount).toBe(2);
+    expect(overflow.confirmLabel).toBe('Delete (7)');
   });
 
   it('computes virtual grid columns, rowCount, and rowHeight across sizes', () => {

@@ -44,6 +44,108 @@ export const ASSET_FILTER_MODE = Object.freeze({
 
 export type AssetFilterMode = (typeof ASSET_FILTER_MODE)[keyof typeof ASSET_FILTER_MODE];
 
+interface SubFilterOption<K extends string> {
+  key: K;
+  label: string;
+  count: number;
+}
+
+interface AssetSubFilterDropdownProps<K extends string> {
+  active: boolean;
+  triggerLabel: string;
+  triggerTestId: string;
+  menuTestId: string;
+  itemTestIdPrefix: string;
+  allKey: K;
+  allLabel: string;
+  totalCount: number;
+  selectedKey: K;
+  primaryOptions: SubFilterOption<K>[];
+  secondaryOptions?: SubFilterOption<K>[];
+  onSelect: (key: K) => void;
+}
+
+function AssetSubFilterDropdown<K extends string>({
+  active,
+  triggerLabel,
+  triggerTestId,
+  menuTestId,
+  itemTestIdPrefix,
+  allKey,
+  allLabel,
+  totalCount,
+  selectedKey,
+  primaryOptions,
+  secondaryOptions,
+  onSelect,
+}: AssetSubFilterDropdownProps<K>) {
+  const renderOption = (option: SubFilterOption<K>) => {
+    const isSelected = active && selectedKey === option.key;
+    return (
+      <DropdownMenu.Item
+        key={option.key}
+        className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
+        data-testid={`${itemTestIdPrefix}-${option.key}`}
+        onSelect={() => onSelect(option.key)}
+      >
+        <span className={styles.modelMenuItemLeft}>
+          <span className={styles.modelMenuCheckSlot}>
+            {isSelected ? <Check size={11} /> : null}
+          </span>
+          <span>{option.label}</span>
+        </span>
+        <span className={styles.modelMenuCount}>{option.count}</span>
+      </DropdownMenu.Item>
+    );
+  };
+
+  const isAllSelected = active && selectedKey === allKey;
+
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <FilterChip active={active} tone="accent" dataTestId={triggerTestId}>
+          <span className={styles.modelTriggerInner}>
+            <span>{triggerLabel}</span>
+            <ChevronDown size={11} />
+          </span>
+        </FilterChip>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          className={styles.modelMenuContent}
+          sideOffset={4}
+          align="start"
+          data-testid={menuTestId}
+        >
+          <DropdownMenu.Item
+            className={`${styles.modelMenuItem} ${isAllSelected ? styles.modelMenuItemActive : ''}`}
+            data-testid={`${itemTestIdPrefix}-${allKey}`}
+            onSelect={() => onSelect(allKey)}
+          >
+            <span className={styles.modelMenuItemLeft}>
+              <span className={styles.modelMenuCheckSlot}>
+                {isAllSelected ? <Check size={11} /> : null}
+              </span>
+              <span>{allLabel}</span>
+            </span>
+            <span className={styles.modelMenuCount}>{totalCount}</span>
+          </DropdownMenu.Item>
+
+          {primaryOptions.map(renderOption)}
+
+          {secondaryOptions && secondaryOptions.length > 0 ? (
+            <>
+              <DropdownMenu.Separator className={styles.modelMenuSeparator} />
+              {secondaryOptions.map(renderOption)}
+            </>
+          ) : null}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
 export interface AssetBrowserToolbarProps {
   showFolderTree: boolean;
   totalCount: number;
@@ -94,6 +196,16 @@ export function AssetBrowserToolbar({
   onChangeSearchQuery,
   onUpdatePrefs,
 }: AssetBrowserToolbarProps) {
+  const modelsTriggerLabel =
+    filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter !== MODEL_SUB_FILTER_ALL
+      ? `Models · ${getModelSubFilterDisplayLabel(modelSubFilter)}`
+      : 'Models';
+
+  const materialsTriggerLabel =
+    filterMode === ASSET_FILTER_MODE.MATERIALS && materialSubFilter !== MATERIAL_SUB_FILTER_ALL
+      ? `Materials · ${getMaterialSubFilterDisplayLabel(materialSubFilter)}`
+      : 'Materials';
+
   return (
     <div className={styles.toolbar}>
       <button
@@ -126,164 +238,36 @@ export function AssetBrowserToolbar({
         >
           All ({totalCount})
         </FilterChip>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <FilterChip
-              active={filterMode === ASSET_FILTER_MODE.MODELS}
-              tone="accent"
-              dataTestId="asset-filter-models-btn"
-            >
-              <span className={styles.modelTriggerInner}>
-                <span>
-                  {filterMode === ASSET_FILTER_MODE.MODELS &&
-                  modelSubFilter !== MODEL_SUB_FILTER_ALL
-                    ? `Models · ${getModelSubFilterDisplayLabel(modelSubFilter)}`
-                    : 'Models'}
-                </span>
-                <ChevronDown size={11} />
-              </span>
-            </FilterChip>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              className={styles.modelMenuContent}
-              sideOffset={4}
-              align="start"
-              data-testid="asset-model-subfilter-menu"
-            >
-              <DropdownMenu.Item
-                className={`${styles.modelMenuItem} ${filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter === MODEL_SUB_FILTER_ALL ? styles.modelMenuItemActive : ''}`}
-                data-testid="asset-model-subfilter-all"
-                onSelect={() => onSelectModelSubFilter(MODEL_SUB_FILTER_ALL)}
-              >
-                <span className={styles.modelMenuItemLeft}>
-                  <span className={styles.modelMenuCheckSlot}>
-                    {filterMode === ASSET_FILTER_MODE.MODELS &&
-                    modelSubFilter === MODEL_SUB_FILTER_ALL ? (
-                      <Check size={11} />
-                    ) : null}
-                  </span>
-                  <span>All Models</span>
-                </span>
-                <span className={styles.modelMenuCount}>{modelSubFilterGroups.totalCount}</span>
-              </DropdownMenu.Item>
 
-              {modelSubFilterGroups.formatOptions.map((option) => {
-                const isSelected =
-                  filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter === option.key;
-                return (
-                  <DropdownMenu.Item
-                    key={option.key}
-                    className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
-                    data-testid={`asset-model-subfilter-${option.key}`}
-                    onSelect={() => onSelectModelSubFilter(option.key)}
-                  >
-                    <span className={styles.modelMenuItemLeft}>
-                      <span className={styles.modelMenuCheckSlot}>
-                        {isSelected ? <Check size={11} /> : null}
-                      </span>
-                      <span>{option.label}</span>
-                    </span>
-                    <span className={styles.modelMenuCount}>{option.count}</span>
-                  </DropdownMenu.Item>
-                );
-              })}
+        <AssetSubFilterDropdown
+          active={filterMode === ASSET_FILTER_MODE.MODELS}
+          triggerLabel={modelsTriggerLabel}
+          triggerTestId="asset-filter-models-btn"
+          menuTestId="asset-model-subfilter-menu"
+          itemTestIdPrefix="asset-model-subfilter"
+          allKey={MODEL_SUB_FILTER_ALL}
+          allLabel="All Models"
+          totalCount={modelSubFilterGroups.totalCount}
+          selectedKey={modelSubFilter}
+          primaryOptions={modelSubFilterGroups.formatOptions}
+          secondaryOptions={modelSubFilterGroups.badgeOptions}
+          onSelect={onSelectModelSubFilter}
+        />
 
-              {modelSubFilterGroups.badgeOptions.length > 0 ? (
-                <>
-                  <DropdownMenu.Separator className={styles.modelMenuSeparator} />
-                  {modelSubFilterGroups.badgeOptions.map((option) => {
-                    const isSelected =
-                      filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter === option.key;
-                    return (
-                      <DropdownMenu.Item
-                        key={option.key}
-                        className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
-                        data-testid={`asset-model-subfilter-${option.key}`}
-                        onSelect={() => onSelectModelSubFilter(option.key)}
-                      >
-                        <span className={styles.modelMenuItemLeft}>
-                          <span className={styles.modelMenuCheckSlot}>
-                            {isSelected ? <Check size={11} /> : null}
-                          </span>
-                          <span>{option.label}</span>
-                        </span>
-                        <span className={styles.modelMenuCount}>{option.count}</span>
-                      </DropdownMenu.Item>
-                    );
-                  })}
-                </>
-              ) : null}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <FilterChip
-              active={filterMode === ASSET_FILTER_MODE.MATERIALS}
-              tone="accent"
-              dataTestId="asset-filter-materials-btn"
-            >
-              <span className={styles.modelTriggerInner}>
-                <span>
-                  {filterMode === ASSET_FILTER_MODE.MATERIALS &&
-                  materialSubFilter !== MATERIAL_SUB_FILTER_ALL
-                    ? `Materials · ${getMaterialSubFilterDisplayLabel(materialSubFilter)}`
-                    : 'Materials'}
-                </span>
-                <ChevronDown size={11} />
-              </span>
-            </FilterChip>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              className={styles.modelMenuContent}
-              sideOffset={4}
-              align="start"
-              data-testid="asset-material-subfilter-menu"
-            >
-              <DropdownMenu.Item
-                className={`${styles.modelMenuItem} ${filterMode === ASSET_FILTER_MODE.MATERIALS && materialSubFilter === MATERIAL_SUB_FILTER_ALL ? styles.modelMenuItemActive : ''}`}
-                data-testid="asset-material-subfilter-all"
-                onSelect={() => onSelectMaterialSubFilter(MATERIAL_SUB_FILTER_ALL)}
-              >
-                <span className={styles.modelMenuItemLeft}>
-                  <span className={styles.modelMenuCheckSlot}>
-                    {filterMode === ASSET_FILTER_MODE.MATERIALS &&
-                    materialSubFilter === MATERIAL_SUB_FILTER_ALL ? (
-                      <Check size={11} />
-                    ) : null}
-                  </span>
-                  <span>All Materials</span>
-                </span>
-                <span className={styles.modelMenuCount}>
-                  {materialSubFilterGroups.totalCount}
-                </span>
-              </DropdownMenu.Item>
+        <AssetSubFilterDropdown
+          active={filterMode === ASSET_FILTER_MODE.MATERIALS}
+          triggerLabel={materialsTriggerLabel}
+          triggerTestId="asset-filter-materials-btn"
+          menuTestId="asset-material-subfilter-menu"
+          itemTestIdPrefix="asset-material-subfilter"
+          allKey={MATERIAL_SUB_FILTER_ALL}
+          allLabel="All Materials"
+          totalCount={materialSubFilterGroups.totalCount}
+          selectedKey={materialSubFilter}
+          primaryOptions={materialSubFilterGroups.typeOptions}
+          onSelect={onSelectMaterialSubFilter}
+        />
 
-              {materialSubFilterGroups.typeOptions.map((option) => {
-                const isSelected =
-                  filterMode === ASSET_FILTER_MODE.MATERIALS && materialSubFilter === option.key;
-                return (
-                  <DropdownMenu.Item
-                    key={option.key}
-                    className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
-                    data-testid={`asset-material-subfilter-${option.key}`}
-                    onSelect={() => onSelectMaterialSubFilter(option.key)}
-                  >
-                    <span className={styles.modelMenuItemLeft}>
-                      <span className={styles.modelMenuCheckSlot}>
-                        {isSelected ? <Check size={11} /> : null}
-                      </span>
-                      <span>{option.label}</span>
-                    </span>
-                    <span className={styles.modelMenuCount}>{option.count}</span>
-                  </DropdownMenu.Item>
-                );
-              })}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
         <FilterChip
           active={filterMode === ASSET_FILTER_MODE.TEXTURES}
           tone="accent"

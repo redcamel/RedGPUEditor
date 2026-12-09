@@ -82,12 +82,23 @@ export class LookDevController {
     const cubeUrls = this.#ctx.assetImporter.acquireHdrCubeFaceUrls(assetId);
     if (!cubeUrls) {
       this.#pendingEnvironmentAssetId = assetId;
-      void this.#ctx.assetImporter.acquireHdrCubeFaceUrlsAsync(assetId).then((loadedUrls) => {
-        if (loadedUrls && this.#pendingEnvironmentAssetId === assetId) {
-          this.#pendingEnvironmentAssetId = null;
-          this.#ctx.viewport.applyEnvironmentAsset({ assetId, source: loadedUrls });
-        }
+      const entry = this.#ctx.assetRegistry.get(assetId);
+      const taskId = this.#ctx.tasks.begin({
+        category: 'environment',
+        label: 'Applying HDR environment',
+        detail: entry?.name,
       });
+      void this.#ctx.assetImporter
+        .acquireHdrCubeFaceUrlsAsync(assetId)
+        .then((loadedUrls) => {
+          if (loadedUrls && this.#pendingEnvironmentAssetId === assetId) {
+            this.#pendingEnvironmentAssetId = null;
+            this.#ctx.viewport.applyEnvironmentAsset({ assetId, source: loadedUrls });
+          }
+        })
+        .finally(() => {
+          this.#ctx.tasks.end(taskId);
+        });
       return false;
     }
     this.#pendingEnvironmentAssetId = null;
@@ -105,12 +116,22 @@ export class LookDevController {
       if (!entry || entry.kind !== ASSET_KIND.HDR) return false;
       if (!this.#ctx.assetImporter.acquireHdrCubeFaceUrls(hdrAssetId)) {
         this.#pendingEnvironmentAssetId = hdrAssetId;
-        void this.#ctx.assetImporter.acquireHdrCubeFaceUrlsAsync(hdrAssetId).then((loadedUrls) => {
-          if (loadedUrls && this.#pendingEnvironmentAssetId === hdrAssetId) {
-            this.#pendingEnvironmentAssetId = null;
-            this.applyEnvironmentAsset(hdrAssetId);
-          }
+        const taskId = this.#ctx.tasks.begin({
+          category: 'environment',
+          label: 'Applying HDR environment',
+          detail: entry.name,
         });
+        void this.#ctx.assetImporter
+          .acquireHdrCubeFaceUrlsAsync(hdrAssetId)
+          .then((loadedUrls) => {
+            if (loadedUrls && this.#pendingEnvironmentAssetId === hdrAssetId) {
+              this.#pendingEnvironmentAssetId = null;
+              this.applyEnvironmentAsset(hdrAssetId);
+            }
+          })
+          .finally(() => {
+            this.#ctx.tasks.end(taskId);
+          });
         return false;
       }
     } else {

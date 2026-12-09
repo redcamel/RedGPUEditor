@@ -23,6 +23,7 @@ export const EDITOR_EVENT = Object.freeze({
   PERFORMANCE_UPDATED: 'performanceUpdated',
   VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
   NOTIFICATION: 'notification',
+  TASKS_CHANGED: 'tasksChanged',
 } as const);
 
 export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
@@ -36,6 +37,18 @@ export interface EditorNotificationPayload {
   message: string;
   source?: string;
   durationMs?: number;
+}
+
+export type EditorTaskCategory = 'asset' | 'scene' | 'environment' | 'general';
+
+export interface EditorTaskSnapshot {
+  id: string;
+  category: EditorTaskCategory;
+  label: string;
+  detail?: string;
+  completed: number;
+  total: number | null;
+  startedAt: number;
 }
 
 export interface EditorEventMap {
@@ -67,6 +80,7 @@ export interface EditorEventMap {
     showViewCube: boolean;
   };
   notification: EditorNotificationPayload;
+  tasksChanged: { tasks: EditorTaskSnapshot[] };
 }
 
 export type EditorEventListener<K extends EditorEventName> = (payload: EditorEventMap[K]) => void;

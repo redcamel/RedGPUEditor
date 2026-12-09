@@ -1,0 +1,88 @@
+.container {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  padding: 1px 8px;
+  border-left: 1px solid var(--ed-border);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.spinner {
+  flex-shrink: 0;
+  color: var(--ed-accent);
+  animation: taskSpin 900ms linear infinite;
+}
+
+.label {
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ed-text-secondary);
+}
+
+.count {
+  flex-shrink: 0;
+  color: var(--ed-text-secondary);
+}
+
+.barTrack {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--ed-bg-3);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--ed-accent);
+  transition: width 120ms ease-out;
+}
+
+.barIndeterminate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  border-radius: 999px;
+  background-color: var(--ed-accent);
+  animation: taskSlide 1.1s ease-in-out infinite;
+}
+
+.extraBadge {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-secondary);
+}
+
+@keyframes taskSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes taskSlide {
+  0% {
+    left: -42%;
+  }
+  100% {
+    left: 100%;
+  }
+}

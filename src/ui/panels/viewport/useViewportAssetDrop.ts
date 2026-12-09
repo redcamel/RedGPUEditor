@@ -326,8 +326,19 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       const droppedHitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
 
       if (hasExternalFiles) {
+        const readTaskId = app.beginBackgroundTask({
+          category: 'asset',
+          label: 'Reading dropped files',
+        });
         void collectDroppedAssetSources(event.dataTransfer)
-          .then((sources) => (sources.length > 0 ? app.importAssetFiles(sources) : []))
+          .then((sources) => {
+            app.endBackgroundTask(readTaskId);
+            return sources.length > 0 ? app.importAssetFiles(sources) : [];
+          })
+          .catch((err) => {
+            app.endBackgroundTask(readTaskId);
+            throw err;
+          })
           .then((entries) => {
             const externalGltfIds: string[] = [];
             let appliedTexture = false;

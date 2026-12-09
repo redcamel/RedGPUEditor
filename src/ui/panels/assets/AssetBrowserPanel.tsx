@@ -1,4 +1,4 @@
-import { ChevronRight, FolderUp } from 'lucide-react';
+import { ChevronRight, FolderUp, Loader2 } from 'lucide-react';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ASSET_IMPORT_ACCEPT,
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
+  useBackgroundTasks,
   useSelectedAssetId,
   useSelectedIds,
 } from '../../hooks/useEditorState';
@@ -58,6 +59,15 @@ export function AssetBrowserPanel() {
   const assetsRevision = useAssetsRevision();
   const selectedAssetId = useSelectedAssetId();
   const selectedIds = useSelectedIds();
+  const backgroundTasks = useBackgroundTasks();
+  const activeAssetTask = useMemo(() => {
+    for (let i = backgroundTasks.length - 1; i >= 0; i -= 1) {
+      if (backgroundTasks[i].category === 'asset') {
+        return backgroundTasks[i];
+      }
+    }
+    return null;
+  }, [backgroundTasks]);
 
   const [filterMode, setFilterMode] = useState<AssetFilterMode>(ASSET_FILTER_MODE.ALL);
   const [modelSubFilter, setModelSubFilter] = useState<ModelSubFilterKey>(MODEL_SUB_FILTER_ALL);
@@ -290,9 +300,18 @@ export function AssetBrowserPanel() {
         if (!isExternalFileDrag(event.dataTransfer)) return;
         event.preventDefault();
         event.stopPropagation();
-        void collectDroppedAssetSources(event.dataTransfer).then((sources) =>
-          importSourcesIntoCurrentFolder(sources)
-        );
+        const readTaskId = app.beginBackgroundTask({
+          category: 'asset',
+          label: 'Reading dropped files',
+        });
+        void collectDroppedAssetSources(event.dataTransfer)
+          .then((sources) => {
+            app.endBackgroundTask(readTaskId);
+            return importSourcesIntoCurrentFolder(sources);
+          })
+          .catch(() => {
+            app.endBackgroundTask(readTaskId);
+          });
       }}
     >
       <input
@@ -306,9 +325,19 @@ export function AssetBrowserPanel() {
           if (files && files.length > 0) {
             const snapshot = Array.from(files);
             event.target.value = '';
-            void collectInputAssetSources(snapshot).then((sources) =>
-              importSourcesIntoCurrentFolder(sources)
-            );
+            const readTaskId = app.beginBackgroundTask({
+              category: 'asset',
+              label: 'Reading files',
+              total: snapshot.length,
+            });
+            void collectInputAssetSources(snapshot)
+              .then((sources) => {
+                app.endBackgroundTask(readTaskId);
+                return importSourcesIntoCurrentFolder(sources);
+              })
+              .catch(() => {
+                app.endBackgroundTask(readTaskId);
+              });
           } else {
             event.target.value = '';
           }
@@ -356,6 +385,39 @@ export function AssetBrowserPanel() {
         onChangeSearchQuery={setSearchQuery}
         onUpdatePrefs={updatePrefs}
       />
+
+      {activeAssetTask ? (
+        <div
+          className={styles.progressBanner}
+          role="status"
+          aria-live="polite"
+          data-testid="asset-import-progress"
+        >
+          <Loader2 size={12} className={styles.progressSpinner} aria-hidden="true" />
+          <span className={styles.progressLabel}>
+            {activeAssetTask.total && activeAssetTask.total > 0
+              ? `${activeAssetTask.label} (${activeAssetTask.completed}/${activeAssetTask.total})`
+              : activeAssetTask.label}
+          </span>
+          {activeAssetTask.detail ? (
+            <span className={styles.progressDetail} title={activeAssetTask.detail}>
+              {activeAssetTask.detail}
+            </span>
+          ) : null}
+          <div className={styles.progressTrack} aria-hidden="true">
+            {activeAssetTask.total && activeAssetTask.total > 0 ? (
+              <div
+                className={styles.progressFill}
+                style={{
+                  width: `${Math.max(0, Math.min(100, Math.round((activeAssetTask.completed / activeAssetTask.total) * 100)))}%`,
+                }}
+              />
+            ) : (
+              <div className={styles.progressIndeterminate} />
+            )}
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.contentLayout}>
         {showFolderTree ? (

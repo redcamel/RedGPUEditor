@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   EDITOR_EVENT,
+  type EditorTaskSnapshot,
   type GizmoMode,
   type TransformSpace,
 } from '../../editor/core/EditorEventBus';
@@ -152,6 +153,20 @@ export function useIsDirty(): boolean {
   }, [app]);
 
   return isDirty;
+}
+
+export function useBackgroundTasks(): EditorTaskSnapshot[] {
+  const app = useEditorApp();
+  const [tasks, setTasks] = useState<EditorTaskSnapshot[]>(() => app.listBackgroundTasks());
+
+  useEffect(() => {
+    setTasks(app.listBackgroundTasks());
+    return app.eventBus.on(EDITOR_EVENT.TASKS_CHANGED, (payload) => {
+      setTasks(payload.tasks);
+    });
+  }, [app]);
+
+  return tasks;
 }
 
 export function useAssetsRevision(): number {

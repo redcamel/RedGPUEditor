@@ -4,9 +4,15 @@ import { AssetFolderStore, type AssetFolder } from './assets/AssetFolderStore';
 import { AssetImporter, type AssetImportSource } from './assets/AssetImporter';
 import { ASSET_KIND, AssetRegistry, type AssetEntry } from './core/AssetRegistry';
 import {
+  BackgroundTaskTracker,
+  type BeginTaskOptions,
+  type UpdateTaskPatch,
+} from './core/BackgroundTaskTracker';
+import {
   EDITOR_EVENT,
   EditorEventBus,
   type EditorNotificationLevel,
+  type EditorTaskSnapshot,
 } from './core/EditorEventBus';
 import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState } from './core/EditorState';
@@ -89,6 +95,7 @@ export class EditorApp {
   #assetBlobStore: AssetBlobStore;
   #assetFolders: AssetFolderStore;
   #assetImporter: AssetImporter;
+  #tasks: BackgroundTaskTracker;
   #nodeMeta: SceneNodeMeta;
   #viewport: ViewportBridge;
 
@@ -120,6 +127,7 @@ export class EditorApp {
       this.#assetBlobStore,
       this.#eventBus
     );
+    this.#tasks = new BackgroundTaskTracker(this.#eventBus);
     this.#nodeMeta = new SceneNodeMeta();
     this.#assetImporter.setWarningHandler((message) => {
       console.warn(`[Asset] ${message}`);
@@ -140,6 +148,7 @@ export class EditorApp {
       idMap: this.#idMap,
       assetRegistry: this.#assetRegistry,
       assetImporter: this.#assetImporter,
+      tasks: this.#tasks,
       nodeMeta: this.#nodeMeta,
       viewport: this.#viewport,
       syncAssetUsage: (emitAlways) => this.#syncAssetUsage(emitAlways),
@@ -503,18 +512,96 @@ export class EditorApp {
     this.#viewport.focusOnSelection();
   }
 
+  beginBackgroundTask(options: BeginTaskOptions): string {
+    return this.#tasks.begin(options);
+  }
+
+  updateBackgroundTask(taskId: string, patch: UpdateTaskPatch): void {
+    this.#tasks.update(taskId, patch);
+  }
+
+  endBackgroundTask(taskId: string): void {
+    this.#tasks.end(taskId);
+  }
+
+  listBackgroundTasks(): EditorTaskSnapshot[] {
+    return this.#tasks.list();
+  }
+
   async importAssetFiles(files: ArrayLike<File> | AssetImportSource[]): Promise<AssetEntry[]> {
-    return this.#assetImporter.importFiles(files);
+    const taskId = this.#tasks.begin({
+      category: 'asset',
+      label: 'Importing assets',
+      total: files.length > 0 ? files.length : null,
+    });
+    try {
+      const imported = await this.#assetImporter.importFiles(files, (info) => {
+        if (info.phase === 'reading') {
+          this.#tasks.update(taskId, {
+            label: 'Reading files',
+            detail: info.currentName,
+            completed: info.completed,
+            total: info.total,
+          });
+        } else if (info.phase === 'unzipping') {
+          this.#tasks.update(taskId, {
+            label: 'Extracting archive',
+            detail: undefined,
+            completed: 0,
+            total: null,
+          });
+        } else if (info.phase === 'packing') {
+          this.#tasks.update(taskId, {
+            label: 'Packing GLTF assets',
+            detail: undefined,
+            completed: 0,
+            total: null,
+          });
+        } else {
+          this.#tasks.update(taskId, {
+            label: 'Importing assets',
+            detail: info.currentName,
+            completed: info.completed,
+            total: info.total,
+          });
+        }
+      });
+      if (imported.length > 0) {
+        this.notify(
+          'success',
+          imported.length === 1
+            ? `Imported "${imported[0].name}"`
+            : `Imported ${imported.length} assets`,
+          'Assets'
+        );
+      }
+      return imported;
+    } finally {
+      this.#tasks.end(taskId);
+    }
   }
 
   async instantiateGltfAsset(
     assetId: string,
-    worldPosition?: { x: number; y: number; z: number } | null
+    worldPosition?: { x: number; y: number; z: number } | null,
+    options?: { trackProgress?: boolean }
   ): Promise<string | null> {
+    const shouldTrack = options?.trackProgress !== false;
+    const entry = shouldTrack ? this.#assetRegistry.get(assetId) : null;
+    const taskId = shouldTrack
+      ? this.#tasks.begin({
+          category: 'scene',
+          label: 'Loading GLTF',
+          detail: entry?.name,
+        })
+      : null;
     this.#activeGltfInstantiateCount += 1;
     try {
       return await this.#sceneGraph.instantiateGltfAsset(assetId, worldPosition);
     } finally {
+      if (taskId) {
+        this.#tasks.end(taskId);
+      }
       this.#activeGltfInstantiateCount = Math.max(0, this.#activeGltfInstantiateCount - 1);
       if (this.#activeGltfInstantiateCount === 0) {
         this.#schedulePendingGltfThumbnails(150);
@@ -529,25 +616,51 @@ export class EditorApp {
   ): Promise<string[]> {
     const createdIds: string[] = [];
     const total = gltfIds.length;
-    for (let i = 0; i < total; i += 1) {
-      const pos = basePosition
-        ? total <= 1
-          ? { x: basePosition.x, y: basePosition.y, z: basePosition.z }
-          : {
-              x: basePosition.x + (i - (total - 1) / 2) * spacing,
-              y: basePosition.y,
-              z: basePosition.z,
-            }
-        : null;
-      const createdId = await this.instantiateGltfAsset(gltfIds[i], pos);
-      if (createdId) {
-        createdIds.push(createdId);
+    const useBatchTask = total > 1;
+    const batchTaskId = useBatchTask
+      ? this.#tasks.begin({
+          category: 'scene',
+          label: 'Loading GLTF',
+          completed: 0,
+          total,
+        })
+      : null;
+
+    try {
+      for (let i = 0; i < total; i += 1) {
+        if (batchTaskId) {
+          const entry = this.#assetRegistry.get(gltfIds[i]);
+          this.#tasks.update(batchTaskId, {
+            detail: entry?.name,
+            completed: i,
+            total,
+          });
+        }
+        const pos = basePosition
+          ? total <= 1
+            ? { x: basePosition.x, y: basePosition.y, z: basePosition.z }
+            : {
+                x: basePosition.x + (i - (total - 1) / 2) * spacing,
+                y: basePosition.y,
+                z: basePosition.z,
+              }
+          : null;
+        const createdId = await this.instantiateGltfAsset(gltfIds[i], pos, {
+          trackProgress: !useBatchTask,
+        });
+        if (createdId) {
+          createdIds.push(createdId);
+        }
+      }
+      if (createdIds.length > 1) {
+        this.#state.setSelection(createdIds);
+      }
+      return createdIds;
+    } finally {
+      if (batchTaskId) {
+        this.#tasks.end(batchTaskId);
       }
     }
-    if (createdIds.length > 1) {
-      this.#state.setSelection(createdIds);
-    }
-    return createdIds;
   }
 
   // --- LookDev, Rendering, Simulation & Shaders ---

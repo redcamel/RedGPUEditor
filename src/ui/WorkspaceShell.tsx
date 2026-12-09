@@ -47,6 +47,7 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { StatusBarTaskProgress } from './components/StatusBarTaskProgress';
 import { ToastContainer } from './components/ToastContainer';
 import packageJson from '../../package.json';
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
@@ -93,6 +94,7 @@ function StatusBarLeft() {
           {savedAt ? `Saved ${formatSavedTime(savedAt)}` : 'Unsaved'}
         </span>
       )}
+      <StatusBarTaskProgress />
     </div>
   );
 }
@@ -282,9 +284,19 @@ export function WorkspaceShell() {
           if (files && files.length > 0) {
             const snapshot = Array.from(files);
             event.target.value = '';
-            void collectInputAssetSources(snapshot).then((sources) =>
-              app.importAssetFiles(sources)
-            );
+            const readTaskId = app.beginBackgroundTask({
+              category: 'asset',
+              label: 'Reading files',
+              total: snapshot.length,
+            });
+            void collectInputAssetSources(snapshot)
+              .then((sources) => {
+                app.endBackgroundTask(readTaskId);
+                return app.importAssetFiles(sources);
+              })
+              .catch(() => {
+                app.endBackgroundTask(readTaskId);
+              });
           } else {
             event.target.value = '';
           }

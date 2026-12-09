@@ -26,6 +26,17 @@ export interface AssetImportSource {
   gltfSourceFormat?: GltfSourceFormat;
 }
 
+export type AssetImportProgressPhase = 'reading' | 'unzipping' | 'packing' | 'importing';
+
+export interface AssetImportProgressInfo {
+  phase: AssetImportProgressPhase;
+  completed: number;
+  total: number;
+  currentName?: string;
+}
+
+export type AssetImportProgressCallback = (info: AssetImportProgressInfo) => void;
+
 export interface AcquiredAssetUrl {
   assetId: string;
   rawUrl: string;
@@ -326,14 +337,24 @@ export class AssetImporter {
     return this.#registry.get(registeredId);
   }
 
-  async importFiles(files: ArrayLike<File> | AssetImportSource[]): Promise<AssetEntry[]> {
+  async importFiles(
+    files: ArrayLike<File> | AssetImportSource[],
+    onProgress?: AssetImportProgressCallback
+  ): Promise<AssetEntry[]> {
     const normalized: AssetImportSource[] = [];
-    for (let i = 0; i < files.length; i += 1) {
+    const rawCount = files.length;
+    for (let i = 0; i < rawCount; i += 1) {
       const item = files[i];
       if (!item) continue;
       if ('buffer' in item && item.buffer instanceof ArrayBuffer) {
         normalized.push(item);
       } else if ('arrayBuffer' in item && typeof item.arrayBuffer === 'function') {
+        onProgress?.({
+          phase: 'reading',
+          completed: i,
+          total: rawCount,
+          currentName: item.name,
+        });
         const buffer = await item.arrayBuffer();
         const rel =
           'webkitRelativePath' in item &&
@@ -350,6 +371,14 @@ export class AssetImporter {
       }
     }
 
+    const hasZip = normalized.some((item) => item.name.toLowerCase().endsWith('.zip'));
+    if (hasZip) {
+      onProgress?.({
+        phase: 'unzipping',
+        completed: 0,
+        total: normalized.length,
+      });
+    }
     const unzipped = await extractZipArchives(normalized);
     if (this.#onWarning) {
       for (let i = 0; i < unzipped.warnings.length; i += 1) {
@@ -357,6 +386,13 @@ export class AssetImporter {
       }
     }
 
+    if (unzipped.files.length > 0) {
+      onProgress?.({
+        phase: 'packing',
+        completed: 0,
+        total: unzipped.files.length,
+      });
+    }
     const packed = packGltfPackages(unzipped.files);
     if (this.#onWarning) {
       for (let i = 0; i < packed.warnings.length; i += 1) {
@@ -365,11 +401,26 @@ export class AssetImporter {
     }
 
     const imported: AssetEntry[] = [];
-    for (let i = 0; i < packed.files.length; i += 1) {
-      const entry = await this.importSource(packed.files[i]);
+    const totalToImport = packed.files.length;
+    for (let i = 0; i < totalToImport; i += 1) {
+      const source = packed.files[i];
+      onProgress?.({
+        phase: 'importing',
+        completed: i,
+        total: totalToImport,
+        currentName: source.name,
+      });
+      const entry = await this.importSource(source);
       if (entry) {
         imported.push(entry);
       }
+    }
+    if (totalToImport > 0) {
+      onProgress?.({
+        phase: 'importing',
+        completed: totalToImport,
+        total: totalToImport,
+      });
     }
     return imported;
   }

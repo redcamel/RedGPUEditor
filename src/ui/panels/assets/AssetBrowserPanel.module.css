@@ -19,6 +19,81 @@
   background-color: var(--ed-bg-2);
 }
 
+.progressBanner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 5px;
+  border-bottom: 1px solid var(--ed-border);
+  background-color: var(--ed-bg-1);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.progressSpinner {
+  flex-shrink: 0;
+  color: var(--ed-accent);
+  animation: assetProgressSpin 900ms linear infinite;
+}
+
+.progressLabel {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.progressDetail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ed-text-secondary);
+}
+
+.progressTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--ed-bg-3);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background-color: var(--ed-accent);
+  transition: width 120ms ease-out;
+}
+
+.progressIndeterminate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  background-color: var(--ed-accent);
+  animation: assetProgressSlide 1.1s ease-in-out infinite;
+}
+
+@keyframes assetProgressSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes assetProgressSlide {
+  0% {
+    left: -35%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
 .actionButton {
   display: inline-flex;
   align-items: center;

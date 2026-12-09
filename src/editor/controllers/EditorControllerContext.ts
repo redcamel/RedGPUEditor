@@ -1,5 +1,6 @@
 import type { AssetImporter } from '../assets/AssetImporter';
 import type { AssetRegistry } from '../core/AssetRegistry';
+import type { BackgroundTaskTracker } from '../core/BackgroundTaskTracker';
 import type { EditorEventBus } from '../core/EditorEventBus';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import type { EditorState } from '../core/EditorState';
@@ -14,6 +15,7 @@ export interface EditorControllerContext {
   idMap: EditorObjectIdMap;
   assetRegistry: AssetRegistry;
   assetImporter: AssetImporter;
+  tasks: BackgroundTaskTracker;
   nodeMeta: SceneNodeMeta;
   viewport: ViewportBridge;
   syncAssetUsage: (emitAlways?: boolean) => void;

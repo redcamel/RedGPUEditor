@@ -23,6 +23,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
+import { InspectorTintCard } from './InspectorTintCard';
 import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import { InspectorTextFieldBoxSection } from './InspectorTextFieldBoxSection';
@@ -416,6 +417,16 @@ export function InspectorTextFieldSection({
           />
         </PropertyRow>
       )}
+
+      <InspectorTintCard
+        storageKey="inspector-textfield3d:tint"
+        state={textFieldState}
+        isLocked={isLocked}
+        mergePrefix={`tf3d-tint-${targetId}`}
+        toggleAriaLabel="Toggle Text Field 3D Tint"
+        blendModeAriaLabel="Text Field 3D Tint Blend Mode"
+        onChange={onUpdateTextField}
+      />
     </CollapsibleSection>
   );
 }

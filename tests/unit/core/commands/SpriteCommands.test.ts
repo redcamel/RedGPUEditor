@@ -119,6 +119,10 @@ describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
       endIndex: 2, // reverse playback (5 -> 2)
       frameRate: 24,
       loop: false,
+      useTint: true,
+      tintHex: '#38bdf8',
+      tintAlpha: 0.75,
+      tintBlendMode: 'OVERLAY',
     };
 
     history.execute(
@@ -141,11 +145,17 @@ describe('SpriteCommands & sanitizeSpriteSheetGrid', () => {
     expect(live.endIndex).toBe(2);
     expect(live.frameRate).toBe(24);
     expect(live.loop).toBe(false);
+    expect(live.useTint).toBe(true);
+    expect(live.tintHex).toBe('#38bdf8');
+    expect(live.tintAlpha).toBe(0.75);
+    expect(live.tintBlendMode).toBe('OVERLAY');
 
     history.undo();
     expect(live.segmentW).toBe(4);
     expect(live.segmentH).toBe(2);
     expect(live.endIndex).toBe(7);
     expect(live.loop).toBe(true);
+    expect(live.useTint).toBe(false);
+    expect(live.tintBlendMode).toBe('MULTIPLY');
   });
 });

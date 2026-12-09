@@ -20,6 +20,7 @@ import { SegmentedControl, type SegmentedOption } from '../../../components/Segm
 import { SliderInput } from '../../../components/SliderInput';
 import { SpriteSheetGridPreview } from '../../../components/SpriteSheetGridPreview';
 import { ToggleInput } from '../../../components/ToggleInput';
+import { InspectorTintCard } from './InspectorTintCard';
 import styles from './InspectorSpriteSection.module.css';
 
 const DEFAULT_SPRITE_3D = Object.freeze(createDefaultSprite3DSnapshot());
@@ -154,6 +155,16 @@ export function InspectorSprite3DSection({
           />
         </PropertyRow>
       )}
+
+      <InspectorTintCard
+        storageKey="inspector-sprite3d:tint"
+        state={spriteState}
+        isLocked={isLocked}
+        mergePrefix={`s3d-tint-${targetId}`}
+        toggleAriaLabel="Toggle Sprite 3D Tint"
+        blendModeAriaLabel="Sprite 3D Tint Blend Mode"
+        onChange={onUpdateSprite}
+      />
     </CollapsibleSection>
   );
 }
@@ -582,6 +593,16 @@ export function InspectorSpriteSheet3DSection({
           />
         </PropertyRow>
       )}
+
+      <InspectorTintCard
+        storageKey="inspector-spritesheet3d:tint"
+        state={sheetState}
+        isLocked={isLocked}
+        mergePrefix={`ss3d-tint-${targetId}`}
+        toggleAriaLabel="Toggle Sprite Sheet 3D Tint"
+        blendModeAriaLabel="Sprite Sheet 3D Tint Blend Mode"
+        onChange={onUpdateSheet}
+      />
     </CollapsibleSection>
   );
 }

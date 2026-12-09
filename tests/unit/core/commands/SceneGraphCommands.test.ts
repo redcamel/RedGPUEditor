@@ -2,12 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { EditorEventBus } from '../../../../src/editor/core/EditorEventBus';
 import { HistoryManager } from '../../../../src/editor/core/HistoryManager';
 import { SceneNodeMeta } from '../../../../src/editor/core/SceneNodeMeta';
-import {
-  AddObjectCommand,
-  type SceneContainerLike,
-} from '../../../../src/editor/core/commands/AddObjectCommand';
+import type { SceneContainerLike } from '../../../../src/editor/core/commands/AddObjectCommand';
 import { DuplicateObjectCommand } from '../../../../src/editor/core/commands/DuplicateObjectCommand';
-import { RemoveObjectCommand } from '../../../../src/editor/core/commands/RemoveObjectCommand';
 import { RenameObjectCommand } from '../../../../src/editor/core/commands/RenameObjectCommand';
 import { SetNodeFlagsCommand } from '../../../../src/editor/core/commands/SetNodeFlagsCommand';
 

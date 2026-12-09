@@ -49,10 +49,7 @@ import {
 } from '../core/RenderingPresets';
 import { ApplyEnvironmentPresetCommand } from '../core/commands/ApplyEnvironmentPresetCommand';
 import { ApplyRenderingPresetCommand } from '../core/commands/ApplyRenderingPresetCommand';
-import {
-  SetNodeComponentCommand,
-  SetSceneSimulationCommand,
-} from '../core/commands/RuntimePropertyCommands';
+import { SetSceneSimulationCommand } from '../core/commands/RuntimePropertyCommands';
 import { SetCameraPropertyCommand } from '../core/commands/SetCameraPropertyCommand';
 import { SetEnvironmentPropertyCommand } from '../core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from '../core/commands/SetLightPropertyCommand';
@@ -737,39 +734,5 @@ export class LookDevController {
       });
     }
     return ok;
-  }
-
-  #executeNodeComponentEdit<T extends object>(
-    nodeId: string,
-    commandName: string,
-    property: string,
-    getFn: (node: RedGPU.Display.Mesh) => T | null,
-    applyFn: (node: RedGPU.Display.Mesh, state: T) => boolean,
-    cloneFn: (src: T) => T,
-    patch: Partial<T>,
-    mergeKey?: string
-  ): boolean {
-    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    if (!node || this.#ctx.nodeMeta.isLocked(node)) return false;
-
-    const prev = getFn(node);
-    if (!prev) return false;
-    const next = cloneFn({ ...prev, ...patch });
-
-    this.#ctx.history.execute(
-      new SetNodeComponentCommand<T>({
-        name: commandName,
-        property,
-        node,
-        nodeId,
-        prev,
-        next,
-        cloneFn,
-        applyFn: (target, state) => applyFn(target as RedGPU.Display.Mesh, state),
-        eventBus: this.#ctx.eventBus,
-        mergeKey,
-      })
-    );
-    return true;
   }
 }

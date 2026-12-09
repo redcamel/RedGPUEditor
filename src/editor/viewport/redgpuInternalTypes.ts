@@ -19,10 +19,6 @@ export interface RedGPUInternalMeshRenderStateHost {
   primitiveState?: { cullMode?: string };
 }
 
-export interface RedGPUInternalParentContainerHost {
-  addChild?: (child: RedGPU.Display.Mesh) => unknown;
-}
-
 export interface RedGPUInternalNamedChildrenHost {
   name?: string;
   children?: RedGPU.Display.Mesh[];
@@ -45,12 +41,6 @@ export function asRedGPUMesh(node: object): RedGPU.Display.Mesh {
 
 export function getNodeParent(node: object): unknown {
   return (node as unknown as { parent?: unknown }).parent;
-}
-
-export function getNodeParentWithAddChild(
-  node: object
-): RedGPUInternalParentContainerHost | null | undefined {
-  return (node as unknown as { parent?: RedGPUInternalParentContainerHost | null }).parent;
 }
 
 export function getNodeMaterialRaw(node: object): RedGPUInternalDestroyable | undefined {

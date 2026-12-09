@@ -8,7 +8,6 @@ describe('GLTF Inspector modernization helpers', () => {
   it('formats user-friendly node kind badges for root and GLTF subnodes', () => {
     expect(formatNodeKindLabel(NODE_KIND.GLTF_MODEL)).toBe('GLTF Model');
     expect(formatNodeKindLabel(NODE_KIND.DIRECTIONAL_LIGHT)).toBe('Directional Light');
-    expect(formatNodeKindLabel(NODE_KIND.WATER_LAKE)).toBe('Water Lake');
     expect(formatNodeKindLabel(NODE_KIND.GLTF_MODEL, 'mesh')).toBe('GLTF Mesh');
     expect(formatNodeKindLabel(NODE_KIND.GLTF_MODEL, 'group')).toBe('GLTF Group');
   });

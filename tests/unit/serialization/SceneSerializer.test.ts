@@ -45,7 +45,6 @@ import {
 import {
   SHADER_PRESET_ID,
   createDefaultCustomShaderSnapshot,
-  createDefaultLakeSnapshot,
   createDefaultSprite3DSnapshot,
   createDefaultSpriteSheet3DSnapshot,
   createDefaultTextField3DSnapshot,
@@ -670,21 +669,12 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     const idMap = new EditorObjectIdMap();
     const metaMap = new WeakMap<object, EditorNodeMetadata>();
     const shaderBox = createMockNode('ShaderBox', { y: 3 });
-    const lakeNode = createMockNode('EmeraldLake', { y: -0.2 });
 
     idMap.register(shaderBox, 'shader-box-1');
-    idMap.register(lakeNode, 'lake-1');
 
     const customShaderState = {
       ...createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE),
       enabled: true,
-    };
-    const lakeState = {
-      ...createDefaultLakeSnapshot(),
-      width: 48,
-      height: 48,
-      waveAmplitude: 0.14,
-      opacity: 0.92,
     };
 
     metaMap.set(shaderBox, {
@@ -695,10 +685,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       colorHex: '#5b8af0',
       customShaderState,
     });
-    metaMap.set(lakeNode, {
-      nodeKind: NODE_KIND.WATER_LAKE,
-      lakeState,
-    });
 
     const windState: WindSnapshot = {
       enabled: true,
@@ -707,7 +693,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       strength: 1.75,
     };
 
-    const firstJson = serializeScene([shaderBox, lakeNode], {
+    const firstJson = serializeScene([shaderBox], {
       sceneId: 'runtime-world-v130',
       wind: windState,
       getNodeId: (node) => idMap.register(node),
@@ -717,14 +703,33 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(firstJson.schemaVersion).toBe('1.3.0');
     expect(firstJson.wind).toEqual(windState);
     expect(firstJson.nodes[0]?.customShader?.enabled).toBe(true);
-    expect(firstJson.nodes[1]?.lake?.width).toBe(48);
 
     const restoredRoots: MockNode[] = [];
     const restoredIdMap = new EditorObjectIdMap();
     const restoredMetaMap = new WeakMap<object, EditorNodeMetadata>();
     let restoredWind: WindSnapshot | null = null;
 
-    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+    // Also verify legacy removed node kinds (e.g. "waterLake") are safely skipped without error.
+    const jsonWithLegacyNode = {
+      ...firstJson,
+      nodes: [
+        ...firstJson.nodes,
+        {
+          id: 'legacy-lake-1',
+          name: 'LegacyLake',
+          type: 'mesh',
+          nodeKind: 'waterLake',
+          transform: {
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+          children: [],
+        },
+      ],
+    };
+
+    deserializeScene<MockNode>(JSON.stringify(jsonWithLegacyNode), {
       createNode: ({
         id,
         name,
@@ -732,7 +737,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
         transform,
         primitiveKind,
         colorHex,
-        lake,
         customShader,
       }) => {
         const node = createMockNode(name, transform);
@@ -747,7 +751,6 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
               }
             : {}),
           ...(colorHex ? { colorHex } : {}),
-          ...(lake ? { lakeState: lake } : {}),
           ...(customShader ? { customShaderState: customShader } : {}),
         });
         return node;
@@ -759,6 +762,8 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
         restoredWind = wind;
       },
     });
+
+    expect(restoredRoots).toHaveLength(1);
 
     const secondJson = serializeScene(restoredRoots, {
       sceneId: firstJson.sceneId,

@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  FolderUp,
   Import,
   LayoutGrid,
   List,
@@ -44,7 +43,6 @@ export interface AssetBrowserToolbarProps {
   prefs: AssetBrowserPrefs;
   onToggleFolderTree: () => void;
   onClickImportFiles: () => void;
-  onClickImportFolder: () => void;
   onCreateMaterial: (
     name?: string,
     initialPbr?: PBRMaterialSnapshot,
@@ -69,7 +67,6 @@ export function AssetBrowserToolbar({
   prefs,
   onToggleFolderTree,
   onClickImportFiles,
-  onClickImportFolder,
   onCreateMaterial,
   onRenderPresetPreview,
   onChangeFilterMode,
@@ -94,17 +91,6 @@ export function AssetBrowserToolbar({
       <button type="button" className={styles.actionButton} onClick={onClickImportFiles}>
         <Import size={14} />
         <span>Import</span>
-      </button>
-
-      <button
-        type="button"
-        className={styles.iconToggleBtn}
-        title="Import Folder (.gltf + companion .bin / textures)"
-        aria-label="Import Folder"
-        data-testid="asset-import-folder-btn"
-        onClick={onClickImportFolder}
-      >
-        <FolderUp size={14} />
       </button>
 
       <AddMaterialPresetMenu

@@ -82,7 +82,6 @@ export function AssetBrowserPanel() {
   >(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -90,14 +89,6 @@ export function AssetBrowserPanel() {
     setSelectedAssetIds((prev) => (prev.includes(selectedAssetId) ? prev : [selectedAssetId]));
     setAnchorAssetId((prev) => prev ?? selectedAssetId);
   }, [selectedAssetId]);
-
-  useEffect(() => {
-    const folderInput = folderInputRef.current;
-    if (folderInput) {
-      folderInput.setAttribute('webkitdirectory', '');
-      folderInput.setAttribute('directory', '');
-    }
-  }, []);
 
   useEffect(() => {
     if (!renamingAssetId) return;
@@ -488,25 +479,6 @@ export function AssetBrowserPanel() {
         }}
       />
 
-      <input
-        ref={folderInputRef}
-        type="file"
-        multiple
-        className={styles.hiddenInput}
-        onChange={(event) => {
-          const files = event.target.files;
-          if (files && files.length > 0) {
-            const snapshot = Array.from(files);
-            event.target.value = '';
-            void collectInputAssetSources(snapshot).then((sources) =>
-              importSourcesIntoCurrentFolder(sources)
-            );
-          } else {
-            event.target.value = '';
-          }
-        }}
-      />
-
       <AssetBrowserToolbar
         showFolderTree={showFolderTree}
         totalCount={libraryAssets.length}
@@ -516,7 +488,6 @@ export function AssetBrowserPanel() {
         prefs={prefs}
         onToggleFolderTree={() => setShowFolderTree((prev) => !prev)}
         onClickImportFiles={() => fileInputRef.current?.click()}
-        onClickImportFolder={() => folderInputRef.current?.click()}
         onCreateMaterial={(name, initialPbr, previewBackdrop) => {
           app.createSharedMaterial(name, initialPbr, previewBackdrop);
         }}

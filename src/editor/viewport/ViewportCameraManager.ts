@@ -22,7 +22,12 @@ import {
   type OrthoViewAxis,
 } from './EditorOrthoCameraController';
 import type { GizmoTargetEntry } from './gizmo/GizmoMath';
-import { asGltfSubnodeCandidate, asPositionLike } from './redgpuInternalTypes';
+import {
+  computeCameraFocusPose,
+  mergeWorldAABBs,
+  type FocusTargetLike,
+} from './cameraFramingMath';
+import { asPositionLike } from './redgpuInternalTypes';
 
 export type CameraPoseChangeListener = (
   centerX: number,
@@ -294,7 +299,7 @@ export class ViewportCameraManager {
           const auxIndex = i;
           const ortho = new RedGPU.Camera.OrthographicCamera();
           ortho.nearClipping = 0.1;
-          ortho.farClipping = 500;
+          ortho.farClipping = 2500;
 
           const auxView = new RedGPU.Display.View3D(ctx, scene, ortho, def.name);
           auxView.grid = this.#showGrid;
@@ -303,6 +308,8 @@ export class ViewportCameraManager {
           const orthoController = new EditorOrthoCameraController(ortho, {
             axis: def.axis,
             halfHeight: 10,
+            minHalfHeight: 0.05,
+            maxHalfHeight: 2500,
             cameraOffset: 100,
             getAspect: () => auxView.aspect || 1,
             getPaneHeightPx: () => {
@@ -592,52 +599,35 @@ export class ViewportCameraManager {
       return;
     }
 
-    let minX = Infinity;
-    let minY = Infinity;
-    let minZ = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let maxZ = -Infinity;
-
+    const focusTargets: FocusTargetLike[] = [];
     for (let i = 0; i < targets.length; i += 1) {
-      const m = targets[i].mesh;
-      const mm = asGltfSubnodeCandidate(m).modelMatrix;
-      const hasWorldMatrix =
-        mm &&
-        typeof mm.length === 'number' &&
-        mm.length >= 16 &&
-        Number.isFinite(mm[12]) &&
-        Number.isFinite(mm[13]) &&
-        Number.isFinite(mm[14]);
-      const worldX = hasWorldMatrix ? mm[12] : m.x;
-      const worldY = hasWorldMatrix ? mm[13] : m.y;
-      const worldZ = hasWorldMatrix ? mm[14] : m.z;
-      const halfX = Math.max(0.5, Math.abs(m.scaleX) * 0.75);
-      const halfY = Math.max(0.5, Math.abs(m.scaleY) * 0.75);
-      const halfZ = Math.max(0.5, Math.abs(m.scaleZ) * 0.75);
-      if (worldX - halfX < minX) minX = worldX - halfX;
-      if (worldY - halfY < minY) minY = worldY - halfY;
-      if (worldZ - halfZ < minZ) minZ = worldZ - halfZ;
-      if (worldX + halfX > maxX) maxX = worldX + halfX;
-      if (worldY + halfY > maxY) maxY = worldY + halfY;
-      if (worldZ + halfZ > maxZ) maxZ = worldZ + halfZ;
+      focusTargets.push(targets[i].mesh as FocusTargetLike);
     }
+    const mergedBounds = mergeWorldAABBs(focusTargets);
+    if (!mergedBounds) return;
 
-    const centerX = (minX + maxX) * 0.5;
-    const centerY = (minY + maxY) * 0.5;
-    const centerZ = (minZ + maxZ) * 0.5;
-    const radius = Math.hypot(maxX - centerX, maxY - centerY, maxZ - centerZ);
+    const mainView = this.#deps.getView();
+    const rawFov = (mainView?.camera as { fieldOfView?: number } | undefined)?.fieldOfView;
+    const rawAspect = mainView?.aspect;
+    const pose = computeCameraFocusPose(mergedBounds, {
+      fovDeg: rawFov,
+      aspect: rawAspect,
+    });
 
     controller.animateTo({
-      centerX,
-      centerY,
-      centerZ,
-      distance: Math.max(3.5, radius * 3.0),
+      centerX: pose.centerX,
+      centerY: pose.centerY,
+      centerZ: pose.centerZ,
+      distance: pose.distance,
     });
     if (this.#viewportLayout === VIEWPORT_LAYOUT.QUAD) {
-      const orthoHalfH = Math.max(2.5, radius * 1.8);
       for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
-        this.#quadOrthoControllers[i].focusOn(centerX, centerY, centerZ, orthoHalfH);
+        this.#quadOrthoControllers[i].focusOn(
+          pose.centerX,
+          pose.centerY,
+          pose.centerZ,
+          pose.orthoHalfHeight
+        );
       }
     }
   }

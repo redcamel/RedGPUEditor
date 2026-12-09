@@ -539,8 +539,8 @@ export class ViewportBridge {
 
           const camera = new RedGPU.Camera.PerspectiveCamera();
           camera.fieldOfView = 60;
-          camera.nearClipping = 0.1;
-          camera.farClipping = 1000;
+          camera.nearClipping = 0.02;
+          camera.farClipping = 2500;
 
           const savedPose = this.#cameraManager.getInitialCameraPose();
           const controller = new EditorCameraController(camera, {
@@ -548,6 +548,8 @@ export class ViewportBridge {
             centerY: savedPose ? savedPose.centerY : 0,
             centerZ: savedPose ? savedPose.centerZ : 0,
             distance: savedPose ? savedPose.distance : 12,
+            minDistance: 0.05,
+            maxDistance: 5000,
             tilt: savedPose ? savedPose.tilt : -28,
             pan: savedPose ? savedPose.pan : 35,
           });

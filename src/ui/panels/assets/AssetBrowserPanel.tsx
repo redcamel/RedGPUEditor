@@ -1,26 +1,10 @@
-import {
-  Check,
-  Copy,
-  Image,
-  Import,
-  Package,
-  Paintbrush,
-  Palette,
-  Pencil,
-  Plus,
-  Sun,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight, FolderUp, Import, PanelLeft } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
-import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
-import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
-import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
 import {
-  EditorTooltip,
-  StructuredTooltipContent,
-  type TooltipHintItem,
-} from '../../components/EditorTooltip';
+  ASSET_IMPORT_ACCEPT,
+  type AssetImportSource,
+} from '../../../editor/assets/AssetImporter';
+import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
 import { FilterChip } from '../../components/FilterChip';
 import { PanelSearchInput } from '../../components/PanelSearchInput';
 import { useEditorApp } from '../../EditorAppContext';
@@ -29,12 +13,19 @@ import {
   useSelectedAssetId,
   useSelectedIds,
 } from '../../hooks/useEditorState';
+import { isExternalFileDrag } from '../../utils/assetDragPayload';
 import {
-  clearActiveDraggedAsset,
-  isExternalFileDrag,
-  writeDraggedAsset,
-} from '../../utils/assetDragPayload';
+  collectDroppedAssetSources,
+  collectInputAssetSources,
+} from '../../utils/droppedFilesCollector';
 import { AddMaterialPresetMenu } from './AddMaterialPresetMenu';
+import { AssetCard } from './AssetCard';
+import {
+  AssetFolderTree,
+  VIRTUAL_FOLDER_ALL,
+  VIRTUAL_FOLDER_ROOT,
+} from './AssetFolderTree';
+import { buildAssetContextMenu } from './buildAssetContextMenu';
 import styles from './AssetBrowserPanel.module.css';
 
 const FILTER_MODE = Object.freeze({
@@ -58,58 +49,6 @@ function isLibraryAsset(entry: AssetEntry): boolean {
   );
 }
 
-function getKindBadgeLabel(entry: AssetEntry): string {
-  const ext = typeof entry.metadata?.extension === 'string' ? entry.metadata.extension : '';
-  if (ext) return ext.toUpperCase();
-  if (entry.kind === ASSET_KIND.GLTF) return 'GLTF';
-  if (entry.kind === ASSET_KIND.TEXTURE) return 'TEX';
-  if (entry.kind === ASSET_KIND.HDR) return 'HDR';
-  if (entry.kind === ASSET_KIND.MATERIAL) {
-    const matType = entry.metadata?.materialType;
-    if (matType === 'phong') return 'PHONG';
-    if (matType === 'color') return 'COLOR';
-    if (matType === 'bitmap') return 'BMP';
-    return 'PBR';
-  }
-  return entry.kind.toUpperCase();
-}
-
-function renderFallbackIcon(kind: AssetKind) {
-  if (kind === ASSET_KIND.GLTF) return <Package size={24} />;
-  if (kind === ASSET_KIND.HDR) return <Sun size={24} />;
-  if (kind === ASSET_KIND.MATERIAL) return <Palette size={24} />;
-  return <Image size={24} />;
-}
-
-function getTypeAccentClass(kind: AssetKind): string {
-  if (kind === ASSET_KIND.MATERIAL) return styles.typeAccentMaterial;
-  if (kind === ASSET_KIND.TEXTURE) return styles.typeAccentTexture;
-  if (kind === ASSET_KIND.HDR) return styles.typeAccentHdr;
-  return styles.typeAccentGltf;
-}
-
-function getCardTooltipHints(entry: AssetEntry): TooltipHintItem[] {
-  if (entry.kind === ASSET_KIND.GLTF) {
-    return [
-      { action: 'Double-click', description: 'Add to Scene' },
-      { action: 'Drag', description: 'Place in Viewport' },
-    ];
-  }
-  if (entry.kind === ASSET_KIND.HDR) {
-    return [
-      { action: 'Double-click', description: 'Apply as Scene IBL' },
-      { action: 'Drag', description: 'Environment > IBL Slot' },
-    ];
-  }
-  if (entry.kind === ASSET_KIND.MATERIAL) {
-    return [
-      { action: 'Double-click', description: 'Inspect Material' },
-      { action: 'Drag', description: 'Viewport · Hierarchy · Inspector' },
-    ];
-  }
-  return [{ action: 'Drag', description: 'Inspector > Material Map' }];
-}
-
 export function AssetBrowserPanel() {
   const app = useEditorApp();
   const assetsRevision = useAssetsRevision();
@@ -118,11 +57,22 @@ export function AssetBrowserPanel() {
 
   const [filterMode, setFilterMode] = useState<FilterMode>(FILTER_MODE.ALL);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFolderTree, setShowFolderTree] = useState(true);
+  const [activeFolderKey, setActiveFolderKey] = useState<string>(VIRTUAL_FOLDER_ALL);
   const [isDragOver, setIsDragOver] = useState(false);
   const [renamingAssetId, setRenamingAssetId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const folderInput = folderInputRef.current;
+    if (folderInput) {
+      folderInput.setAttribute('webkitdirectory', '');
+      folderInput.setAttribute('directory', '');
+    }
+  }, []);
 
   useEffect(() => {
     if (!renamingAssetId) return;
@@ -138,10 +88,57 @@ export function AssetBrowserPanel() {
     return app.assetRegistry.listByKind().filter(isLibraryAsset);
   }, [app, assetsRevision]);
 
+  const folders = useMemo(() => {
+    void assetsRevision;
+    return app.listAssetFolders();
+  }, [app, assetsRevision]);
+
+  const activeFolderId =
+    activeFolderKey !== VIRTUAL_FOLDER_ALL && activeFolderKey !== VIRTUAL_FOLDER_ROOT
+      ? activeFolderKey
+      : null;
+
+  const breadcrumbFolders = useMemo(() => {
+    void assetsRevision;
+    return activeFolderId ? app.getAssetFolderPath(activeFolderId) : [];
+  }, [app, activeFolderId, assetsRevision]);
+
+  const { rootAssetCount, folderAssetCounts } = useMemo(() => {
+    void assetsRevision;
+    let unfiled = 0;
+    const directCounts = new Map<string, number>();
+    for (let i = 0; i < libraryAssets.length; i += 1) {
+      const fId = app.getAssetFolderId(libraryAssets[i].id);
+      if (!fId) {
+        unfiled += 1;
+      } else {
+        directCounts.set(fId, (directCounts.get(fId) ?? 0) + 1);
+      }
+    }
+    const recursiveCounts = new Map<string, number>();
+    for (let i = 0; i < folders.length; i += 1) {
+      const descendants = app.getAssetDescendantFolderIds(folders[i].id);
+      let sum = 0;
+      for (const descId of descendants) {
+        sum += directCounts.get(descId) ?? 0;
+      }
+      recursiveCounts.set(folders[i].id, sum);
+    }
+    return { rootAssetCount: unfiled, folderAssetCounts: recursiveCounts };
+  }, [app, libraryAssets, folders, assetsRevision]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredAssets = useMemo(() => {
+    void assetsRevision;
+    const allowedFolderIds = activeFolderId ? app.getAssetDescendantFolderIds(activeFolderId) : null;
     return libraryAssets.filter((entry) => {
+      if (activeFolderKey === VIRTUAL_FOLDER_ROOT) {
+        if (app.getAssetFolderId(entry.id) !== null) return false;
+      } else if (allowedFolderIds) {
+        const entryFolderId = app.getAssetFolderId(entry.id);
+        if (!entryFolderId || !allowedFolderIds.has(entryFolderId)) return false;
+      }
       if (filterMode === FILTER_MODE.MODELS && entry.kind !== ASSET_KIND.GLTF) return false;
       if (filterMode === FILTER_MODE.TEXTURES && entry.kind !== ASSET_KIND.TEXTURE) return false;
       if (filterMode === FILTER_MODE.HDR && entry.kind !== ASSET_KIND.HDR) return false;
@@ -152,7 +149,17 @@ export function AssetBrowserPanel() {
       }
       return true;
     });
-  }, [libraryAssets, filterMode, normalizedQuery]);
+  }, [app, libraryAssets, activeFolderKey, activeFolderId, filterMode, normalizedQuery, assetsRevision]);
+
+  const importSourcesIntoCurrentFolder = async (sources: AssetImportSource[]) => {
+    if (sources.length === 0) return;
+    const imported = await app.importAssetFiles(sources);
+    if (activeFolderId && imported.length > 0) {
+      for (let i = 0; i < imported.length; i += 1) {
+        app.setAssetFolder(imported[i].id, activeFolderId);
+      }
+    }
+  };
 
   const unusedCount = useMemo(() => {
     let count = 0;
@@ -165,10 +172,13 @@ export function AssetBrowserPanel() {
   }, [libraryAssets]);
 
   const handleActivateAsset = (entry: AssetEntry) => {
+    void app.preloadAssetBuffer(entry.id);
     if (entry.kind === ASSET_KIND.GLTF) {
       void app.instantiateGltfAsset(entry.id);
     } else if (entry.kind === ASSET_KIND.MATERIAL) {
       app.inspectMaterialAsset(entry.id);
+    } else if (entry.kind === ASSET_KIND.HDR) {
+      app.applyEnvironmentAsset(entry.id);
     }
   };
 
@@ -183,117 +193,6 @@ export function AssetBrowserPanel() {
     if (nextName) {
       app.renameAsset(assetId, nextName);
     }
-  };
-
-  const buildAssetContextMenu = (entry: AssetEntry): ContextMenuEntry[] => {
-    const entries: ContextMenuEntry[] = [];
-    if (entry.kind === ASSET_KIND.MATERIAL) {
-      entries.push(
-        {
-          id: 'inspect-material',
-          label: 'Inspect Material',
-          icon: <Palette size={13} />,
-          onSelect: () => {
-            app.inspectMaterialAsset(entry.id);
-          },
-        },
-        {
-          id: 'apply-material',
-          label: 'Apply to Selection',
-          icon: <Paintbrush size={13} />,
-          disabled: selectedIds.length === 0,
-          onSelect: () => {
-            app.assignSharedMaterial(selectedIds, entry.id);
-          },
-        },
-        {
-          id: 'duplicate-material',
-          label: 'Duplicate',
-          icon: <Copy size={13} />,
-          onSelect: () => {
-            app.duplicateSharedMaterial(entry.id);
-          },
-        },
-        {
-          id: 'material-backdrop',
-          label: 'Preview Backdrop',
-          icon: <Image size={13} />,
-          children: [
-            {
-              id: 'backdrop-checker',
-              label: 'Checkerboard',
-              checked: app.getSharedMaterialBackdrop(entry.id) === PREVIEW_BACKDROP.CHECKER,
-              onSelect: () => {
-                app.setSharedMaterialBackdrop(entry.id, PREVIEW_BACKDROP.CHECKER);
-              },
-            },
-            {
-              id: 'backdrop-black',
-              label: 'Black',
-              checked: app.getSharedMaterialBackdrop(entry.id) === PREVIEW_BACKDROP.BLACK,
-              onSelect: () => {
-                app.setSharedMaterialBackdrop(entry.id, PREVIEW_BACKDROP.BLACK);
-              },
-            },
-            {
-              id: 'backdrop-white',
-              label: 'White',
-              checked: app.getSharedMaterialBackdrop(entry.id) === PREVIEW_BACKDROP.WHITE,
-              onSelect: () => {
-                app.setSharedMaterialBackdrop(entry.id, PREVIEW_BACKDROP.WHITE);
-              },
-            },
-          ],
-        },
-        { type: 'divider', id: 'div-mat' }
-      );
-    } else if (entry.kind === ASSET_KIND.GLTF) {
-      entries.push(
-        {
-          id: 'instantiate-gltf',
-          label: 'Add to Scene',
-          icon: <Plus size={13} />,
-          onSelect: () => {
-            void app.instantiateGltfAsset(entry.id);
-          },
-        },
-        { type: 'divider', id: 'div-gltf' }
-      );
-    } else if (entry.kind === ASSET_KIND.HDR) {
-      entries.push(
-        {
-          id: 'apply-hdr',
-          label: 'Apply as Scene IBL',
-          icon: <Sun size={13} />,
-          onSelect: () => {
-            app.applyEnvironmentAsset(entry.id);
-          },
-        },
-        { type: 'divider', id: 'div-hdr' }
-      );
-    }
-
-    entries.push(
-      {
-        id: 'rename-asset',
-        label: 'Rename',
-        icon: <Pencil size={13} />,
-        onSelect: () => {
-          startRenameAsset(entry);
-        },
-      },
-      {
-        id: 'delete-asset',
-        label: entry.refCount > 0 ? `Delete (In Use: ${entry.refCount})` : 'Delete',
-        icon: <Trash2 size={13} />,
-        danger: true,
-        disabled: entry.refCount > 0,
-        onSelect: () => {
-          void app.deleteUnusedAsset(entry.id);
-        },
-      }
-    );
-    return entries;
   };
 
   return (
@@ -315,25 +214,46 @@ export function AssetBrowserPanel() {
       onDrop={(event) => {
         setIsDragOver(false);
         if (!isExternalFileDrag(event.dataTransfer)) return;
-        if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
-          event.preventDefault();
-          event.stopPropagation();
-          void app.importAssetFiles(event.dataTransfer.files);
-        }
+        event.preventDefault();
+        event.stopPropagation();
+        void collectDroppedAssetSources(event.dataTransfer).then((sources) =>
+          importSourcesIntoCurrentFolder(sources)
+        );
       }}
     >
       <input
         ref={fileInputRef}
         type="file"
         multiple
-        accept=".glb,.gltf,.png,.jpg,.jpeg,.webp,.hdr"
+        accept={ASSET_IMPORT_ACCEPT}
         className={styles.hiddenInput}
         onChange={(event) => {
           const files = event.target.files;
           if (files && files.length > 0) {
             const snapshot = Array.from(files);
             event.target.value = '';
-            void app.importAssetFiles(snapshot);
+            void collectInputAssetSources(snapshot).then((sources) =>
+              importSourcesIntoCurrentFolder(sources)
+            );
+          } else {
+            event.target.value = '';
+          }
+        }}
+      />
+
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        className={styles.hiddenInput}
+        onChange={(event) => {
+          const files = event.target.files;
+          if (files && files.length > 0) {
+            const snapshot = Array.from(files);
+            event.target.value = '';
+            void collectInputAssetSources(snapshot).then((sources) =>
+              importSourcesIntoCurrentFolder(sources)
+            );
           } else {
             event.target.value = '';
           }
@@ -343,11 +263,34 @@ export function AssetBrowserPanel() {
       <div className={styles.toolbar}>
         <button
           type="button"
+          className={`${styles.iconToggleBtn} ${showFolderTree ? styles.iconToggleBtnActive : ''}`}
+          title={showFolderTree ? 'Hide Folders' : 'Show Folders'}
+          aria-label={showFolderTree ? 'Hide Folders' : 'Show Folders'}
+          aria-pressed={showFolderTree}
+          data-testid="asset-folder-toggle-btn"
+          onClick={() => setShowFolderTree((prev) => !prev)}
+        >
+          <PanelLeft size={14} />
+        </button>
+
+        <button
+          type="button"
           className={styles.actionButton}
           onClick={() => fileInputRef.current?.click()}
         >
           <Import size={14} />
           <span>Import</span>
+        </button>
+
+        <button
+          type="button"
+          className={styles.iconToggleBtn}
+          title="Import Folder (.gltf + companion .bin / textures)"
+          aria-label="Import Folder"
+          data-testid="asset-import-folder-btn"
+          onClick={() => folderInputRef.current?.click()}
+        >
+          <FolderUp size={14} />
         </button>
 
         <AddMaterialPresetMenu
@@ -415,7 +358,68 @@ export function AssetBrowserPanel() {
         />
       </div>
 
-      <div className={styles.gridArea}>
+      <div className={styles.contentLayout}>
+        {showFolderTree ? (
+          <AssetFolderTree
+            folders={folders}
+            activeFolderKey={activeFolderKey}
+            totalAssetCount={libraryAssets.length}
+            rootAssetCount={rootAssetCount}
+            folderAssetCounts={folderAssetCounts}
+            onSelectFolder={setActiveFolderKey}
+            onCreateFolder={(name, parentId) => app.createAssetFolder(name, parentId)}
+            onRenameFolder={(folderId, nextName) => {
+              app.renameAssetFolder(folderId, nextName);
+            }}
+            onDeleteFolder={(folderId) => {
+              app.deleteAssetFolder(folderId);
+            }}
+            onDropAssetToFolder={(assetId, targetFolderId) => {
+              app.setAssetFolder(assetId, targetFolderId);
+            }}
+          />
+        ) : null}
+
+        <div className={styles.mainColumn}>
+          {activeFolderKey !== VIRTUAL_FOLDER_ALL ? (
+            <div className={styles.breadcrumbBar} data-testid="asset-folder-breadcrumb">
+              <button
+                type="button"
+                className={styles.breadcrumbBtn}
+                onClick={() => setActiveFolderKey(VIRTUAL_FOLDER_ALL)}
+              >
+                All Assets
+              </button>
+              {activeFolderKey === VIRTUAL_FOLDER_ROOT ? (
+                <>
+                  <ChevronRight size={12} className={styles.breadcrumbSep} />
+                  <span className={styles.breadcrumbCurrent}>Unfiled</span>
+                </>
+              ) : (
+                breadcrumbFolders.map((folder, index) => {
+                  const isLast = index === breadcrumbFolders.length - 1;
+                  return (
+                    <span key={folder.id} className={styles.breadcrumbItem}>
+                      <ChevronRight size={12} className={styles.breadcrumbSep} />
+                      {isLast ? (
+                        <span className={styles.breadcrumbCurrent}>{folder.name}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.breadcrumbBtn}
+                          onClick={() => setActiveFolderKey(folder.id)}
+                        >
+                          {folder.name}
+                        </button>
+                      )}
+                    </span>
+                  );
+                })
+              )}
+            </div>
+          ) : null}
+
+          <div className={styles.gridArea}>
         {filteredAssets.length === 0 ? (
           <div className={styles.empty}>
             <span>
@@ -426,127 +430,50 @@ export function AssetBrowserPanel() {
           </div>
         ) : (
           <div className={styles.grid}>
-            {filteredAssets.map((entry) => {
-              const thumbUrl =
-                typeof entry.metadata?.thumbnailDataUrl === 'string'
-                  ? entry.metadata.thumbnailDataUrl
-                  : null;
-              const badge = getKindBadgeLabel(entry);
-              const isRenaming = renamingAssetId === entry.id;
-              const isSelected = selectedAssetId === entry.id;
-              const compressionBadges = Array.isArray(entry.metadata?.compressionBadges)
-                ? (entry.metadata.compressionBadges as GltfCompressionBadge[])
-                : null;
-              return (
-                <EditorContextMenu key={entry.id} entries={buildAssetContextMenu(entry)}>
-                  <EditorTooltip
-                    disabled={isRenaming}
-                    content={
-                      <StructuredTooltipContent
-                        title={entry.name}
-                        badge={badge}
-                        hints={getCardTooltipHints(entry)}
-                      />
-                    }
-                  >
-                    <div
-                      className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
-                      data-testid={`asset-card-${entry.id}`}
-                      draggable={!isRenaming}
-                      onDoubleClick={() => {
-                        if (!isRenaming) {
-                          handleActivateAsset(entry);
-                        }
-                      }}
-                      onDragStart={(event) => {
-                        if (isRenaming) {
-                          event.preventDefault();
-                          return;
-                        }
-                        writeDraggedAsset(event.dataTransfer, entry.id, entry.kind, entry.name);
-                      }}
-                      onDragEnd={() => {
-                        clearActiveDraggedAsset();
-                      }}
-                    >
-                    <div className={styles.thumbBox}>
-                      {compressionBadges && compressionBadges.length > 0 ? (
-                        <div className={styles.compressionBadgeRow} aria-hidden="true">
-                          {compressionBadges.slice(0, 2).map((cb) => (
-                            <span
-                              key={cb.label}
-                              className={styles.compressionBadge}
-                              style={{ backgroundColor: cb.color }}
-                            >
-                              {cb.label}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                      {isSelected ? (
-                        <span className={styles.selectedCheckBadge} aria-hidden="true">
-                          <Check size={11} strokeWidth={2.75} />
-                        </span>
-                      ) : null}
-                      {thumbUrl ? (
-                        <img
-                          src={thumbUrl}
-                          alt={entry.name}
-                          className={styles.thumbImg}
-                          draggable={false}
-                        />
-                      ) : (
-                        renderFallbackIcon(entry.kind)
-                      )}
-                    </div>
-                    <div className={`${styles.typeAccentBar} ${getTypeAccentClass(entry.kind)}`} />
-                    <div className={styles.cardBody}>
-                      {isRenaming ? (
-                        <input
-                          ref={renameInputRef}
-                          type="text"
-                          className={styles.cardTitleInput}
-                          value={renameDraft}
-                          aria-label={`Rename ${entry.name}`}
-                          onChange={(event) => setRenameDraft(event.target.value)}
-                          onClick={(event) => event.stopPropagation()}
-                          onDoubleClick={(event) => event.stopPropagation()}
-                          onBlur={() => commitRenameAsset(entry.id)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.preventDefault();
-                              commitRenameAsset(entry.id);
-                            } else if (event.key === 'Escape') {
-                              event.preventDefault();
-                              setRenamingAssetId(null);
-                            }
-                          }}
-                        />
-                      ) : (
-                        <div className={styles.cardTitle}>{entry.name}</div>
-                      )}
-                      <div className={styles.cardMeta}>
-                        <span className={styles.typeBadge}>{badge}</span>
-                        <span
-                          className={
-                            entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused
-                          }
-                        >
-                          {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
-                        </span>
-                      </div>
-                    </div>
-                    </div>
-                  </EditorTooltip>
-                </EditorContextMenu>
-              );
-            })}
+            {filteredAssets.map((entry) => (
+              <AssetCard
+                key={entry.id}
+                entry={entry}
+                isSelected={selectedAssetId === entry.id}
+                isRenaming={renamingAssetId === entry.id}
+                renameDraft={renameDraft}
+                renameInputRef={renameInputRef}
+                contextMenuEntries={buildAssetContextMenu({
+                  app,
+                  entry,
+                  folders,
+                  selectedIds,
+                  onStartRename: startRenameAsset,
+                })}
+                onActivate={handleActivateAsset}
+                onPreloadBuffer={(assetId) => {
+                  void app.preloadAssetBuffer(assetId);
+                }}
+                onRenameDraftChange={setRenameDraft}
+                onCommitRename={commitRenameAsset}
+                onCancelRename={() => setRenamingAssetId(null)}
+              />
+            ))}
           </div>
         )}
+          </div>
+        </div>
       </div>
 
       {isDragOver ? (
-        <div className={styles.dropOverlay}>Drop files to import into Asset Browser</div>
+        <div className={styles.dropOverlay}>
+          <div className={styles.dropOverlayCard}>
+            <FolderUp size={20} className={styles.dropOverlayIcon} />
+            <div className={styles.dropOverlayTitle}>
+              {breadcrumbFolders.length > 0
+                ? `Drop files or folders into "${breadcrumbFolders[breadcrumbFolders.length - 1].name}"`
+                : 'Drop files or folders to import into Asset Browser'}
+            </div>
+            <div className={styles.dropOverlayHint}>
+              GLB · GLTF (+ .bin / textures) · PNG · JPG · WEBP · HDR
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );

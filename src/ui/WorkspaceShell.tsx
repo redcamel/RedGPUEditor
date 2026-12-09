@@ -6,7 +6,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
-  Terminal,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -15,8 +14,10 @@ import {
   type RedDokiaLayoutSchema,
   type RedDokiaViewSchema,
 } from 'reddokia/react';
+import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
+import { collectInputAssetSources } from './utils/droppedFilesCollector';
 import { useEditorApp } from './EditorAppContext';
 import {
   useHistoryStatus,
@@ -32,7 +33,6 @@ import {
 } from './layoutPresets';
 import { buildWorkspaceTopBarSchema } from './workspaceMenuBuilder';
 import { AssetBrowserPanel } from './panels/assets/AssetBrowserPanel';
-import { ConsolePanel } from './panels/console/ConsolePanel';
 import { EnvironmentPanel } from './panels/environment/EnvironmentPanel';
 import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
@@ -59,7 +59,6 @@ const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   environment: Sun,
   rendering: Sparkles,
   assets: Folder,
-  console: Terminal,
   shader: Code2,
 });
 
@@ -187,13 +186,6 @@ export function WorkspaceShell() {
         closable: false,
       },
       {
-        id: 'console',
-        title: 'Console',
-        icon: PANEL_ICON_SVG.console,
-        component: ConsolePanel,
-        closable: false,
-      },
-      {
         id: 'shader',
         title: 'Shader Studio',
         icon: PANEL_ICON_SVG.shader,
@@ -235,7 +227,7 @@ export function WorkspaceShell() {
           event.target.value = '';
           if (!file) return;
           void file.text().then((text) => {
-            app.importSceneJson(text);
+            void app.importSceneJsonAsync(text);
           });
         }}
       />
@@ -243,14 +235,16 @@ export function WorkspaceShell() {
         ref={assetInputRef}
         type="file"
         multiple
-        accept=".glb,.gltf,.png,.jpg,.jpeg,.webp,.hdr"
+        accept={ASSET_IMPORT_ACCEPT}
         className={styles.hiddenFileInput}
         onChange={(event) => {
           const files = event.target.files;
           if (files && files.length > 0) {
             const snapshot = Array.from(files);
             event.target.value = '';
-            void app.importAssetFiles(snapshot);
+            void collectInputAssetSources(snapshot).then((sources) =>
+              app.importAssetFiles(sources)
+            );
           } else {
             event.target.value = '';
           }
@@ -261,7 +255,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v1"
+        storageKey="redgpu-editor-layout-v2"
         onReady={(controller) => {
           dokiaControllerRef.current = controller;
         }}

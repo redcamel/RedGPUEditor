@@ -56,7 +56,6 @@ import {
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
-import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { LightBinding } from './ViewportEnvSimBridge';
 import {
   ViewportGltfManager,
@@ -112,7 +111,6 @@ export interface ViewportNodeFactoryDeps {
   nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   getScene: () => RedGPU.Display.Scene | null;
-  getConsoleStore: () => ConsoleLogStore | null;
   getShadingMode: () => ShadingMode;
   getSavedWireCastShadowMap: () => WeakMap<object, boolean>;
   getEnvironmentAssetId: () => string | null;
@@ -184,7 +182,6 @@ export class ViewportNodeFactory {
       nodeMetaMap: deps.nodeMetaMap,
       getRedGPUContext: deps.getRedGPUContext,
       getScene: deps.getScene,
-      getConsoleStore: deps.getConsoleStore,
       getShadingMode: deps.getShadingMode,
       getSavedWireCastShadowMap: deps.getSavedWireCastShadowMap,
       findParentContainer: deps.findParentContainer,
@@ -772,21 +769,90 @@ export class ViewportNodeFactory {
     this.#gizmoIcons.syncScales(camX, camY, camZ, fovDeg, viewportHeightPx);
   }
 
-  syncLibraryAssetRefCounts(extra2DRoots?: object[]): boolean {
-    const counts = new Map<string, number>();
+  #visitNodeAssetRefs(node: object, is2D: boolean, onRef: (assetId: string) => void): void {
+    const meta = this.#deps.nodeMetaMap.get(node);
+    if (!meta) return;
+    if (is2D) {
+      const s2dTex = meta.sprite2DState?.textureAssetId ?? null;
+      if (isExternalTextureAssetId(s2dTex)) onRef(s2dTex);
+      const ss2dTex = meta.spriteSheet2DState?.textureAssetId ?? null;
+      if (isExternalTextureAssetId(ss2dTex)) onRef(ss2dTex);
+      return;
+    }
+    if (meta.modelAssetId) onRef(meta.modelAssetId);
+    if (meta.sharedMaterialId) onRef(meta.sharedMaterialId);
+    if (meta.pbrState) {
+      for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+        const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
+        if (isExternalTextureAssetId(texId)) onRef(texId);
+      }
+    }
+    const spriteTexId = meta.spriteState?.textureAssetId ?? null;
+    if (isExternalTextureAssetId(spriteTexId)) onRef(spriteTexId);
+    const sheetTexId = meta.spriteSheetState?.textureAssetId ?? null;
+    if (isExternalTextureAssetId(sheetTexId)) onRef(sheetTexId);
+    const particleTexId = meta.particleState?.textureAssetId ?? null;
+    if (isExternalTextureAssetId(particleTexId)) onRef(particleTexId);
+  }
+
+  findAssetReferenceNodeIds(assetId: string, extra2DRoots?: object[]): string[] {
+    if (!assetId) return [];
+    const matchedIds: string[] = [];
+    const seen = new Set<string>();
+
+    const checkNode = (node: object, is2D: boolean) => {
+      let matched = false;
+      this.#visitNodeAssetRefs(node, is2D, (refId) => {
+        if (refId === assetId) matched = true;
+      });
+      if (matched) {
+        const nodeId = this.#deps.idMap.getId(node);
+        if (nodeId && !seen.has(nodeId)) {
+          seen.add(nodeId);
+          matchedIds.push(nodeId);
+        }
+      }
+    };
+
+    const walk3D = (container?: { children: RedGPU.Display.Mesh[] }) => {
+      const nodes = this.#deps.getUserSceneChildren(container);
+      for (let i = 0; i < nodes.length; i += 1) {
+        const node = nodes[i];
+        checkNode(node, false);
+        walk3D(node);
+      }
+    };
 
     const walk2D = (list: object[]) => {
       for (let i = 0; i < list.length; i += 1) {
         const node = list[i];
-        const meta = this.#deps.nodeMetaMap.get(node);
-        const s2dTex = meta?.sprite2DState?.textureAssetId ?? null;
-        if (isExternalTextureAssetId(s2dTex)) {
-          counts.set(s2dTex, (counts.get(s2dTex) ?? 0) + 1);
+        checkNode(node, true);
+        const children = (node as { children?: object[] }).children;
+        if (Array.isArray(children) && children.length > 0) {
+          walk2D(children);
         }
-        const ss2dTex = meta?.spriteSheet2DState?.textureAssetId ?? null;
-        if (isExternalTextureAssetId(ss2dTex)) {
-          counts.set(ss2dTex, (counts.get(ss2dTex) ?? 0) + 1);
-        }
+      }
+    };
+
+    if (this.#deps.getScene()) {
+      walk3D();
+    }
+    if (extra2DRoots && extra2DRoots.length > 0) {
+      walk2D(extra2DRoots);
+    }
+    return matchedIds;
+  }
+
+  syncLibraryAssetRefCounts(extra2DRoots?: object[]): boolean {
+    const counts = new Map<string, number>();
+    const bump = (id: string) => {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    };
+
+    const walk2D = (list: object[]) => {
+      for (let i = 0; i < list.length; i += 1) {
+        const node = list[i];
+        this.#visitNodeAssetRefs(node, true, bump);
         const children = (node as { children?: object[] }).children;
         if (Array.isArray(children) && children.length > 0) {
           walk2D(children);
@@ -798,33 +864,7 @@ export class ViewportNodeFactory {
       const nodes = this.#deps.getUserSceneChildren(container);
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
-        const meta = this.#deps.nodeMetaMap.get(node);
-        if (meta?.modelAssetId) {
-          counts.set(meta.modelAssetId, (counts.get(meta.modelAssetId) ?? 0) + 1);
-        }
-        if (meta?.sharedMaterialId) {
-          counts.set(meta.sharedMaterialId, (counts.get(meta.sharedMaterialId) ?? 0) + 1);
-        }
-        if (meta?.pbrState) {
-          for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
-            const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
-            if (isExternalTextureAssetId(texId)) {
-              counts.set(texId, (counts.get(texId) ?? 0) + 1);
-            }
-          }
-        }
-        const spriteTexId = meta?.spriteState?.textureAssetId ?? null;
-        if (isExternalTextureAssetId(spriteTexId)) {
-          counts.set(spriteTexId, (counts.get(spriteTexId) ?? 0) + 1);
-        }
-        const sheetTexId = meta?.spriteSheetState?.textureAssetId ?? null;
-        if (isExternalTextureAssetId(sheetTexId)) {
-          counts.set(sheetTexId, (counts.get(sheetTexId) ?? 0) + 1);
-        }
-        const particleTexId = meta?.particleState?.textureAssetId ?? null;
-        if (isExternalTextureAssetId(particleTexId)) {
-          counts.set(particleTexId, (counts.get(particleTexId) ?? 0) + 1);
-        }
+        this.#visitNodeAssetRefs(node, false, bump);
         walk(node);
       }
     };
@@ -837,7 +877,7 @@ export class ViewportNodeFactory {
     }
     const envAssetId = this.#deps.getEnvironmentAssetId();
     if (envAssetId) {
-      counts.set(envAssetId, (counts.get(envAssetId) ?? 0) + 1);
+      bump(envAssetId);
     }
 
     let changed = false;

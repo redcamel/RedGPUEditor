@@ -1,5 +1,6 @@
 import type * as RedGPU from 'redgpu';
 import { AssetBlobStore } from './assets/AssetBlobStore';
+import { AssetFolderStore, type AssetFolder } from './assets/AssetFolderStore';
 import { AssetImporter, type AssetImportSource } from './assets/AssetImporter';
 import { ASSET_KIND, AssetRegistry, type AssetEntry } from './core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from './core/EditorEventBus';
@@ -63,7 +64,6 @@ import { SceneGraphController } from './controllers/SceneGraphController';
 import { ScenePersistenceController } from './controllers/ScenePersistenceController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
-import { ConsoleLogStore } from './diagnostics/ConsoleLogStore';
 import {
   loadViewportPrefs,
   saveViewportPrefs,
@@ -82,9 +82,9 @@ export class EditorApp {
   #idMap: EditorObjectIdMap;
   #assetRegistry: AssetRegistry;
   #assetBlobStore: AssetBlobStore;
+  #assetFolders: AssetFolderStore;
   #assetImporter: AssetImporter;
   #nodeMeta: SceneNodeMeta;
-  #consoleStore: ConsoleLogStore;
   #viewport: ViewportBridge;
 
   #sceneGraph: SceneGraphController;
@@ -96,6 +96,8 @@ export class EditorApp {
   #viewportPrefs: ViewportPrefsSnapshot;
   #applyingViewportPrefs: boolean = false;
   #renderingGltfThumbIds: Set<string> = new Set();
+  #activeGltfInstantiateCount: number = 0;
+  #gltfThumbTimer: ReturnType<typeof setTimeout> | null = null;
   #eventUnsubscribers: Array<() => void> = [];
 
   constructor() {
@@ -106,13 +108,16 @@ export class EditorApp {
     this.#idMap = new EditorObjectIdMap();
     this.#assetRegistry = new AssetRegistry();
     this.#assetBlobStore = new AssetBlobStore();
+    this.#assetFolders = new AssetFolderStore(this.#eventBus);
     this.#assetImporter = new AssetImporter(
       this.#assetRegistry,
       this.#assetBlobStore,
       this.#eventBus
     );
     this.#nodeMeta = new SceneNodeMeta();
-    this.#consoleStore = new ConsoleLogStore(this.#eventBus);
+    this.#assetImporter.setWarningHandler((message) => {
+      console.warn(`[Asset] ${message}`);
+    });
     this.#viewport = new ViewportBridge(
       this.#eventBus,
       this.#state,
@@ -120,7 +125,6 @@ export class EditorApp {
       this.#assetRegistry,
       this.#nodeMeta
     );
-    this.#viewport.setConsoleStore(this.#consoleStore);
 
     const controllerCtx: EditorControllerContext = {
       eventBus: this.#eventBus,
@@ -130,7 +134,6 @@ export class EditorApp {
       assetRegistry: this.#assetRegistry,
       assetImporter: this.#assetImporter,
       nodeMeta: this.#nodeMeta,
-      consoleStore: this.#consoleStore,
       viewport: this.#viewport,
       syncAssetUsage: (emitAlways) => this.#syncAssetUsage(emitAlways),
       handleNodeDetached: (node) => this.#handleNodeDetached(node),
@@ -185,8 +188,17 @@ export class EditorApp {
     );
     this.#viewport.setTextureSourceResolver((assetId) => {
       const acquired = this.#assetImporter.acquireObjectUrl(assetId);
-      if (!acquired) return null;
-      return { rawUrl: acquired.rawUrl, mimeType: acquired.mimeType };
+      if (acquired) {
+        return { rawUrl: acquired.rawUrl, mimeType: acquired.mimeType };
+      }
+      if (this.#assetRegistry.get(assetId)) {
+        void this.#assetImporter.ensureAssetBuffer(assetId).then((loaded) => {
+          if (loaded) {
+            this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update', assetId });
+          }
+        });
+      }
+      return null;
     });
 
     this.#viewportPrefs = loadViewportPrefs();
@@ -236,21 +248,32 @@ export class EditorApp {
     this.#bindViewportPrefsPersistence();
     this.#eventUnsubscribers.push(
       this.#viewport.onReady(() => {
-        void this.#renderPendingGltfThumbnails();
+        this.#schedulePendingGltfThumbnails(100);
       }),
       this.#eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, ({ reason }) => {
         if (reason === 'import' || reason === 'reset') {
-          void this.#renderPendingGltfThumbnails();
+          this.#schedulePendingGltfThumbnails(200);
         }
       })
     );
+  }
+
+  #schedulePendingGltfThumbnails(delayMs: number = 200): void {
+    if (this.#gltfThumbTimer !== null) {
+      clearTimeout(this.#gltfThumbTimer);
+    }
+    this.#gltfThumbTimer = setTimeout(() => {
+      this.#gltfThumbTimer = null;
+      if (this.#activeGltfInstantiateCount > 0) return;
+      void this.#renderPendingGltfThumbnails();
+    }, delayMs);
   }
 
   async #renderGltfThumbnail(assetId: string): Promise<boolean> {
     if (!this.#viewport.isReady || this.#renderingGltfThumbIds.has(assetId)) return false;
     const entry = this.#assetRegistry.get(assetId);
     if (!entry || entry.kind !== ASSET_KIND.GLTF) return false;
-    const acquired = this.#assetImporter.acquireObjectUrl(assetId);
+    const acquired = await this.#assetImporter.acquireObjectUrlAsync(assetId);
     if (!acquired) return false;
 
     this.#renderingGltfThumbIds.add(assetId);
@@ -319,10 +342,6 @@ export class EditorApp {
 
   get nodeMeta(): SceneNodeMeta {
     return this.#nodeMeta;
-  }
-
-  get consoleStore(): ConsoleLogStore {
-    return this.#consoleStore;
   }
 
   get lastSavedAt(): number | null {
@@ -443,7 +462,15 @@ export class EditorApp {
     assetId: string,
     worldPosition?: { x: number; y: number; z: number } | null
   ): Promise<string | null> {
-    return this.#sceneGraph.instantiateGltfAsset(assetId, worldPosition);
+    this.#activeGltfInstantiateCount += 1;
+    try {
+      return await this.#sceneGraph.instantiateGltfAsset(assetId, worldPosition);
+    } finally {
+      this.#activeGltfInstantiateCount = Math.max(0, this.#activeGltfInstantiateCount - 1);
+      if (this.#activeGltfInstantiateCount === 0) {
+        this.#schedulePendingGltfThumbnails(150);
+      }
+    }
   }
 
   // --- LookDev, Rendering, Simulation & Shaders ---
@@ -478,6 +505,7 @@ export class EditorApp {
     const trimmed = nextName.trim();
     if (!trimmed || trimmed === entry.name) return false;
     entry.name = trimmed;
+    void this.#assetImporter.updateAssetName(assetId, trimmed);
     this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update', assetId });
     this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
       targetId: assetId,
@@ -621,10 +649,6 @@ export class EditorApp {
 
   getPrimaryDirectionalLightId(): string | null {
     return this.#lookDev.getPrimaryDirectionalLightId();
-  }
-
-  clearConsoleLogs(): void {
-    this.#consoleStore.clear();
   }
 
   applyRenderingPreset(presetId: string): boolean {
@@ -918,6 +942,10 @@ export class EditorApp {
     return this.#assetImporter.acquireObjectUrl(assetId)?.rawUrl ?? null;
   }
 
+  async preloadAssetBuffer(assetId: string): Promise<boolean> {
+    return this.#assetImporter.ensureAssetBuffer(assetId);
+  }
+
   getCustomShaderState(nodeId: string): CustomShaderSnapshot | null {
     return this.#lookDev.getCustomShaderState(nodeId);
   }
@@ -1005,12 +1033,73 @@ export class EditorApp {
   async deleteUnusedAsset(assetId: string): Promise<boolean> {
     const deleted = await this.#assetImporter.deleteUnusedAsset(assetId);
     if (deleted) {
+      this.#assetFolders.removeAssetMapping(assetId);
       this.#viewport.evictTextureCache([assetId]);
       if (this.#state.selectedAssetId === assetId) {
         this.#state.setSelectedAsset(null);
       }
     }
     return deleted;
+  }
+
+  // --- Virtual Asset Folders & Scene Reference Tracking ---
+
+  listAssetFolders(): AssetFolder[] {
+    return this.#assetFolders.listFolders();
+  }
+
+  getAssetFolderPath(folderId: string | null): AssetFolder[] {
+    return this.#assetFolders.getFolderPath(folderId);
+  }
+
+  getAssetDescendantFolderIds(folderId: string): Set<string> {
+    return this.#assetFolders.getDescendantFolderIds(folderId);
+  }
+
+  getAssetFolderId(assetId: string): string | null {
+    return this.#assetFolders.getAssetFolderId(assetId);
+  }
+
+  createAssetFolder(name: string, parentId: string | null = null): AssetFolder {
+    return this.#assetFolders.createFolder(name, parentId);
+  }
+
+  renameAssetFolder(folderId: string, nextName: string): boolean {
+    return this.#assetFolders.renameFolder(folderId, nextName);
+  }
+
+  moveAssetFolder(folderId: string, nextParentId: string | null): boolean {
+    return this.#assetFolders.moveFolder(folderId, nextParentId);
+  }
+
+  deleteAssetFolder(folderId: string): boolean {
+    return this.#assetFolders.deleteFolder(folderId);
+  }
+
+  setAssetFolder(assetId: string, folderId: string | null): boolean {
+    const changed = this.#assetFolders.setAssetFolder(assetId, folderId);
+    if (changed) {
+      void this.#assetImporter.updateAssetFolder(assetId, folderId);
+    }
+    return changed;
+  }
+
+  findAssetReferenceNodeIds(assetId: string): string[] {
+    return this.#viewport.findAssetReferenceNodeIds(assetId);
+  }
+
+  selectAssetReferences(assetId: string): number {
+    const nodeIds = this.#viewport.findAssetReferenceNodeIds(assetId);
+    if (nodeIds.length > 0) {
+      this.#state.setSelection(nodeIds);
+      this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'hierarchy' });
+      return nodeIds.length;
+    }
+    if (this.#viewport.environmentAssetId === assetId) {
+      this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'environment' });
+      return 1;
+    }
+    return 0;
   }
 
   // --- Scene Persistence & Lifecycle ---
@@ -1021,6 +1110,10 @@ export class EditorApp {
 
   importSceneJson(rawJson: string): void {
     this.#persistence.importSceneJson(rawJson);
+  }
+
+  async importSceneJsonAsync(rawJson: string): Promise<void> {
+    await this.#persistence.importSceneJsonAsync(rawJson);
   }
 
   populateDefaultScene(options?: { includeBox?: boolean }): void {
@@ -1040,6 +1133,10 @@ export class EditorApp {
   }
 
   dispose(): void {
+    if (this.#gltfThumbTimer !== null) {
+      clearTimeout(this.#gltfThumbTimer);
+      this.#gltfThumbTimer = null;
+    }
     this.#persistence.dispose();
     this.#materials.dispose();
     for (let i = 0; i < this.#eventUnsubscribers.length; i += 1) {

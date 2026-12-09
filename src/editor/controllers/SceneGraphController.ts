@@ -419,7 +419,7 @@ export class SceneGraphController {
     const assetEntry = this.#ctx.assetRegistry.get(assetId);
     if (!assetEntry || assetEntry.kind !== ASSET_KIND.GLTF) return null;
 
-    const acquired = this.#ctx.assetImporter.acquireObjectUrl(assetId);
+    const acquired = await this.#ctx.assetImporter.acquireObjectUrlAsync(assetId);
     if (!acquired) return null;
 
     const created = await this.#ctx.viewport.instantiateGltfAsset({
@@ -663,7 +663,7 @@ export class SceneGraphController {
         break;
       }
       const target = targets[i];
-      const acquired = this.#ctx.assetImporter.acquireObjectUrl(target.modelAssetId);
+      const acquired = await this.#ctx.assetImporter.acquireObjectUrlAsync(target.modelAssetId);
       if (!acquired) continue;
 
       let created: Awaited<ReturnType<ViewportBridge['instantiateGltfAsset']>> = null;

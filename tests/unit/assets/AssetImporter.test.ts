@@ -45,7 +45,25 @@ describe('AssetImporter', () => {
     const hydratedCount = await freshImporter.hydrateFromBlobStore();
     expect(hydratedCount).toBe(2);
     expect(freshRegistry.get(imported[0].id)?.name).toBe('albedo.png');
+    // v0.0.19 lazy loading: metadata is hydrated, binary buffers remain unloaded until requested
+    expect(freshImporter.hasAssetBuffer(imported[0].id)).toBe(false);
+    expect(freshImporter.hasAssetBuffer(imported[2].id)).toBe(false);
+
+    // On-demand load fetches binary into cache
+    const loadedModel = await freshImporter.ensureAssetBuffer(imported[2].id);
+    expect(loadedModel).toBe(true);
     expect(freshImporter.hasAssetBuffer(imported[2].id)).toBe(true);
+    expect(freshImporter.hasAssetBuffer(imported[0].id)).toBe(false);
+
+    // Update thumbnail via metadata-only write without touching binary
+    await freshImporter.updateAssetThumbnail(imported[2].id, 'data:image/png;base64,UPDATED', 2);
+    expect((await blobStore.getMeta(imported[2].id))?.thumbnailDataUrl).toBe(
+      'data:image/png;base64,UPDATED'
+    );
+    expect((await blobStore.getMeta(imported[2].id))?.thumbnailVersion).toBe(2);
+    expect(new Uint8Array((await blobStore.getBlob(imported[2].id)) ?? new ArrayBuffer(0))).toEqual(
+      new Uint8Array(glbBytes)
+    );
 
     // Retain model asset, purge unused texture
     freshRegistry.retain(imported[2].id);

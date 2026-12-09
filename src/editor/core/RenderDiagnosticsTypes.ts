@@ -60,14 +60,6 @@ export const VIEWPORT_LAYOUT = Object.freeze({
 
 export type ViewportLayout = (typeof VIEWPORT_LAYOUT)[keyof typeof VIEWPORT_LAYOUT];
 
-export const CONSOLE_LEVEL = Object.freeze({
-  INFO: 'info',
-  WARN: 'warn',
-  ERROR: 'error',
-} as const);
-
-export type ConsoleLevel = (typeof CONSOLE_LEVEL)[keyof typeof CONSOLE_LEVEL];
-
 export interface PostEffectSnapshot {
   aaMode: AAMode;
   useAutoExposure: boolean;
@@ -194,14 +186,6 @@ export interface PerformanceMetricsSnapshot {
   vramTotalBytes: number;
   vramBreakdown: VramBreakdown;
   frameTimeHistory: number[];
-}
-
-export interface ConsoleLogEntry {
-  id: number;
-  level: ConsoleLevel;
-  source: string;
-  message: string;
-  timestamp: number;
 }
 
 export function createDefaultPostEffectSnapshot(): PostEffectSnapshot {

@@ -347,6 +347,10 @@ export class ScenePersistenceController {
       await this.#ctx.assetImporter.hydrateFromBlobStore();
       const record = await this.#autoSaveStore.load();
       if (!record) return false;
+      const referencedIds = this.#collectReferencedAssetIdsFromJson(record.sceneJson);
+      if (referencedIds.length > 0) {
+        await this.#ctx.assetImporter.preloadAssetBuffers(referencedIds);
+      }
       this.importSceneJson(record.sceneJson);
       this.#lastSavedAt = record.savedAt;
       this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
@@ -354,6 +358,64 @@ export class ScenePersistenceController {
     } catch {
       return false;
     }
+  }
+
+  async importSceneJsonAsync(rawJson: string): Promise<void> {
+    const referencedIds = this.#collectReferencedAssetIdsFromJson(rawJson);
+    if (referencedIds.length > 0) {
+      await this.#ctx.assetImporter.preloadAssetBuffers(referencedIds);
+    }
+    this.importSceneJson(rawJson);
+  }
+
+  #collectReferencedAssetIdsFromJson(rawJson: string): string[] {
+    const ids = new Set<string>();
+    const addIfValid = (value: unknown): void => {
+      if (typeof value === 'string' && value.length > 0) {
+        ids.add(value);
+      }
+    };
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object') return [];
+      addIfValid(parsed.environmentAssetId);
+
+      const walkObject = (obj: unknown): void => {
+        if (!obj || typeof obj !== 'object') return;
+        if (Array.isArray(obj)) {
+          for (let i = 0; i < obj.length; i += 1) {
+            walkObject(obj[i]);
+          }
+          return;
+        }
+        const rec = obj as Record<string, unknown>;
+        addIfValid(rec.modelAssetId);
+        addIfValid(rec.textureAssetId);
+        addIfValid(rec.diffuseTextureId);
+        addIfValid(rec.normalTextureId);
+        addIfValid(rec.ormTextureId);
+        addIfValid(rec.emissiveTextureId);
+        addIfValid(rec.aoTextureId);
+        addIfValid(rec.metallicTextureId);
+        addIfValid(rec.roughnessTextureId);
+        if (Array.isArray(rec.children)) walkObject(rec.children);
+        if (rec.pbr && typeof rec.pbr === 'object') walkObject(rec.pbr);
+        if (rec.sprite && typeof rec.sprite === 'object') walkObject(rec.sprite);
+        if (rec.spriteSheet && typeof rec.spriteSheet === 'object') walkObject(rec.spriteSheet);
+        if (rec.particle && typeof rec.particle === 'object') walkObject(rec.particle);
+        if (rec.sprite2D && typeof rec.sprite2D === 'object') walkObject(rec.sprite2D);
+        if (rec.spriteSheet2D && typeof rec.spriteSheet2D === 'object') {
+          walkObject(rec.spriteSheet2D);
+        }
+      };
+
+      walkObject(parsed.sharedMaterials);
+      walkObject(parsed.nodes);
+      walkObject(parsed.ui2dNodes);
+    } catch {
+      return [];
+    }
+    return Array.from(ids);
   }
 
   dispose(): void {
@@ -378,7 +440,7 @@ export class ScenePersistenceController {
   ): Promise<void> {
     const scene = this.#ctx.viewport.scene;
     if (!scene) return;
-    const acquired = this.#ctx.assetImporter.acquireObjectUrl(modelAssetId);
+    const acquired = await this.#ctx.assetImporter.acquireObjectUrlAsync(modelAssetId);
     if (!acquired) return;
     const initialParent = this.#ctx.viewport.findParentContainer(placeholder);
     if (!initialParent) return;

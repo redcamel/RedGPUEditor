@@ -21,7 +21,7 @@ export function ViewportPanel() {
     dropHudRef,
     dropHudTitleRef,
     dropHudDetailRef,
-    hdrDropFrameRef,
+    dropFrameRef,
     onDragOver,
     onDragLeave,
     onDrop,
@@ -274,9 +274,9 @@ export function ViewportPanel() {
           </div>
         ) : null}
         <div
-          ref={hdrDropFrameRef}
-          className={styles.hdrDropFrame}
-          data-testid="viewport-hdr-drop-frame"
+          ref={dropFrameRef}
+          className={styles.dropFrame}
+          data-testid="viewport-drop-frame"
           aria-hidden="true"
         />
         <div

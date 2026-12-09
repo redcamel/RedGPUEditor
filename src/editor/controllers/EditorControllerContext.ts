@@ -5,7 +5,6 @@ import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import type { EditorState } from '../core/EditorState';
 import type { HistoryManager } from '../core/HistoryManager';
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
-import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { ViewportBridge } from '../viewport/ViewportBridge';
 
 export interface EditorControllerContext {
@@ -16,7 +15,6 @@ export interface EditorControllerContext {
   assetRegistry: AssetRegistry;
   assetImporter: AssetImporter;
   nodeMeta: SceneNodeMeta;
-  consoleStore: ConsoleLogStore;
   viewport: ViewportBridge;
   syncAssetUsage: (emitAlways?: boolean) => void;
   handleNodeDetached: (node: object) => void;

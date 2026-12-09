@@ -1,11 +1,13 @@
 import { ASSET_KIND, AssetRegistry, type AssetEntry, type AssetKind } from '../core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { AssetBlobStore, type StoredAssetBlob } from './AssetBlobStore';
+import { packGltfPackages, type GltfSourceFormat } from './GltfPackagePacker';
 import { convertHdrToCubeFaceUrls } from './HdrEquirectConverter';
 import {
   DefaultThumbnailGenerator,
   detectGltfCompressionBadges,
   type AssetThumbnailGenerator,
+  type GltfCompressionBadge,
 } from './ThumbnailGenerator';
 
 export interface ClassifiedAssetFile {
@@ -18,6 +20,9 @@ export interface AssetImportSource {
   name: string;
   buffer: ArrayBuffer;
   mimeType?: string;
+  relativePath?: string;
+  runtimeExtension?: string;
+  gltfSourceFormat?: GltfSourceFormat;
 }
 
 export interface AcquiredAssetUrl {
@@ -27,6 +32,9 @@ export interface AcquiredAssetUrl {
   mimeType: string;
   extension: string;
 }
+
+export const ASSET_IMPORT_ACCEPT =
+  '.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2,.hdr';
 
 const EXTENSION_MAP = Object.freeze({
   glb: { kind: ASSET_KIND.GLTF, mimeType: 'model/gltf-binary' },
@@ -68,8 +76,10 @@ export class AssetImporter {
   #blobStore: AssetBlobStore;
   #eventBus: EditorEventBus;
   #thumbnailGenerator: AssetThumbnailGenerator;
+  #onWarning: ((message: string) => void) | null = null;
   #bufferCache: Map<string, { buffer: ArrayBuffer; mimeType: string; extension: string }> =
     new Map();
+  #inflightBufferLoads: Map<string, Promise<boolean>> = new Map();
   #objectUrls: Map<string, AcquiredAssetUrl> = new Map();
   #hdrCubeUrlCache: Map<string, [string, string, string, string, string, string]> = new Map();
 
@@ -85,8 +95,67 @@ export class AssetImporter {
     this.#thumbnailGenerator = thumbnailGenerator;
   }
 
+  setWarningHandler(handler: ((message: string) => void) | null): void {
+    this.#onWarning = handler;
+  }
+
   hasAssetBuffer(assetId: string): boolean {
     return this.#bufferCache.has(assetId);
+  }
+
+  async ensureAssetBuffer(assetId: string): Promise<boolean> {
+    if (this.#bufferCache.has(assetId)) return true;
+
+    const existingPromise = this.#inflightBufferLoads.get(assetId);
+    if (existingPromise) return existingPromise;
+
+    const loadPromise = (async (): Promise<boolean> => {
+      try {
+        const buffer = await this.#blobStore.getBlob(assetId);
+        if (!buffer) return false;
+
+        const entry = this.#registry.get(assetId);
+        let mimeType =
+          typeof entry?.metadata?.mimeType === 'string' ? entry.metadata.mimeType : '';
+        let extension =
+          typeof entry?.metadata?.runtimeExtension === 'string'
+            ? entry.metadata.runtimeExtension
+            : typeof entry?.metadata?.extension === 'string'
+              ? entry.metadata.extension
+              : '';
+
+        if (!mimeType || !extension) {
+          const meta = await this.#blobStore.getMeta(assetId);
+          if (meta) {
+            mimeType = mimeType || meta.mimeType;
+            extension = extension || meta.runtimeExtension || meta.extension;
+          }
+        }
+
+        this.#bufferCache.set(assetId, {
+          buffer,
+          mimeType: mimeType || 'application/octet-stream',
+          extension,
+        });
+        return true;
+      } finally {
+        this.#inflightBufferLoads.delete(assetId);
+      }
+    })();
+
+    this.#inflightBufferLoads.set(assetId, loadPromise);
+    return loadPromise;
+  }
+
+  async preloadAssetBuffers(assetIds: Iterable<string>): Promise<void> {
+    const uniqueIds = new Set<string>();
+    for (const id of assetIds) {
+      if (id && !this.#bufferCache.has(id)) {
+        uniqueIds.add(id);
+      }
+    }
+    if (uniqueIds.size === 0) return;
+    await Promise.all(Array.from(uniqueIds, (id) => this.ensureAssetBuffer(id)));
   }
 
   acquireObjectUrl(assetId: string): AcquiredAssetUrl | null {
@@ -112,6 +181,14 @@ export class AssetImporter {
     return record;
   }
 
+  async acquireObjectUrlAsync(assetId: string): Promise<AcquiredAssetUrl | null> {
+    const existing = this.acquireObjectUrl(assetId);
+    if (existing) return existing;
+    const loaded = await this.ensureAssetBuffer(assetId);
+    if (!loaded) return null;
+    return this.acquireObjectUrl(assetId);
+  }
+
   acquireHdrCubeFaceUrls(
     assetId: string
   ): [string, string, string, string, string, string] | null {
@@ -126,6 +203,16 @@ export class AssetImporter {
 
     this.#hdrCubeUrlCache.set(assetId, faceUrls);
     return faceUrls;
+  }
+
+  async acquireHdrCubeFaceUrlsAsync(
+    assetId: string
+  ): Promise<[string, string, string, string, string, string] | null> {
+    const existing = this.acquireHdrCubeFaceUrls(assetId);
+    if (existing) return existing;
+    const loaded = await this.ensureAssetBuffer(assetId);
+    if (!loaded) return null;
+    return this.acquireHdrCubeFaceUrls(assetId);
   }
 
   #revokeObjectUrl(assetId: string): boolean {
@@ -144,6 +231,7 @@ export class AssetImporter {
 
     const bufferCopy = source.buffer.slice(0);
     const mimeType = source.mimeType || classified.mimeType;
+    const runtimeExtension = source.runtimeExtension || classified.extension;
     const contentKey = computeContentKey(classified.kind, bufferCopy);
 
     const existing = this.#registry.findByContentKey(contentKey);
@@ -152,7 +240,7 @@ export class AssetImporter {
         this.#bufferCache.set(existing.id, {
           buffer: bufferCopy,
           mimeType,
-          extension: classified.extension,
+          extension: runtimeExtension,
         });
       }
       return existing;
@@ -178,8 +266,17 @@ export class AssetImporter {
       },
     };
 
-    const compressionBadges =
-      classified.kind === ASSET_KIND.GLTF ? detectGltfCompressionBadges(bufferCopy) : undefined;
+    let compressionBadges: GltfCompressionBadge[] | undefined;
+    if (classified.kind === ASSET_KIND.GLTF) {
+      const detected = detectGltfCompressionBadges(bufferCopy);
+      const formatBadge: GltfCompressionBadge | null =
+        source.gltfSourceFormat === 'embedded'
+          ? { label: 'EMBED', color: '#db2777' }
+          : source.gltfSourceFormat === 'gltf' || classified.extension === 'gltf'
+            ? { label: 'GLTF', color: '#0d9488' }
+            : null;
+      compressionBadges = formatBadge ? [formatBadge, ...detected] : detected;
+    }
 
     registeredId = this.#registry.register(classified.kind, resourceDescriptor, {
       name: source.name,
@@ -187,6 +284,7 @@ export class AssetImporter {
       keepAliveWhenUnused: true,
       metadata: {
         extension: classified.extension,
+        ...(source.runtimeExtension ? { runtimeExtension: source.runtimeExtension } : {}),
         mimeType,
         byteLength: bufferCopy.byteLength,
         contentKey,
@@ -199,7 +297,7 @@ export class AssetImporter {
     this.#bufferCache.set(registeredId, {
       buffer: bufferCopy,
       mimeType,
-      extension: classified.extension,
+      extension: runtimeExtension,
     });
 
     const blobRecord: StoredAssetBlob = {
@@ -207,11 +305,14 @@ export class AssetImporter {
       kind: classified.kind,
       name: source.name,
       extension: classified.extension,
+      ...(source.runtimeExtension ? { runtimeExtension: source.runtimeExtension } : {}),
       mimeType,
       byteLength: bufferCopy.byteLength,
       contentKey,
       buffer: bufferCopy,
       thumbnailDataUrl,
+      ...(compressionBadges && compressionBadges.length > 0 ? { compressionBadges } : {}),
+      folderId: null,
       createdAt: Date.now(),
     };
     await this.#blobStore.save(blobRecord);
@@ -225,21 +326,39 @@ export class AssetImporter {
   }
 
   async importFiles(files: ArrayLike<File> | AssetImportSource[]): Promise<AssetEntry[]> {
-    const imported: AssetEntry[] = [];
+    const normalized: AssetImportSource[] = [];
     for (let i = 0; i < files.length; i += 1) {
       const item = files[i];
       if (!item) continue;
-      let entry: AssetEntry | null = null;
       if ('buffer' in item && item.buffer instanceof ArrayBuffer) {
-        entry = await this.importSource(item);
+        normalized.push(item);
       } else if ('arrayBuffer' in item && typeof item.arrayBuffer === 'function') {
         const buffer = await item.arrayBuffer();
-        entry = await this.importSource({
+        const rel =
+          'webkitRelativePath' in item &&
+          typeof item.webkitRelativePath === 'string' &&
+          item.webkitRelativePath.length > 0
+            ? item.webkitRelativePath
+            : item.name;
+        normalized.push({
           name: item.name,
           mimeType: item.type || undefined,
           buffer,
+          relativePath: rel,
         });
       }
+    }
+
+    const packed = packGltfPackages(normalized);
+    if (this.#onWarning) {
+      for (let i = 0; i < packed.warnings.length; i += 1) {
+        this.#onWarning(packed.warnings[i]);
+      }
+    }
+
+    const imported: AssetEntry[] = [];
+    for (let i = 0; i < packed.files.length; i += 1) {
+      const entry = await this.importSource(packed.files[i]);
       if (entry) {
         imported.push(entry);
       }
@@ -248,45 +367,14 @@ export class AssetImporter {
   }
 
   async hydrateFromBlobStore(): Promise<number> {
-    const records = await this.#blobStore.listAll();
+    const records = await this.#blobStore.listAllMeta();
     let hydratedCount = 0;
 
     for (let i = 0; i < records.length; i += 1) {
       const record = records[i];
       const existingById = this.#registry.get(record.assetId);
       if (existingById) {
-        if (!this.#bufferCache.has(record.assetId)) {
-          this.#bufferCache.set(record.assetId, {
-            buffer: record.buffer.slice(0),
-            mimeType: record.mimeType,
-            extension: record.extension,
-          });
-        }
         continue;
-      }
-
-      const bufferCopy = record.buffer.slice(0);
-      let thumbnailDataUrl = record.thumbnailDataUrl;
-      const needsHdrUpgrade =
-        record.kind === ASSET_KIND.HDR &&
-        (!thumbnailDataUrl || thumbnailDataUrl.startsWith('data:image/png'));
-      const needsGltfUpgrade =
-        record.kind === ASSET_KIND.GLTF &&
-        (!thumbnailDataUrl || thumbnailDataUrl.includes('%3EGLTF%3C'));
-      if (needsHdrUpgrade || needsGltfUpgrade) {
-        const upgraded = await this.#thumbnailGenerator.generate({
-          kind: record.kind,
-          name: record.name,
-          mimeType: record.mimeType,
-          buffer: bufferCopy,
-        });
-        if (upgraded && upgraded !== thumbnailDataUrl) {
-          thumbnailDataUrl = upgraded;
-          await this.#blobStore.save({
-            ...record,
-            thumbnailDataUrl: upgraded,
-          });
-        }
       }
 
       const resourceDescriptor = {
@@ -300,7 +388,9 @@ export class AssetImporter {
       };
 
       const compressionBadges =
-        record.kind === ASSET_KIND.GLTF ? detectGltfCompressionBadges(bufferCopy) : undefined;
+        Array.isArray(record.compressionBadges) && record.compressionBadges.length > 0
+          ? [...record.compressionBadges]
+          : undefined;
 
       this.#registry.register(record.kind, resourceDescriptor, {
         id: record.assetId,
@@ -309,23 +399,20 @@ export class AssetImporter {
         keepAliveWhenUnused: true,
         metadata: {
           extension: record.extension,
+          ...(record.runtimeExtension ? { runtimeExtension: record.runtimeExtension } : {}),
           mimeType: record.mimeType,
           byteLength: record.byteLength,
           contentKey: record.contentKey,
-          thumbnailDataUrl,
+          thumbnailDataUrl: record.thumbnailDataUrl,
           ...(typeof record.thumbnailVersion === 'number'
             ? { thumbnailVersion: record.thumbnailVersion }
             : {}),
-          ...(compressionBadges && compressionBadges.length > 0 ? { compressionBadges } : {}),
+          ...(compressionBadges ? { compressionBadges } : {}),
+          ...(record.folderId ? { folderId: record.folderId } : {}),
           source: 'imported',
         },
       });
 
-      this.#bufferCache.set(record.assetId, {
-        buffer: bufferCopy,
-        mimeType: record.mimeType,
-        extension: record.extension,
-      });
       hydratedCount += 1;
     }
 
@@ -353,18 +440,29 @@ export class AssetImporter {
       thumbnailDataUrl,
       ...(thumbnailVersion !== undefined ? { thumbnailVersion } : {}),
     };
-    const stored = await this.#blobStore.get(assetId);
-    if (stored) {
-      await this.#blobStore.save({
-        ...stored,
-        thumbnailDataUrl,
-        ...(thumbnailVersion !== undefined ? { thumbnailVersion } : {}),
-      });
-    }
+    await this.#blobStore.updateMeta(assetId, {
+      thumbnailDataUrl,
+      ...(thumbnailVersion !== undefined ? { thumbnailVersion } : {}),
+    });
     this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, {
       reason: 'update',
       assetId,
     });
+  }
+
+  async updateAssetName(assetId: string, name: string): Promise<void> {
+    await this.#blobStore.updateMeta(assetId, { name });
+  }
+
+  async updateAssetFolder(assetId: string, folderId: string | null): Promise<void> {
+    const entry = this.#registry.get(assetId);
+    if (entry) {
+      entry.metadata = {
+        ...entry.metadata,
+        folderId,
+      };
+    }
+    await this.#blobStore.updateMeta(assetId, { folderId });
   }
 
   async purgeUnusedIds(): Promise<string[]> {
@@ -376,6 +474,7 @@ export class AssetImporter {
       this.#revokeObjectUrl(entry.id);
       this.#hdrCubeUrlCache.delete(entry.id);
       this.#bufferCache.delete(entry.id);
+      this.#inflightBufferLoads.delete(entry.id);
       await this.#blobStore.delete(entry.id);
     }
 
@@ -395,6 +494,7 @@ export class AssetImporter {
     this.#revokeObjectUrl(assetId);
     this.#hdrCubeUrlCache.delete(assetId);
     this.#bufferCache.delete(assetId);
+    this.#inflightBufferLoads.delete(assetId);
     await this.#blobStore.delete(assetId);
     this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'purge', assetId });
     return true;
@@ -407,5 +507,6 @@ export class AssetImporter {
     }
     this.#hdrCubeUrlCache.clear();
     this.#bufferCache.clear();
+    this.#inflightBufferLoads.clear();
   }
 }

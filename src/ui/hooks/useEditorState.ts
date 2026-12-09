@@ -211,19 +211,6 @@ export function useWindRevision(): number {
   return revision;
 }
 
-export function useConsoleRevision(): number {
-  const app = useEditorApp();
-  const [revision, setRevision] = useState(0);
-
-  useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.CONSOLE_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
-  }, [app]);
-
-  return revision;
-}
-
 export function usePerformanceMetrics(): PerformanceMetricsSnapshot {
   const app = useEditorApp();
   const [metrics, setMetrics] = useState<PerformanceMetricsSnapshot>(() =>

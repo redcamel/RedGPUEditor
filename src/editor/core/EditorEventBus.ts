@@ -19,7 +19,6 @@ export const EDITOR_EVENT = Object.freeze({
   PANEL_FOCUS_REQUESTED: 'panelFocusRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
   ASSETS_CHANGED: 'assetsChanged',
-  CONSOLE_CHANGED: 'consoleChanged',
   PERFORMANCE_UPDATED: 'performanceUpdated',
   VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
 } as const);
@@ -47,7 +46,6 @@ export interface EditorEventMap {
   panelFocusRequested: { panelId: string };
   autosaveChanged: { savedAt: number | null };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
-  consoleChanged: { count: number; errorCount: number };
   performanceUpdated: PerformanceMetricsSnapshot;
   viewportConfigChanged: {
     layout: ViewportLayout;

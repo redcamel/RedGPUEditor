@@ -86,6 +86,7 @@ export class OffscreenPreviewRenderer {
   #outputCtx2d: CanvasRenderingContext2D | null = null;
   #imageData: ImageData | null = null;
   #boundContext: RedGPU.Context.RedGPUContext | null = null;
+  #offscreenRenderer: RedGPU.Renderer | null = null;
   #gpuRenderLock: Promise<void> = Promise.resolve();
 
   constructor(
@@ -218,6 +219,12 @@ export class OffscreenPreviewRenderer {
     this.#appliedBackdropMode = null;
     this.#studioAssetsReady = false;
     this.#view = null;
+    try {
+      this.#offscreenRenderer?.destroy();
+    } catch {
+      // ignore teardown errors
+    }
+    this.#offscreenRenderer = null;
     this.#boundContext = null;
   }
 
@@ -451,13 +458,17 @@ export class OffscreenPreviewRenderer {
 
   async #executeRender(job: PreviewRenderJob): Promise<string | null> {
     const ctx = this.#getRedGPUContext();
-    const renderer = this.#getRenderer();
-    if (!ctx || !renderer || ctx.destroyed || !ctx.gpuDevice) {
+    const mainRenderer = this.#getRenderer();
+    if (!ctx || !mainRenderer || ctx.destroyed || !ctx.gpuDevice) {
       return null;
     }
     if (!this.#ensureInitialized(ctx)) {
       return null;
     }
+    if (!this.#offscreenRenderer) {
+      this.#offscreenRenderer = new RedGPU.Renderer();
+    }
+    const renderer = this.#offscreenRenderer;
 
     const renderTarget = this.#renderTarget;
     const scene = this.#scene;
@@ -550,13 +561,17 @@ export class OffscreenPreviewRenderer {
 
   async #executeGltfRender(url: string): Promise<string | null> {
     const ctx = this.#getRedGPUContext();
-    const renderer = this.#getRenderer();
-    if (!ctx || !renderer || ctx.destroyed || !ctx.gpuDevice || this.#queue.isDisposed) {
+    const mainRenderer = this.#getRenderer();
+    if (!ctx || !mainRenderer || ctx.destroyed || !ctx.gpuDevice || this.#queue.isDisposed) {
       return null;
     }
     if (!this.#ensureInitialized(ctx)) {
       return null;
     }
+    if (!this.#offscreenRenderer) {
+      this.#offscreenRenderer = new RedGPU.Renderer();
+    }
+    const renderer = this.#offscreenRenderer;
 
     const renderTarget = this.#renderTarget;
     const scene = this.#scene;
@@ -589,10 +604,11 @@ export class OffscreenPreviewRenderer {
       return null;
     }
 
+    let loader: RedGPU.GLTFLoader | null = null;
     let rootNode: RedGPU.Display.Mesh | null = null;
     let pivot: RedGPU.Display.Mesh | null = null;
     try {
-      const loader = await RedGPU.GLTFLoader.loadAsync(ctx, url);
+      loader = await RedGPU.GLTFLoader.loadAsync(ctx, url);
       if (this.#queue.isDisposed || ctx.destroyed) {
         return null;
       }
@@ -635,6 +651,13 @@ export class OffscreenPreviewRenderer {
     } catch {
       return null;
     } finally {
+      if (loader) {
+        try {
+          loader.destroy();
+        } catch {
+          // ignore
+        }
+      }
       if (pivot) {
         try {
           scene.removeChild(pivot);
@@ -643,6 +666,7 @@ export class OffscreenPreviewRenderer {
         }
       }
       if (rootNode) {
+        this.#detachSubtreeGeometryAndMaterial(rootNode);
         try {
           rootNode.destroy();
         } catch {
@@ -651,6 +675,7 @@ export class OffscreenPreviewRenderer {
       }
       if (pivot) {
         try {
+          clearMeshGeometryAndMaterial(pivot);
           pivot.destroy();
         } catch {
           // ignore
@@ -669,6 +694,25 @@ export class OffscreenPreviewRenderer {
       imageData,
       'image/jpeg'
     );
+  }
+
+  #detachSubtreeGeometryAndMaterial(root: RedGPU.Display.Mesh): void {
+    const stack: RedGPU.Display.Mesh[] = [root];
+    while (stack.length > 0) {
+      const node = stack.pop();
+      if (!node) continue;
+      try {
+        clearMeshGeometryAndMaterial(node);
+      } catch {
+        // ignore non-mesh nodes
+      }
+      const children = node.children;
+      if (Array.isArray(children) && children.length > 0) {
+        for (let i = 0; i < children.length; i += 1) {
+          stack.push(children[i] as RedGPU.Display.Mesh);
+        }
+      }
+    }
   }
 
   async #readbackToDataUrl(

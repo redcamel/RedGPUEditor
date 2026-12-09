@@ -9,6 +9,7 @@ import {
   isExternalFileDrag,
   readDraggedAsset,
 } from '../../utils/assetDragPayload';
+import { collectDroppedAssetSources } from '../../utils/droppedFilesCollector';
 import {
   VIEWPORT_DROP_MODE,
   resolveViewportDropPreview,
@@ -43,7 +44,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
   const dropHudRef = useRef<HTMLDivElement | null>(null);
   const dropHudTitleRef = useRef<HTMLSpanElement | null>(null);
   const dropHudDetailRef = useRef<HTMLSpanElement | null>(null);
-  const hdrDropFrameRef = useRef<HTMLDivElement | null>(null);
+  const dropFrameRef = useRef<HTMLDivElement | null>(null);
   const dragPreviewRafRef = useRef<number>(0);
   const pendingDragRef = useRef<PendingDragHover | null>(null);
 
@@ -57,9 +58,9 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       dropHudRef.current.style.opacity = '0';
       dropHudRef.current.dataset.visible = 'false';
     }
-    if (hdrDropFrameRef.current) {
-      hdrDropFrameRef.current.style.opacity = '0';
-      hdrDropFrameRef.current.dataset.visible = 'false';
+    if (dropFrameRef.current) {
+      dropFrameRef.current.style.opacity = '0';
+      dropFrameRef.current.dataset.visible = 'false';
     }
     app.viewport.clearDropPreviews();
   }, [app]);
@@ -140,10 +141,11 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       app.viewport.clearDropPreviews();
     }
 
-    if (hdrDropFrameRef.current) {
-      const showHdrFrame = preview.mode === VIEWPORT_DROP_MODE.ENVIRONMENT;
-      hdrDropFrameRef.current.style.opacity = showHdrFrame ? '1' : '0';
-      hdrDropFrameRef.current.dataset.visible = showHdrFrame ? 'true' : 'false';
+    if (dropFrameRef.current) {
+      const showDropFrame = preview.mode !== VIEWPORT_DROP_MODE.NONE;
+      dropFrameRef.current.dataset.tone = preview.hudTone;
+      dropFrameRef.current.style.opacity = showDropFrame ? '1' : '0';
+      dropFrameRef.current.dataset.visible = showDropFrame ? 'true' : 'false';
     }
 
     const hud = dropHudRef.current;
@@ -162,11 +164,19 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       const rect = stage.getBoundingClientRect();
       const hudWidth = Math.max(160, hud.offsetWidth || 180);
       const hudHeight = Math.max(38, hud.offsetHeight || 42);
-      const rawX = pending.clientX - rect.left + 16;
-      const rawY = pending.clientY - rect.top + 18;
-      const x = Math.max(8, Math.min(rect.width - hudWidth - 8, rawX));
-      const y = Math.max(8, Math.min(rect.height - hudHeight - 8, rawY));
-      hud.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      if (pending.isExternalFiles) {
+        // Pin external OS file/folder drag HUD to top-center of viewport so it never collides
+        // with the OS native folder thumbnail and "+ Copy" badge around the cursor.
+        const x = Math.max(8, Math.round((rect.width - hudWidth) * 0.5));
+        const y = 14;
+        hud.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      } else {
+        const rawX = pending.clientX - rect.left + 16;
+        const rawY = pending.clientY - rect.top + 18;
+        const x = Math.max(8, Math.min(rect.width - hudWidth - 8, rawX));
+        const y = Math.max(8, Math.min(rect.height - hudHeight - 8, rawY));
+        hud.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      }
       hud.style.opacity = '1';
       hud.dataset.visible = 'true';
     }
@@ -209,11 +219,11 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
   const onDrop = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
       const payload = readDraggedAsset(event.dataTransfer);
-      const droppedFiles = event.dataTransfer.files;
+      const hasExternalFiles = !payload && isExternalFileDrag(event.dataTransfer);
       const active = getActiveDraggedAsset();
       clearDropPreviewUi();
       clearActiveDraggedAsset();
-      if (!payload && (!droppedFiles || droppedFiles.length === 0)) return;
+      if (!payload && !hasExternalFiles) return;
 
       event.preventDefault();
       event.stopPropagation();
@@ -284,9 +294,10 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       const dropWorldPos = dropPreview.placementPoint;
       const droppedHitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
 
-      if (droppedFiles && droppedFiles.length > 0) {
-        const snapshot = Array.from(droppedFiles);
-        void app.importAssetFiles(snapshot).then((entries) => {
+      if (hasExternalFiles) {
+        void collectDroppedAssetSources(event.dataTransfer)
+          .then((sources) => (sources.length > 0 ? app.importAssetFiles(sources) : []))
+          .then((entries) => {
           let gltfIdx = 0;
           let appliedTexture = false;
           for (let i = 0; i < entries.length; i += 1) {
@@ -334,7 +345,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
     dropHudRef,
     dropHudTitleRef,
     dropHudDetailRef,
-    hdrDropFrameRef,
+    dropFrameRef,
     onDragOver,
     onDragLeave,
     onDrop,

@@ -18,7 +18,7 @@ import {
   type GltfSubnodeRole,
   type MeshRenderStateSnapshot,
 } from '../core/PrimitiveTypes';
-import { CONSOLE_LEVEL, SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
+import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
 import type {
   GltfInspectionInfo,
   GltfSubnodeInspectionInfo,
@@ -28,7 +28,6 @@ import type { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { asTransformTarget } from '../core/redgpuTypeAdapters';
-import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { inspectGltfRoot, inspectGltfSubnode } from './ViewportGltfInspector';
 import {
   asGltfRuntimeNode,
@@ -62,7 +61,6 @@ export interface ViewportGltfManagerDeps {
   nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   getScene: () => RedGPU.Display.Scene | null;
-  getConsoleStore: () => ConsoleLogStore | null;
   getShadingMode: () => ShadingMode;
   getSavedWireCastShadowMap: () => WeakMap<object, boolean>;
   findParentContainer: (target: object) => SceneContainerLike<RedGPU.Display.Mesh> | null;
@@ -181,9 +179,7 @@ export class ViewportGltfManager {
     } catch (err) {
       if (!abortController.signal.aborted) {
         const message = err instanceof Error ? err.message : String(err);
-        this.#deps
-          .getConsoleStore()
-          ?.push(CONSOLE_LEVEL.ERROR, 'GLTF', `Failed to load "${params.name}": ${message}`);
+        console.error(`[GLTF] Failed to load "${params.name}": ${message}`);
       }
       throw err;
     } finally {

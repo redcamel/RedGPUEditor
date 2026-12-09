@@ -4,9 +4,7 @@ import { isEditorInternal } from '../core/EditorInternalTag';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import type { EditorState } from '../core/EditorState';
 import type { EditorNodeMetadata } from '../core/PrimitiveTypes';
-import { CONSOLE_LEVEL } from '../core/RenderDiagnosticsTypes';
 import type { SceneNodeMeta } from '../core/SceneNodeMeta';
-import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { TransformGizmo } from './gizmo/TransformGizmo';
 import type { ViewportCameraManager } from './ViewportCameraManager';
 import type { ViewportMarqueeController } from './ViewportMarqueeController';
@@ -22,7 +20,6 @@ export interface ViewportInteractionControllerDeps {
   getScene: () => RedGPU.Display.Scene | null;
   getTransformGizmo: () => TransformGizmo | null;
   getMarquee: () => ViewportMarqueeController;
-  getConsoleStore: () => ConsoleLogStore | null;
   is2DInteracting?: () => boolean;
 }
 
@@ -220,10 +217,16 @@ export class ViewportInteractionController {
       'uncapturederror',
       (event) => {
         const msg = getGpuUncapturedErrorMessage(event) || 'Unknown WebGPU uncaptured error';
-        this.#deps.getConsoleStore()?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', msg);
+        console.error(`[WebGPU] ${msg}`);
       },
       { signal: canvasEvents.signal }
     );
+    void redGPUContext.gpuDevice?.lost?.then((info) => {
+      if (canvasEvents.signal.aborted) return;
+      console.error(
+        `[WebGPU] WebGPU device lost (${info.reason}): ${info.message || 'no details'}`
+      );
+    });
     canvas.addEventListener(
       'pointerdown',
       (event) => {

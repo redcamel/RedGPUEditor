@@ -7,7 +7,6 @@ import {
 
 const EXPECTED_VIEW_IDS = [
   'assets',
-  'console',
   'environment',
   'hierarchy',
   'inspector',
@@ -54,7 +53,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
   const dummyTopBar = { logoText: 'REDGPU', title: 'Editor v0.0.10' };
   const dummyStatusBar = { left: () => null, right: () => null };
 
-  it('registers all 8 core views without duplicates across every layout preset', () => {
+  it('registers all 7 core views without duplicates across every layout preset', () => {
     const presetIds = Object.values(WORKSPACE_LAYOUT_PRESET);
     for (let i = 0; i < presetIds.length; i += 1) {
       const layout = buildWorkspaceLayoutPreset(presetIds[i], dummyTopBar, dummyStatusBar);
@@ -65,7 +64,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
     }
   });
 
-  it('configures Default Studio in standard 6-Zone layout with separated Environment/Rendering/Console', () => {
+  it('configures Default Studio layout with full-width bottom Asset Browser', () => {
     const layout = buildWorkspaceLayoutPreset(
       WORKSPACE_LAYOUT_PRESET.DEFAULT,
       dummyTopBar,
@@ -82,10 +81,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
       activeViewId: 'inspector',
     });
     expect(layout.bottomLeftEdgeBar).toMatchObject({ children: ['assets'] });
-    expect(layout.bottomRightEdgeBar).toMatchObject({
-      children: ['console'],
-      activeViewId: 'console',
-    });
+    expect(layout.bottomRightEdgeBar).toBeUndefined();
   });
 
   it('configures Shader Coding as horizontal side-by-side split and Look-Dev/Minimal edgeBar states', () => {
@@ -110,7 +106,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
       dummyStatusBar
     );
     expect(lookDevLayout.rightTopEdgeBar).toMatchObject({ activeViewId: 'environment' });
-    expect(lookDevLayout.bottomRightEdgeBar).toMatchObject({ activeViewId: 'console' });
+    expect(lookDevLayout.bottomLeftEdgeBar).toMatchObject({ children: ['assets'] });
 
     const minimalLayout = buildWorkspaceLayoutPreset(
       WORKSPACE_LAYOUT_PRESET.MINIMAL,
@@ -120,6 +116,5 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
     expect(minimalLayout.leftTopEdgeBar).toMatchObject({ collapsed: true });
     expect(minimalLayout.rightTopEdgeBar).toMatchObject({ collapsed: true });
     expect(minimalLayout.bottomLeftEdgeBar).toMatchObject({ collapsed: true });
-    expect(minimalLayout.bottomRightEdgeBar).toMatchObject({ collapsed: true });
   });
 });

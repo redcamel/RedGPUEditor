@@ -10,17 +10,12 @@ import {
   isTextureTargetMetadata,
   type EditorNodeMetadata,
 } from '../core/PrimitiveTypes';
-import {
-  CONSOLE_LEVEL,
-  SHADING_MODE,
-  type ShadingMode,
-} from '../core/RenderDiagnosticsTypes';
+import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
 import {
   cloneCustomShaderSnapshot,
   createDefaultCustomShaderSnapshot,
   type CustomShaderSnapshot,
 } from '../core/RuntimeSimulationTypes';
-import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import { getShaderFragmentModule } from './redgpuInternalTypes';
 import {
   buildRedGpuUniformMap,
@@ -33,7 +28,6 @@ export interface ViewportShaderShadingDeps {
   nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   getScene: () => RedGPU.Display.Scene | null;
-  getConsoleStore: () => ConsoleLogStore | null;
   applyPBRMaterialState: (mesh: RedGPU.Display.Mesh, state: PBRMaterialSnapshot) => boolean;
   syncSelectionHighlight: () => void;
   emitViewportConfig: () => void;
@@ -230,7 +224,7 @@ export class ViewportShaderShadingBridge {
         const errText = formatWgslCompilationMessages(compInfo.messages);
         if (errText) {
           candidate.destroy();
-          this.#deps.getConsoleStore()?.push(CONSOLE_LEVEL.ERROR, 'WGSL', errText);
+          console.error(`[WGSL] ${errText}`);
           this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
             targetId: nodeId,
             ok: false,
@@ -271,7 +265,7 @@ export class ViewportShaderShadingBridge {
         }
       }
       const message = err instanceof Error ? err.message : String(err);
-      this.#deps.getConsoleStore()?.push(CONSOLE_LEVEL.ERROR, 'WGSL', message);
+      console.error(`[WGSL] ${message}`);
       this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
         targetId: nodeId,
         ok: false,

@@ -20,13 +20,12 @@ import {
   type MeshRenderStateSnapshot,
   type NodeKind,
 } from '../core/PrimitiveTypes';
-import {
-  CONSOLE_LEVEL,
-  type CameraSnapshot,
-  type PerformanceMetricsSnapshot,
-  type PostEffectSnapshot,
-  type ShadingMode,
-  type ViewportLayout,
+import type {
+  CameraSnapshot,
+  PerformanceMetricsSnapshot,
+  PostEffectSnapshot,
+  ShadingMode,
+  ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
 import type {
   CustomShaderSnapshot,
@@ -43,7 +42,6 @@ import { SceneNodeMeta } from '../core/SceneNodeMeta';
 import type { SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
-import type { ConsoleLogStore } from '../diagnostics/ConsoleLogStore';
 import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
 import type { Sprite2DSnapshot, Transform2DSnapshot } from '../core/UI2DTypes';
 import type { ParticlePlaybackAction } from './ViewportParticleNodeHelper';
@@ -83,7 +81,6 @@ export class ViewportBridge {
   #idMap: EditorObjectIdMap;
   #nodeMeta: SceneNodeMeta;
   #nodeMetaMap: WeakMap<object, EditorNodeMetadata> = new WeakMap();
-  #consoleStore: ConsoleLogStore | null = null;
 
   #perfMonitor: ViewportPerfMonitor;
   #cameraManager: ViewportCameraManager;
@@ -119,6 +116,8 @@ export class ViewportBridge {
     | null = null;
   #onDuplicate2DForDrag: (() => boolean) | null = null;
   #lastFrameTimeMs: number = 0;
+  #renderRafId: number = 0;
+  #lastRenderErrorAt: number = 0;
   #renderer: RedGPU.Renderer | null = null;
   #offscreenPreview: OffscreenPreviewRenderer | null = null;
 
@@ -166,7 +165,6 @@ export class ViewportBridge {
       nodeMetaMap: this.#nodeMetaMap,
       getRedGPUContext: () => this.#redGPUContext,
       getScene: () => this.#scene,
-      getConsoleStore: () => this.#consoleStore,
       applyPBRMaterialState: (mesh, pbrState) => this.applyPBRMaterialState(mesh, pbrState),
       syncSelectionHighlight: () => {
         this.#overlays?.syncSelectionHighlight();
@@ -194,7 +192,6 @@ export class ViewportBridge {
       getScene: () => this.#scene,
       getTransformGizmo: () => this.#transformGizmo,
       getMarquee: () => this.#marquee,
-      getConsoleStore: () => this.#consoleStore,
       is2DInteracting: () => this.#ui2d.isDraggingGizmo || this.#ui2d.wasRecentlyInteracting(),
     });
 
@@ -205,7 +202,6 @@ export class ViewportBridge {
       nodeMetaMap: this.#nodeMetaMap,
       getRedGPUContext: () => this.#redGPUContext,
       getScene: () => this.#scene,
-      getConsoleStore: () => this.#consoleStore,
       getShadingMode: () => this.#shaderShading.shadingMode,
       getSavedWireCastShadowMap: () => this.#shaderShading.savedWireCastShadowMap,
       getEnvironmentAssetId: () => this.#envSim.environmentAssetId,
@@ -455,10 +451,6 @@ export class ViewportBridge {
     this.#nodeFactory.setTextureSourceResolver(resolver);
   }
 
-  setConsoleStore(store: ConsoleLogStore): void {
-    this.#consoleStore = store;
-  }
-
   get shadingMode(): ShadingMode {
     return this.#shaderShading.shadingMode;
   }
@@ -597,11 +589,6 @@ export class ViewportBridge {
           this.#envSim.applyEnvironmentState(this.#envSim.getEnvironmentState());
           this.#envSim.applyPostEffectState(this.#envSim.getPostEffectState());
           this.#envSim.applyWindState(this.#envSim.getWindState());
-          this.#consoleStore?.push(
-            CONSOLE_LEVEL.INFO,
-            'WebGPU',
-            'RedGPUContext and View3D initialized.'
-          );
           this.#state.setScene(scene, 'editor-scene-1');
 
           const rect = canvas.getBoundingClientRect();
@@ -617,7 +604,7 @@ export class ViewportBridge {
         (errorMessage) => {
           if (generation !== this.#mountGeneration) return;
           this.#initError = errorMessage ?? 'WebGPU initialization failed.';
-          this.#consoleStore?.push(CONSOLE_LEVEL.ERROR, 'WebGPU', this.#initError);
+          console.error(`[WebGPU] ${this.#initError}`);
           this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: 'init-failed' });
         }
       );
@@ -686,6 +673,10 @@ export class ViewportBridge {
     this.#shaderShading.resetOnUnmount();
     this.#nodeFactory.resetOnUnmount();
     this.#perfMonitor.reset();
+    if (this.#renderRafId !== 0) {
+      cancelAnimationFrame(this.#renderRafId);
+      this.#renderRafId = 0;
+    }
     if (this.#renderer && this.#redGPUContext) {
       this.#renderer.stop(this.#redGPUContext);
       this.#renderer.destroy(this.#redGPUContext);
@@ -917,6 +908,10 @@ export class ViewportBridge {
 
   syncLibraryAssetRefCounts(): boolean {
     return this.#nodeFactory.syncLibraryAssetRefCounts(this.#ui2d.root2DChildren);
+  }
+
+  findAssetReferenceNodeIds(assetId: string): string[] {
+    return this.#nodeFactory.findAssetReferenceNodeIds(assetId, this.#ui2d.root2DChildren);
   }
 
   releaseMeshAssets(mesh: object): void {
@@ -1291,28 +1286,48 @@ export class ViewportBridge {
     this.#lastFrameTimeMs = performance.now();
     this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
     const renderer = new RedGPU.Renderer();
-    renderer.start(redGPUContext, (timeMs: number) => {
-      const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
-      const dt = dtMs * 0.001;
-      this.#lastFrameTimeMs = timeMs;
-      controller.update(dt);
-      this.#envSim.syncLightsFromProxies();
-      this.#cameraManager.syncPipCameraFromProxy();
-      this.#shaderShading.advanceActiveShaderTime(dt);
-      this.#nodeFactory.syncSpriteSheetPlaybackStates();
-      gizmo.update();
-      overlays.update();
-      this.#ui2d.update();
-      this.#nodeFactory.syncGizmoIconScales(
-        camera.x,
-        camera.y,
-        camera.z,
-        camera.fieldOfView,
-        canvas.clientHeight
-      );
-      this.#cameraManager.notifyCameraOrientationIfChanged();
-      this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
-    });
+    redGPUContext.targetRenderer = renderer;
+
+    const tick = (timeMs: number) => {
+      if (redGPUContext.destroyed || this.#renderer !== renderer) {
+        this.#renderRafId = 0;
+        return;
+      }
+      this.#renderRafId = requestAnimationFrame(tick);
+      try {
+        const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
+        const dt = dtMs * 0.001;
+        this.#lastFrameTimeMs = timeMs;
+        controller.update(dt);
+        this.#envSim.syncLightsFromProxies();
+        this.#cameraManager.syncPipCameraFromProxy();
+        this.#shaderShading.advanceActiveShaderTime(dt);
+        this.#nodeFactory.syncSpriteSheetPlaybackStates();
+        gizmo.update();
+        overlays.update();
+        this.#ui2d.update();
+        this.#nodeFactory.syncGizmoIconScales(
+          camera.x,
+          camera.y,
+          camera.z,
+          camera.fieldOfView,
+          canvas.clientHeight
+        );
+        this.#cameraManager.notifyCameraOrientationIfChanged();
+        redGPUContext.currentTime = timeMs;
+        renderer.renderFrame(redGPUContext, timeMs);
+        this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
+      } catch (err) {
+        const now = performance.now();
+        if (now - this.#lastRenderErrorAt > 2000) {
+          this.#lastRenderErrorAt = now;
+          const message = err instanceof Error ? err.message : String(err);
+          console.error(`[WebGPU] Render frame recovered from error: ${message}`);
+        }
+      }
+    };
+
+    this.#renderRafId = requestAnimationFrame(tick);
     return renderer;
   }
 

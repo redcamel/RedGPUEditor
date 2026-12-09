@@ -47,12 +47,6 @@ export function buildWorkspaceLayoutPreset(
         size: 210,
         minSize: 150,
       },
-      bottomRightEdgeBar: {
-        children: ['console'],
-        activeViewId: 'console',
-        size: 210,
-        minSize: 150,
-      },
       statusBar,
     };
   }
@@ -95,12 +89,6 @@ export function buildWorkspaceLayoutPreset(
         minSize: 150,
         collapsed: true,
       },
-      bottomRightEdgeBar: {
-        children: ['console'],
-        activeViewId: 'console',
-        size: 200,
-        minSize: 150,
-      },
       statusBar,
     };
   }
@@ -126,13 +114,6 @@ export function buildWorkspaceLayoutPreset(
       },
       bottomLeftEdgeBar: {
         children: ['assets'],
-        size: 200,
-        minSize: 150,
-        collapsed: true,
-      },
-      bottomRightEdgeBar: {
-        children: ['console'],
-        activeViewId: 'console',
         size: 200,
         minSize: 150,
         collapsed: true,
@@ -168,13 +149,6 @@ export function buildWorkspaceLayoutPreset(
         minSize: 150,
         collapsed: true,
       },
-      bottomRightEdgeBar: {
-        children: ['console'],
-        activeViewId: 'console',
-        size: 200,
-        minSize: 150,
-        collapsed: true,
-      },
       statusBar,
     };
   }
@@ -199,12 +173,6 @@ export function buildWorkspaceLayoutPreset(
     },
     bottomLeftEdgeBar: {
       children: ['assets'],
-      size: 220,
-      minSize: 150,
-    },
-    bottomRightEdgeBar: {
-      children: ['console'],
-      activeViewId: 'console',
       size: 220,
       minSize: 150,
     },

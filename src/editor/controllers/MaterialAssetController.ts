@@ -148,6 +148,7 @@ export class MaterialAssetController {
         baseColorHex: pbr.baseColorHex,
         materialType: pbr.materialType,
         previewBackdrop: resolvedBackdrop,
+        createdAt: Date.now(),
       },
     });
     const entry = this.#ctx.assetRegistry.get(id);

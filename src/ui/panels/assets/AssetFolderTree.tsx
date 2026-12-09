@@ -12,7 +12,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AssetFolder } from '../../../editor/assets/AssetFolderStore';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
-import { ASSET_DRAG_MIME, readDraggedAsset } from '../../utils/assetDragPayload';
+import {
+  ASSET_DRAG_MIME,
+  hasDraggedAssetFolder,
+  readDraggedAssetFolder,
+  readDraggedAssetIds,
+  writeDraggedAssetFolder,
+} from '../../utils/assetDragPayload';
 import styles from './AssetFolderTree.module.css';
 
 export const VIRTUAL_FOLDER_ALL = '__ALL__';
@@ -27,8 +33,9 @@ export interface AssetFolderTreeProps {
   onSelectFolder: (folderKey: string) => void;
   onCreateFolder: (name: string, parentId: string | null) => AssetFolder;
   onRenameFolder: (folderId: string, nextName: string) => void;
+  onMoveFolder: (folderId: string, nextParentId: string | null) => void;
   onDeleteFolder: (folderId: string) => void;
-  onDropAssetToFolder: (assetId: string, targetFolderId: string | null) => void;
+  onDropAssetsToFolder: (assetIds: string[], targetFolderId: string | null) => void;
 }
 
 interface FolderTreeNode {
@@ -46,8 +53,9 @@ export function AssetFolderTree({
   onSelectFolder,
   onCreateFolder,
   onRenameFolder,
+  onMoveFolder,
   onDeleteFolder,
-  onDropAssetToFolder,
+  onDropAssetsToFolder,
 }: AssetFolderTreeProps) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
@@ -129,11 +137,18 @@ export function AssetFolderTree({
     }
   };
 
-  const handleRowDragOver = (event: React.DragEvent, targetKey: string) => {
-    if (!Array.from(event.dataTransfer.types).includes(ASSET_DRAG_MIME)) return;
+  const handleRowDragOver = (
+    event: React.DragEvent,
+    targetKey: string,
+    allowAssets: boolean = true
+  ) => {
+    const isFolderDrag = hasDraggedAssetFolder(event.dataTransfer);
+    const isAssetDrag =
+      allowAssets && Array.from(event.dataTransfer.types).includes(ASSET_DRAG_MIME);
+    if (!isFolderDrag && !isAssetDrag) return;
     event.preventDefault();
     event.stopPropagation();
-    event.dataTransfer.dropEffect = 'copy';
+    event.dataTransfer.dropEffect = isFolderDrag ? 'move' : 'copy';
     if (dragOverKey !== targetKey) {
       setDragOverKey(targetKey);
     }
@@ -145,13 +160,34 @@ export function AssetFolderTree({
     }
   };
 
-  const handleRowDrop = (event: React.DragEvent, targetFolderId: string | null) => {
+  const handleRowDrop = (
+    event: React.DragEvent,
+    targetFolderId: string | null,
+    allowAssets: boolean = true
+  ) => {
     setDragOverKey(null);
-    const payload = readDraggedAsset(event.dataTransfer);
-    if (!payload) return;
+    const draggedFolderId = readDraggedAssetFolder(event.dataTransfer);
+    if (draggedFolderId) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (draggedFolderId !== targetFolderId) {
+        onMoveFolder(draggedFolderId, targetFolderId);
+        if (targetFolderId) {
+          setExpandedIds((prev) => {
+            const next = new Set(prev);
+            next.add(targetFolderId);
+            return next;
+          });
+        }
+      }
+      return;
+    }
+    if (!allowAssets) return;
+    const assetIds = readDraggedAssetIds(event.dataTransfer);
+    if (assetIds.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
-    onDropAssetToFolder(payload.id, targetFolderId);
+    onDropAssetsToFolder(assetIds, targetFolderId);
   };
 
   const buildFolderMenu = (folder: AssetFolder): ContextMenuEntry[] => [
@@ -213,9 +249,12 @@ export function AssetFolderTree({
         <div
           role="treeitem"
           aria-selected={activeFolderKey === VIRTUAL_FOLDER_ALL}
-          className={`${styles.row} ${activeFolderKey === VIRTUAL_FOLDER_ALL ? styles.rowActive : ''}`}
+          className={`${styles.row} ${activeFolderKey === VIRTUAL_FOLDER_ALL ? styles.rowActive : ''} ${dragOverKey === VIRTUAL_FOLDER_ALL ? styles.rowDragOver : ''}`}
           data-testid="asset-folder-all"
           onClick={() => onSelectFolder(VIRTUAL_FOLDER_ALL)}
+          onDragOver={(e) => handleRowDragOver(e, VIRTUAL_FOLDER_ALL, false)}
+          onDragLeave={() => handleRowDragLeave(VIRTUAL_FOLDER_ALL)}
+          onDrop={(e) => handleRowDrop(e, null, false)}
         >
           <span className={styles.chevronSpacer} />
           <Layers size={13} className={styles.specialIcon} />
@@ -257,6 +296,15 @@ export function AssetFolderTree({
                 className={`${styles.row} ${isActive ? styles.rowActive : ''} ${isDragOver ? styles.rowDragOver : ''}`}
                 style={{ paddingLeft: `${6 + depth * 12}px` }}
                 data-testid={`asset-folder-${folder.id}`}
+                draggable={!isRenaming}
+                onDragStart={(e) => {
+                  if (isRenaming) {
+                    e.preventDefault();
+                    return;
+                  }
+                  e.stopPropagation();
+                  writeDraggedAssetFolder(e.dataTransfer, folder.id);
+                }}
                 onClick={() => onSelectFolder(folder.id)}
                 onDoubleClick={() => {
                   setRenamingFolderId(folder.id);

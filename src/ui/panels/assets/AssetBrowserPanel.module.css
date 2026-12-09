@@ -6,6 +6,7 @@
   height: 100%;
   background-color: var(--ed-bg-1);
   color: var(--ed-text-primary);
+  outline: none;
 }
 
 .toolbar {
@@ -147,8 +148,46 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 112px));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(var(--asset-card-size, 100px), calc(var(--asset-card-size, 100px) + 16px))
+  );
   gap: var(--ed-space-2);
+}
+
+.toolbarSpacer {
+  flex: 1;
+  min-width: 8px;
+}
+
+.viewControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sortSelect {
+  height: var(--ed-control-height);
+  padding: 0 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  cursor: pointer;
+  outline: none;
+}
+
+.sortSelect:hover,
+.sortSelect:focus {
+  border-color: var(--ed-border-strong);
+}
+
+.zoomSlider {
+  width: 64px;
+  height: 16px;
+  accent-color: var(--ed-accent);
+  cursor: pointer;
 }
 
 .card {

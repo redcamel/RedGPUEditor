@@ -220,6 +220,12 @@ export class SceneGraphController {
     }
   }
 
+  removeObjectsByIds(ids: string[]): void {
+    for (let i = 0; i < ids.length; i += 1) {
+      this.#removeObjectById(ids[i]);
+    }
+  }
+
   canDropRelative(
     sourceId: string,
     targetId: string | null,

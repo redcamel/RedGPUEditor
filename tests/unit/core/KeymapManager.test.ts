@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { KeymapManager, isEditableElement } from '../../../src/editor/core/KeymapManager';
+import {
+  KeymapManager,
+  isEditableElement,
+  isInsideModalDialog,
+} from '../../../src/editor/core/KeymapManager';
 
 describe('KeymapManager', () => {
   it('blocks editor shortcuts when focus is inside input, textarea, select, or contenteditable', () => {
@@ -58,5 +62,39 @@ describe('KeymapManager', () => {
 
     keymap.dispose();
     expect(keymap.bindingCount).toBe(0);
+  });
+
+  it('blocks all global shortcuts while focus is inside an open modal dialog', () => {
+    const keymap = new KeymapManager();
+    const onDelete = vi.fn();
+    const onUndo = vi.fn();
+
+    keymap.register({ id: 'delete', key: 'Delete', handler: onDelete });
+    keymap.register({ id: 'undo', key: 'z', ctrlOrMeta: true, allowInInput: true, handler: onUndo });
+
+    const modalButton = {
+      tagName: 'BUTTON',
+      closest: (selector: string) =>
+        selector.includes('alertdialog') ? { role: 'alertdialog' } : null,
+    };
+    const regularButton = {
+      tagName: 'BUTTON',
+      closest: () => null,
+    };
+
+    expect(isInsideModalDialog(modalButton)).toBe(true);
+    expect(isInsideModalDialog(regularButton)).toBe(false);
+
+    expect(keymap.handleKeyDown({ key: 'Delete', target: modalButton }, modalButton)).toBe(false);
+    expect(
+      keymap.handleKeyDown({ key: 'z', ctrlKey: true, target: modalButton }, modalButton)
+    ).toBe(false);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onUndo).not.toHaveBeenCalled();
+
+    expect(keymap.handleKeyDown({ key: 'Delete', target: regularButton }, regularButton)).toBe(
+      true
+    );
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 });

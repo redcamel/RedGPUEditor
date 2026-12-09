@@ -8,11 +8,12 @@ import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState } from './core/EditorState';
 import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
-import type {
-  EmbeddedPbrTextureLabels,
-  EnvironmentSnapshot,
-  LightSnapshot,
-  PBRMaterialSnapshot,
+import {
+  PBR_TEXTURE_CHANNELS,
+  type EmbeddedPbrTextureLabels,
+  type EnvironmentSnapshot,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
 } from './core/LookDevTypes';
 import type {
   GeneralPostEffectDropPosition,
@@ -1040,6 +1041,109 @@ export class EditorApp {
       }
     }
     return deleted;
+  }
+
+  async forceDeleteAsset(assetId: string): Promise<boolean> {
+    const entry = this.#assetRegistry.get(assetId);
+    if (!entry) return false;
+
+    if (entry.refCount > 0) {
+      if (entry.kind === ASSET_KIND.HDR) {
+        if (this.#viewport.environmentAssetId === assetId) {
+          this.applyEnvironmentAsset(null);
+        }
+      } else if (entry.kind === ASSET_KIND.GLTF) {
+        const refIds = this.findAssetReferenceNodeIds(assetId);
+        if (refIds.length > 0) {
+          this.#sceneGraph.removeObjectsByIds(refIds);
+        }
+      } else if (entry.kind === ASSET_KIND.MATERIAL) {
+        const refIds = this.findAssetReferenceNodeIds(assetId);
+        if (refIds.length > 0) {
+          this.assignSharedMaterial(refIds, null);
+        }
+      } else if (entry.kind === ASSET_KIND.TEXTURE) {
+        const sharedMaterials = this.listSharedMaterials();
+        for (let i = 0; i < sharedMaterials.length; i += 1) {
+          const shared = sharedMaterials[i];
+          const pbr = this.getSharedMaterialPbrState(shared.id);
+          if (!pbr) continue;
+          const patch: Partial<PBRMaterialSnapshot> = {};
+          let dirty = false;
+          for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+            const ch = PBR_TEXTURE_CHANNELS[c];
+            if (pbr[ch] === assetId) {
+              patch[ch] = null;
+              dirty = true;
+            }
+          }
+          if (dirty) {
+            this.setSharedMaterialPbrState(shared.id, patch);
+          }
+        }
+
+        const refIds = this.findAssetReferenceNodeIds(assetId);
+        for (let i = 0; i < refIds.length; i += 1) {
+          const nodeId = refIds[i];
+          const pbr = this.getPBRMaterialState(nodeId);
+          if (pbr) {
+            const patch: Partial<PBRMaterialSnapshot> = {};
+            let dirty = false;
+            for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+              const ch = PBR_TEXTURE_CHANNELS[c];
+              if (pbr[ch] === assetId) {
+                patch[ch] = null;
+                dirty = true;
+              }
+            }
+            if (dirty) {
+              this.setPBRMaterialState(nodeId, patch);
+            }
+          }
+          const sp3d = this.getSprite3DState(nodeId);
+          if (sp3d && sp3d.textureAssetId === assetId) {
+            this.setSprite3DState(nodeId, { textureAssetId: null });
+          }
+          const ss3d = this.getSpriteSheet3DState(nodeId);
+          if (ss3d && ss3d.textureAssetId === assetId) {
+            this.setSpriteSheet3DState(nodeId, { textureAssetId: null });
+          }
+          const particle = this.getParticleEmitterState(nodeId);
+          if (particle && particle.textureAssetId === assetId) {
+            this.setParticleEmitterState(nodeId, { textureAssetId: null });
+          }
+          const sp2d = this.getSprite2DState(nodeId);
+          if (sp2d && sp2d.textureAssetId === assetId) {
+            this.setSprite2DState(nodeId, { textureAssetId: null });
+          }
+          const ss2d = this.getSpriteSheet2DState(nodeId);
+          if (ss2d && ss2d.textureAssetId === assetId) {
+            this.setSpriteSheet2DState(nodeId, { textureAssetId: null });
+          }
+        }
+      }
+
+      this.#viewport.syncLibraryAssetRefCounts();
+      if ((this.#assetRegistry.get(assetId)?.refCount ?? 0) > 0) {
+        this.#assetRegistry.setRefCount(assetId, 0);
+      }
+    }
+
+    return this.deleteUnusedAsset(assetId);
+  }
+
+  async purgeUnusedAssets(): Promise<string[]> {
+    const purgedIds = await this.#assetImporter.purgeUnusedIds();
+    if (purgedIds.length > 0) {
+      for (let i = 0; i < purgedIds.length; i += 1) {
+        this.#assetFolders.removeAssetMapping(purgedIds[i]);
+      }
+      this.#viewport.evictTextureCache(purgedIds);
+      if (this.#state.selectedAssetId && purgedIds.includes(this.#state.selectedAssetId)) {
+        this.#state.setSelectedAsset(null);
+      }
+    }
+    return purgedIds;
   }
 
   // --- Virtual Asset Folders & Scene Reference Tracking ---

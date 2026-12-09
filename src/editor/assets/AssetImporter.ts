@@ -3,6 +3,7 @@ import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
 import { AssetBlobStore, type StoredAssetBlob } from './AssetBlobStore';
 import { packGltfPackages, type GltfSourceFormat } from './GltfPackagePacker';
 import { convertHdrToCubeFaceUrls } from './HdrEquirectConverter';
+import { extractZipArchives } from './ZipArchiveExtractor';
 import {
   DefaultThumbnailGenerator,
   detectGltfCompressionBadges,
@@ -34,7 +35,7 @@ export interface AcquiredAssetUrl {
 }
 
 export const ASSET_IMPORT_ACCEPT =
-  '.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2,.hdr';
+  '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,.ktx2,.hdr';
 
 const EXTENSION_MAP = Object.freeze({
   glb: { kind: ASSET_KIND.GLTF, mimeType: 'model/gltf-binary' },
@@ -272,12 +273,11 @@ export class AssetImporter {
       const formatBadge: GltfCompressionBadge | null =
         source.gltfSourceFormat === 'embedded'
           ? { label: 'EMBED', color: '#db2777' }
-          : source.gltfSourceFormat === 'gltf' || classified.extension === 'gltf'
-            ? { label: 'GLTF', color: '#0d9488' }
-            : null;
+          : null;
       compressionBadges = formatBadge ? [formatBadge, ...detected] : detected;
     }
 
+    const createdAt = Date.now();
     registeredId = this.#registry.register(classified.kind, resourceDescriptor, {
       name: source.name,
       initialRefCount: 0,
@@ -290,6 +290,7 @@ export class AssetImporter {
         contentKey,
         thumbnailDataUrl,
         ...(compressionBadges && compressionBadges.length > 0 ? { compressionBadges } : {}),
+        createdAt,
         source: 'imported',
       },
     });
@@ -313,7 +314,7 @@ export class AssetImporter {
       thumbnailDataUrl,
       ...(compressionBadges && compressionBadges.length > 0 ? { compressionBadges } : {}),
       folderId: null,
-      createdAt: Date.now(),
+      createdAt,
     };
     await this.#blobStore.save(blobRecord);
 
@@ -349,7 +350,14 @@ export class AssetImporter {
       }
     }
 
-    const packed = packGltfPackages(normalized);
+    const unzipped = await extractZipArchives(normalized);
+    if (this.#onWarning) {
+      for (let i = 0; i < unzipped.warnings.length; i += 1) {
+        this.#onWarning(unzipped.warnings[i]);
+      }
+    }
+
+    const packed = packGltfPackages(unzipped.files);
     if (this.#onWarning) {
       for (let i = 0; i < packed.warnings.length; i += 1) {
         this.#onWarning(packed.warnings[i]);
@@ -409,6 +417,7 @@ export class AssetImporter {
             : {}),
           ...(compressionBadges ? { compressionBadges } : {}),
           ...(record.folderId ? { folderId: record.folderId } : {}),
+          createdAt: record.createdAt,
           source: 'imported',
         },
       });

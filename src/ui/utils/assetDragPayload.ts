@@ -1,6 +1,8 @@
 import { ASSET_KIND, type AssetKind } from '../../editor/core/AssetRegistry';
 
 export const ASSET_DRAG_MIME = 'application/x-redgpu-asset';
+export const ASSET_MULTI_DRAG_MIME = 'application/x-redgpu-asset-list';
+export const ASSET_FOLDER_DRAG_MIME = 'application/x-redgpu-asset-folder';
 
 export interface DraggedAssetPayload {
   id: string;
@@ -9,6 +11,7 @@ export interface DraggedAssetPayload {
 
 export interface ActiveDraggedAsset extends DraggedAssetPayload {
   name: string;
+  ids: string[];
 }
 
 const VALID_ASSET_KINDS: Set<string> = new Set(Object.values(ASSET_KIND));
@@ -112,13 +115,32 @@ export function writeDraggedAsset(
   dt: DataTransfer,
   id: string,
   kind: AssetKind,
-  name: string = id
+  name: string = id,
+  allIds?: string[]
 ): void {
   dt.effectAllowed = 'copy';
   dt.setData(ASSET_DRAG_MIME, JSON.stringify({ id, kind }));
   dt.setData(getAssetKindDragMime(kind), id);
-  activeDraggedAsset = { id, kind, name };
-  attachCompactDragGhost(dt, kind, name);
+  const uniqueIds =
+    allIds && allIds.length > 1 && allIds.includes(id) ? Array.from(new Set(allIds)) : [id];
+  dt.setData(ASSET_MULTI_DRAG_MIME, JSON.stringify(uniqueIds));
+  activeDraggedAsset = { id, kind, name, ids: uniqueIds };
+  const ghostLabel = uniqueIds.length > 1 ? `${name} (+${uniqueIds.length - 1})` : name;
+  attachCompactDragGhost(dt, kind, ghostLabel);
+}
+
+export function writeDraggedAssetFolder(dt: DataTransfer, folderId: string): void {
+  dt.effectAllowed = 'move';
+  dt.setData(ASSET_FOLDER_DRAG_MIME, folderId);
+}
+
+export function hasDraggedAssetFolder(dt: Pick<DataTransfer, 'types'>): boolean {
+  return Array.from(dt.types).includes(ASSET_FOLDER_DRAG_MIME);
+}
+
+export function readDraggedAssetFolder(dt: Pick<DataTransfer, 'getData'>): string | null {
+  const id = dt.getData(ASSET_FOLDER_DRAG_MIME);
+  return id && id.length > 0 ? id : null;
 }
 
 export function hasDraggedAssetKind(dt: Pick<DataTransfer, 'types'>, kind: AssetKind): boolean {
@@ -127,7 +149,11 @@ export function hasDraggedAssetKind(dt: Pick<DataTransfer, 'types'>, kind: Asset
 
 export function isExternalFileDrag(dt: Pick<DataTransfer, 'types'>): boolean {
   const types = Array.from(dt.types);
-  return types.includes('Files') && !types.includes(ASSET_DRAG_MIME);
+  return (
+    types.includes('Files') &&
+    !types.includes(ASSET_DRAG_MIME) &&
+    !types.includes(ASSET_FOLDER_DRAG_MIME)
+  );
 }
 
 export function hasExternalImageDragItem(
@@ -164,4 +190,21 @@ export function readDraggedAsset(dt: Pick<DataTransfer, 'getData'>): DraggedAsse
     // Ignore malformed drag payload.
   }
   return null;
+}
+
+export function readDraggedAssetIds(dt: Pick<DataTransfer, 'getData'>): string[] {
+  const rawList = dt.getData(ASSET_MULTI_DRAG_MIME);
+  if (rawList) {
+    try {
+      const parsed = JSON.parse(rawList);
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
+        if (valid.length > 0) return valid;
+      }
+    } catch {
+      // Fall back to single asset payload
+    }
+  }
+  const single = readDraggedAsset(dt);
+  return single ? [single.id] : [];
 }

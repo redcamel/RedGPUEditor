@@ -9,7 +9,9 @@ import {
   hasExternalImageDragItem,
   isExternalFileDrag,
   readDraggedAsset,
+  readDraggedAssetIds,
   setActiveDraggedAsset,
+  writeDraggedAsset,
 } from '../../../src/ui/utils/assetDragPayload';
 
 describe('assetDragPayload', () => {
@@ -48,11 +50,12 @@ describe('assetDragPayload', () => {
     clearActiveDraggedAsset();
     expect(getActiveDraggedAsset()).toBeNull();
 
-    setActiveDraggedAsset({ id: 'tex-1', kind: ASSET_KIND.TEXTURE, name: 'albedo.png' });
+    setActiveDraggedAsset({ id: 'tex-1', kind: ASSET_KIND.TEXTURE, name: 'albedo.png', ids: ['tex-1'] });
     expect(getActiveDraggedAsset()).toEqual({
       id: 'tex-1',
       kind: ASSET_KIND.TEXTURE,
       name: 'albedo.png',
+      ids: ['tex-1'],
     });
 
     clearActiveDraggedAsset();
@@ -68,5 +71,27 @@ describe('assetDragPayload', () => {
         items: [{ kind: 'file', type: 'model/gltf-binary' }] as unknown as DataTransferItemList,
       })
     ).toBe(false);
+  });
+
+  it('preserves multi-asset selection ids in DataTransfer and ActiveDraggedAsset', () => {
+    const store = new Map<string, string>();
+    const dt = {
+      effectAllowed: 'none',
+      setData: (mime: string, value: string) => {
+        store.set(mime, value);
+      },
+      getData: (mime: string) => store.get(mime) ?? '',
+    } as unknown as DataTransfer;
+
+    writeDraggedAsset(dt, 'm1', ASSET_KIND.GLTF, 'Lamp.gltf', ['m1', 'm2', 'm3']);
+    expect(readDraggedAssetIds(dt)).toEqual(['m1', 'm2', 'm3']);
+    expect(getActiveDraggedAsset()?.ids).toEqual(['m1', 'm2', 'm3']);
+
+    // Dragging an unselected card falls back to single id
+    writeDraggedAsset(dt, 'm4', ASSET_KIND.GLTF, 'Chair.gltf', ['m1', 'm2', 'm3']);
+    expect(readDraggedAssetIds(dt)).toEqual(['m4']);
+    expect(getActiveDraggedAsset()?.ids).toEqual(['m4']);
+
+    clearActiveDraggedAsset();
   });
 });

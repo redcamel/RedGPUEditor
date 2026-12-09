@@ -218,11 +218,8 @@ describe('GltfPackagePacker', () => {
     expect(importedComplete[0].name).toBe('Complete.gltf');
     expect(importedComplete[0].metadata?.extension).toBe('gltf');
     expect(importedComplete[0].metadata?.runtimeExtension).toBe('glb');
-    expect(
-      (importedComplete[0].metadata?.compressionBadges as Array<{ label: string }> | undefined)?.map(
-        (b) => b.label
-      )
-    ).toEqual(['GLTF']);
+    // Separate .gltf does not duplicate the GLTF badge in top-left compressionBadges
+    expect(importedComplete[0].metadata?.compressionBadges).toBeUndefined();
 
     // Embedded data-URI .gltf gets EMBED badge
     const embeddedJson = {

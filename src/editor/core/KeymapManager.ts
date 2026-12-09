@@ -34,6 +34,15 @@ export function isEditableElement(target: EditableElementLike | EventTarget | nu
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT';
 }
 
+export function isInsideModalDialog(
+  target: EditableElementLike | EventTarget | null | undefined
+): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const candidate = target as { closest?: (selector: string) => unknown };
+  if (typeof candidate.closest !== 'function') return false;
+  return Boolean(candidate.closest('[aria-modal="true"], [role="alertdialog"], [role="dialog"]'));
+}
+
 export class KeymapManager {
   #bindings: KeyBinding[] = [];
   #abortController: AbortController | null = null;
@@ -94,6 +103,10 @@ export class KeymapManager {
         : typeof document !== 'undefined'
           ? (document.activeElement as EditableElementLike | null)
           : null;
+
+    if (isInsideModalDialog(event.target) || isInsideModalDialog(resolvedActive)) {
+      return false;
+    }
 
     const inEditable = isEditableElement(event.target) || isEditableElement(resolvedActive);
 

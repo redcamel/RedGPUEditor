@@ -8,11 +8,14 @@ import {
   hasExternalImageDragItem,
   isExternalFileDrag,
   readDraggedAsset,
+  readDraggedAssetIds,
 } from '../../utils/assetDragPayload';
 import { collectDroppedAssetSources } from '../../utils/droppedFilesCollector';
 import {
   VIEWPORT_DROP_MODE,
+  computeBatchPlacementPoint,
   resolveViewportDropPreview,
+  type GroundPoint3,
 } from './viewportDropResolver';
 
 interface PendingDragHover {
@@ -21,8 +24,27 @@ interface PendingDragHover {
   ctrlKey: boolean;
   assetKind: AssetKind | null;
   assetName: string | null;
+  assetCount: number;
   isExternalFiles: boolean;
   isExternalImageHint: boolean;
+}
+
+async function instantiateGltfBatch(
+  app: EditorApp,
+  gltfIds: string[],
+  basePoint: GroundPoint3 | null
+): Promise<void> {
+  const createdIds: string[] = [];
+  for (let i = 0; i < gltfIds.length; i += 1) {
+    const pos = computeBatchPlacementPoint(basePoint, i, gltfIds.length);
+    const createdId = await app.instantiateGltfAsset(gltfIds[i], pos);
+    if (createdId) {
+      createdIds.push(createdId);
+    }
+  }
+  if (createdIds.length > 1) {
+    app.state.setSelection(createdIds);
+  }
 }
 
 function detectDraggedAssetKind(dt: Pick<DataTransfer, 'types'>): AssetKind | null {
@@ -101,6 +123,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       return resolveViewportDropPreview({
         assetKind: pending.assetKind,
         assetName: pending.assetName,
+        assetCount: pending.assetCount,
         isExternalFiles: pending.isExternalFiles,
         isExternalImageHint: pending.isExternalImageHint,
         hitNodeId,
@@ -185,7 +208,20 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
   const onDragOver = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
       const active = getActiveDraggedAsset();
-      const assetKind = detectDraggedAssetKind(event.dataTransfer) ?? active?.kind ?? null;
+      let assetKind = detectDraggedAssetKind(event.dataTransfer) ?? active?.kind ?? null;
+      let assetCount = 1;
+      if (active && active.ids.length > 1) {
+        let gltfCount = 0;
+        for (let i = 0; i < active.ids.length; i += 1) {
+          if (app.assetRegistry.get(active.ids[i])?.kind === ASSET_KIND.GLTF) {
+            gltfCount += 1;
+          }
+        }
+        if (gltfCount > 0) {
+          assetKind = ASSET_KIND.GLTF;
+          assetCount = gltfCount;
+        }
+      }
       const externalFiles = assetKind === null && isExternalFileDrag(event.dataTransfer);
       if (!assetKind && !externalFiles) return;
 
@@ -198,6 +234,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
         ctrlKey: event.ctrlKey || event.metaKey,
         assetKind,
         assetName: active?.name ?? null,
+        assetCount,
         isExternalFiles: externalFiles,
         isExternalImageHint: externalFiles && hasExternalImageDragItem(event.dataTransfer),
       };
@@ -205,7 +242,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
         dragPreviewRafRef.current = requestAnimationFrame(flushDropPreviewFrame);
       }
     },
-    [flushDropPreviewFrame]
+    [app, flushDropPreviewFrame]
   );
 
   const onDragLeave = useCallback(
@@ -231,21 +268,34 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       const ctrlKey = event.ctrlKey || event.metaKey;
 
       if (payload) {
-        if (payload.kind === ASSET_KIND.HDR) {
-          app.applyEnvironmentAsset(payload.id);
-          return;
+        const draggedIds = readDraggedAssetIds(event.dataTransfer);
+        const gltfIds: string[] = [];
+        for (let i = 0; i < draggedIds.length; i += 1) {
+          const entry = app.assetRegistry.get(draggedIds[i]);
+          if (entry?.kind === ASSET_KIND.GLTF) {
+            gltfIds.push(entry.id);
+          }
         }
-        if (payload.kind === ASSET_KIND.GLTF) {
+        if (gltfIds.length === 0 && payload.kind === ASSET_KIND.GLTF) {
+          gltfIds.push(payload.id);
+        }
+
+        if (gltfIds.length > 0) {
           const preview = evaluateDropPreview({
             clientX: event.clientX,
             clientY: event.clientY,
             ctrlKey,
             assetKind: ASSET_KIND.GLTF,
             assetName: active?.name ?? null,
+            assetCount: gltfIds.length,
             isExternalFiles: false,
             isExternalImageHint: false,
           });
-          void app.instantiateGltfAsset(payload.id, preview.placementPoint);
+          void instantiateGltfBatch(app, gltfIds, preview.placementPoint);
+          return;
+        }
+        if (payload.kind === ASSET_KIND.HDR) {
+          app.applyEnvironmentAsset(payload.id);
           return;
         }
         if (payload.kind === ASSET_KIND.MATERIAL) {
@@ -288,6 +338,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
         ctrlKey,
         assetKind: null,
         assetName: null,
+        assetCount: 1,
         isExternalFiles: true,
         isExternalImageHint: false,
       });
@@ -298,44 +349,39 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
         void collectDroppedAssetSources(event.dataTransfer)
           .then((sources) => (sources.length > 0 ? app.importAssetFiles(sources) : []))
           .then((entries) => {
-          let gltfIdx = 0;
-          let appliedTexture = false;
-          for (let i = 0; i < entries.length; i += 1) {
-            const entry = entries[i];
-            if (entry.kind === ASSET_KIND.GLTF) {
-              const pos = dropWorldPos
-                ? {
-                    x: dropWorldPos.x + gltfIdx * 1.5,
-                    y: dropWorldPos.y,
-                    z: dropWorldPos.z,
-                  }
-                : null;
-              gltfIdx += 1;
-              void app.instantiateGltfAsset(entry.id, pos);
-            } else if (
-              !appliedTexture &&
-              droppedHitNodeId &&
-              !app.isNodeEffectivelyLocked(droppedHitNodeId) &&
-              entry.kind === ASSET_KIND.TEXTURE
-            ) {
-              if (app.getSprite3DState(droppedHitNodeId) !== null) {
-                app.setSprite3DState(droppedHitNodeId, { textureAssetId: entry.id });
-                appliedTexture = true;
-              } else if (app.getSpriteSheet3DState(droppedHitNodeId) !== null) {
-                app.setSpriteSheet3DState(droppedHitNodeId, { textureAssetId: entry.id });
-                appliedTexture = true;
-              } else if (app.getParticleEmitterState(droppedHitNodeId) !== null) {
-                app.setParticleEmitterState(droppedHitNodeId, { textureAssetId: entry.id });
-                appliedTexture = true;
-              } else if (app.getPBRMaterialState(droppedHitNodeId) !== null) {
-                app.setPBRMaterialState(droppedHitNodeId, { baseColorTextureId: entry.id });
-                appliedTexture = true;
+            const externalGltfIds: string[] = [];
+            let appliedTexture = false;
+            for (let i = 0; i < entries.length; i += 1) {
+              const entry = entries[i];
+              if (entry.kind === ASSET_KIND.GLTF) {
+                externalGltfIds.push(entry.id);
+              } else if (
+                !appliedTexture &&
+                droppedHitNodeId &&
+                !app.isNodeEffectivelyLocked(droppedHitNodeId) &&
+                entry.kind === ASSET_KIND.TEXTURE
+              ) {
+                if (app.getSprite3DState(droppedHitNodeId) !== null) {
+                  app.setSprite3DState(droppedHitNodeId, { textureAssetId: entry.id });
+                  appliedTexture = true;
+                } else if (app.getSpriteSheet3DState(droppedHitNodeId) !== null) {
+                  app.setSpriteSheet3DState(droppedHitNodeId, { textureAssetId: entry.id });
+                  appliedTexture = true;
+                } else if (app.getParticleEmitterState(droppedHitNodeId) !== null) {
+                  app.setParticleEmitterState(droppedHitNodeId, { textureAssetId: entry.id });
+                  appliedTexture = true;
+                } else if (app.getPBRMaterialState(droppedHitNodeId) !== null) {
+                  app.setPBRMaterialState(droppedHitNodeId, { baseColorTextureId: entry.id });
+                  appliedTexture = true;
+                }
+              } else if (entry.kind === ASSET_KIND.HDR) {
+                app.applyEnvironmentAsset(entry.id);
               }
-            } else if (entry.kind === ASSET_KIND.HDR) {
-              app.applyEnvironmentAsset(entry.id);
             }
-          }
-        });
+            if (externalGltfIds.length > 0) {
+              void instantiateGltfBatch(app, externalGltfIds, dropWorldPos);
+            }
+          });
       }
     },
     [app, clearDropPreviewUi, evaluateDropPreview]

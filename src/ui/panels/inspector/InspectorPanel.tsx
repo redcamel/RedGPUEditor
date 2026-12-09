@@ -24,6 +24,7 @@ import {
   useViewportConfig,
 } from '../../hooks/useEditorState';
 import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
+import { AssetDetailInspector } from './AssetDetailInspector';
 import styles from './InspectorPanel.module.css';
 import { aggregateInspectorSelection } from './multiSelectUtils';
 import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
@@ -150,6 +151,16 @@ export function InspectorPanel() {
   );
 
   if (!targetId && selectedAssetId) {
+    const selectedAssetEntry = app.assetRegistry.get(selectedAssetId);
+    if (selectedAssetEntry && selectedAssetEntry.kind !== ASSET_KIND.MATERIAL) {
+      return (
+        <AssetDetailInspector
+          app={app}
+          assetId={selectedAssetId}
+          revision={assetsRevision}
+        />
+      );
+    }
     return (
       <InspectorStandaloneMaterialView
         app={app}

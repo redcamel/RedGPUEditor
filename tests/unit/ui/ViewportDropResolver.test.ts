@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ASSET_KIND } from '../../../src/editor/core/AssetRegistry';
 import {
   VIEWPORT_DROP_MODE,
+  computeBatchPlacementPoint,
   resolveViewportDropPreview,
   type ViewportDropResolverInput,
 } from '../../../src/ui/panels/viewport/viewportDropResolver';
@@ -134,5 +135,25 @@ describe('resolveViewportDropPreview', () => {
     expect(hdr.mode).toBe(VIEWPORT_DROP_MODE.ENVIRONMENT);
     expect(hdr.canDrop).toBe(true);
     expect(hdr.hudTone).toBe('amber');
+  });
+
+  it('displays multi-model HUD title and computes symmetric batch placement points', () => {
+    const multiGltf = resolveViewportDropPreview(
+      baseInput({
+        assetKind: ASSET_KIND.GLTF,
+        assetName: 'Lamp.gltf',
+        assetCount: 3,
+        groundPoint: { x: 2, y: 0, z: 4 },
+      })
+    );
+    expect(multiGltf.mode).toBe(VIEWPORT_DROP_MODE.PLACEMENT);
+    expect(multiGltf.hudTitle).toBe('Place 3 models');
+
+    const base = { x: 2, y: 0, z: 4 };
+    expect(computeBatchPlacementPoint(base, 0, 1)).toEqual({ x: 2, y: 0, z: 4 });
+    expect(computeBatchPlacementPoint(base, 0, 3, 1.5)).toEqual({ x: 0.5, y: 0, z: 4 });
+    expect(computeBatchPlacementPoint(base, 1, 3, 1.5)).toEqual({ x: 2, y: 0, z: 4 });
+    expect(computeBatchPlacementPoint(base, 2, 3, 1.5)).toEqual({ x: 3.5, y: 0, z: 4 });
+    expect(computeBatchPlacementPoint(null, 0, 3)).toBeNull();
   });
 });

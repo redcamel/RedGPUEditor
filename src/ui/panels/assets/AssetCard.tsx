@@ -9,6 +9,7 @@ import {
   type TooltipHintItem,
 } from '../../components/EditorTooltip';
 import { clearActiveDraggedAsset, writeDraggedAsset } from '../../utils/assetDragPayload';
+import { getAssetKindBadgeLabel } from './assetBrowserUtils';
 import styles from './AssetBrowserPanel.module.css';
 
 export interface AssetCardProps {
@@ -18,27 +19,13 @@ export interface AssetCardProps {
   renameDraft: string;
   renameInputRef: RefObject<HTMLInputElement | null>;
   contextMenuEntries: ContextMenuEntry[];
+  dragAssetIds?: string[];
+  onSelect: (entry: AssetEntry, event: React.MouseEvent<HTMLDivElement>) => void;
   onActivate: (entry: AssetEntry) => void;
   onPreloadBuffer: (assetId: string) => void;
   onRenameDraftChange: (value: string) => void;
   onCommitRename: (assetId: string) => void;
   onCancelRename: () => void;
-}
-
-function getKindBadgeLabel(entry: AssetEntry): string {
-  const ext = typeof entry.metadata?.extension === 'string' ? entry.metadata.extension : '';
-  if (ext) return ext.toUpperCase();
-  if (entry.kind === ASSET_KIND.GLTF) return 'GLTF';
-  if (entry.kind === ASSET_KIND.TEXTURE) return 'TEX';
-  if (entry.kind === ASSET_KIND.HDR) return 'HDR';
-  if (entry.kind === ASSET_KIND.MATERIAL) {
-    const matType = entry.metadata?.materialType;
-    if (matType === 'phong') return 'PHONG';
-    if (matType === 'color') return 'COLOR';
-    if (matType === 'bitmap') return 'BMP';
-    return 'PBR';
-  }
-  return entry.kind.toUpperCase();
 }
 
 function renderFallbackIcon(kind: AssetKind) {
@@ -84,6 +71,8 @@ export function AssetCard({
   renameDraft,
   renameInputRef,
   contextMenuEntries,
+  dragAssetIds,
+  onSelect,
   onActivate,
   onPreloadBuffer,
   onRenameDraftChange,
@@ -92,9 +81,12 @@ export function AssetCard({
 }: AssetCardProps) {
   const thumbUrl =
     typeof entry.metadata?.thumbnailDataUrl === 'string' ? entry.metadata.thumbnailDataUrl : null;
-  const badge = getKindBadgeLabel(entry);
-  const compressionBadges = Array.isArray(entry.metadata?.compressionBadges)
+  const badge = getAssetKindBadgeLabel(entry);
+  const rawCompressionBadges = Array.isArray(entry.metadata?.compressionBadges)
     ? (entry.metadata.compressionBadges as GltfCompressionBadge[])
+    : null;
+  const compressionBadges = rawCompressionBadges
+    ? rawCompressionBadges.filter((cb) => cb.label !== 'GLTF')
     : null;
 
   return (
@@ -113,6 +105,12 @@ export function AssetCard({
           className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
           data-testid={`asset-card-${entry.id}`}
           draggable={!isRenaming}
+          onClick={(event) => {
+            if (!isRenaming) {
+              event.stopPropagation();
+              onSelect(entry, event);
+            }
+          }}
           onDoubleClick={() => {
             if (!isRenaming) {
               onActivate(entry);
@@ -124,7 +122,7 @@ export function AssetCard({
               return;
             }
             onPreloadBuffer(entry.id);
-            writeDraggedAsset(event.dataTransfer, entry.id, entry.kind, entry.name);
+            writeDraggedAsset(event.dataTransfer, entry.id, entry.kind, entry.name, dragAssetIds);
           }}
           onDragEnd={() => {
             clearActiveDraggedAsset();

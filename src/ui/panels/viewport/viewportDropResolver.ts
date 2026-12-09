@@ -22,6 +22,7 @@ export interface GroundPoint3 {
 export interface ViewportDropResolverInput {
   assetKind: AssetKind | null;
   assetName: string | null;
+  assetCount?: number;
   isExternalFiles: boolean;
   isExternalImageHint: boolean;
   hitNodeId: string | null;
@@ -75,6 +76,24 @@ function resolveBatchTargets(
     return filtered.length > 0 ? filtered : [hitNodeId];
   }
   return [hitNodeId];
+}
+
+export function computeBatchPlacementPoint(
+  base: GroundPoint3 | null,
+  index: number,
+  total: number,
+  spacing: number = 1.5
+): GroundPoint3 | null {
+  if (!base) return null;
+  if (total <= 1) {
+    return { x: base.x, y: base.y, z: base.z };
+  }
+  const offset = (index - (total - 1) / 2) * spacing;
+  return {
+    x: base.x + offset,
+    y: base.y,
+    z: base.z,
+  };
 }
 
 export function resolveViewportDropPreview(
@@ -221,6 +240,14 @@ export function resolveViewportDropPreview(
 
   // 4. GLTF Model or external file ground placement
   if (input.assetKind === ASSET_KIND.GLTF || input.isExternalFiles) {
+    const batchCount =
+      typeof input.assetCount === 'number' && input.assetCount > 1 ? input.assetCount : 1;
+    const placementTitle = input.isExternalFiles
+      ? 'Import & Place'
+      : batchCount > 1
+        ? `Place ${batchCount} models`
+        : `Place "${label}"`;
+
     if (!input.groundPoint) {
       return {
         mode: VIEWPORT_DROP_MODE.PLACEMENT,
@@ -228,7 +255,7 @@ export function resolveViewportDropPreview(
         highlightNodeIds: [],
         placementPoint: { x: 0, y: 0, z: 0 },
         snapped: false,
-        hudTitle: input.isExternalFiles ? 'Import & Place' : `Place "${label}"`,
+        hudTitle: placementTitle,
         hudDetail: 'Aim at ground plane (default 0, 0, 0)',
         hudTone: 'accent',
       };
@@ -243,7 +270,7 @@ export function resolveViewportDropPreview(
       highlightNodeIds: [],
       placementPoint: { x: px, y: py, z: pz },
       snapped: input.snapEnabled,
-      hudTitle: input.isExternalFiles ? 'Import & Place' : `Place "${label}"`,
+      hudTitle: placementTitle,
       hudDetail: `X: ${formatCoord(px)}  Y: ${formatCoord(py)}  Z: ${formatCoord(pz)}${snapTag}`,
       hudTone: 'accent',
     };

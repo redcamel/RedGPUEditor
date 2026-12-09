@@ -49,7 +49,10 @@ import {
 } from '../core/RenderingPresets';
 import { ApplyEnvironmentPresetCommand } from '../core/commands/ApplyEnvironmentPresetCommand';
 import { ApplyRenderingPresetCommand } from '../core/commands/ApplyRenderingPresetCommand';
-import { SetSceneSimulationCommand } from '../core/commands/RuntimePropertyCommands';
+import {
+  SetNodeComponentCommand,
+  SetSceneSimulationCommand,
+} from '../core/commands/RuntimePropertyCommands';
 import { SetCameraPropertyCommand } from '../core/commands/SetCameraPropertyCommand';
 import { SetEnvironmentPropertyCommand } from '../core/commands/SetEnvironmentPropertyCommand';
 import { SetLightPropertyCommand } from '../core/commands/SetLightPropertyCommand';

@@ -36,14 +36,12 @@ import {
 import { cloneGltfSubnodeOverrides } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
-  cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneTextField3DSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
   type GltfSubnodeOverride,
-  type LakeSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
   type TextField3DSnapshot,
@@ -73,7 +71,6 @@ export interface DeserializedNodeFactory<TNode = unknown> {
     sharedMaterialId?: string;
     light?: LightSnapshot;
     camera?: CameraSnapshot;
-    lake?: LakeSnapshot;
     sprite?: Sprite3DSnapshot;
     spriteSheet?: SpriteSheet3DSnapshot;
     textField?: TextField3DSnapshot;
@@ -103,6 +100,8 @@ export interface DeserializedNodeFactory<TNode = unknown> {
   applyWindState?: (wind: WindSnapshot) => void;
 }
 
+const VALID_NODE_KINDS: Set<string> = new Set(Object.values(NODE_KIND));
+
 function hydrateNode<TNode>(
   node: SerializedNode,
   scene: SerializedScene,
@@ -115,6 +114,7 @@ function hydrateNode<TNode>(
     node.nodeKind ??
     geometryAsset?.primitiveKind ??
     (node.type === 'group' ? NODE_KIND.GROUP : NODE_KIND.BOX);
+  if (!VALID_NODE_KINDS.has(resolvedKind)) return;
 
   const created = factory.createNode({
     id: node.id,
@@ -136,7 +136,6 @@ function hydrateNode<TNode>(
     sharedMaterialId: node.sharedMaterialId,
     light: node.light ? cloneLightSnapshot(node.light) : undefined,
     camera: node.camera ? cloneCameraSnapshot(node.camera) : undefined,
-    lake: node.lake ? cloneLakeSnapshot(node.lake) : undefined,
     sprite: node.sprite ? cloneSprite3DSnapshot(node.sprite) : undefined,
     spriteSheet: node.spriteSheet ? cloneSpriteSheet3DSnapshot(node.spriteSheet) : undefined,
     textField: node.textField ? cloneTextField3DSnapshot(node.textField) : undefined,

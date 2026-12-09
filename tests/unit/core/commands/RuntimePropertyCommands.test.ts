@@ -5,11 +5,11 @@ import {
   SetSceneSimulationCommand,
 } from '../../../../src/editor/core/commands/RuntimePropertyCommands';
 import {
-  cloneLakeSnapshot,
+  cloneSprite3DSnapshot,
   cloneWindSnapshot,
-  createDefaultLakeSnapshot,
+  createDefaultSprite3DSnapshot,
   createDefaultWindSnapshot,
-  type LakeSnapshot,
+  type Sprite3DSnapshot,
   type WindSnapshot,
 } from '../../../../src/editor/core/RuntimeSimulationTypes';
 
@@ -19,71 +19,71 @@ describe('RuntimePropertyCommands', () => {
     const events: Array<{ targetId: string; property: string; source?: string }> = [];
     eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => events.push(payload));
 
-    const node = { id: 'lake-1' };
-    let currentState = createDefaultLakeSnapshot();
-    const applyFn = vi.fn((_target: object, state: LakeSnapshot) => {
-      currentState = cloneLakeSnapshot(state);
+    const node = { id: 'sprite-1' };
+    let currentState = createDefaultSprite3DSnapshot();
+    const applyFn = vi.fn((_target: object, state: Sprite3DSnapshot) => {
+      currentState = cloneSprite3DSnapshot(state);
     });
 
-    const prev = cloneLakeSnapshot(currentState);
-    const mid = { ...prev, waveAmplitude: 0.15, opacity: 0.75 };
-    const finalState = { ...mid, waveAmplitude: 0.25, interactionEnabled: false };
+    const prev = cloneSprite3DSnapshot(currentState);
+    const mid = { ...prev, worldSize: 2.5, opacity: 0.75 };
+    const finalState = { ...mid, worldSize: 4.0, useBillboard: false };
 
-    const cmd1 = new SetNodeComponentCommand<LakeSnapshot>({
-      name: 'Set Lake Wave',
-      property: 'lake',
+    const cmd1 = new SetNodeComponentCommand<Sprite3DSnapshot>({
+      name: 'Set Sprite3D Size',
+      property: 'sprite3D',
       node,
-      nodeId: 'lake-1',
+      nodeId: 'sprite-1',
       prev,
       next: mid,
-      cloneFn: cloneLakeSnapshot,
+      cloneFn: cloneSprite3DSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'lake:lake-1:wave',
+      mergeKey: 'sprite3D:sprite-1:size',
     });
 
-    const cmd2 = new SetNodeComponentCommand<LakeSnapshot>({
-      name: 'Set Lake Wave',
-      property: 'lake',
+    const cmd2 = new SetNodeComponentCommand<Sprite3DSnapshot>({
+      name: 'Set Sprite3D Size',
+      property: 'sprite3D',
       node,
-      nodeId: 'lake-1',
+      nodeId: 'sprite-1',
       prev: mid,
       next: finalState,
-      cloneFn: cloneLakeSnapshot,
+      cloneFn: cloneSprite3DSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'lake:lake-1:wave',
+      mergeKey: 'sprite3D:sprite-1:size',
     });
 
-    const otherPropertyCmd = new SetNodeComponentCommand<LakeSnapshot>({
-      name: 'Set Lake Other',
-      property: 'lakeOther',
+    const otherPropertyCmd = new SetNodeComponentCommand<Sprite3DSnapshot>({
+      name: 'Set Sprite3D Other',
+      property: 'sprite3DOther',
       node,
-      nodeId: 'lake-1',
+      nodeId: 'sprite-1',
       prev: mid,
       next: finalState,
-      cloneFn: cloneLakeSnapshot,
+      cloneFn: cloneSprite3DSnapshot,
       applyFn,
       eventBus,
-      mergeKey: 'lake:lake-1:wave',
+      mergeKey: 'sprite3D:sprite-1:size',
     });
 
     cmd1.execute();
-    expect(currentState.waveAmplitude).toBe(0.15);
+    expect(currentState.worldSize).toBe(2.5);
     expect(cmd1.canMerge(cmd2)).toBe(true);
     expect(cmd1.canMerge(otherPropertyCmd)).toBe(false);
 
     cmd1.merge(cmd2);
     cmd1.execute();
-    expect(currentState.waveAmplitude).toBe(0.25);
-    expect(currentState.interactionEnabled).toBe(false);
+    expect(currentState.worldSize).toBe(4.0);
+    expect(currentState.useBillboard).toBe(false);
 
     cmd1.undo();
     expect(currentState).toEqual(prev);
-    expect(events[0]).toEqual({ targetId: 'lake-1', property: 'lake', source: 'inspector' });
+    expect(events[0]).toEqual({ targetId: 'sprite-1', property: 'sprite3D', source: 'inspector' });
     expect(events[events.length - 1]).toEqual({
-      targetId: 'lake-1',
-      property: 'lake',
+      targetId: 'sprite-1',
+      property: 'sprite3D',
       source: 'history',
     });
   });

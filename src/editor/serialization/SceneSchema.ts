@@ -23,7 +23,6 @@ import type {
 import type {
   CustomShaderSnapshot,
   GltfSubnodeOverride,
-  LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
   TextField3DSnapshot,
@@ -84,7 +83,6 @@ export interface SerializedNode {
   gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>;
   light?: LightSnapshot;
   camera?: CameraSnapshot;
-  lake?: LakeSnapshot;
   sprite?: Sprite3DSnapshot;
   spriteSheet?: SpriteSheet3DSnapshot;
   textField?: TextField3DSnapshot;

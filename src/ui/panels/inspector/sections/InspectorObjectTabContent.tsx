@@ -13,7 +13,6 @@ import type { CameraSnapshot } from '../../../../editor/core/RenderDiagnosticsTy
 import type {
   GltfInspectionInfo,
   GltfSubnodeInspectionInfo,
-  LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
   TextField3DSnapshot,
@@ -27,7 +26,6 @@ import {
 } from './InspectorLightCameraSection';
 import { InspectorMeshRendererSection } from './InspectorMeshRendererSection';
 import { InspectorParticleSection } from './InspectorParticleSection';
-import { InspectorLakeSection } from './InspectorSimulationSection';
 import {
   InspectorSprite3DSection,
   InspectorSpriteSheet3DSection,
@@ -69,7 +67,6 @@ export interface InspectorObjectTabContentProps {
   cameraState: CameraSnapshot | null;
   gltfInfo: GltfInspectionInfo | null;
   gltfSubnodeInfo: GltfSubnodeInspectionInfo | null;
-  lakeState: LakeSnapshot | null;
   sprite3DState: Sprite3DSnapshot | null;
   spriteSheet3DState: SpriteSheet3DSnapshot | null;
   spriteSheetPlaybackState: 'play' | 'pause' | 'stop' | null;
@@ -114,7 +111,6 @@ export function InspectorObjectTabContent({
   cameraState,
   gltfInfo,
   gltfSubnodeInfo,
-  lakeState,
   sprite3DState,
   spriteSheet3DState,
   spriteSheetPlaybackState,
@@ -149,11 +145,6 @@ export function InspectorObjectTabContent({
   const updateCamera = (patch: Partial<CameraSnapshot>, mergeKey?: string) => {
     if (isLocked) return;
     app.setCameraState(targetId, patch, mergeKey);
-  };
-
-  const updateLake = (patch: Partial<LakeSnapshot>, mergeKey?: string) => {
-    if (isLocked) return;
-    app.setLakeState(targetId, patch, mergeKey);
   };
 
   const updateSprite3D = (patch: Partial<Sprite3DSnapshot>, mergeKey?: string) => {
@@ -303,15 +294,6 @@ export function InspectorObjectTabContent({
           jointInfo={gltfSubnodeInfo.jointInfo}
           onSelectNode={(nodeId) => app.state.setSelection([nodeId])}
           onStopAnimation={() => app.playGltfAnimation(gltfSubnodeInfo.rootId, null)}
-        />
-      ) : null}
-
-      {lakeState ? (
-        <InspectorLakeSection
-          targetId={targetId}
-          lakeState={lakeState}
-          isLocked={isLocked}
-          onUpdateLake={updateLake}
         />
       ) : null}
 

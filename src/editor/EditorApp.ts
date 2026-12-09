@@ -56,7 +56,6 @@ import type {
   CustomShaderSnapshot,
   GltfInspectionInfo,
   GltfSubnodeInspectionInfo,
-  LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
   TextField3DSnapshot,
@@ -946,14 +945,6 @@ export class EditorApp {
     return this.#lookDev.setWindState(patch, mergeKey);
   }
 
-  getLakeState(nodeId: string): LakeSnapshot | null {
-    return this.#lookDev.getLakeState(nodeId);
-  }
-
-  setLakeState(nodeId: string, patch: Partial<LakeSnapshot>, mergeKey?: string): boolean {
-    return this.#lookDev.setLakeState(nodeId, patch, mergeKey);
-  }
-
   getSprite3DState(nodeId: string): Sprite3DSnapshot | null {
     return this.#lookDev.getSprite3DState(nodeId);
   }
@@ -1320,7 +1311,6 @@ export class EditorApp {
 
   #handleNodeDetached(node: object): void {
     this.#viewport.detachLightsForSubtree(node);
-    this.#viewport.syncWaterRegistration(node, false);
     const pipId = this.#viewport.pipCameraNodeId;
     if (pipId) {
       const pipNode = this.#idMap.getObject<RedGPU.Display.Mesh>(pipId);

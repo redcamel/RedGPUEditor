@@ -249,10 +249,6 @@ export function InspectorPanel() {
   const isCameraTarget = !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.CAMERA;
   const cameraState = isCameraTarget ? app.getCameraState(targetId) : null;
   const isPipActive = isCameraTarget && viewportConfig.pipCameraNodeId === targetId;
-  const lakeState =
-    !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.WATER_LAKE
-      ? app.getLakeState(targetId)
-      : null;
   const sprite3DState =
     !isMultiSelect && nodeMeta?.nodeKind === NODE_KIND.SPRITE_3D
       ? app.getSprite3DState(targetId)
@@ -484,7 +480,6 @@ export function InspectorPanel() {
           cameraState={cameraState}
           gltfInfo={gltfInfo}
           gltfSubnodeInfo={gltfSubnodeInfo}
-          lakeState={lakeState}
           sprite3DState={sprite3DState}
           spriteSheet3DState={spriteSheet3DState}
           spriteSheetPlaybackState={spriteSheetPlaybackState}

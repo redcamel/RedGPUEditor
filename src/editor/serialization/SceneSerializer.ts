@@ -31,7 +31,6 @@ import {
 } from '../core/GltfHierarchyUtils';
 import {
   cloneCustomShaderSnapshot,
-  cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneTextField3DSnapshot,
@@ -207,9 +206,6 @@ function serializeNode(
   }
   if (meta?.cameraState) {
     result.camera = cloneCameraSnapshot(meta.cameraState);
-  }
-  if (meta?.lakeState) {
-    result.lake = cloneLakeSnapshot(meta.lakeState);
   }
   if (meta?.spriteState) {
     const cloned = cloneSprite3DSnapshot(meta.spriteState);

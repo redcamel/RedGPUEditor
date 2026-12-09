@@ -25,13 +25,11 @@ import {
 } from '../core/RenderDiagnosticsTypes';
 import {
   cloneCustomShaderSnapshot,
-  cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneTextField3DSnapshot,
   cloneWindSnapshot,
   type CustomShaderSnapshot,
-  type LakeSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
   type TextField3DSnapshot,
@@ -469,24 +467,6 @@ export class LookDevController {
       })
     );
     return true;
-  }
-
-  getLakeState(nodeId: string): LakeSnapshot | null {
-    const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
-    return node ? this.#ctx.viewport.getLakeState(node) : null;
-  }
-
-  setLakeState(nodeId: string, patch: Partial<LakeSnapshot>, mergeKey?: string): boolean {
-    return this.#executeNodeComponentEdit(
-      nodeId,
-      'SetLake',
-      'lake',
-      (n) => this.#ctx.viewport.getLakeState(n),
-      (n, s) => this.#ctx.viewport.applyLakeState(n, s),
-      cloneLakeSnapshot,
-      patch,
-      mergeKey
-    );
   }
 
   getSprite3DState(nodeId: string): Sprite3DSnapshot | null {

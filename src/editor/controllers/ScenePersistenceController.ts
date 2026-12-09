@@ -128,7 +128,6 @@ export class ScenePersistenceController {
             parent.addChild(child);
           } else {
             scene.addChild(child);
-            this.#ctx.viewport.syncWaterRegistration(child, true);
           }
         },
         createNode2D: (params) => {
@@ -200,7 +199,6 @@ export class ScenePersistenceController {
       sharedMaterialId,
       light,
       camera,
-      lake,
       sprite,
       spriteSheet,
       textField,
@@ -249,7 +247,6 @@ export class ScenePersistenceController {
       pbrState: pbr,
       lightState: light,
       cameraState: camera,
-      lakeState: lake,
       spriteState: sprite,
       spriteSheetState: spriteSheet,
       textFieldState: textField,
@@ -524,7 +521,6 @@ export class ScenePersistenceController {
     const existingChildren = this.#ctx.viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {
       const child = existingChildren[i];
-      this.#ctx.viewport.syncWaterRegistration(child, false);
       if (scene.children.includes(child)) {
         scene.removeChild(child);
       }

@@ -57,11 +57,6 @@ export const CREATE_NODE_GROUPS: CreateNodeGroupSpec[] = [
     ],
   },
   {
-    id: 'environment',
-    label: 'Environment',
-    items: [createItem('create-water', NODE_KIND.WATER_LAKE)],
-  },
-  {
     id: 'lights-camera',
     label: 'Lights & Camera',
     items: [

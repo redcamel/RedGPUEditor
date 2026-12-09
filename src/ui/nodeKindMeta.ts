@@ -11,7 +11,6 @@ import {
   Sun,
   Type,
   Video,
-  Waves,
 } from 'lucide-react';
 import { NODE_KIND, type NodeKind } from '../editor/core/PrimitiveTypes';
 import { ParticleIcon } from './components/ParticleIcon';
@@ -113,14 +112,6 @@ export const NODE_KIND_UI_META: Record<NodeKind, NodeKindUiMeta> = Object.freeze
     shortLabel: 'GLTF',
     icon: Package,
     iconTone: NODE_KIND_ICON_TONE.GLTF,
-    filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
-  },
-  [NODE_KIND.WATER_LAKE]: {
-    label: 'Water Lake',
-    createLabel: 'Water (Lake)',
-    shortLabel: 'Water',
-    icon: Waves,
-    iconTone: NODE_KIND_ICON_TONE.DEFAULT,
     filterCategory: NODE_KIND_FILTER_CATEGORY.MESH,
   },
   [NODE_KIND.SPRITE_3D]: {

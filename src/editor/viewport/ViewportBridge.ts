@@ -32,7 +32,6 @@ import type {
   GltfInspectionInfo,
   GltfSubnodeInspectionInfo,
   GltfSubnodeOverride,
-  LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
   TextField3DSnapshot,
@@ -208,12 +207,10 @@ export class ViewportBridge {
       getUserSceneChildren: (container) => this.getUserSceneChildren(container),
       findParentContainer: (target) => this.findParentContainer(target),
       applyShadingToSubtree: (root, mode) => this.#shaderShading.applyShadingToSubtree(root, mode),
-      applyLakeState: (mesh, lState) => this.#envSim.applyLakeState(mesh, lState),
       registerLightBinding: (mesh, binding) => this.#envSim.registerLightBinding(mesh, binding),
       applyLightBindingState: (mesh, binding, lState) =>
         this.#envSim.applyLightBindingState(mesh, binding, lState),
       detachLightsForSubtree: (node) => this.#envSim.detachLightsForSubtree(node),
-      syncWaterRegistration: (node, attached) => this.#envSim.syncWaterRegistration(node, attached),
       releaseMeshShaderResources: (mesh) => this.#shaderShading.releaseMeshShaderResources(mesh),
       syncNodeFlags: (node) => this.syncNodeFlags(node),
       bindPickingHandler: (targetMesh, lockTarget, resolveSelectId) =>
@@ -974,24 +971,12 @@ export class ViewportBridge {
     return this.#envSim.applyPostEffectState(nextState);
   }
 
-  syncWaterRegistration(node: object, attached: boolean): void {
-    this.#envSim.syncWaterRegistration(node, attached);
-  }
-
   getWindState(): WindSnapshot {
     return this.#envSim.getWindState();
   }
 
   applyWindState(nextState: WindSnapshot): boolean {
     return this.#envSim.applyWindState(nextState);
-  }
-
-  getLakeState(mesh: RedGPU.Display.Mesh): LakeSnapshot | null {
-    return this.#envSim.getLakeState(mesh);
-  }
-
-  applyLakeState(mesh: RedGPU.Display.Mesh, nextState: LakeSnapshot): boolean {
-    return this.#envSim.applyLakeState(mesh, nextState);
   }
 
   // --- Camera, Layout, Shading & Custom Shaders ---

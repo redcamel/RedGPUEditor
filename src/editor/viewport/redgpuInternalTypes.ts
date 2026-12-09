@@ -43,10 +43,6 @@ export function asRedGPUMesh(node: object): RedGPU.Display.Mesh {
   return node as unknown as RedGPU.Display.Mesh;
 }
 
-export function asRedGPULake(node: object): RedGPU.Water.Lake {
-  return node as unknown as RedGPU.Water.Lake;
-}
-
 export function getNodeParent(node: object): unknown {
   return (node as unknown as { parent?: unknown }).parent;
 }

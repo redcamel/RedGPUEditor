@@ -21,7 +21,6 @@ import type {
 } from './UI2DTypes';
 import type {
   CustomShaderSnapshot,
-  LakeSnapshot,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
   TextField3DSnapshot,
@@ -45,7 +44,6 @@ export const NODE_KIND = Object.freeze({
   POINT_LIGHT: 'pointLight',
   SPOT_LIGHT: 'spotLight',
   GLTF_MODEL: 'gltfModel',
-  WATER_LAKE: 'waterLake',
   SPRITE_3D: 'sprite3D',
   SPRITE_SHEET_3D: 'spriteSheet3D',
   TEXT_FIELD_3D: 'textField3D',
@@ -99,7 +97,6 @@ export interface EditorNodeMetadata {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
-  lakeState?: LakeSnapshot;
   spriteState?: Sprite3DSnapshot;
   spriteSheetState?: SpriteSheet3DSnapshot;
   textFieldState?: TextField3DSnapshot;

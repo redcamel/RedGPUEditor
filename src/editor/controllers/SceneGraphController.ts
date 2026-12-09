@@ -106,11 +106,7 @@ export class SceneGraphController {
       } else if (kind === NODE_KIND.CAMERA) {
         created.node.y = 1.6;
         created.node.z = 3.0;
-      } else if (
-        kind === NODE_KIND.PLANE ||
-        kind === NODE_KIND.GROUP ||
-        kind === NODE_KIND.WATER_LAKE
-      ) {
+      } else if (kind === NODE_KIND.PLANE || kind === NODE_KIND.GROUP) {
         created.node.y = 0;
       } else {
         created.node.y = 0.5;
@@ -125,7 +121,6 @@ export class SceneGraphController {
         eventBus: this.#ctx.eventBus,
         onAttach: (node) => {
           this.#ctx.viewport.attachLightsForSubtree(node);
-          this.#ctx.viewport.syncWaterRegistration(node, true);
           this.#ctx.syncAssetUsage();
         },
         onDetach: (node) => {
@@ -540,7 +535,6 @@ export class SceneGraphController {
         eventBus: this.#ctx.eventBus,
         onAttach: (attached) => {
           this.#ctx.viewport.attachLightsForSubtree(attached);
-          this.#ctx.viewport.syncWaterRegistration(attached, true);
           this.#ctx.syncAssetUsage();
         },
         onDetach: (detached) => {
@@ -643,7 +637,6 @@ export class SceneGraphController {
         eventBus: this.#ctx.eventBus,
         onAttach: (clone) => {
           this.#ctx.viewport.attachLightsForSubtree(clone);
-          this.#ctx.viewport.syncWaterRegistration(clone, true);
           this.#ctx.syncAssetUsage();
         },
         onDetach: (clone) => {

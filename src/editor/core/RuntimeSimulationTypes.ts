@@ -57,20 +57,6 @@ export interface WindSnapshot {
   strength: number;
 }
 
-export interface LakeSnapshot {
-  width: number;
-  height: number;
-  waveAmplitude: number;
-  waveWavelength: number;
-  baseColorHex: string;
-  deepColorHex: string;
-  opacity: number;
-  roughness: number;
-  refractionStrength: number;
-  flowRateScale: number;
-  interactionEnabled: boolean;
-}
-
 export interface ShaderUniformEntry {
   name: string;
   kind: ShaderUniformKind;
@@ -231,26 +217,6 @@ export function createDefaultWindSnapshot(): WindSnapshot {
 }
 
 export function cloneWindSnapshot(src: WindSnapshot): WindSnapshot {
-  return { ...src };
-}
-
-export function createDefaultLakeSnapshot(): LakeSnapshot {
-  return {
-    width: 24,
-    height: 24,
-    waveAmplitude: 0.08,
-    waveWavelength: 6.0,
-    baseColorHex: '#18d8b6',
-    deepColorHex: '#065279',
-    opacity: 0.88,
-    roughness: 0.07,
-    refractionStrength: 0.65,
-    flowRateScale: 0.025,
-    interactionEnabled: true,
-  };
-}
-
-export function cloneLakeSnapshot(src: LakeSnapshot): LakeSnapshot {
   return { ...src };
 }
 

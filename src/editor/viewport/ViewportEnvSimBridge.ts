@@ -8,7 +8,7 @@ import {
   type EnvironmentSnapshot,
   type LightSnapshot,
 } from '../core/LookDevTypes';
-import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
+import type { EditorNodeMetadata } from '../core/PrimitiveTypes';
 import {
   clonePostEffectSnapshot,
   createDefaultPostEffectSnapshot,
@@ -20,22 +20,16 @@ import {
   type GBufferDebugChannel,
 } from './GBufferDebugPostEffect';
 import {
-  cloneLakeSnapshot,
   cloneWindSnapshot,
-  createDefaultLakeSnapshot,
   createDefaultWindSnapshot,
-  type LakeSnapshot,
   type WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 import { ViewportPostEffectBridge } from './ViewportPostEffectBridge';
 import {
-  asRedGPULake,
-  asRedGPUMesh,
   clearViewIbl,
   clearViewSkyAtmosphere,
   getNodeModelMatrix,
   clearViewSkybox,
-  getNodeParentWithAddChild,
 } from './redgpuInternalTypes';
 
 export type DynamicLightInstance =
@@ -457,44 +451,6 @@ export class ViewportEnvSimBridge {
     return true;
   }
 
-  syncWaterRegistration(node: object, attached: boolean): void {
-    const scene = this.#deps.getScene();
-    if (!scene) return;
-
-    const meta = this.#deps.nodeMetaMap.get(node);
-    if (meta?.nodeKind === NODE_KIND.WATER_LAKE) {
-      const lake = asRedGPULake(node);
-      const lakeAsChild = asRedGPUMesh(node);
-      if (attached) {
-        if (scene.children.includes(lakeAsChild) && !scene.waterChildren.includes(lake)) {
-          scene.addWater(lake);
-        }
-      } else if (scene.waterChildren.includes(lake)) {
-        if (scene.children.includes(lakeAsChild)) {
-          scene.removeWater(lake);
-        } else {
-          const prevParent = getNodeParentWithAddChild(lakeAsChild);
-          scene.addChild(lakeAsChild);
-          scene.removeWater(lake);
-          if (
-            prevParent &&
-            prevParent !== (scene as unknown) &&
-            typeof prevParent.addChild === 'function'
-          ) {
-            prevParent.addChild(lakeAsChild);
-          }
-        }
-      }
-    }
-
-    const container = node as { children?: object[] };
-    if (Array.isArray(container.children)) {
-      for (let i = 0; i < container.children.length; i += 1) {
-        this.syncWaterRegistration(container.children[i], attached);
-      }
-    }
-  }
-
   getWindState(): WindSnapshot {
     return cloneWindSnapshot(this.#windState);
   }
@@ -510,31 +466,6 @@ export class ViewportEnvSimBridge {
     wm.directionAngle = normalized.directionAngle;
     wm.speed = Math.max(0, normalized.speed);
     wm.strength = Math.max(0, normalized.strength);
-    return true;
-  }
-
-  getLakeState(mesh: RedGPU.Display.Mesh): LakeSnapshot | null {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.WATER_LAKE) return null;
-    return meta.lakeState ? cloneLakeSnapshot(meta.lakeState) : createDefaultLakeSnapshot();
-  }
-
-  applyLakeState(mesh: RedGPU.Display.Mesh, nextState: LakeSnapshot): boolean {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || meta.nodeKind !== NODE_KIND.WATER_LAKE) return false;
-    const normalized = cloneLakeSnapshot(nextState);
-    meta.lakeState = normalized;
-
-    const lake = asRedGPULake(mesh);
-    lake.waveAmplitude = Math.max(0, normalized.waveAmplitude);
-    lake.waveWavelength = Math.max(0.1, normalized.waveWavelength);
-    lake.interactionEnabled = normalized.interactionEnabled;
-    lake.material.baseColor.setColorByHEX(normalized.baseColorHex);
-    lake.material.deepColor.setColorByHEX(normalized.deepColorHex);
-    lake.material.opacity = Math.max(0, Math.min(1, normalized.opacity));
-    lake.material.roughness = Math.max(0, Math.min(1, normalized.roughness));
-    lake.material.refractionStrength = Math.max(0, Math.min(1, normalized.refractionStrength));
-    lake.material.flowRateScale = Math.max(0, normalized.flowRateScale);
     return true;
   }
 

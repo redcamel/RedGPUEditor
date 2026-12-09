@@ -39,16 +39,13 @@ import {
 } from '../core/RenderDiagnosticsTypes';
 import {
   cloneCustomShaderSnapshot,
-  cloneLakeSnapshot,
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneTextField3DSnapshot,
-  createDefaultLakeSnapshot,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
   type GltfSubnodeOverride,
-  type LakeSnapshot,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
   type TextField3DSnapshot,
@@ -95,7 +92,6 @@ export interface CreateSceneNodeOptions {
   pbrState?: PBRMaterialSnapshot;
   lightState?: LightSnapshot;
   cameraState?: CameraSnapshot;
-  lakeState?: LakeSnapshot;
   spriteState?: Sprite3DSnapshot;
   spriteSheetState?: SpriteSheet3DSnapshot;
   textFieldState?: TextField3DSnapshot;
@@ -118,7 +114,6 @@ export interface ViewportNodeFactoryDeps {
   onSpriteSheetPlaybackChanged?: (nodeId: string) => void;
   findParentContainer: (target: object) => SceneContainerLike<RedGPU.Display.Mesh> | null;
   applyShadingToSubtree: (root: object, mode: ShadingMode) => void;
-  applyLakeState: (mesh: RedGPU.Display.Mesh, state: LakeSnapshot) => boolean;
   registerLightBinding: (mesh: RedGPU.Display.Mesh, binding: LightBinding) => void;
   applyLightBindingState: (
     mesh: RedGPU.Display.Mesh,
@@ -126,7 +121,6 @@ export interface ViewportNodeFactoryDeps {
     state: LightSnapshot
   ) => void;
   detachLightsForSubtree: (node: object) => void;
-  syncWaterRegistration: (node: object, attached: boolean) => void;
   releaseMeshShaderResources: (mesh: RedGPU.Display.Mesh) => void;
   syncNodeFlags: (node: object) => void;
   bindPickingHandler: (
@@ -250,10 +244,6 @@ export class ViewportNodeFactory {
       return { node: primitive.mesh, id: primitive.id, metadata: primitive.metadata };
     }
 
-    if (kind === NODE_KIND.WATER_LAKE) {
-      return this.#createWaterLakeNode(ctx, options);
-    }
-
     if (kind === NODE_KIND.SPRITE_3D) {
       return this.#billboard.createSprite3DNode(ctx, options);
     }
@@ -271,27 +261,6 @@ export class ViewportNodeFactory {
     }
 
     return this.#createLightOrCameraProxyNode(ctx, scene, kind, options);
-  }
-
-  #createWaterLakeNode(
-    ctx: RedGPU.Context.RedGPUContext,
-    options?: CreateSceneNodeOptions
-  ): { node: RedGPU.Display.Mesh; id: string; metadata: EditorNodeMetadata } {
-    const lakeState = options?.lakeState
-      ? cloneLakeSnapshot(options.lakeState)
-      : createDefaultLakeSnapshot();
-    const lake = new RedGPU.Water.Lake(ctx, lakeState.width, lakeState.height, 32, 32);
-    lake.name = options?.name ?? `WaterLake_${this.#deps.idMap.size + 1}`;
-    const id = this.#deps.idMap.register(lake, options?.id);
-    const metadata: EditorNodeMetadata = {
-      nodeKind: NODE_KIND.WATER_LAKE,
-      lakeState,
-    };
-    this.#deps.nodeMetaMap.set(lake, metadata);
-    this.#deps.applyLakeState(lake, lakeState);
-    this.#attachClickPicking(lake, id);
-    this.#applyInitialFlags(lake, options);
-    return { node: lake, id, metadata };
   }
 
   #createLightOrCameraProxyNode(
@@ -399,7 +368,6 @@ export class ViewportNodeFactory {
       pbrState: meta?.pbrState ? clonePBRMaterialSnapshot(meta.pbrState) : undefined,
       lightState: meta?.lightState ? cloneLightSnapshot(meta.lightState) : undefined,
       cameraState: meta?.cameraState ? cloneCameraSnapshot(meta.cameraState) : undefined,
-      lakeState: meta?.lakeState ? cloneLakeSnapshot(meta.lakeState) : undefined,
       spriteState: meta?.spriteState ? cloneSprite3DSnapshot(meta.spriteState) : undefined,
       spriteSheetState: meta?.spriteSheetState
         ? cloneSpriteSheet3DSnapshot(meta.spriteSheetState)
@@ -895,7 +863,6 @@ export class ViewportNodeFactory {
 
   releaseMeshAssets(mesh: object): void {
     this.#deps.detachLightsForSubtree(mesh);
-    this.#deps.syncWaterRegistration(mesh, false);
     const asMesh = mesh as RedGPU.Display.Mesh;
     this.#deps.releaseMeshShaderResources(asMesh);
     this.#gltf.releaseNode(mesh);

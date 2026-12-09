@@ -33,15 +33,14 @@ import {
   ASSET_SORT_BY,
   ASSET_SORT_DIR,
   ASSET_VIEW_MODE,
-  buildAssetDeleteConfirmContent,
   loadAssetBrowserPrefs,
   saveAssetBrowserPrefs,
   sortAssets,
   type AssetBrowserPrefs,
-  type AssetDeleteCandidate,
   type AssetSortBy,
 } from './assetBrowserUtils';
 import { buildAssetContextMenu } from './buildAssetContextMenu';
+import { useAssetDeleteConfirm } from './useAssetDeleteConfirm';
 import styles from './AssetBrowserPanel.module.css';
 
 function isLibraryAsset(entry: AssetEntry): boolean {
@@ -70,16 +69,6 @@ export function AssetBrowserPanel() {
   const [anchorAssetId, setAnchorAssetId] = useState<string | null>(null);
   const [renamingAssetId, setRenamingAssetId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  const [pendingDeleteConfirm, setPendingDeleteConfirm] = useState<
-    | {
-        mode: 'delete';
-        allIds: string[];
-        unusedIds: string[];
-        candidates: AssetDeleteCandidate[];
-      }
-    | { mode: 'purge'; candidates: AssetDeleteCandidate[] }
-    | null
-  >(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
@@ -299,81 +288,22 @@ export function AssetBrowserPanel() {
     [anchorAssetId, app, filteredAssets]
   );
 
-  const handleDeleteAssetBatch = useCallback(
-    (ids: string[], force: boolean) => {
-      if (ids.length === 0) return;
-      void (async () => {
-        const deleted = new Set<string>();
-        for (let i = 0; i < ids.length; i += 1) {
-          const ok = force
-            ? await app.forceDeleteAsset(ids[i])
-            : await app.deleteUnusedAsset(ids[i]);
-          if (ok) {
-            deleted.add(ids[i]);
-          }
-        }
-        if (deleted.size > 0) {
-          setSelectedAssetIds((prev) => prev.filter((id) => !deleted.has(id)));
-        }
-      })();
-    },
-    [app]
-  );
+  const handleAssetsRemoved = useCallback((removedIds: Set<string>) => {
+    setSelectedAssetIds((prev) => prev.filter((id) => !removedIds.has(id)));
+  }, []);
 
-  const requestDeleteAssets = useCallback(
-    (ids: string[]) => {
-      const allIds: string[] = [];
-      const unusedIds: string[] = [];
-      const candidates: AssetDeleteCandidate[] = [];
-      for (let i = 0; i < ids.length; i += 1) {
-        const item = app.assetRegistry.get(ids[i]);
-        if (!item) continue;
-        allIds.push(item.id);
-        const inUse = item.refCount > 0;
-        if (!inUse) {
-          unusedIds.push(item.id);
-        }
-        candidates.push({ name: item.name, inUse });
-      }
-      if (allIds.length === 0) return;
-      setPendingDeleteConfirm({ mode: 'delete', allIds, unusedIds, candidates });
-    },
-    [app]
-  );
-
-  const requestPurgeUnused = useCallback(() => {
-    const candidates: AssetDeleteCandidate[] = [];
-    for (let i = 0; i < libraryAssets.length; i += 1) {
-      if (libraryAssets[i].refCount === 0) {
-        candidates.push({ name: libraryAssets[i].name, inUse: false });
-      }
-    }
-    if (candidates.length === 0) return;
-    setPendingDeleteConfirm({ mode: 'purge', candidates });
-  }, [libraryAssets]);
-
-  const handleConfirmDeleteAll = useCallback(() => {
-    const current = pendingDeleteConfirm;
-    setPendingDeleteConfirm(null);
-    if (!current) return;
-    if (current.mode === 'purge') {
-      void app.purgeUnusedAssets().then((purgedIds) => {
-        if (purgedIds.length > 0) {
-          const purgedSet = new Set(purgedIds);
-          setSelectedAssetIds((prev) => prev.filter((id) => !purgedSet.has(id)));
-        }
-      });
-      return;
-    }
-    handleDeleteAssetBatch(current.allIds, true);
-  }, [app, handleDeleteAssetBatch, pendingDeleteConfirm]);
-
-  const handleConfirmDeleteUnusedOnly = useCallback(() => {
-    const current = pendingDeleteConfirm;
-    setPendingDeleteConfirm(null);
-    if (!current || current.mode !== 'delete') return;
-    handleDeleteAssetBatch(current.unusedIds, false);
-  }, [handleDeleteAssetBatch, pendingDeleteConfirm]);
+  const {
+    confirmContent,
+    requestDeleteAssets,
+    requestPurgeUnused,
+    confirmDeleteAll,
+    confirmDeleteUnusedOnly,
+    cancelDeleteConfirm,
+  } = useAssetDeleteConfirm({
+    app,
+    libraryAssets,
+    onAssetsRemoved: handleAssetsRemoved,
+  });
 
   useEffect(() => {
     const panelEl = panelRef.current;
@@ -671,29 +601,21 @@ export function AssetBrowserPanel() {
         </div>
       ) : null}
 
-      {pendingDeleteConfirm ? (() => {
-        const content = buildAssetDeleteConfirmContent(
-          pendingDeleteConfirm.candidates,
-          pendingDeleteConfirm.mode
-        );
-        return (
-          <ConfirmDialog
-            open
-            danger
-            title={content.title}
-            description={content.description}
-            items={content.items}
-            overflowCount={content.overflowCount}
-            confirmLabel={content.confirmLabel}
-            secondaryLabel={content.secondaryLabel}
-            onSecondary={
-              content.secondaryLabel ? handleConfirmDeleteUnusedOnly : undefined
-            }
-            onConfirm={handleConfirmDeleteAll}
-            onCancel={() => setPendingDeleteConfirm(null)}
-          />
-        );
-      })() : null}
+      {confirmContent ? (
+        <ConfirmDialog
+          open
+          danger
+          title={confirmContent.title}
+          description={confirmContent.description}
+          items={confirmContent.items}
+          overflowCount={confirmContent.overflowCount}
+          confirmLabel={confirmContent.confirmLabel}
+          secondaryLabel={confirmContent.secondaryLabel}
+          onSecondary={confirmContent.secondaryLabel ? confirmDeleteUnusedOnly : undefined}
+          onConfirm={confirmDeleteAll}
+          onCancel={cancelDeleteConfirm}
+        />
+      ) : null}
     </div>
   );
 }

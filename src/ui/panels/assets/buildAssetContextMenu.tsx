@@ -15,7 +15,6 @@ import type { AssetFolder } from '../../../editor/assets/AssetFolderStore';
 import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
 import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
 import type { ContextMenuEntry } from '../../components/ContextMenu';
-import { computeBatchPlacementPoint } from '../viewport/viewportDropResolver';
 
 export interface BuildAssetContextMenuParams {
   app: EditorApp;
@@ -77,20 +76,7 @@ export function buildAssetContextMenu({
           label: `Add ${batchGltfIds.length} Model${batchGltfIds.length > 1 ? 's' : ''} to Scene`,
           icon: <Plus size={13} />,
           onSelect: () => {
-            void (async () => {
-              const origin = { x: 0, y: 0, z: 0 };
-              const createdIds: string[] = [];
-              for (let i = 0; i < batchGltfIds.length; i += 1) {
-                const pos = computeBatchPlacementPoint(origin, i, batchGltfIds.length);
-                const createdId = await app.instantiateGltfAsset(batchGltfIds[i], pos);
-                if (createdId) {
-                  createdIds.push(createdId);
-                }
-              }
-              if (createdIds.length > 1) {
-                app.state.setSelection(createdIds);
-              }
-            })();
+            void app.instantiateGltfAssetBatch(batchGltfIds, { x: 0, y: 0, z: 0 });
           },
         },
         { type: 'divider', id: 'div-batch-add' }

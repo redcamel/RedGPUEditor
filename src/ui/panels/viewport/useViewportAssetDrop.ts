@@ -13,9 +13,7 @@ import {
 import { collectDroppedAssetSources } from '../../utils/droppedFilesCollector';
 import {
   VIEWPORT_DROP_MODE,
-  computeBatchPlacementPoint,
   resolveViewportDropPreview,
-  type GroundPoint3,
 } from './viewportDropResolver';
 
 interface PendingDragHover {
@@ -27,24 +25,6 @@ interface PendingDragHover {
   assetCount: number;
   isExternalFiles: boolean;
   isExternalImageHint: boolean;
-}
-
-async function instantiateGltfBatch(
-  app: EditorApp,
-  gltfIds: string[],
-  basePoint: GroundPoint3 | null
-): Promise<void> {
-  const createdIds: string[] = [];
-  for (let i = 0; i < gltfIds.length; i += 1) {
-    const pos = computeBatchPlacementPoint(basePoint, i, gltfIds.length);
-    const createdId = await app.instantiateGltfAsset(gltfIds[i], pos);
-    if (createdId) {
-      createdIds.push(createdId);
-    }
-  }
-  if (createdIds.length > 1) {
-    app.state.setSelection(createdIds);
-  }
 }
 
 function detectDraggedAssetKind(dt: Pick<DataTransfer, 'types'>): AssetKind | null {
@@ -291,7 +271,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
             isExternalFiles: false,
             isExternalImageHint: false,
           });
-          void instantiateGltfBatch(app, gltfIds, preview.placementPoint);
+          void app.instantiateGltfAssetBatch(gltfIds, preview.placementPoint);
           return;
         }
         if (payload.kind === ASSET_KIND.HDR) {
@@ -379,7 +359,7 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
               }
             }
             if (externalGltfIds.length > 0) {
-              void instantiateGltfBatch(app, externalGltfIds, dropWorldPos);
+              void app.instantiateGltfAssetBatch(externalGltfIds, dropWorldPos);
             }
           });
       }

@@ -8,12 +8,11 @@ import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState } from './core/EditorState';
 import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
-import {
-  PBR_TEXTURE_CHANNELS,
-  type EmbeddedPbrTextureLabels,
-  type EnvironmentSnapshot,
-  type LightSnapshot,
-  type PBRMaterialSnapshot,
+import type {
+  EmbeddedPbrTextureLabels,
+  EnvironmentSnapshot,
+  LightSnapshot,
+  PBRMaterialSnapshot,
 } from './core/LookDevTypes';
 import type {
   GeneralPostEffectDropPosition,
@@ -58,6 +57,7 @@ import type { BatchTransformItem } from './core/commands/BatchTransformCommand';
 import type { LayerOrder2DAction } from './core/commands/Reorder2DLayerCommand';
 import type { DropPlacement } from './core/commands/ReparentCommand';
 import type { TransformSnapshot } from './core/commands/SetTransformCommand';
+import { AssetLibraryController } from './controllers/AssetLibraryController';
 import type { EditorControllerContext } from './controllers/EditorControllerContext';
 import { LookDevController } from './controllers/LookDevController';
 import { MaterialAssetController } from './controllers/MaterialAssetController';
@@ -92,6 +92,7 @@ export class EditorApp {
   #ui2d: UI2DController;
   #lookDev: LookDevController;
   #materials: MaterialAssetController;
+  #assetLibrary: AssetLibraryController;
   #persistence: ScenePersistenceController;
 
   #viewportPrefs: ViewportPrefsSnapshot;
@@ -146,6 +147,26 @@ export class EditorApp {
     this.#ui2d = new UI2DController(controllerCtx);
     this.#lookDev = new LookDevController(controllerCtx);
     this.#materials = new MaterialAssetController(controllerCtx);
+    this.#assetLibrary = new AssetLibraryController(controllerCtx, this.#assetFolders, {
+      applyEnvironmentAsset: (id) => this.applyEnvironmentAsset(id),
+      removeObjectsByIds: (ids) => this.#sceneGraph.removeObjectsByIds(ids),
+      assignSharedMaterial: (nodeIds, sid) => this.assignSharedMaterial(nodeIds, sid),
+      listSharedMaterials: () => this.listSharedMaterials(),
+      getSharedMaterialPbrState: (sid) => this.getSharedMaterialPbrState(sid),
+      setSharedMaterialPbrState: (sid, patch) => this.setSharedMaterialPbrState(sid, patch),
+      getPBRMaterialState: (nid) => this.getPBRMaterialState(nid),
+      setPBRMaterialState: (nid, patch) => this.setPBRMaterialState(nid, patch),
+      getSprite3DState: (nid) => this.getSprite3DState(nid),
+      setSprite3DState: (nid, patch) => this.setSprite3DState(nid, patch),
+      getSpriteSheet3DState: (nid) => this.getSpriteSheet3DState(nid),
+      setSpriteSheet3DState: (nid, patch) => this.setSpriteSheet3DState(nid, patch),
+      getParticleEmitterState: (nid) => this.getParticleEmitterState(nid),
+      setParticleEmitterState: (nid, patch) => this.setParticleEmitterState(nid, patch),
+      getSprite2DState: (nid) => this.getSprite2DState(nid),
+      setSprite2DState: (nid, patch) => this.setSprite2DState(nid, patch),
+      getSpriteSheet2DState: (nid) => this.getSpriteSheet2DState(nid),
+      setSpriteSheet2DState: (nid, patch) => this.setSpriteSheet2DState(nid, patch),
+    });
 
     this.#persistence = new ScenePersistenceController(controllerCtx, {
       applyEnvironmentInternal: (assetId) => this.#lookDev.applyEnvironmentInternal(assetId),
@@ -474,6 +495,34 @@ export class EditorApp {
     }
   }
 
+  async instantiateGltfAssetBatch(
+    gltfIds: string[],
+    basePosition?: { x: number; y: number; z: number } | null,
+    spacing: number = 1.5
+  ): Promise<string[]> {
+    const createdIds: string[] = [];
+    const total = gltfIds.length;
+    for (let i = 0; i < total; i += 1) {
+      const pos = basePosition
+        ? total <= 1
+          ? { x: basePosition.x, y: basePosition.y, z: basePosition.z }
+          : {
+              x: basePosition.x + (i - (total - 1) / 2) * spacing,
+              y: basePosition.y,
+              z: basePosition.z,
+            }
+        : null;
+      const createdId = await this.instantiateGltfAsset(gltfIds[i], pos);
+      if (createdId) {
+        createdIds.push(createdId);
+      }
+    }
+    if (createdIds.length > 1) {
+      this.#state.setSelection(createdIds);
+    }
+    return createdIds;
+  }
+
   // --- LookDev, Rendering, Simulation & Shaders ---
 
   applyEnvironmentAsset(hdrAssetId: string | null): boolean {
@@ -501,19 +550,7 @@ export class EditorApp {
   }
 
   renameAsset(assetId: string, nextName: string): boolean {
-    const entry = this.assetRegistry.get(assetId);
-    if (!entry) return false;
-    const trimmed = nextName.trim();
-    if (!trimmed || trimmed === entry.name) return false;
-    entry.name = trimmed;
-    void this.#assetImporter.updateAssetName(assetId, trimmed);
-    this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'update', assetId });
-    this.#eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
-      targetId: assetId,
-      property: 'name',
-      source: 'assetBrowser',
-    });
-    return true;
+    return this.#assetLibrary.renameAsset(assetId, nextName);
   }
 
   getNodeSharedMaterialId(nodeId: string): string | null {
@@ -1032,178 +1069,61 @@ export class EditorApp {
   }
 
   async deleteUnusedAsset(assetId: string): Promise<boolean> {
-    const deleted = await this.#assetImporter.deleteUnusedAsset(assetId);
-    if (deleted) {
-      this.#assetFolders.removeAssetMapping(assetId);
-      this.#viewport.evictTextureCache([assetId]);
-      if (this.#state.selectedAssetId === assetId) {
-        this.#state.setSelectedAsset(null);
-      }
-    }
-    return deleted;
+    return this.#assetLibrary.deleteUnusedAsset(assetId);
   }
 
   async forceDeleteAsset(assetId: string): Promise<boolean> {
-    const entry = this.#assetRegistry.get(assetId);
-    if (!entry) return false;
-
-    if (entry.refCount > 0) {
-      if (entry.kind === ASSET_KIND.HDR) {
-        if (this.#viewport.environmentAssetId === assetId) {
-          this.applyEnvironmentAsset(null);
-        }
-      } else if (entry.kind === ASSET_KIND.GLTF) {
-        const refIds = this.findAssetReferenceNodeIds(assetId);
-        if (refIds.length > 0) {
-          this.#sceneGraph.removeObjectsByIds(refIds);
-        }
-      } else if (entry.kind === ASSET_KIND.MATERIAL) {
-        const refIds = this.findAssetReferenceNodeIds(assetId);
-        if (refIds.length > 0) {
-          this.assignSharedMaterial(refIds, null);
-        }
-      } else if (entry.kind === ASSET_KIND.TEXTURE) {
-        const sharedMaterials = this.listSharedMaterials();
-        for (let i = 0; i < sharedMaterials.length; i += 1) {
-          const shared = sharedMaterials[i];
-          const pbr = this.getSharedMaterialPbrState(shared.id);
-          if (!pbr) continue;
-          const patch: Partial<PBRMaterialSnapshot> = {};
-          let dirty = false;
-          for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
-            const ch = PBR_TEXTURE_CHANNELS[c];
-            if (pbr[ch] === assetId) {
-              patch[ch] = null;
-              dirty = true;
-            }
-          }
-          if (dirty) {
-            this.setSharedMaterialPbrState(shared.id, patch);
-          }
-        }
-
-        const refIds = this.findAssetReferenceNodeIds(assetId);
-        for (let i = 0; i < refIds.length; i += 1) {
-          const nodeId = refIds[i];
-          const pbr = this.getPBRMaterialState(nodeId);
-          if (pbr) {
-            const patch: Partial<PBRMaterialSnapshot> = {};
-            let dirty = false;
-            for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
-              const ch = PBR_TEXTURE_CHANNELS[c];
-              if (pbr[ch] === assetId) {
-                patch[ch] = null;
-                dirty = true;
-              }
-            }
-            if (dirty) {
-              this.setPBRMaterialState(nodeId, patch);
-            }
-          }
-          const sp3d = this.getSprite3DState(nodeId);
-          if (sp3d && sp3d.textureAssetId === assetId) {
-            this.setSprite3DState(nodeId, { textureAssetId: null });
-          }
-          const ss3d = this.getSpriteSheet3DState(nodeId);
-          if (ss3d && ss3d.textureAssetId === assetId) {
-            this.setSpriteSheet3DState(nodeId, { textureAssetId: null });
-          }
-          const particle = this.getParticleEmitterState(nodeId);
-          if (particle && particle.textureAssetId === assetId) {
-            this.setParticleEmitterState(nodeId, { textureAssetId: null });
-          }
-          const sp2d = this.getSprite2DState(nodeId);
-          if (sp2d && sp2d.textureAssetId === assetId) {
-            this.setSprite2DState(nodeId, { textureAssetId: null });
-          }
-          const ss2d = this.getSpriteSheet2DState(nodeId);
-          if (ss2d && ss2d.textureAssetId === assetId) {
-            this.setSpriteSheet2DState(nodeId, { textureAssetId: null });
-          }
-        }
-      }
-
-      this.#viewport.syncLibraryAssetRefCounts();
-      if ((this.#assetRegistry.get(assetId)?.refCount ?? 0) > 0) {
-        this.#assetRegistry.setRefCount(assetId, 0);
-      }
-    }
-
-    return this.deleteUnusedAsset(assetId);
+    return this.#assetLibrary.forceDeleteAsset(assetId);
   }
 
   async purgeUnusedAssets(): Promise<string[]> {
-    const purgedIds = await this.#assetImporter.purgeUnusedIds();
-    if (purgedIds.length > 0) {
-      for (let i = 0; i < purgedIds.length; i += 1) {
-        this.#assetFolders.removeAssetMapping(purgedIds[i]);
-      }
-      this.#viewport.evictTextureCache(purgedIds);
-      if (this.#state.selectedAssetId && purgedIds.includes(this.#state.selectedAssetId)) {
-        this.#state.setSelectedAsset(null);
-      }
-    }
-    return purgedIds;
+    return this.#assetLibrary.purgeUnusedAssets();
   }
 
   // --- Virtual Asset Folders & Scene Reference Tracking ---
 
   listAssetFolders(): AssetFolder[] {
-    return this.#assetFolders.listFolders();
+    return this.#assetLibrary.listAssetFolders();
   }
 
   getAssetFolderPath(folderId: string | null): AssetFolder[] {
-    return this.#assetFolders.getFolderPath(folderId);
+    return this.#assetLibrary.getAssetFolderPath(folderId);
   }
 
   getAssetDescendantFolderIds(folderId: string): Set<string> {
-    return this.#assetFolders.getDescendantFolderIds(folderId);
+    return this.#assetLibrary.getAssetDescendantFolderIds(folderId);
   }
 
   getAssetFolderId(assetId: string): string | null {
-    return this.#assetFolders.getAssetFolderId(assetId);
+    return this.#assetLibrary.getAssetFolderId(assetId);
   }
 
   createAssetFolder(name: string, parentId: string | null = null): AssetFolder {
-    return this.#assetFolders.createFolder(name, parentId);
+    return this.#assetLibrary.createAssetFolder(name, parentId);
   }
 
   renameAssetFolder(folderId: string, nextName: string): boolean {
-    return this.#assetFolders.renameFolder(folderId, nextName);
+    return this.#assetLibrary.renameAssetFolder(folderId, nextName);
   }
 
   moveAssetFolder(folderId: string, nextParentId: string | null): boolean {
-    return this.#assetFolders.moveFolder(folderId, nextParentId);
+    return this.#assetLibrary.moveAssetFolder(folderId, nextParentId);
   }
 
   deleteAssetFolder(folderId: string): boolean {
-    return this.#assetFolders.deleteFolder(folderId);
+    return this.#assetLibrary.deleteAssetFolder(folderId);
   }
 
   setAssetFolder(assetId: string, folderId: string | null): boolean {
-    const changed = this.#assetFolders.setAssetFolder(assetId, folderId);
-    if (changed) {
-      void this.#assetImporter.updateAssetFolder(assetId, folderId);
-    }
-    return changed;
+    return this.#assetLibrary.setAssetFolder(assetId, folderId);
   }
 
   findAssetReferenceNodeIds(assetId: string): string[] {
-    return this.#viewport.findAssetReferenceNodeIds(assetId);
+    return this.#assetLibrary.findAssetReferenceNodeIds(assetId);
   }
 
   selectAssetReferences(assetId: string): number {
-    const nodeIds = this.#viewport.findAssetReferenceNodeIds(assetId);
-    if (nodeIds.length > 0) {
-      this.#state.setSelection(nodeIds);
-      this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'hierarchy' });
-      return nodeIds.length;
-    }
-    if (this.#viewport.environmentAssetId === assetId) {
-      this.#eventBus.emit(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, { panelId: 'environment' });
-      return 1;
-    }
-    return 0;
+    return this.#assetLibrary.selectAssetReferences(assetId);
   }
 
   // --- Scene Persistence & Lifecycle ---

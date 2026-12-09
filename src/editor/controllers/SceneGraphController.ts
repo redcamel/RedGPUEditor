@@ -1,5 +1,6 @@
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../core/AssetRegistry';
+import { EDITOR_EVENT } from '../core/EditorEventBus';
 import { asRedGPUMesh } from '../viewport/redgpuInternalTypes';
 import {
   asHierarchyNode,
@@ -428,11 +429,22 @@ export class SceneGraphController {
     const acquired = await this.#ctx.assetImporter.acquireObjectUrlAsync(assetId);
     if (!acquired) return null;
 
-    const created = await this.#ctx.viewport.instantiateGltfAsset({
-      assetId,
-      url: acquired.taggedUrl,
-      name: assetEntry.name,
-    });
+    let created: Awaited<ReturnType<ViewportBridge['instantiateGltfAsset']>> = null;
+    try {
+      created = await this.#ctx.viewport.instantiateGltfAsset({
+        assetId,
+        url: acquired.taggedUrl,
+        name: assetEntry.name,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.#ctx.eventBus.emit(EDITOR_EVENT.NOTIFICATION, {
+        level: 'error',
+        source: 'GLTF',
+        message: `Failed to load "${assetEntry.name}": ${msg}`,
+      });
+      return null;
+    }
     if (!created || this.#ctx.viewport.scene !== scene) return null;
 
     if (worldPosition) {

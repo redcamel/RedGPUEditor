@@ -1,12 +1,14 @@
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronDown,
   Import,
   LayoutGrid,
   List,
   PanelLeft,
-  Trash2,
 } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
 import type { PreviewBackdrop } from '../../../editor/viewport/OffscreenPreviewRenderer';
 import { FilterChip } from '../../components/FilterChip';
@@ -18,8 +20,16 @@ import {
   ASSET_SORT_BY,
   ASSET_SORT_DIR,
   ASSET_VIEW_MODE,
+  MATERIAL_SUB_FILTER_ALL,
+  MODEL_SUB_FILTER_ALL,
+  getMaterialSubFilterDisplayLabel,
+  getModelSubFilterDisplayLabel,
   type AssetBrowserPrefs,
   type AssetSortBy,
+  type MaterialSubFilterGroups,
+  type MaterialSubFilterKey,
+  type ModelSubFilterGroups,
+  type ModelSubFilterKey,
 } from './assetBrowserUtils';
 import styles from './AssetBrowserPanel.module.css';
 
@@ -39,6 +49,10 @@ export interface AssetBrowserToolbarProps {
   totalCount: number;
   unusedCount: number;
   filterMode: AssetFilterMode;
+  modelSubFilter: ModelSubFilterKey;
+  modelSubFilterGroups: ModelSubFilterGroups;
+  materialSubFilter: MaterialSubFilterKey;
+  materialSubFilterGroups: MaterialSubFilterGroups;
   searchQuery: string;
   prefs: AssetBrowserPrefs;
   onToggleFolderTree: () => void;
@@ -53,7 +67,8 @@ export interface AssetBrowserToolbarProps {
     backdrop?: PreviewBackdrop
   ) => Promise<string | null>;
   onChangeFilterMode: (mode: AssetFilterMode) => void;
-  onPurgeUnused: () => void;
+  onSelectModelSubFilter: (subFilter: ModelSubFilterKey) => void;
+  onSelectMaterialSubFilter: (subFilter: MaterialSubFilterKey) => void;
   onChangeSearchQuery: (query: string) => void;
   onUpdatePrefs: (patch: Partial<AssetBrowserPrefs>) => void;
 }
@@ -63,6 +78,10 @@ export function AssetBrowserToolbar({
   totalCount,
   unusedCount,
   filterMode,
+  modelSubFilter,
+  modelSubFilterGroups,
+  materialSubFilter,
+  materialSubFilterGroups,
   searchQuery,
   prefs,
   onToggleFolderTree,
@@ -70,7 +89,8 @@ export function AssetBrowserToolbar({
   onCreateMaterial,
   onRenderPresetPreview,
   onChangeFilterMode,
-  onPurgeUnused,
+  onSelectModelSubFilter,
+  onSelectMaterialSubFilter,
   onChangeSearchQuery,
   onUpdatePrefs,
 }: AssetBrowserToolbarProps) {
@@ -106,13 +126,164 @@ export function AssetBrowserToolbar({
         >
           All ({totalCount})
         </FilterChip>
-        <FilterChip
-          active={filterMode === ASSET_FILTER_MODE.MODELS}
-          tone="accent"
-          onClick={() => onChangeFilterMode(ASSET_FILTER_MODE.MODELS)}
-        >
-          Models
-        </FilterChip>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <FilterChip
+              active={filterMode === ASSET_FILTER_MODE.MODELS}
+              tone="accent"
+              dataTestId="asset-filter-models-btn"
+            >
+              <span className={styles.modelTriggerInner}>
+                <span>
+                  {filterMode === ASSET_FILTER_MODE.MODELS &&
+                  modelSubFilter !== MODEL_SUB_FILTER_ALL
+                    ? `Models · ${getModelSubFilterDisplayLabel(modelSubFilter)}`
+                    : 'Models'}
+                </span>
+                <ChevronDown size={11} />
+              </span>
+            </FilterChip>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              className={styles.modelMenuContent}
+              sideOffset={4}
+              align="start"
+              data-testid="asset-model-subfilter-menu"
+            >
+              <DropdownMenu.Item
+                className={`${styles.modelMenuItem} ${filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter === MODEL_SUB_FILTER_ALL ? styles.modelMenuItemActive : ''}`}
+                data-testid="asset-model-subfilter-all"
+                onSelect={() => onSelectModelSubFilter(MODEL_SUB_FILTER_ALL)}
+              >
+                <span className={styles.modelMenuItemLeft}>
+                  <span className={styles.modelMenuCheckSlot}>
+                    {filterMode === ASSET_FILTER_MODE.MODELS &&
+                    modelSubFilter === MODEL_SUB_FILTER_ALL ? (
+                      <Check size={11} />
+                    ) : null}
+                  </span>
+                  <span>All Models</span>
+                </span>
+                <span className={styles.modelMenuCount}>{modelSubFilterGroups.totalCount}</span>
+              </DropdownMenu.Item>
+
+              {modelSubFilterGroups.formatOptions.map((option) => {
+                const isSelected =
+                  filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter === option.key;
+                return (
+                  <DropdownMenu.Item
+                    key={option.key}
+                    className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
+                    data-testid={`asset-model-subfilter-${option.key}`}
+                    onSelect={() => onSelectModelSubFilter(option.key)}
+                  >
+                    <span className={styles.modelMenuItemLeft}>
+                      <span className={styles.modelMenuCheckSlot}>
+                        {isSelected ? <Check size={11} /> : null}
+                      </span>
+                      <span>{option.label}</span>
+                    </span>
+                    <span className={styles.modelMenuCount}>{option.count}</span>
+                  </DropdownMenu.Item>
+                );
+              })}
+
+              {modelSubFilterGroups.badgeOptions.length > 0 ? (
+                <>
+                  <DropdownMenu.Separator className={styles.modelMenuSeparator} />
+                  {modelSubFilterGroups.badgeOptions.map((option) => {
+                    const isSelected =
+                      filterMode === ASSET_FILTER_MODE.MODELS && modelSubFilter === option.key;
+                    return (
+                      <DropdownMenu.Item
+                        key={option.key}
+                        className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
+                        data-testid={`asset-model-subfilter-${option.key}`}
+                        onSelect={() => onSelectModelSubFilter(option.key)}
+                      >
+                        <span className={styles.modelMenuItemLeft}>
+                          <span className={styles.modelMenuCheckSlot}>
+                            {isSelected ? <Check size={11} /> : null}
+                          </span>
+                          <span>{option.label}</span>
+                        </span>
+                        <span className={styles.modelMenuCount}>{option.count}</span>
+                      </DropdownMenu.Item>
+                    );
+                  })}
+                </>
+              ) : null}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <FilterChip
+              active={filterMode === ASSET_FILTER_MODE.MATERIALS}
+              tone="accent"
+              dataTestId="asset-filter-materials-btn"
+            >
+              <span className={styles.modelTriggerInner}>
+                <span>
+                  {filterMode === ASSET_FILTER_MODE.MATERIALS &&
+                  materialSubFilter !== MATERIAL_SUB_FILTER_ALL
+                    ? `Materials · ${getMaterialSubFilterDisplayLabel(materialSubFilter)}`
+                    : 'Materials'}
+                </span>
+                <ChevronDown size={11} />
+              </span>
+            </FilterChip>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              className={styles.modelMenuContent}
+              sideOffset={4}
+              align="start"
+              data-testid="asset-material-subfilter-menu"
+            >
+              <DropdownMenu.Item
+                className={`${styles.modelMenuItem} ${filterMode === ASSET_FILTER_MODE.MATERIALS && materialSubFilter === MATERIAL_SUB_FILTER_ALL ? styles.modelMenuItemActive : ''}`}
+                data-testid="asset-material-subfilter-all"
+                onSelect={() => onSelectMaterialSubFilter(MATERIAL_SUB_FILTER_ALL)}
+              >
+                <span className={styles.modelMenuItemLeft}>
+                  <span className={styles.modelMenuCheckSlot}>
+                    {filterMode === ASSET_FILTER_MODE.MATERIALS &&
+                    materialSubFilter === MATERIAL_SUB_FILTER_ALL ? (
+                      <Check size={11} />
+                    ) : null}
+                  </span>
+                  <span>All Materials</span>
+                </span>
+                <span className={styles.modelMenuCount}>
+                  {materialSubFilterGroups.totalCount}
+                </span>
+              </DropdownMenu.Item>
+
+              {materialSubFilterGroups.typeOptions.map((option) => {
+                const isSelected =
+                  filterMode === ASSET_FILTER_MODE.MATERIALS && materialSubFilter === option.key;
+                return (
+                  <DropdownMenu.Item
+                    key={option.key}
+                    className={`${styles.modelMenuItem} ${isSelected ? styles.modelMenuItemActive : ''}`}
+                    data-testid={`asset-material-subfilter-${option.key}`}
+                    onSelect={() => onSelectMaterialSubFilter(option.key)}
+                  >
+                    <span className={styles.modelMenuItemLeft}>
+                      <span className={styles.modelMenuCheckSlot}>
+                        {isSelected ? <Check size={11} /> : null}
+                      </span>
+                      <span>{option.label}</span>
+                    </span>
+                    <span className={styles.modelMenuCount}>{option.count}</span>
+                  </DropdownMenu.Item>
+                );
+              })}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
         <FilterChip
           active={filterMode === ASSET_FILTER_MODE.TEXTURES}
           tone="accent"
@@ -128,13 +299,6 @@ export function AssetBrowserToolbar({
           HDR
         </FilterChip>
         <FilterChip
-          active={filterMode === ASSET_FILTER_MODE.MATERIALS}
-          tone="accent"
-          onClick={() => onChangeFilterMode(ASSET_FILTER_MODE.MATERIALS)}
-        >
-          Materials
-        </FilterChip>
-        <FilterChip
           active={filterMode === ASSET_FILTER_MODE.UNUSED}
           tone="accent"
           onClick={() => onChangeFilterMode(ASSET_FILTER_MODE.UNUSED)}
@@ -142,18 +306,6 @@ export function AssetBrowserToolbar({
           Unused ({unusedCount})
         </FilterChip>
       </div>
-
-      <button
-        type="button"
-        className={styles.actionButton}
-        disabled={unusedCount === 0}
-        title={unusedCount > 0 ? `Purge ${unusedCount} unused asset(s)` : 'No unused assets'}
-        data-testid="asset-purge-unused-btn"
-        onClick={onPurgeUnused}
-      >
-        <Trash2 size={13} />
-        <span>Purge</span>
-      </button>
 
       <PanelSearchInput
         value={searchQuery}

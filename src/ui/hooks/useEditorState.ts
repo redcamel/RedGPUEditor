@@ -141,6 +141,19 @@ export function useLastSavedAt(): number | null {
   return savedAt;
 }
 
+export function useIsDirty(): boolean {
+  const app = useEditorApp();
+  const [isDirty, setIsDirty] = useState<boolean>(() => app.isDirty);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.DIRTY_CHANGED, (payload) => {
+      setIsDirty(payload.isDirty);
+    });
+  }, [app]);
+
+  return isDirty;
+}
+
 export function useAssetsRevision(): number {
   const app = useEditorApp();
   const [revision, setRevision] = useState(0);

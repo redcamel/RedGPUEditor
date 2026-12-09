@@ -51,12 +51,25 @@
   grid-template-columns: minmax(180px, 1fr) 76px 76px 110px 76px;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
-  padding: 3px 8px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--ed-border) 55%, transparent);
   color: var(--ed-text-primary);
   cursor: pointer;
   transition: background-color 100ms ease;
+}
+
+.virtualBody {
+  position: relative;
+  width: 100%;
+}
+
+.virtualInner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
 }
 
 .row:hover {

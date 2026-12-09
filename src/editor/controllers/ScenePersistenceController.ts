@@ -40,6 +40,7 @@ export class ScenePersistenceController {
   #autoSaveStore: AutoSaveStore;
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
+  #isDirty: boolean = false;
   #suppressAutoSave: boolean = false;
   #pendingAsyncRestores: number = 0;
   #unsubscribers: Array<() => void> = [];
@@ -53,6 +54,16 @@ export class ScenePersistenceController {
 
   get lastSavedAt(): number | null {
     return this.#lastSavedAt;
+  }
+
+  get isDirty(): boolean {
+    return this.#isDirty;
+  }
+
+  #setDirty(next: boolean): void {
+    if (this.#isDirty === next) return;
+    this.#isDirty = next;
+    this.#ctx.eventBus.emit(EDITOR_EVENT.DIRTY_CHANGED, { isDirty: next });
   }
 
   setAutoSaveSuppressed(suppressed: boolean): void {
@@ -324,6 +335,7 @@ export class ScenePersistenceController {
       this.#clearUserScene();
       await this.#autoSaveStore.clear();
       this.#lastSavedAt = null;
+      this.#setDirty(false);
       this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: null });
       this.populateDefaultScene({ includeBox: false });
     } finally {
@@ -337,6 +349,7 @@ export class ScenePersistenceController {
     const json = this.exportSceneJson();
     const record = await this.#autoSaveStore.save(json);
     this.#lastSavedAt = record.savedAt;
+    this.#setDirty(false);
     this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
     return record.savedAt;
   }
@@ -353,6 +366,7 @@ export class ScenePersistenceController {
       }
       this.importSceneJson(record.sceneJson);
       this.#lastSavedAt = record.savedAt;
+      this.#setDirty(false);
       this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
       return true;
     } catch {
@@ -534,6 +548,7 @@ export class ScenePersistenceController {
       if (this.#suppressAutoSave || this.#pendingAsyncRestores > 0 || !this.#ctx.viewport.scene) {
         return;
       }
+      this.#setDirty(true);
       this.#clearAutoSaveTimer();
       this.#autoSaveTimer = setTimeout(() => {
         this.#autoSaveTimer = null;

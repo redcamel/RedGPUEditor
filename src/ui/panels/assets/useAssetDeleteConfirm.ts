@@ -1,34 +1,25 @@
 import { useCallback, useState } from 'react';
 import type { EditorApp } from '../../../editor/EditorApp';
-import type { AssetEntry } from '../../../editor/core/AssetRegistry';
 import {
   buildAssetDeleteConfirmContent,
   type AssetDeleteCandidate,
   type AssetDeleteConfirmContent,
 } from './assetBrowserUtils';
 
-type PendingDeleteConfirmState =
-  | {
-      mode: 'delete';
-      allIds: string[];
-      unusedIds: string[];
-      candidates: AssetDeleteCandidate[];
-    }
-  | {
-      mode: 'purge';
-      candidates: AssetDeleteCandidate[];
-    };
+interface PendingDeleteConfirmState {
+  allIds: string[];
+  unusedIds: string[];
+  candidates: AssetDeleteCandidate[];
+}
 
 export interface UseAssetDeleteConfirmParams {
   app: EditorApp;
-  libraryAssets: AssetEntry[];
   onAssetsRemoved: (removedIds: Set<string>) => void;
 }
 
 export interface UseAssetDeleteConfirmResult {
   confirmContent: AssetDeleteConfirmContent | null;
   requestDeleteAssets: (ids: string[]) => void;
-  requestPurgeUnused: () => void;
   confirmDeleteAll: () => void;
   confirmDeleteUnusedOnly: () => void;
   cancelDeleteConfirm: () => void;
@@ -36,7 +27,6 @@ export interface UseAssetDeleteConfirmResult {
 
 export function useAssetDeleteConfirm({
   app,
-  libraryAssets,
   onAssetsRemoved,
 }: UseAssetDeleteConfirmParams): UseAssetDeleteConfirmResult {
   const [pending, setPending] = useState<PendingDeleteConfirmState | null>(null);
@@ -78,41 +68,22 @@ export function useAssetDeleteConfirm({
         candidates.push({ name: item.name, inUse });
       }
       if (allIds.length === 0) return;
-      setPending({ mode: 'delete', allIds, unusedIds, candidates });
+      setPending({ allIds, unusedIds, candidates });
     },
     [app]
   );
-
-  const requestPurgeUnused = useCallback(() => {
-    const candidates: AssetDeleteCandidate[] = [];
-    for (let i = 0; i < libraryAssets.length; i += 1) {
-      if (libraryAssets[i].refCount === 0) {
-        candidates.push({ name: libraryAssets[i].name, inUse: false });
-      }
-    }
-    if (candidates.length === 0) return;
-    setPending({ mode: 'purge', candidates });
-  }, [libraryAssets]);
 
   const confirmDeleteAll = useCallback(() => {
     const current = pending;
     setPending(null);
     if (!current) return;
-    if (current.mode === 'purge') {
-      void app.purgeUnusedAssets().then((purgedIds) => {
-        if (purgedIds.length > 0) {
-          onAssetsRemoved(new Set(purgedIds));
-        }
-      });
-      return;
-    }
     deleteBatch(current.allIds, true);
-  }, [app, deleteBatch, onAssetsRemoved, pending]);
+  }, [deleteBatch, pending]);
 
   const confirmDeleteUnusedOnly = useCallback(() => {
     const current = pending;
     setPending(null);
-    if (!current || current.mode !== 'delete') return;
+    if (!current) return;
     deleteBatch(current.unusedIds, false);
   }, [deleteBatch, pending]);
 
@@ -121,13 +92,12 @@ export function useAssetDeleteConfirm({
   }, []);
 
   const confirmContent = pending
-    ? buildAssetDeleteConfirmContent(pending.candidates, pending.mode)
+    ? buildAssetDeleteConfirmContent(pending.candidates, 'delete')
     : null;
 
   return {
     confirmContent,
     requestDeleteAssets,
-    requestPurgeUnused,
     confirmDeleteAll,
     confirmDeleteUnusedOnly,
     cancelDeleteConfirm,

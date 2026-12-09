@@ -3,9 +3,18 @@ import { ASSET_KIND, type AssetEntry } from '../../../src/editor/core/AssetRegis
 import {
   ASSET_SORT_BY,
   ASSET_SORT_DIR,
+  MATERIAL_SUB_FILTER_ALL,
+  MODEL_SUB_FILTER_ALL,
   buildAssetDeleteConfirmContent,
+  collectMaterialSubFilterGroups,
+  collectModelSubFilterGroups,
+  computeVirtualGridMetrics,
   formatAssetByteSize,
   getAssetKindBadgeLabel,
+  getMaterialSubFilterDisplayLabel,
+  getModelSubFilterDisplayLabel,
+  matchesMaterialSubFilter,
+  matchesModelSubFilter,
   sortAssets,
 } from '../../../src/ui/panels/assets/assetBrowserUtils';
 
@@ -156,5 +165,96 @@ describe('assetBrowserUtils', () => {
     expect(purge.items).toEqual(['1', '2', '3', '4', '5']);
     expect(purge.overflowCount).toBe(2);
     expect(purge.confirmLabel).toBe('Purge (7)');
+  });
+
+  it('computes virtual grid columns, rowCount, and rowHeight across sizes', () => {
+    const empty = computeVirtualGridMetrics(800, 0, 100);
+    expect(empty.rowCount).toBe(0);
+    expect(empty.columns).toBeGreaterThanOrEqual(6);
+
+    const narrow = computeVirtualGridMetrics(90, 5, 100);
+    expect(narrow.columns).toBe(1);
+    expect(narrow.rowCount).toBe(5);
+
+    const large = computeVirtualGridMetrics(1000, 1000, 100);
+    expect(large.columns).toBeGreaterThanOrEqual(8);
+    expect(large.rowCount).toBe(Math.ceil(1000 / large.columns));
+    expect(large.rowHeight).toBeGreaterThan(140);
+
+    const zoomed = computeVirtualGridMetrics(1000, 100, 152);
+    expect(zoomed.columns).toBeLessThan(large.columns);
+    expect(zoomed.rowHeight).toBeGreaterThan(large.rowHeight);
+  });
+
+  it('dynamically collects and filters model formats and compression badges', () => {
+    const assets: AssetEntry[] = [
+      makeAsset('m1', 'Truck.glb', ASSET_KIND.GLTF, 0, {
+        extension: 'glb',
+        compressionBadges: [{ label: 'DRACO', color: '#000' }],
+      }),
+      makeAsset('m2', 'Lamp.gltf', ASSET_KIND.GLTF, 1, {
+        extension: 'gltf',
+        compressionBadges: [
+          { label: 'GLTF', color: '#000' }, // legacy duplicate should be ignored
+          { label: 'WEBP', color: '#000' },
+        ],
+      }),
+      makeAsset('m3', 'Duck.gltf', ASSET_KIND.GLTF, 0, {
+        extension: 'gltf',
+        compressionBadges: [{ label: 'EMBED', color: '#000' }],
+      }),
+      makeAsset('t1', 'albedo.png', ASSET_KIND.TEXTURE, 0, { extension: 'png' }),
+    ];
+
+    expect(matchesModelSubFilter(assets[3], MODEL_SUB_FILTER_ALL)).toBe(false);
+    expect(matchesModelSubFilter(assets[0], 'ext:glb')).toBe(true);
+    expect(matchesModelSubFilter(assets[0], 'badge:DRACO')).toBe(true);
+    expect(matchesModelSubFilter(assets[1], 'ext:gltf')).toBe(true);
+    expect(matchesModelSubFilter(assets[1], 'badge:WEBP')).toBe(true);
+    expect(matchesModelSubFilter(assets[2], 'badge:EMBED')).toBe(true);
+    expect(getModelSubFilterDisplayLabel('badge:EMBED')).toBe('Embedded');
+    expect(getModelSubFilterDisplayLabel('ext:glb')).toBe('GLB');
+
+    const groups = collectModelSubFilterGroups(assets);
+    expect(groups.totalCount).toBe(3);
+    expect(groups.formatOptions).toEqual([
+      { key: 'ext:glb', label: 'GLB', count: 1 },
+      { key: 'ext:gltf', label: 'GLTF', count: 2 },
+    ]);
+    // EMBED first, then alphabetical; legacy 'GLTF' excluded; unregistered KTX2/MESHOPT omitted
+    expect(groups.badgeOptions).toEqual([
+      { key: 'badge:EMBED', label: 'Embedded', count: 1 },
+      { key: 'badge:DRACO', label: 'DRACO', count: 1 },
+      { key: 'badge:WEBP', label: 'WEBP', count: 1 },
+    ]);
+  });
+
+  it('dynamically collects and filters shared material types with pbr default fallback', () => {
+    const assets: AssetEntry[] = [
+      makeAsset('mat1', 'Gold', ASSET_KIND.MATERIAL, 1, { materialType: 'pbr' }),
+      makeAsset('mat2', 'LegacyDefault', ASSET_KIND.MATERIAL, 0, {}),
+      makeAsset('mat3', 'Plastic', ASSET_KIND.MATERIAL, 2, { materialType: 'phong' }),
+      makeAsset('mat4', 'FlatRed', ASSET_KIND.MATERIAL, 0, { materialType: 'color' }),
+      makeAsset('mat5', 'CustomFX', ASSET_KIND.MATERIAL, 0, { materialType: 'shader' }),
+      makeAsset('m1', 'Truck.glb', ASSET_KIND.GLTF, 0, { extension: 'glb' }),
+    ];
+
+    expect(matchesMaterialSubFilter(assets[5], MATERIAL_SUB_FILTER_ALL)).toBe(false);
+    expect(matchesMaterialSubFilter(assets[0], 'mat:pbr')).toBe(true);
+    expect(matchesMaterialSubFilter(assets[1], 'mat:pbr')).toBe(true);
+    expect(matchesMaterialSubFilter(assets[2], 'mat:phong')).toBe(true);
+    expect(matchesMaterialSubFilter(assets[4], 'mat:shader')).toBe(true);
+    expect(getMaterialSubFilterDisplayLabel('mat:pbr')).toBe('PBR');
+    expect(getMaterialSubFilterDisplayLabel('mat:shader')).toBe('Shader');
+
+    const groups = collectMaterialSubFilterGroups(assets);
+    expect(groups.totalCount).toBe(5);
+    // PBR first, then alphabetical; unregistered 'bitmap' omitted
+    expect(groups.typeOptions).toEqual([
+      { key: 'mat:pbr', label: 'PBR', count: 2 },
+      { key: 'mat:color', label: 'Color', count: 1 },
+      { key: 'mat:phong', label: 'Phong', count: 1 },
+      { key: 'mat:shader', label: 'Shader', count: 1 },
+    ]);
   });
 });

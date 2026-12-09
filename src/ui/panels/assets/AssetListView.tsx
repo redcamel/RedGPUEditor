@@ -3,8 +3,10 @@ import type { RefObject } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import { useVirtualRows } from '../../hooks/useVirtualRows';
 import { clearActiveDraggedAsset, writeDraggedAsset } from '../../utils/assetDragPayload';
 import {
+  ASSET_LIST_ROW_HEIGHT,
   ASSET_SORT_BY,
   ASSET_SORT_DIR,
   formatAssetByteSize,
@@ -16,6 +18,7 @@ import styles from './AssetListView.module.css';
 
 export interface AssetListViewProps {
   assets: AssetEntry[];
+  scrollRef: RefObject<HTMLElement | null>;
   selectedAssetIdSet: Set<string>;
   selectedAssetIds: string[];
   renamingAssetId: string | null;
@@ -43,6 +46,7 @@ function renderMiniIcon(kind: AssetKind) {
 
 export function AssetListView({
   assets,
+  scrollRef,
   selectedAssetIdSet,
   selectedAssetIds,
   renamingAssetId,
@@ -60,6 +64,14 @@ export function AssetListView({
   onCommitRename,
   onCancelRename,
 }: AssetListViewProps) {
+  const virtual = useVirtualRows({
+    count: assets.length,
+    rowHeight: ASSET_LIST_ROW_HEIGHT,
+    overscan: 8,
+    scrollRef,
+  });
+  const visibleAssets = assets.slice(virtual.startIndex, virtual.endIndex);
+
   const renderSortIcon = (col: AssetSortBy) => {
     if (sortBy !== col) return null;
     return sortDir === ASSET_SORT_DIR.ASC ? <ArrowUp size={11} /> : <ArrowDown size={11} />;
@@ -96,7 +108,12 @@ export function AssetListView({
         </button>
       </div>
 
-      {assets.map((entry) => {
+      <div className={styles.virtualBody} style={{ height: virtual.totalHeight }}>
+        <div
+          className={styles.virtualInner}
+          style={{ transform: `translateY(${virtual.offsetTop}px)` }}
+        >
+          {visibleAssets.map((entry) => {
         const isSelected = selectedAssetIdSet.has(entry.id);
         const isRenaming = renamingAssetId === entry.id;
         const thumbUrl =
@@ -205,6 +222,8 @@ export function AssetListView({
           </EditorContextMenu>
         );
       })}
+        </div>
+      </div>
     </div>
   );
 }

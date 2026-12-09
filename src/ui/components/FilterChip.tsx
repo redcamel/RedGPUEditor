@@ -1,12 +1,11 @@
-import { memo, type ReactNode } from 'react';
+import { memo, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import styles from './FilterChip.module.css';
 
 export type FilterChipTone = 'accent' | 'secondary' | 'warn' | 'error';
 
-export interface FilterChipProps {
+export interface FilterChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active: boolean;
   tone?: FilterChipTone;
-  onClick: () => void;
   dataTestId?: string;
   children: ReactNode;
 }
@@ -23,12 +22,16 @@ export const FilterChip = memo(function FilterChip({
   tone = 'secondary',
   onClick,
   dataTestId,
+  className,
   children,
+  ...rest
 }: FilterChipProps) {
+  const baseClass = active ? `${styles.chip} ${getActiveClass(tone)}` : styles.chip;
   return (
     <button
       type="button"
-      className={active ? `${styles.chip} ${getActiveClass(tone)}` : styles.chip}
+      {...rest}
+      className={className ? `${baseClass} ${className}` : baseClass}
       data-testid={dataTestId}
       onClick={onClick}
     >

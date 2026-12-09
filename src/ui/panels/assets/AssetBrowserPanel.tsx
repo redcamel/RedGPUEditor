@@ -12,6 +12,7 @@ import {
   useSelectedAssetId,
   useSelectedIds,
 } from '../../hooks/useEditorState';
+import { useVirtualRows } from '../../hooks/useVirtualRows';
 import { isExternalFileDrag } from '../../utils/assetDragPayload';
 import {
   collectDroppedAssetSources,
@@ -33,11 +34,20 @@ import {
   ASSET_SORT_BY,
   ASSET_SORT_DIR,
   ASSET_VIEW_MODE,
+  MATERIAL_SUB_FILTER_ALL,
+  MODEL_SUB_FILTER_ALL,
+  collectMaterialSubFilterGroups,
+  collectModelSubFilterGroups,
+  computeVirtualGridMetrics,
   loadAssetBrowserPrefs,
+  matchesMaterialSubFilter,
+  matchesModelSubFilter,
   saveAssetBrowserPrefs,
   sortAssets,
   type AssetBrowserPrefs,
   type AssetSortBy,
+  type MaterialSubFilterKey,
+  type ModelSubFilterKey,
 } from './assetBrowserUtils';
 import { buildAssetContextMenu } from './buildAssetContextMenu';
 import { useAssetDeleteConfirm } from './useAssetDeleteConfirm';
@@ -60,6 +70,10 @@ export function AssetBrowserPanel() {
   const selectedIds = useSelectedIds();
 
   const [filterMode, setFilterMode] = useState<AssetFilterMode>(ASSET_FILTER_MODE.ALL);
+  const [modelSubFilter, setModelSubFilter] = useState<ModelSubFilterKey>(MODEL_SUB_FILTER_ALL);
+  const [materialSubFilter, setMaterialSubFilter] = useState<MaterialSubFilterKey>(
+    MATERIAL_SUB_FILTER_ALL
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [prefs, setPrefs] = useState<AssetBrowserPrefs>(() => loadAssetBrowserPrefs());
   const [showFolderTree, setShowFolderTree] = useState(true);
@@ -69,9 +83,40 @@ export function AssetBrowserPanel() {
   const [anchorAssetId, setAnchorAssetId] = useState<string | null>(null);
   const [renamingAssetId, setRenamingAssetId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [gridAreaWidth, setGridAreaWidth] = useState(640);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const gridAreaRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const el = gridAreaRef.current;
+    if (!el) return;
+    const syncWidth = () => {
+      const next = el.clientWidth;
+      if (next > 0) {
+        setGridAreaWidth((prev) => (prev === next ? prev : next));
+      }
+    };
+    syncWidth();
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            syncWidth();
+          })
+        : null;
+    observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = gridAreaRef.current;
+    if (el) {
+      el.scrollTop = 0;
+    }
+  }, [activeFolderKey, filterMode, modelSubFilter, materialSubFilter, searchQuery, prefs.viewMode]);
 
   useEffect(() => {
     if (!selectedAssetId) return;
@@ -181,24 +226,68 @@ export function AssetBrowserPanel() {
     [app, folderNameById]
   );
 
+  const folderScopedAssets = useMemo(() => {
+    void assetsRevision;
+    const allowedFolderIds = activeFolderId ? app.getAssetDescendantFolderIds(activeFolderId) : null;
+    if (activeFolderKey === VIRTUAL_FOLDER_ALL) {
+      return libraryAssets;
+    }
+    return libraryAssets.filter((entry) => {
+      if (activeFolderKey === VIRTUAL_FOLDER_ROOT) {
+        return app.getAssetFolderId(entry.id) === null;
+      }
+      if (allowedFolderIds) {
+        const entryFolderId = app.getAssetFolderId(entry.id);
+        return Boolean(entryFolderId && allowedFolderIds.has(entryFolderId));
+      }
+      return true;
+    });
+  }, [app, libraryAssets, activeFolderKey, activeFolderId, assetsRevision]);
+
+  const modelSubFilterGroups = useMemo(
+    () => collectModelSubFilterGroups(folderScopedAssets),
+    [folderScopedAssets]
+  );
+
+  useEffect(() => {
+    if (modelSubFilter === MODEL_SUB_FILTER_ALL) return;
+    const exists =
+      modelSubFilterGroups.formatOptions.some((o) => o.key === modelSubFilter) ||
+      modelSubFilterGroups.badgeOptions.some((o) => o.key === modelSubFilter);
+    if (!exists) {
+      setModelSubFilter(MODEL_SUB_FILTER_ALL);
+    }
+  }, [modelSubFilter, modelSubFilterGroups]);
+
+  const materialSubFilterGroups = useMemo(
+    () => collectMaterialSubFilterGroups(folderScopedAssets),
+    [folderScopedAssets]
+  );
+
+  useEffect(() => {
+    if (materialSubFilter === MATERIAL_SUB_FILTER_ALL) return;
+    const exists = materialSubFilterGroups.typeOptions.some((o) => o.key === materialSubFilter);
+    if (!exists) {
+      setMaterialSubFilter(MATERIAL_SUB_FILTER_ALL);
+    }
+  }, [materialSubFilter, materialSubFilterGroups]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredAssets = useMemo(() => {
-    void assetsRevision;
-    const allowedFolderIds = activeFolderId ? app.getAssetDescendantFolderIds(activeFolderId) : null;
-    const filtered = libraryAssets.filter((entry) => {
-      if (activeFolderKey === VIRTUAL_FOLDER_ROOT) {
-        if (app.getAssetFolderId(entry.id) !== null) return false;
-      } else if (allowedFolderIds) {
-        const entryFolderId = app.getAssetFolderId(entry.id);
-        if (!entryFolderId || !allowedFolderIds.has(entryFolderId)) return false;
+    const filtered = folderScopedAssets.filter((entry) => {
+      if (filterMode === ASSET_FILTER_MODE.MODELS && !matchesModelSubFilter(entry, modelSubFilter)) {
+        return false;
       }
-      if (filterMode === ASSET_FILTER_MODE.MODELS && entry.kind !== ASSET_KIND.GLTF) return false;
       if (filterMode === ASSET_FILTER_MODE.TEXTURES && entry.kind !== ASSET_KIND.TEXTURE)
         return false;
       if (filterMode === ASSET_FILTER_MODE.HDR && entry.kind !== ASSET_KIND.HDR) return false;
-      if (filterMode === ASSET_FILTER_MODE.MATERIALS && entry.kind !== ASSET_KIND.MATERIAL)
+      if (
+        filterMode === ASSET_FILTER_MODE.MATERIALS &&
+        !matchesMaterialSubFilter(entry, materialSubFilter)
+      ) {
         return false;
+      }
       if (filterMode === ASSET_FILTER_MODE.UNUSED && entry.refCount > 0) return false;
       if (normalizedQuery && !entry.name.toLowerCase().includes(normalizedQuery)) {
         return false;
@@ -207,13 +296,11 @@ export function AssetBrowserPanel() {
     });
     return sortAssets(filtered, prefs.sortBy, prefs.sortDir);
   }, [
-    app,
-    libraryAssets,
-    activeFolderKey,
-    activeFolderId,
+    folderScopedAssets,
     filterMode,
+    modelSubFilter,
+    materialSubFilter,
     normalizedQuery,
-    assetsRevision,
     prefs.sortBy,
     prefs.sortDir,
   ]);
@@ -250,6 +337,31 @@ export function AssetBrowserPanel() {
   };
 
   const selectedAssetIdSet = useMemo(() => new Set(selectedAssetIds), [selectedAssetIds]);
+
+  const gridMetrics = useMemo(
+    () => computeVirtualGridMetrics(gridAreaWidth, filteredAssets.length, prefs.cardSize),
+    [gridAreaWidth, filteredAssets.length, prefs.cardSize]
+  );
+
+  const virtualGrid = useVirtualRows({
+    count: prefs.viewMode === ASSET_VIEW_MODE.GRID ? gridMetrics.rowCount : 0,
+    rowHeight: gridMetrics.rowHeight,
+    overscan: 3,
+    scrollRef: gridAreaRef,
+  });
+
+  const visibleGridAssets = useMemo(() => {
+    if (prefs.viewMode !== ASSET_VIEW_MODE.GRID) return [];
+    const startItem = virtualGrid.startIndex * gridMetrics.columns;
+    const endItem = Math.min(filteredAssets.length, virtualGrid.endIndex * gridMetrics.columns);
+    return filteredAssets.slice(startItem, endItem);
+  }, [
+    filteredAssets,
+    gridMetrics.columns,
+    prefs.viewMode,
+    virtualGrid.endIndex,
+    virtualGrid.startIndex,
+  ]);
 
   const handleSelectAsset = useCallback(
     (entry: AssetEntry, event: React.MouseEvent<HTMLElement>) => {
@@ -295,13 +407,11 @@ export function AssetBrowserPanel() {
   const {
     confirmContent,
     requestDeleteAssets,
-    requestPurgeUnused,
     confirmDeleteAll,
     confirmDeleteUnusedOnly,
     cancelDeleteConfirm,
   } = useAssetDeleteConfirm({
     app,
-    libraryAssets,
     onAssetsRemoved: handleAssetsRemoved,
   });
 
@@ -414,6 +524,10 @@ export function AssetBrowserPanel() {
         totalCount={libraryAssets.length}
         unusedCount={unusedCount}
         filterMode={filterMode}
+        modelSubFilter={modelSubFilter}
+        modelSubFilterGroups={modelSubFilterGroups}
+        materialSubFilter={materialSubFilter}
+        materialSubFilterGroups={materialSubFilterGroups}
         searchQuery={searchQuery}
         prefs={prefs}
         onToggleFolderTree={() => setShowFolderTree((prev) => !prev)}
@@ -424,8 +538,25 @@ export function AssetBrowserPanel() {
         onRenderPresetPreview={(pbr, backdrop) =>
           app.renderMaterialPreview(pbr, null, null, backdrop)
         }
-        onChangeFilterMode={setFilterMode}
-        onPurgeUnused={requestPurgeUnused}
+        onChangeFilterMode={(mode) => {
+          setFilterMode(mode);
+          if (mode !== ASSET_FILTER_MODE.MODELS) {
+            setModelSubFilter(MODEL_SUB_FILTER_ALL);
+          }
+          if (mode !== ASSET_FILTER_MODE.MATERIALS) {
+            setMaterialSubFilter(MATERIAL_SUB_FILTER_ALL);
+          }
+        }}
+        onSelectModelSubFilter={(subFilter) => {
+          setFilterMode(ASSET_FILTER_MODE.MODELS);
+          setModelSubFilter(subFilter);
+          setMaterialSubFilter(MATERIAL_SUB_FILTER_ALL);
+        }}
+        onSelectMaterialSubFilter={(subFilter) => {
+          setFilterMode(ASSET_FILTER_MODE.MATERIALS);
+          setMaterialSubFilter(subFilter);
+          setModelSubFilter(MODEL_SUB_FILTER_ALL);
+        }}
         onChangeSearchQuery={setSearchQuery}
         onUpdatePrefs={updatePrefs}
       />
@@ -497,6 +628,7 @@ export function AssetBrowserPanel() {
           ) : null}
 
           <div
+            ref={gridAreaRef}
             className={styles.gridArea}
             onClick={() => {
               if (selectedAssetIds.length > 0) {
@@ -517,6 +649,7 @@ export function AssetBrowserPanel() {
         ) : prefs.viewMode === ASSET_VIEW_MODE.LIST ? (
           <AssetListView
             assets={filteredAssets}
+            scrollRef={gridAreaRef}
             selectedAssetIdSet={selectedAssetIdSet}
             selectedAssetIds={selectedAssetIds}
             renamingAssetId={renamingAssetId}
@@ -548,37 +681,47 @@ export function AssetBrowserPanel() {
           />
         ) : (
           <div
-            className={styles.grid}
-            style={{ '--asset-card-size': `${prefs.cardSize}px` } as CSSProperties}
+            className={styles.virtualGridContainer}
+            style={{ height: virtualGrid.totalHeight }}
           >
-            {filteredAssets.map((entry) => (
-              <AssetCard
-                key={entry.id}
-                entry={entry}
-                isSelected={selectedAssetIdSet.has(entry.id) || selectedAssetId === entry.id}
-                isRenaming={renamingAssetId === entry.id}
-                renameDraft={renameDraft}
-                renameInputRef={renameInputRef}
-                dragAssetIds={selectedAssetIds}
-                contextMenuEntries={buildAssetContextMenu({
-                  app,
-                  entry,
-                  folders,
-                  selectedIds,
-                  selectedAssetIds,
-                  onStartRename: startRenameAsset,
-                  onRequestDeleteAssets: requestDeleteAssets,
-                })}
-                onSelect={handleSelectAsset}
-                onActivate={handleActivateAsset}
-                onPreloadBuffer={(assetId) => {
-                  void app.preloadAssetBuffer(assetId);
-                }}
-                onRenameDraftChange={setRenameDraft}
-                onCommitRename={commitRenameAsset}
-                onCancelRename={() => setRenamingAssetId(null)}
-              />
-            ))}
+            <div
+              className={styles.grid}
+              style={
+                {
+                  '--asset-grid-cols': gridMetrics.columns,
+                  transform: `translateY(${virtualGrid.offsetTop}px)`,
+                } as CSSProperties
+              }
+            >
+              {visibleGridAssets.map((entry) => (
+                <AssetCard
+                  key={entry.id}
+                  entry={entry}
+                  isSelected={selectedAssetIdSet.has(entry.id) || selectedAssetId === entry.id}
+                  isRenaming={renamingAssetId === entry.id}
+                  renameDraft={renameDraft}
+                  renameInputRef={renameInputRef}
+                  dragAssetIds={selectedAssetIds}
+                  contextMenuEntries={buildAssetContextMenu({
+                    app,
+                    entry,
+                    folders,
+                    selectedIds,
+                    selectedAssetIds,
+                    onStartRename: startRenameAsset,
+                    onRequestDeleteAssets: requestDeleteAssets,
+                  })}
+                  onSelect={handleSelectAsset}
+                  onActivate={handleActivateAsset}
+                  onPreloadBuffer={(assetId) => {
+                    void app.preloadAssetBuffer(assetId);
+                  }}
+                  onRenameDraftChange={setRenameDraft}
+                  onCommitRename={commitRenameAsset}
+                  onCancelRename={() => setRenamingAssetId(null)}
+                />
+              ))}
+            </div>
           </div>
         )}
           </div>

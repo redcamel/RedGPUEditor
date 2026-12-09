@@ -18,15 +18,25 @@ export const EDITOR_EVENT = Object.freeze({
   RENAME_REQUESTED: 'renameRequested',
   PANEL_FOCUS_REQUESTED: 'panelFocusRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
+  DIRTY_CHANGED: 'dirtyChanged',
   ASSETS_CHANGED: 'assetsChanged',
   PERFORMANCE_UPDATED: 'performanceUpdated',
   VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
+  NOTIFICATION: 'notification',
 } as const);
 
 export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
 
 export type GizmoMode = 'select' | 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'world' | 'local';
+export type EditorNotificationLevel = 'info' | 'success' | 'warn' | 'error';
+
+export interface EditorNotificationPayload {
+  level: EditorNotificationLevel;
+  message: string;
+  source?: string;
+  durationMs?: number;
+}
 
 export interface EditorEventMap {
   selectionChanged: { selectedIds: string[] };
@@ -45,6 +55,7 @@ export interface EditorEventMap {
   renameRequested: { targetId: string };
   panelFocusRequested: { panelId: string };
   autosaveChanged: { savedAt: number | null };
+  dirtyChanged: { isDirty: boolean };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
   performanceUpdated: PerformanceMetricsSnapshot;
   viewportConfigChanged: {
@@ -55,6 +66,7 @@ export interface EditorEventMap {
     showAxis: boolean;
     showViewCube: boolean;
   };
+  notification: EditorNotificationPayload;
 }
 
 export type EditorEventListener<K extends EditorEventName> = (payload: EditorEventMap[K]) => void;

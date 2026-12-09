@@ -259,3 +259,226 @@ export function buildAssetDeleteConfirmContent(
     confirmLabel: `Force Delete (${count})`,
   };
 }
+
+export const ASSET_LIST_ROW_HEIGHT = 32;
+export const ASSET_GRID_GAP = 8;
+export const ASSET_GRID_PADDING_X = 16;
+export const ASSET_CARD_META_HEIGHT = 48;
+
+export interface VirtualGridMetrics {
+  columns: number;
+  rowCount: number;
+  rowHeight: number;
+}
+
+export function computeVirtualGridMetrics(
+  containerWidth: number,
+  itemCount: number,
+  minCardSize: number,
+  gap: number = ASSET_GRID_GAP,
+  paddingX: number = ASSET_GRID_PADDING_X,
+  cardMetaHeight: number = ASSET_CARD_META_HEIGHT
+): VirtualGridMetrics {
+  const safeMin = Math.max(48, minCardSize);
+  const innerWidth = Math.max(safeMin, containerWidth - paddingX);
+  const columns = Math.max(1, Math.floor((innerWidth + gap) / (safeMin + gap)));
+  const cardWidth = (innerWidth - gap * (columns - 1)) / columns;
+  const rowHeight = Math.max(64, Math.round(cardWidth + cardMetaHeight + gap));
+  const rowCount = itemCount > 0 ? Math.ceil(itemCount / columns) : 0;
+  return { columns, rowCount, rowHeight };
+}
+
+export const MODEL_SUB_FILTER_ALL = 'all' as const;
+
+export type ModelSubFilterKey =
+  | typeof MODEL_SUB_FILTER_ALL
+  | `ext:${string}`
+  | `badge:${string}`;
+
+export interface ModelSubFilterOption {
+  key: ModelSubFilterKey;
+  label: string;
+  count: number;
+}
+
+export interface ModelSubFilterGroups {
+  totalCount: number;
+  formatOptions: ModelSubFilterOption[];
+  badgeOptions: ModelSubFilterOption[];
+}
+
+function getNormalizedModelExt(entry: AssetEntry): string {
+  const ext =
+    typeof entry.metadata?.extension === 'string'
+      ? entry.metadata.extension.trim().toLowerCase()
+      : '';
+  return ext;
+}
+
+function getModelBadgeLabels(entry: AssetEntry): string[] {
+  const raw = entry.metadata?.compressionBadges;
+  if (!Array.isArray(raw)) return [];
+  const labels: string[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const badge = raw[i] as { label?: unknown } | null;
+    if (badge && typeof badge.label === 'string') {
+      const normalized = badge.label.trim().toUpperCase();
+      if (normalized && normalized !== 'GLTF' && !labels.includes(normalized)) {
+        labels.push(normalized);
+      }
+    }
+  }
+  return labels;
+}
+
+export function getModelSubFilterDisplayLabel(key: ModelSubFilterKey): string {
+  if (key === MODEL_SUB_FILTER_ALL) return 'All Models';
+  if (key.startsWith('ext:')) {
+    return key.slice(4).toUpperCase();
+  }
+  if (key.startsWith('badge:')) {
+    const raw = key.slice(6).toUpperCase();
+    if (raw === 'EMBED') return 'Embedded';
+    return raw;
+  }
+  return key;
+}
+
+export function matchesModelSubFilter(entry: AssetEntry, key: ModelSubFilterKey): boolean {
+  if (entry.kind !== ASSET_KIND.GLTF) return false;
+  if (key === MODEL_SUB_FILTER_ALL) return true;
+  if (key.startsWith('ext:')) {
+    return getNormalizedModelExt(entry) === key.slice(4).toLowerCase();
+  }
+  if (key.startsWith('badge:')) {
+    const targetBadge = key.slice(6).toUpperCase();
+    return getModelBadgeLabels(entry).includes(targetBadge);
+  }
+  return true;
+}
+
+export function collectModelSubFilterGroups(entries: AssetEntry[]): ModelSubFilterGroups {
+  let totalCount = 0;
+  const extCounts = new Map<string, number>();
+  const badgeCounts = new Map<string, number>();
+
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (entry.kind !== ASSET_KIND.GLTF) continue;
+    totalCount += 1;
+
+    const ext = getNormalizedModelExt(entry);
+    if (ext) {
+      extCounts.set(ext, (extCounts.get(ext) ?? 0) + 1);
+    }
+
+    const badges = getModelBadgeLabels(entry);
+    for (let j = 0; j < badges.length; j += 1) {
+      const badge = badges[j];
+      badgeCounts.set(badge, (badgeCounts.get(badge) ?? 0) + 1);
+    }
+  }
+
+  const formatOptions: ModelSubFilterOption[] = Array.from(extCounts.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([ext, count]) => {
+      const key: ModelSubFilterKey = `ext:${ext}`;
+      return {
+        key,
+        label: getModelSubFilterDisplayLabel(key),
+        count,
+      };
+    });
+
+  const badgeOptions: ModelSubFilterOption[] = Array.from(badgeCounts.entries())
+    .sort(([a], [b]) => {
+      if (a === 'EMBED' && b !== 'EMBED') return -1;
+      if (b === 'EMBED' && a !== 'EMBED') return 1;
+      return a.localeCompare(b);
+    })
+    .map(([badge, count]) => {
+      const key: ModelSubFilterKey = `badge:${badge}`;
+      return {
+        key,
+        label: getModelSubFilterDisplayLabel(key),
+        count,
+      };
+    });
+
+  return { totalCount, formatOptions, badgeOptions };
+}
+
+export const MATERIAL_SUB_FILTER_ALL = 'all' as const;
+
+export type MaterialSubFilterKey = typeof MATERIAL_SUB_FILTER_ALL | `mat:${string}`;
+
+export interface MaterialSubFilterOption {
+  key: MaterialSubFilterKey;
+  label: string;
+  count: number;
+}
+
+export interface MaterialSubFilterGroups {
+  totalCount: number;
+  typeOptions: MaterialSubFilterOption[];
+}
+
+function getNormalizedMaterialType(entry: AssetEntry): string {
+  const raw =
+    typeof entry.metadata?.materialType === 'string'
+      ? entry.metadata.materialType.trim().toLowerCase()
+      : '';
+  return raw || 'pbr';
+}
+
+export function getMaterialSubFilterDisplayLabel(key: MaterialSubFilterKey): string {
+  if (key === MATERIAL_SUB_FILTER_ALL) return 'All Materials';
+  if (key.startsWith('mat:')) {
+    const raw = key.slice(4).toLowerCase();
+    if (raw === 'pbr') return 'PBR';
+    if (raw === 'phong') return 'Phong';
+    if (raw === 'color') return 'Color';
+    if (raw === 'bitmap') return 'Bitmap';
+    return raw.length > 0 ? `${raw[0].toUpperCase()}${raw.slice(1)}` : raw;
+  }
+  return key;
+}
+
+export function matchesMaterialSubFilter(entry: AssetEntry, key: MaterialSubFilterKey): boolean {
+  if (entry.kind !== ASSET_KIND.MATERIAL) return false;
+  if (key === MATERIAL_SUB_FILTER_ALL) return true;
+  if (key.startsWith('mat:')) {
+    return getNormalizedMaterialType(entry) === key.slice(4).toLowerCase();
+  }
+  return true;
+}
+
+export function collectMaterialSubFilterGroups(entries: AssetEntry[]): MaterialSubFilterGroups {
+  let totalCount = 0;
+  const typeCounts = new Map<string, number>();
+
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (entry.kind !== ASSET_KIND.MATERIAL) continue;
+    totalCount += 1;
+    const matType = getNormalizedMaterialType(entry);
+    typeCounts.set(matType, (typeCounts.get(matType) ?? 0) + 1);
+  }
+
+  const typeOptions: MaterialSubFilterOption[] = Array.from(typeCounts.entries())
+    .sort(([a], [b]) => {
+      if (a === 'pbr' && b !== 'pbr') return -1;
+      if (b === 'pbr' && a !== 'pbr') return 1;
+      return a.localeCompare(b);
+    })
+    .map(([matType, count]) => {
+      const key: MaterialSubFilterKey = `mat:${matType}`;
+      return {
+        key,
+        label: getMaterialSubFilterDisplayLabel(key),
+        count,
+      };
+    });
+
+  return { totalCount, typeOptions };
+}

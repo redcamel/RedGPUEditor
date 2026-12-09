@@ -21,6 +21,7 @@ import { collectInputAssetSources } from './utils/droppedFilesCollector';
 import { useEditorApp } from './EditorAppContext';
 import {
   useHistoryStatus,
+  useIsDirty,
   useLastSavedAt,
   usePerformanceMetrics,
   useSelectedIds,
@@ -46,6 +47,7 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { ToastContainer } from './components/ToastContainer';
 import packageJson from '../../package.json';
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
@@ -74,13 +76,23 @@ function StatusBarLeft() {
   const selectedIds = useSelectedIds();
   const history = useHistoryStatus();
   const savedAt = useLastSavedAt();
+  const isDirty = useIsDirty();
   return (
     <div className={styles.statusSegment}>
       <span>Selected: {selectedIds.length}</span>
       <span>
         Undo: {history.undoCount} / Redo: {history.redoCount}
       </span>
-      <span>{savedAt ? `Saved ${formatSavedTime(savedAt)}` : 'Unsaved'}</span>
+      {isDirty ? (
+        <span className={styles.statusDirty} data-testid="status-dirty">
+          <span className={styles.statusDirtyDot} aria-hidden="true" />
+          Unsaved changes
+        </span>
+      ) : (
+        <span data-testid="status-saved">
+          {savedAt ? `Saved ${formatSavedTime(savedAt)}` : 'Unsaved'}
+        </span>
+      )}
     </div>
   );
 }
@@ -115,6 +127,23 @@ export function WorkspaceShell() {
   const assetInputRef = useRef<HTMLInputElement | null>(null);
   const dokiaControllerRef = useRef<RedDokiaController | null>(null);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
+  const isDirty = useIsDirty();
+
+  useEffect(() => {
+    document.title = isDirty ? '● RedGPU Editor' : 'RedGPU Editor';
+  }, [isDirty]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!app.isDirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [app]);
 
   useEffect(() => {
     applyEditorTheme(themeId);
@@ -208,7 +237,10 @@ export function WorkspaceShell() {
       statusBar,
       onRequestImportAssets: () => assetInputRef.current?.click(),
       onRequestOpenSceneJson: () => fileInputRef.current?.click(),
-      onDownloadSceneJson: downloadJsonFile,
+      onDownloadSceneJson: (filename, content) => {
+        downloadJsonFile(filename, content);
+        app.notify('success', `Exported "${filename}"`, 'Scene');
+      },
       onChangeTheme: setThemeId,
     });
 
@@ -227,7 +259,15 @@ export function WorkspaceShell() {
           event.target.value = '';
           if (!file) return;
           void file.text().then((text) => {
-            void app.importSceneJsonAsync(text);
+            void app
+              .importSceneJsonAsync(text)
+              .then(() => {
+                app.notify('success', `Loaded "${file.name}"`, 'Scene');
+              })
+              .catch((err) => {
+                const msg = err instanceof Error ? err.message : String(err);
+                app.notify('error', `Failed to load "${file.name}": ${msg}`, 'Scene');
+              });
           });
         }}
       />
@@ -260,6 +300,7 @@ export function WorkspaceShell() {
           dokiaControllerRef.current = controller;
         }}
       />
+      <ToastContainer />
     </div>
   );
 }

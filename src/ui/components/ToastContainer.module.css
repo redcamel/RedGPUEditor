@@ -1,0 +1,126 @@
+.container {
+  position: fixed;
+  right: 14px;
+  bottom: 34px;
+  z-index: var(--ed-z-tooltip);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px 9px 12px;
+  border: 1px solid var(--ed-border-strong);
+  border-left-width: 3px;
+  border-radius: var(--ed-radius-md);
+  background: var(--ed-surface-floating);
+  color: var(--ed-text-primary);
+  box-shadow: var(--ed-shadow-dropdown);
+  backdrop-filter: blur(8px);
+  font-family: var(--ed-font-sans);
+  font-size: var(--ed-text-xs);
+  line-height: var(--ed-leading-snug);
+}
+
+.toneInfo {
+  border-left-color: var(--ed-accent-secondary);
+}
+
+.toneSuccess {
+  border-left-color: var(--ed-status-ok);
+}
+
+.toneWarn {
+  border-left-color: var(--ed-status-warn);
+}
+
+.toneError {
+  border-left-color: var(--ed-status-err);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.iconInfo {
+  color: var(--ed-accent-secondary);
+}
+
+.iconSuccess {
+  color: var(--ed-status-ok);
+}
+
+.iconWarn {
+  color: var(--ed-status-warn);
+}
+
+.iconError {
+  color: var(--ed-status-err);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.source {
+  font-size: var(--ed-text-2xs);
+  font-weight: 700;
+  color: var(--ed-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.countBadge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ed-bg-3);
+  color: var(--ed-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--ed-font-mono);
+}
+
+.message {
+  color: var(--ed-text-primary);
+  word-break: break-word;
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.closeBtn:hover {
+  background: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}

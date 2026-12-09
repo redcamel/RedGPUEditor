@@ -3,7 +3,11 @@ import { AssetBlobStore } from './assets/AssetBlobStore';
 import { AssetFolderStore, type AssetFolder } from './assets/AssetFolderStore';
 import { AssetImporter, type AssetImportSource } from './assets/AssetImporter';
 import { ASSET_KIND, AssetRegistry, type AssetEntry } from './core/AssetRegistry';
-import { EDITOR_EVENT, EditorEventBus } from './core/EditorEventBus';
+import {
+  EDITOR_EVENT,
+  EditorEventBus,
+  type EditorNotificationLevel,
+} from './core/EditorEventBus';
 import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState } from './core/EditorState';
 import { HistoryManager } from './core/HistoryManager';
@@ -119,6 +123,7 @@ export class EditorApp {
     this.#nodeMeta = new SceneNodeMeta();
     this.#assetImporter.setWarningHandler((message) => {
       console.warn(`[Asset] ${message}`);
+      this.notify('warn', message, 'Asset');
     });
     this.#viewport = new ViewportBridge(
       this.#eventBus,
@@ -244,7 +249,11 @@ export class EditorApp {
         this.groupSelectedObjects();
       },
       onSaveSnapshot: () => {
-        void this.saveAutoSnapshot();
+        void this.saveAutoSnapshot().then((savedAt) => {
+          if (savedAt !== null) {
+            this.notify('success', 'Scene saved', 'Save');
+          }
+        });
       },
       onRemoveSelected: () => {
         this.removeSelectedObjects();
@@ -370,8 +379,26 @@ export class EditorApp {
     return this.#persistence.lastSavedAt;
   }
 
+  get isDirty(): boolean {
+    return this.#persistence.isDirty;
+  }
+
   get viewport(): ViewportBridge {
     return this.#viewport;
+  }
+
+  notify(
+    level: EditorNotificationLevel,
+    message: string,
+    source?: string,
+    durationMs?: number
+  ): void {
+    this.#eventBus.emit(EDITOR_EVENT.NOTIFICATION, {
+      level,
+      message,
+      source,
+      durationMs,
+    });
   }
 
   // --- Scene Graph & Transform ---

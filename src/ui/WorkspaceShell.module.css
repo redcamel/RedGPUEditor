@@ -18,6 +18,22 @@
   color: var(--ed-accent-secondary);
 }
 
+.statusDirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ed-status-warn);
+  font-weight: 600;
+}
+
+.statusDirtyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ed-status-warn);
+  flex-shrink: 0;
+}
+
 .hiddenFileInput {
   display: none;
 }

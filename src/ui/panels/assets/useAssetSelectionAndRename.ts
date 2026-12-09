@@ -18,6 +18,7 @@ export interface UseAssetSelectionAndRenameResult {
   renameInputRef: RefObject<HTMLInputElement | null>;
   setRenameDraft: (value: string) => void;
   handleSelectAsset: (entry: AssetEntry, event: MouseEvent<HTMLElement>) => void;
+  applySelectionIds: (ids: string[]) => void;
   clearSelection: () => void;
   handleAssetsRemoved: (removedIds: Set<string>) => void;
   startRenameAsset: (entry: AssetEntry) => void;
@@ -92,6 +93,27 @@ export function useAssetSelectionAndRename({
     [anchorAssetId, app, filteredAssets, panelRef]
   );
 
+  const applySelectionIds = useCallback(
+    (ids: string[]) => {
+      setSelectedAssetIds((prev) => {
+        if (prev.length === ids.length) {
+          let same = true;
+          for (let i = 0; i < prev.length; i += 1) {
+            if (prev[i] !== ids[i]) {
+              same = false;
+              break;
+            }
+          }
+          if (same) return prev;
+        }
+        return ids;
+      });
+      setAnchorAssetId(ids.length > 0 ? ids[0] : null);
+      app.state.setSelectedAsset(ids.length > 0 ? ids[ids.length - 1] : null);
+    },
+    [app]
+  );
+
   const clearSelection = useCallback(() => {
     if (selectedAssetIds.length > 0) {
       setSelectedAssetIds([]);
@@ -111,18 +133,23 @@ export function useAssetSelectionAndRename({
 
   const commitRenameAsset = useCallback(
     (assetId: string) => {
+      const wasInputFocused = document.activeElement === renameInputRef.current;
       const nextName = renameDraft.trim();
       setRenamingAssetId(null);
       if (nextName) {
         app.renameAsset(assetId, nextName);
       }
+      if (wasInputFocused) {
+        panelRef.current?.focus();
+      }
     },
-    [app, renameDraft]
+    [app, panelRef, renameDraft]
   );
 
   const cancelRenameAsset = useCallback(() => {
     setRenamingAssetId(null);
-  }, []);
+    panelRef.current?.focus();
+  }, [panelRef]);
 
   useEffect(() => {
     const panelEl = panelRef.current;
@@ -138,6 +165,16 @@ export function useAssetSelectionAndRename({
       ) {
         return;
       }
+
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
+        if (filteredAssets.length > 0) {
+          event.preventDefault();
+          event.stopPropagation();
+          applySelectionIds(filteredAssets.map((item) => item.id));
+        }
+        return;
+      }
+
       if (selectedAssetIds.length === 0) return;
 
       if (event.key === 'F2') {
@@ -164,7 +201,7 @@ export function useAssetSelectionAndRename({
     return () => {
       panelEl.removeEventListener('keydown', handleNativeKeyDown);
     };
-  }, [app, selectedAssetIds, panelRef, onRequestDeleteAssets]);
+  }, [app, applySelectionIds, filteredAssets, selectedAssetIds, panelRef, onRequestDeleteAssets]);
 
   return {
     selectedAssetIds,
@@ -174,6 +211,7 @@ export function useAssetSelectionAndRename({
     renameInputRef,
     setRenameDraft,
     handleSelectAsset,
+    applySelectionIds,
     clearSelection,
     handleAssetsRemoved,
     startRenameAsset,

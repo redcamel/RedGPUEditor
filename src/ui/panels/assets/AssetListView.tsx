@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Image, Package, Palette, Sun } from 'lucide-react';
-import type { RefObject } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
 import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
@@ -18,6 +18,8 @@ import styles from './AssetListView.module.css';
 
 export interface AssetListViewProps {
   assets: AssetEntry[];
+  columns: number;
+  rowHeight: number;
   scrollRef: RefObject<HTMLElement | null>;
   selectedAssetIdSet: Set<string>;
   selectedAssetIds: string[];
@@ -46,6 +48,8 @@ function renderMiniIcon(kind: AssetKind) {
 
 export function AssetListView({
   assets,
+  columns,
+  rowHeight,
   scrollRef,
   selectedAssetIdSet,
   selectedAssetIds,
@@ -64,13 +68,21 @@ export function AssetListView({
   onCommitRename,
   onCancelRename,
 }: AssetListViewProps) {
+  const safeColumns = Math.max(1, columns);
+  const safeRowHeight = Math.max(24, rowHeight || ASSET_LIST_ROW_HEIGHT);
+  const thumbSize = Math.max(18, safeRowHeight - (safeColumns > 1 ? 10 : 8));
+  const isMultiColumn = safeColumns > 1;
+  const rowCount = assets.length > 0 ? Math.ceil(assets.length / safeColumns) : 0;
   const virtual = useVirtualRows({
-    count: assets.length,
-    rowHeight: ASSET_LIST_ROW_HEIGHT,
+    count: rowCount,
+    rowHeight: safeRowHeight,
     overscan: 8,
     scrollRef,
   });
-  const visibleAssets = assets.slice(virtual.startIndex, virtual.endIndex);
+  const visibleAssets = assets.slice(
+    virtual.startIndex * safeColumns,
+    Math.min(assets.length, virtual.endIndex * safeColumns)
+  );
 
   const renderSortIcon = (col: AssetSortBy) => {
     if (sortBy !== col) return null;
@@ -78,40 +90,54 @@ export function AssetListView({
   };
 
   return (
-    <div className={styles.table} role="table" data-testid="asset-list-view">
-      <div className={styles.headerRow} role="row">
-        <button
-          type="button"
-          className={styles.headerBtn}
-          onClick={() => onToggleSort(ASSET_SORT_BY.NAME)}
-        >
-          <span>Name</span>
-          {renderSortIcon(ASSET_SORT_BY.NAME)}
-        </button>
-        <span>Type</span>
-        <button
-          type="button"
-          className={`${styles.headerBtn} ${styles.headerBtnRight}`}
-          onClick={() => onToggleSort(ASSET_SORT_BY.SIZE)}
-        >
-          <span>Size</span>
-          {renderSortIcon(ASSET_SORT_BY.SIZE)}
-        </button>
-        <span>Folder</span>
-        <button
-          type="button"
-          className={`${styles.headerBtn} ${styles.headerBtnRight}`}
-          onClick={() => onToggleSort(ASSET_SORT_BY.USAGE)}
-        >
-          <span>Usage</span>
-          {renderSortIcon(ASSET_SORT_BY.USAGE)}
-        </button>
-      </div>
+    <div
+      className={styles.table}
+      role="table"
+      data-testid="asset-list-view"
+      data-columns={safeColumns}
+    >
+      {!isMultiColumn ? (
+        <div className={styles.headerRow} role="row" data-list-header="true">
+          <button
+            type="button"
+            className={styles.headerBtn}
+            onClick={() => onToggleSort(ASSET_SORT_BY.NAME)}
+          >
+            <span>Name</span>
+            {renderSortIcon(ASSET_SORT_BY.NAME)}
+          </button>
+          <span>Type</span>
+          <button
+            type="button"
+            className={`${styles.headerBtn} ${styles.headerBtnRight}`}
+            onClick={() => onToggleSort(ASSET_SORT_BY.SIZE)}
+          >
+            <span>Size</span>
+            {renderSortIcon(ASSET_SORT_BY.SIZE)}
+          </button>
+          <span>Folder</span>
+          <button
+            type="button"
+            className={`${styles.headerBtn} ${styles.headerBtnRight}`}
+            onClick={() => onToggleSort(ASSET_SORT_BY.USAGE)}
+          >
+            <span>Usage</span>
+            {renderSortIcon(ASSET_SORT_BY.USAGE)}
+          </button>
+        </div>
+      ) : null}
 
       <div className={styles.virtualBody} style={{ height: virtual.totalHeight }}>
         <div
-          className={styles.virtualInner}
-          style={{ transform: `translateY(${virtual.offsetTop}px)` }}
+          className={`${styles.virtualInner} ${isMultiColumn ? styles.virtualInnerMulti : ''}`}
+          style={
+            {
+              '--asset-list-cols': safeColumns,
+              '--asset-list-row-h': `${safeRowHeight}px`,
+              '--asset-list-thumb-size': `${thumbSize}px`,
+              transform: `translateY(${virtual.offsetTop}px)`,
+            } as CSSProperties
+          }
         >
           {visibleAssets.map((entry) => {
         const isSelected = selectedAssetIdSet.has(entry.id);
@@ -129,9 +155,8 @@ export function AssetListView({
           <EditorContextMenu key={entry.id} entries={buildContextMenu(entry)}>
             <div
               role="row"
-              className={`${styles.row} ${isSelected ? styles.rowSelected : ''}`}
+              className={`${styles.row} ${isMultiColumn ? styles.rowCompact : ''} ${isSelected ? styles.rowSelected : ''}`}
               data-testid={`asset-card-${entry.id}`}
-              draggable={!isRenaming}
               onClick={(event) => {
                 if (!isRenaming) {
                   event.stopPropagation();
@@ -143,76 +168,100 @@ export function AssetListView({
                   onActivate(entry);
                 }
               }}
-              onDragStart={(event) => {
-                if (isRenaming) {
-                  event.preventDefault();
-                  return;
-                }
-                onPreloadBuffer(entry.id);
-                writeDraggedAsset(
-                  event.dataTransfer,
-                  entry.id,
-                  entry.kind,
-                  entry.name,
-                  selectedAssetIds
-                );
-              }}
-              onDragEnd={() => {
-                clearActiveDraggedAsset();
-              }}
             >
               <div className={styles.nameCell}>
-                <span className={styles.thumb}>
-                  {thumbUrl ? (
-                    <img
-                      src={thumbUrl}
-                      alt={entry.name}
-                      className={styles.thumbImg}
-                      draggable={false}
-                    />
-                  ) : (
-                    renderMiniIcon(entry.kind)
-                  )}
-                </span>
                 {isRenaming ? (
-                  <input
-                    ref={renameInputRef}
-                    type="text"
-                    className={styles.renameInput}
-                    value={renameDraft}
-                    aria-label={`Rename ${entry.name}`}
-                    onClick={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                    onChange={(e) => onRenameDraftChange(e.target.value)}
-                    onBlur={() => onCommitRename(entry.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        onCommitRename(entry.id);
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        onCancelRename();
-                      }
-                    }}
-                  />
+                  <>
+                    <span className={styles.thumb}>
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={entry.name}
+                          className={styles.thumbImg}
+                          draggable={false}
+                        />
+                      ) : (
+                        renderMiniIcon(entry.kind)
+                      )}
+                    </span>
+                    <input
+                      ref={renameInputRef}
+                      type="text"
+                      className={styles.renameInput}
+                      value={renameDraft}
+                      aria-label={`Rename ${entry.name}`}
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onChange={(e) => onRenameDraftChange(e.target.value)}
+                      onBlur={() => onCommitRename(entry.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          onCommitRename(entry.id);
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          onCancelRename();
+                        }
+                      }}
+                    />
+                  </>
                 ) : (
-                  <span className={styles.nameText}>{entry.name}</span>
-                )}
-                {badges.map((cb) => (
                   <span
-                    key={cb.label}
-                    className={styles.miniBadge}
-                    style={{ backgroundColor: cb.color }}
+                    className={styles.nameHandle}
+                    data-asset-item={entry.id}
+                    draggable
+                    onDragStart={(event) => {
+                      if (event.altKey) {
+                        event.preventDefault();
+                        return;
+                      }
+                      onPreloadBuffer(entry.id);
+                      writeDraggedAsset(
+                        event.dataTransfer,
+                        entry.id,
+                        entry.kind,
+                        entry.name,
+                        selectedAssetIds
+                      );
+                    }}
+                    onDragEnd={() => {
+                      clearActiveDraggedAsset();
+                    }}
                   >
-                    {cb.label}
+                    <span className={styles.thumb}>
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={entry.name}
+                          className={styles.thumbImg}
+                          draggable={false}
+                        />
+                      ) : (
+                        renderMiniIcon(entry.kind)
+                      )}
+                    </span>
+                    <span className={styles.nameText}>{entry.name}</span>
+                    {badges.map((cb) => (
+                      <span
+                        key={cb.label}
+                        className={styles.miniBadge}
+                        style={{ backgroundColor: cb.color }}
+                      >
+                        {cb.label}
+                      </span>
+                    ))}
                   </span>
-                ))}
+                )}
               </div>
               <span className={styles.typeCell}>{getAssetKindBadgeLabel(entry)}</span>
-              <span className={styles.sizeCell}>
-                {formatAssetByteSize(entry.metadata?.byteLength)}
-              </span>
-              <span className={styles.folderCell}>{getFolderName(entry.id)}</span>
+              {!isMultiColumn ? (
+                <>
+                  <span className={styles.sizeCell}>
+                    {formatAssetByteSize(entry.metadata?.byteLength)}
+                  </span>
+                  <span className={styles.folderCell}>{getFolderName(entry.id)}</span>
+                </>
+              ) : null}
               <span
                 className={`${styles.usageCell} ${entry.refCount > 0 ? styles.usageUsed : styles.usageUnused}`}
               >

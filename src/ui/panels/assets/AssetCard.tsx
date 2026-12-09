@@ -103,6 +103,7 @@ export function AssetCard({
       >
         <div
           className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
+          data-asset-item={entry.id}
           data-testid={`asset-card-${entry.id}`}
           draggable={!isRenaming}
           onClick={(event) => {
@@ -117,7 +118,7 @@ export function AssetCard({
             }
           }}
           onDragStart={(event) => {
-            if (isRenaming) {
+            if (isRenaming || event.altKey) {
               event.preventDefault();
               return;
             }
@@ -186,8 +187,14 @@ export function AssetCard({
             )}
             <div className={styles.cardMeta}>
               <span className={styles.typeBadge}>{badge}</span>
-              <span className={entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused}>
-                {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
+              <span
+                className={entry.refCount > 0 ? styles.refBadgeUsed : styles.refBadgeUnused}
+                title={entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
+              >
+                <span className={styles.refLabelFull}>
+                  {entry.refCount > 0 ? `Used: ${entry.refCount}` : 'Unused'}
+                </span>
+                <span className={styles.refLabelCompact}>{entry.refCount}</span>
               </span>
             </div>
           </div>

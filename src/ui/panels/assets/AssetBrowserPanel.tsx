@@ -39,6 +39,7 @@ import {
   collectMaterialSubFilterGroups,
   collectModelSubFilterGroups,
   computeVirtualGridMetrics,
+  computeVirtualListMetrics,
   loadAssetBrowserPrefs,
   matchesMaterialSubFilter,
   matchesModelSubFilter,
@@ -51,6 +52,8 @@ import {
 } from './assetBrowserUtils';
 import { buildAssetContextMenu } from './buildAssetContextMenu';
 import { useAssetDeleteConfirm } from './useAssetDeleteConfirm';
+import { useAssetGridArea } from './useAssetGridArea';
+import { useAssetMarqueeSelection } from './useAssetMarqueeSelection';
 import { useAssetSelectionAndRename } from './useAssetSelectionAndRename';
 import styles from './AssetBrowserPanel.module.css';
 
@@ -80,33 +83,35 @@ export function AssetBrowserPanel() {
   const [showFolderTree, setShowFolderTree] = useState(true);
   const [activeFolderKey, setActiveFolderKey] = useState<string>(VIRTUAL_FOLDER_ALL);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [gridAreaWidth, setGridAreaWidth] = useState(640);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const gridAreaRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const handleAssetsRemovedRef = useRef<(removedIds: Set<string>) => void>(() => {});
 
-  useEffect(() => {
-    const el = gridAreaRef.current;
-    if (!el) return;
-    const syncWidth = () => {
-      const next = el.clientWidth;
-      if (next > 0) {
-        setGridAreaWidth((prev) => (prev === next ? prev : next));
-      }
-    };
-    syncWidth();
-    const observer =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
-            syncWidth();
-          })
-        : null;
-    observer?.observe(el);
-    return () => {
-      observer?.disconnect();
-    };
+  const handleCardSizeChange = useCallback((nextSize: number) => {
+    setPrefs((prev) => {
+      const next = { ...prev, cardSize: nextSize };
+      saveAssetBrowserPrefs(next);
+      return next;
+    });
   }, []);
+
+  const handleListRowHeightChange = useCallback((nextHeight: number) => {
+    setPrefs((prev) => {
+      const next = { ...prev, listRowHeight: nextHeight };
+      saveAssetBrowserPrefs(next);
+      return next;
+    });
+  }, []);
+
+  const gridAreaWidth = useAssetGridArea({
+    gridAreaRef,
+    viewMode: prefs.viewMode,
+    cardSize: prefs.cardSize,
+    listRowHeight: prefs.listRowHeight,
+    onChangeCardSize: handleCardSizeChange,
+    onChangeListRowHeight: handleListRowHeightChange,
+  });
 
   useEffect(() => {
     const el = gridAreaRef.current;
@@ -323,6 +328,11 @@ export function AssetBrowserPanel() {
     [gridAreaWidth, filteredAssets.length, prefs.cardSize]
   );
 
+  const listMetrics = useMemo(
+    () => computeVirtualListMetrics(gridAreaWidth, filteredAssets.length, prefs.listRowHeight),
+    [gridAreaWidth, filteredAssets.length, prefs.listRowHeight]
+  );
+
   const virtualGrid = useVirtualRows({
     count: prefs.viewMode === ASSET_VIEW_MODE.GRID ? gridMetrics.rowCount : 0,
     rowHeight: gridMetrics.rowHeight,
@@ -366,6 +376,7 @@ export function AssetBrowserPanel() {
     renameInputRef,
     setRenameDraft,
     handleSelectAsset,
+    applySelectionIds,
     clearSelection,
     handleAssetsRemoved,
     startRenameAsset,
@@ -379,6 +390,19 @@ export function AssetBrowserPanel() {
     onRequestDeleteAssets: requestDeleteAssets,
   });
   handleAssetsRemovedRef.current = handleAssetsRemoved;
+
+  const { marqueeRect, handleGridPointerDown, consumeSuppressClick } = useAssetMarqueeSelection({
+    gridAreaRef,
+    panelRef,
+    assets: filteredAssets,
+    viewMode: prefs.viewMode,
+    gridAreaWidth,
+    gridMetrics,
+    listColumns: listMetrics.columns,
+    listRowHeight: listMetrics.rowHeight,
+    selectedAssetIds,
+    onApplySelection: applySelectionIds,
+  });
 
   return (
     <div
@@ -539,7 +563,15 @@ export function AssetBrowserPanel() {
 
           <div
             ref={gridAreaRef}
-            className={styles.gridArea}
+            className={`${styles.gridArea} ${marqueeRect ? styles.gridAreaSelecting : ''}`}
+            data-testid="asset-grid-area"
+            onPointerDown={handleGridPointerDown}
+            onClickCapture={(event) => {
+              if (consumeSuppressClick()) {
+                event.stopPropagation();
+                event.preventDefault();
+              }
+            }}
             onClick={clearSelection}
           >
         {filteredAssets.length === 0 ? (
@@ -553,6 +585,8 @@ export function AssetBrowserPanel() {
         ) : prefs.viewMode === ASSET_VIEW_MODE.LIST ? (
           <AssetListView
             assets={filteredAssets}
+            columns={listMetrics.columns}
+            rowHeight={listMetrics.rowHeight}
             scrollRef={gridAreaRef}
             selectedAssetIdSet={selectedAssetIdSet}
             selectedAssetIds={selectedAssetIds}
@@ -628,6 +662,18 @@ export function AssetBrowserPanel() {
             </div>
           </div>
         )}
+            {marqueeRect ? (
+              <div
+                className={styles.marqueeBox}
+                data-testid="asset-marquee-box"
+                style={{
+                  left: marqueeRect.left,
+                  top: marqueeRect.top,
+                  width: marqueeRect.width,
+                  height: marqueeRect.height,
+                }}
+              />
+            ) : null}
           </div>
         </div>
       </div>

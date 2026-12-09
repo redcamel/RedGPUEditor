@@ -28,11 +28,17 @@ export interface AssetBrowserPrefs {
   sortBy: AssetSortBy;
   sortDir: AssetSortDir;
   cardSize: number;
+  listRowHeight: number;
 }
 
 export const ASSET_CARD_SIZE_MIN = 80;
 export const ASSET_CARD_SIZE_MAX = 152;
 export const ASSET_CARD_SIZE_DEFAULT = 100;
+export const ASSET_LIST_ROW_HEIGHT = 32;
+export const ASSET_LIST_ROW_HEIGHT_MIN = 28;
+export const ASSET_LIST_ROW_HEIGHT_MAX = 56;
+export const ASSET_LIST_ROW_HEIGHT_DEFAULT = ASSET_LIST_ROW_HEIGHT_MAX;
+export const ASSET_LIST_ROW_HEIGHT_STEP = 4;
 
 const PREFS_STORAGE_KEY = 'redgpu-editor-asset-browser-prefs-v1';
 
@@ -46,6 +52,7 @@ export function createDefaultAssetBrowserPrefs(): AssetBrowserPrefs {
     sortBy: ASSET_SORT_BY.NAME,
     sortDir: ASSET_SORT_DIR.ASC,
     cardSize: ASSET_CARD_SIZE_DEFAULT,
+    listRowHeight: ASSET_LIST_ROW_HEIGHT_DEFAULT,
   };
 }
 
@@ -74,6 +81,13 @@ export function loadAssetBrowserPrefs(storageKey: string = PREFS_STORAGE_KEY): A
         typeof parsed.cardSize === 'number' && Number.isFinite(parsed.cardSize)
           ? Math.max(ASSET_CARD_SIZE_MIN, Math.min(ASSET_CARD_SIZE_MAX, Math.round(parsed.cardSize)))
           : defaults.cardSize,
+      listRowHeight:
+        typeof parsed.listRowHeight === 'number' && Number.isFinite(parsed.listRowHeight)
+          ? Math.max(
+              ASSET_LIST_ROW_HEIGHT_MIN,
+              Math.min(ASSET_LIST_ROW_HEIGHT_MAX, Math.round(parsed.listRowHeight))
+            )
+          : defaults.listRowHeight,
     };
   } catch {
     return defaults;
@@ -247,7 +261,9 @@ export function buildAssetDeleteConfirmContent(
   };
 }
 
-export const ASSET_LIST_ROW_HEIGHT = 32;
+export const ASSET_LIST_COL_GAP = 12;
+export const ASSET_LIST_MIN_COL_WIDTH = 320;
+export const ASSET_LIST_MAX_COL_WIDTH = 520;
 export const ASSET_GRID_GAP = 8;
 export const ASSET_GRID_PADDING_X = 16;
 export const ASSET_CARD_META_HEIGHT = 48;
@@ -256,6 +272,29 @@ export interface VirtualGridMetrics {
   columns: number;
   rowCount: number;
   rowHeight: number;
+}
+
+export function computeVirtualListMetrics(
+  containerWidth: number,
+  itemCount: number,
+  rowHeight: number = ASSET_LIST_ROW_HEIGHT,
+  colGap: number = ASSET_LIST_COL_GAP,
+  paddingX: number = ASSET_GRID_PADDING_X
+): VirtualGridMetrics {
+  const safeRowHeight = Math.max(
+    ASSET_LIST_ROW_HEIGHT_MIN,
+    Math.min(ASSET_LIST_ROW_HEIGHT_MAX, Math.round(rowHeight))
+  );
+  const scaleRatio =
+    (safeRowHeight - ASSET_LIST_ROW_HEIGHT_MIN) /
+    (ASSET_LIST_ROW_HEIGHT_MAX - ASSET_LIST_ROW_HEIGHT_MIN);
+  const minColWidth = Math.round(
+    ASSET_LIST_MIN_COL_WIDTH + scaleRatio * (ASSET_LIST_MAX_COL_WIDTH - ASSET_LIST_MIN_COL_WIDTH)
+  );
+  const innerWidth = Math.max(1, containerWidth - paddingX);
+  const columns = Math.max(1, Math.floor((innerWidth + colGap) / (minColWidth + colGap)));
+  const rowCount = itemCount > 0 ? Math.ceil(itemCount / columns) : 0;
+  return { columns, rowCount, rowHeight: safeRowHeight };
 }
 
 export function computeVirtualGridMetrics(

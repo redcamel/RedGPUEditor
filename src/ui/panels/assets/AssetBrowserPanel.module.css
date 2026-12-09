@@ -141,9 +141,24 @@
 }
 
 .gridArea {
+  position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: var(--ed-space-2);
+  padding: var(--ed-space-2) var(--ed-space-2) 40px;
+}
+
+.gridAreaSelecting {
+  user-select: none;
+}
+
+.marqueeBox {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 1px solid var(--ed-accent);
+  border-radius: var(--ed-radius-sm);
+  background: color-mix(in srgb, var(--ed-accent) 16%, transparent);
+  pointer-events: none;
 }
 
 .virtualGridContainer {
@@ -398,6 +413,7 @@
 }
 
 .cardBody {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -450,6 +466,8 @@
 }
 
 .typeBadge {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 1px 4px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
@@ -463,11 +481,29 @@
 }
 
 .refBadgeUsed {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--ed-status-ok);
 }
 
 .refBadgeUnused {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--ed-text-muted);
+}
+
+.refLabelCompact {
+  display: none;
+}
+
+@container (max-width: 96px) {
+  .refLabelFull {
+    display: none;
+  }
+
+  .refLabelCompact {
+    display: inline;
+  }
 }
 
 .empty {

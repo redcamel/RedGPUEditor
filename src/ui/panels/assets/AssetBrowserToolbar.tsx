@@ -17,6 +17,9 @@ import { AddMaterialPresetMenu } from './AddMaterialPresetMenu';
 import {
   ASSET_CARD_SIZE_MAX,
   ASSET_CARD_SIZE_MIN,
+  ASSET_LIST_ROW_HEIGHT_MAX,
+  ASSET_LIST_ROW_HEIGHT_MIN,
+  ASSET_LIST_ROW_HEIGHT_STEP,
   ASSET_SORT_BY,
   ASSET_SORT_DIR,
   ASSET_VIEW_MODE,
@@ -348,12 +351,25 @@ export function AssetBrowserToolbar({
             max={ASSET_CARD_SIZE_MAX}
             step={8}
             value={prefs.cardSize}
-            title={`Thumbnail size: ${prefs.cardSize}px`}
+            title={`Thumbnail size: ${prefs.cardSize}px (Ctrl+Wheel)`}
             aria-label="Thumbnail size"
             data-testid="asset-zoom-slider"
             onChange={(event) => onUpdatePrefs({ cardSize: Number(event.target.value) })}
           />
-        ) : null}
+        ) : (
+          <input
+            type="range"
+            className={styles.zoomSlider}
+            min={ASSET_LIST_ROW_HEIGHT_MIN}
+            max={ASSET_LIST_ROW_HEIGHT_MAX}
+            step={ASSET_LIST_ROW_HEIGHT_STEP}
+            value={prefs.listRowHeight}
+            title={`List row size: ${prefs.listRowHeight}px (Ctrl+Wheel)`}
+            aria-label="List row size"
+            data-testid="asset-zoom-slider"
+            onChange={(event) => onUpdatePrefs({ listRowHeight: Number(event.target.value) })}
+          />
+        )}
 
         <button
           type="button"

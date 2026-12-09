@@ -1,4 +1,8 @@
-import { normalizeHexColor } from './LookDevTypes';
+import {
+  TINT_BLEND_MODE_KEYS,
+  normalizeHexColor,
+  type TintBlendModeKey,
+} from './LookDevTypes';
 import {
   cloneTextField3DSnapshot,
   createDefaultTextField3DSnapshot,
@@ -34,6 +38,45 @@ export type BlendMode2D = (typeof BLEND_MODE_2D)[keyof typeof BLEND_MODE_2D];
 
 const VALID_ANCHORS = new Set<string>(Object.values(UI_ANCHOR_2D));
 const VALID_BLEND_MODES_2D = new Set<string>(Object.values(BLEND_MODE_2D));
+const VALID_TINT_BLEND_MODES = new Set<string>(TINT_BLEND_MODE_KEYS);
+
+export interface UI2DTintSnapshot {
+  useTint: boolean;
+  tintHex: string;
+  tintAlpha: number;
+  tintBlendMode: TintBlendModeKey;
+}
+
+export const DEFAULT_UI2D_TINT: UI2DTintSnapshot = Object.freeze({
+  useTint: false,
+  tintHex: '#ff0000',
+  tintAlpha: 1,
+  tintBlendMode: 'MULTIPLY',
+});
+
+export function cloneUI2DTint(src?: Partial<UI2DTintSnapshot> | null): UI2DTintSnapshot {
+  if (!src) {
+    return { ...DEFAULT_UI2D_TINT };
+  }
+  return {
+    useTint: src.useTint === undefined ? DEFAULT_UI2D_TINT.useTint : Boolean(src.useTint),
+    tintHex: normalizeHexColor(src.tintHex ?? DEFAULT_UI2D_TINT.tintHex, DEFAULT_UI2D_TINT.tintHex),
+    tintAlpha: clampFinite(src.tintAlpha, DEFAULT_UI2D_TINT.tintAlpha, 0, 1),
+    tintBlendMode:
+      typeof src.tintBlendMode === 'string' && VALID_TINT_BLEND_MODES.has(src.tintBlendMode)
+        ? (src.tintBlendMode as TintBlendModeKey)
+        : DEFAULT_UI2D_TINT.tintBlendMode,
+  };
+}
+
+export function areUI2DTintEqual(a: UI2DTintSnapshot, b: UI2DTintSnapshot): boolean {
+  return (
+    a.useTint === b.useTint &&
+    a.tintHex === b.tintHex &&
+    a.tintAlpha === b.tintAlpha &&
+    a.tintBlendMode === b.tintBlendMode
+  );
+}
 
 export interface Transform2DSnapshot {
   anchor: UIAnchor2D;
@@ -46,7 +89,7 @@ export interface Transform2DSnapshot {
   pivotY: number;
 }
 
-export interface Sprite2DSnapshot {
+export interface Sprite2DSnapshot extends UI2DTintSnapshot {
   width: number;
   height: number;
   colorHex: string;
@@ -55,7 +98,7 @@ export interface Sprite2DSnapshot {
   textureAssetId: string | null;
 }
 
-export interface SpriteSheet2DSnapshot {
+export interface SpriteSheet2DSnapshot extends UI2DTintSnapshot {
   textureAssetId: string | null;
   segmentW: number;
   segmentH: number;
@@ -70,10 +113,11 @@ export interface SpriteSheet2DSnapshot {
 export type TextField2DSnapshot = Omit<
   TextField3DSnapshot,
   'useBillboard' | 'usePixelSize' | 'worldSize'
-> & {
-  useSmoothing: boolean;
-  blendMode: BlendMode2D;
-};
+> &
+  UI2DTintSnapshot & {
+    useSmoothing: boolean;
+    blendMode: BlendMode2D;
+  };
 
 function finiteOr(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -211,6 +255,7 @@ export function createDefaultSprite2DSnapshot(): Sprite2DSnapshot {
     opacity: 1,
     blendMode: BLEND_MODE_2D.NORMAL,
     textureAssetId: null,
+    ...DEFAULT_UI2D_TINT,
   };
 }
 
@@ -230,6 +275,7 @@ export function cloneSprite2DSnapshot(src?: Partial<Sprite2DSnapshot> | null): S
       typeof src.textureAssetId === 'string' && src.textureAssetId.length > 0
         ? src.textureAssetId
         : null,
+    ...cloneUI2DTint(src),
   };
 }
 
@@ -244,6 +290,7 @@ export function createDefaultSpriteSheet2DSnapshot(): SpriteSheet2DSnapshot {
     frameRate: 12,
     opacity: 1,
     blendMode: BLEND_MODE_2D.NORMAL,
+    ...DEFAULT_UI2D_TINT,
   };
 }
 
@@ -276,6 +323,7 @@ export function cloneSpriteSheet2DSnapshot(
       typeof src.blendMode === 'string' && VALID_BLEND_MODES_2D.has(src.blendMode)
         ? (src.blendMode as BlendMode2D)
         : def.blendMode,
+    ...cloneUI2DTint(src),
   };
 }
 
@@ -288,6 +336,7 @@ export function createDefaultTextField2DSnapshot(): TextField2DSnapshot {
     fontSize: 20,
     useSmoothing: true,
     blendMode: BLEND_MODE_2D.NORMAL,
+    ...DEFAULT_UI2D_TINT,
   };
 }
 
@@ -308,6 +357,7 @@ export function cloneTextField2DSnapshot(
       typeof src.blendMode === 'string' && VALID_BLEND_MODES_2D.has(src.blendMode)
         ? (src.blendMode as BlendMode2D)
         : def.blendMode,
+    ...cloneUI2DTint(src),
   };
 }
 
@@ -331,7 +381,8 @@ export function areSprite2DEqual(a: Sprite2DSnapshot, b: Sprite2DSnapshot): bool
     a.colorHex === b.colorHex &&
     a.opacity === b.opacity &&
     a.blendMode === b.blendMode &&
-    a.textureAssetId === b.textureAssetId
+    a.textureAssetId === b.textureAssetId &&
+    areUI2DTintEqual(a, b)
   );
 }
 
@@ -345,7 +396,8 @@ export function areSpriteSheet2DEqual(a: SpriteSheet2DSnapshot, b: SpriteSheet2D
     a.loop === b.loop &&
     a.frameRate === b.frameRate &&
     a.opacity === b.opacity &&
-    a.blendMode === b.blendMode
+    a.blendMode === b.blendMode &&
+    areUI2DTintEqual(a, b)
   );
 }
 
@@ -366,7 +418,8 @@ export function areTextField2DEqual(a: TextField2DSnapshot, b: TextField2DSnapsh
     a.lineHeight !== b.lineHeight ||
     a.textAlign !== b.textAlign ||
     a.useSmoothing !== b.useSmoothing ||
-    a.blendMode !== b.blendMode
+    a.blendMode !== b.blendMode ||
+    !areUI2DTintEqual(a, b)
   ) {
     return false;
   }

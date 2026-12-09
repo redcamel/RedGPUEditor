@@ -1459,6 +1459,10 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       height: 48,
       textureAssetId: 'tex-hud-badge',
       blendMode: BLEND_MODE_2D.SCREEN,
+      useTint: true,
+      tintHex: '#22c55e',
+      tintAlpha: 0.65,
+      tintBlendMode: 'OVERLAY' as const,
     };
     const sheetState = {
       ...createDefaultSpriteSheet2DSnapshot(),
@@ -1468,12 +1472,20 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       startIndex: 1,
       endIndex: 6,
       frameRate: 20,
+      useTint: true,
+      tintHex: '#38bdf8',
+      tintAlpha: 0.8,
+      tintBlendMode: 'SCREEN' as const,
     };
     const textState = {
       ...createDefaultTextField2DSnapshot(),
       text: 'HP 100%',
       fontSize: 24,
       useSmoothing: false,
+      useTint: true,
+      tintHex: '#f59e0b',
+      tintAlpha: 0.5,
+      tintBlendMode: 'MULTIPLY' as const,
     };
 
     metaMap.set(group2D, { nodeKind: NODE_KIND.GROUP_2D, transform2DState: groupTransform });

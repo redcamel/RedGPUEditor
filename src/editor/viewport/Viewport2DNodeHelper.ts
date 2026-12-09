@@ -14,11 +14,39 @@ import {
   type SpriteSheet2DSnapshot,
   type TextField2DSnapshot,
   type Transform2DSnapshot,
+  type UI2DTintSnapshot,
 } from '../core/UI2DTypes';
 import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from './ViewportMaterialBridge';
 import type { ViewportTextureCache } from './ViewportTextureCache';
 
 const SCRATCH_ANCHOR_POS = new Float32Array(2);
+
+interface TintableMaterial2D {
+  useTint?: boolean;
+  tint?: { setColorByHEX: (hex: string) => void; a: number };
+  tintBlendMode?: string;
+}
+
+function applyTintToMaterial2D(
+  material: TintableMaterial2D | null | undefined,
+  next: UI2DTintSnapshot,
+  prev: UI2DTintSnapshot | null
+): void {
+  if (!material) return;
+  if (!prev || next.useTint !== prev.useTint) {
+    material.useTint = next.useTint;
+  }
+  if (
+    material.tint &&
+    (!prev || next.tintHex !== prev.tintHex || next.tintAlpha !== prev.tintAlpha)
+  ) {
+    material.tint.setColorByHEX(next.tintHex);
+    material.tint.a = Math.max(0, Math.min(1, next.tintAlpha));
+  }
+  if (!prev || next.tintBlendMode !== prev.tintBlendMode) {
+    material.tintBlendMode = next.tintBlendMode;
+  }
+}
 
 export type UI2DNodeObject =
   | RedGPU.Display.Group2D
@@ -106,6 +134,7 @@ export class Viewport2DNodeHelper {
         ? new RedGPU.Material.BitmapMaterial(ctx, tex)
         : new RedGPU.Material.ColorMaterial(ctx, spriteState.colorHex);
       material.opacity = spriteState.opacity;
+      applyTintToMaterial2D(material as TintableMaterial2D, spriteState, null);
       const sprite = new RedGPU.Display.Sprite2D(ctx, material);
       sprite.name = options?.name ?? `Sprite2D_${this.#deps.idMap.size + 1}`;
       sprite.setSize(spriteState.width, spriteState.height);
@@ -137,6 +166,7 @@ export class Viewport2DNodeHelper {
       const sheet = new RedGPU.Display.SpriteSheet2D(ctx, info);
       sheet.name = options?.name ?? `SpriteSheet2D_${this.#deps.idMap.size + 1}`;
       sheet.material.opacity = sheetState.opacity;
+      applyTintToMaterial2D(sheet.material as TintableMaterial2D, sheetState, null);
       sheet.blendMode = sheetState.blendMode;
       apply2DLayerOrderState(sheet);
       node = sheet;
@@ -235,6 +265,11 @@ export class Viewport2DNodeHelper {
       node.material.opacity = normalized.opacity;
     }
 
+    applyTintToMaterial2D(
+      node.material as TintableMaterial2D,
+      normalized,
+      texChanged ? null : prev
+    );
     node.setSize(normalized.width, normalized.height);
     node.blendMode = normalized.blendMode;
     apply2DLayerOrderState(node);
@@ -292,6 +327,7 @@ export class Viewport2DNodeHelper {
     node.loop = normalized.loop;
     node.frameRate = normalized.frameRate;
     node.material.opacity = normalized.opacity;
+    applyTintToMaterial2D(node.material as TintableMaterial2D, normalized, prev);
     node.blendMode = normalized.blendMode;
     apply2DLayerOrderState(node);
     meta.spriteSheet2DState = normalized;
@@ -325,8 +361,9 @@ export class Viewport2DNodeHelper {
     if (meta?.nodeKind !== NODE_KIND.TEXT_FIELD_2D) return false;
     if (!(node instanceof RedGPU.Display.TextField2D)) return false;
 
+    const prev = meta.textField2DState ?? null;
     const normalized = cloneTextField2DSnapshot(next);
-    this.#applyTextField2DProps(node, normalized);
+    this.#applyTextField2DProps(node, normalized, prev);
     meta.textField2DState = normalized;
     return true;
   }
@@ -338,7 +375,11 @@ export class Viewport2DNodeHelper {
     }
   }
 
-  #applyTextField2DProps(tf: RedGPU.Display.TextField2D, state: TextField2DSnapshot): void {
+  #applyTextField2DProps(
+    tf: RedGPU.Display.TextField2D,
+    state: TextField2DSnapshot,
+    prev: TextField2DSnapshot | null = null
+  ): void {
     tf.text = escapeTextToHtml(state.text);
     tf.fontFamily = state.fontFamily;
     tf.fontSize = state.fontSize;
@@ -363,5 +404,6 @@ export class Viewport2DNodeHelper {
     tf.lineHeight = state.lineHeight;
     tf.useSmoothing = state.useSmoothing;
     tf.blendMode = state.blendMode;
+    applyTintToMaterial2D(tf.material as TintableMaterial2D, state, prev);
   }
 }

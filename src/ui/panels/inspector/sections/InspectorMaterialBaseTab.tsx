@@ -1,9 +1,7 @@
 import { memo } from 'react';
 import {
   createDefaultPBRMaterialSnapshot,
-  TINT_BLEND_MODE_KEYS,
   type PBRMaterialSnapshot,
-  type TintBlendModeKey,
 } from '../../../../editor/core/LookDevTypes';
 import { ColorInput } from '../../../components/ColorInput';
 import { PanelCard } from '../../../components/PanelCard';
@@ -15,6 +13,7 @@ import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../multiSelectUtils';
+import { InspectorTintCard } from './InspectorTintCard';
 import type { PbrDependencyState } from './pbrDependencyRules';
 
 const DEFAULT_PBR = Object.freeze(createDefaultPBRMaterialSnapshot('#ffffff'));
@@ -24,18 +23,6 @@ const ALPHA_BLEND_OPTIONS: SelectOption<string>[] = [
   { value: '1', label: 'Mask (CutOff)' },
   { value: '2', label: 'Blend' },
 ];
-
-function formatTintBlendLabel(key: TintBlendModeKey): string {
-  return key
-    .split('_')
-    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
-    .join(' ');
-}
-
-const TINT_BLEND_OPTIONS: SelectOption<TintBlendModeKey>[] = TINT_BLEND_MODE_KEYS.map((key) => ({
-  value: key,
-  label: formatTintBlendLabel(key),
-}));
 
 interface InspectorMaterialBaseTabProps {
   targetId: string;
@@ -388,74 +375,18 @@ export const InspectorMaterialBaseTab = memo(function InspectorMaterialBaseTab({
           </PropertyRow>
       </PanelCard>
 
-      <PanelCard
-        title="Tint"
+      <InspectorTintCard
         storageKey="inspector-mat:tint"
-        toggleChecked={pbrState.useTint}
-        toggleMixed={Boolean(mixedFields?.useTint)}
+        state={pbrState}
+        isLocked={isLocked}
+        mergePrefix={`mat-tint-${targetId}`}
         toggleDisabled={isLocked || deps.unlitReason !== null}
         toggleAriaLabel="Toggle Material Tint"
-        onToggle={(checked) => onUpdatePbr({ useTint: checked })}
+        blendModeAriaLabel="Tint Blend Mode"
         meta={deps.unlitReason}
-      >
-            <PropertyRow
-              label="Tint Color"
-              isModified={
-                Boolean(mixedFields?.tintHex) ||
-                isHexColorModified(pbrState.tintHex, DEFAULT_PBR.tintHex)
-              }
-              resetDisabled={isLocked}
-              onReset={() => onUpdatePbr({ tintHex: DEFAULT_PBR.tintHex })}
-            >
-              <ColorInput
-                value={pbrState.tintHex}
-                mixed={Boolean(mixedFields?.tintHex)}
-                disabled={isLocked}
-                mergeKeyPrefix={`mat-tint-col-${targetId}`}
-                ariaLabel="Tint Color"
-                onChange={(hex, mk) => onUpdatePbr({ tintHex: hex }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow
-              label="Tint Alpha"
-              isModified={
-                Boolean(mixedFields?.tintAlpha) ||
-                isNumberModified(pbrState.tintAlpha, DEFAULT_PBR.tintAlpha)
-              }
-              resetDisabled={isLocked}
-              onReset={() => onUpdatePbr({ tintAlpha: DEFAULT_PBR.tintAlpha })}
-            >
-              <SliderInput
-                value={pbrState.tintAlpha}
-                mixed={Boolean(mixedFields?.tintAlpha)}
-                min={0}
-                max={1}
-                step={0.01}
-                disabled={isLocked}
-                mergeKeyPrefix={`mat-tint-alpha-${targetId}`}
-                ariaLabel="Tint Alpha"
-                onChange={(val, mk) => onUpdatePbr({ tintAlpha: val }, mk)}
-              />
-            </PropertyRow>
-            <PropertyRow
-              label="Blend Mode"
-              isModified={
-                Boolean(mixedFields?.tintBlendMode) ||
-                pbrState.tintBlendMode !== DEFAULT_PBR.tintBlendMode
-              }
-              resetDisabled={isLocked}
-              onReset={() => onUpdatePbr({ tintBlendMode: DEFAULT_PBR.tintBlendMode })}
-            >
-              <SelectInput
-                value={pbrState.tintBlendMode}
-                mixed={Boolean(mixedFields?.tintBlendMode)}
-                options={TINT_BLEND_OPTIONS}
-                disabled={isLocked}
-                ariaLabel="Tint Blend Mode"
-                onChange={(tintBlendMode) => onUpdatePbr({ tintBlendMode })}
-              />
-            </PropertyRow>
-      </PanelCard>
+        mixedFields={mixedFields}
+        onChange={onUpdatePbr}
+      />
     </div>
   );
 });

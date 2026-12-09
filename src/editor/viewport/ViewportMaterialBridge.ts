@@ -553,6 +553,9 @@ function applyCommonBaseTintAndAlpha(
     material.tint.setColorByHEX(normalizeHexColor(state.tintHex, '#ff0000'));
     material.tint.a = Math.max(0, Math.min(1, state.tintAlpha));
   }
+  if (!prev || state.tintBlendMode !== prev.tintBlendMode) {
+    material.tintBlendMode = state.tintBlendMode;
+  }
 }
 
 function applySamplerConfigToSingleSampler(

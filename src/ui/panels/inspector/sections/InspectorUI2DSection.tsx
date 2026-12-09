@@ -21,6 +21,7 @@ import { SliderInput } from '../../../components/SliderInput';
 import { ToggleInput } from '../../../components/ToggleInput';
 import { InspectorSpriteSheetCommonBody } from './InspectorSpriteSection';
 import { InspectorTextFieldCommonBody } from './InspectorTextFieldSection';
+import { InspectorTintCard } from './InspectorTintCard';
 import styles from './InspectorUI2DSection.module.css';
 
 const DEFAULT_SPRITE_2D = Object.freeze(createDefaultSprite2DSnapshot());
@@ -165,6 +166,16 @@ export function InspectorSprite2DSection({
           onChange={(blendMode) => onChange({ blendMode })}
         />
       </PropertyRow>
+
+      <InspectorTintCard
+        storageKey="inspector-ui2d:tint"
+        state={state}
+        isLocked={isLocked}
+        mergePrefix={`s2d-tint-${targetId}`}
+        toggleAriaLabel="Toggle Sprite 2D Tint"
+        blendModeAriaLabel="Sprite 2D Tint Blend Mode"
+        onChange={onChange}
+      />
     </CollapsibleSection>
   );
 }
@@ -243,6 +254,16 @@ export function InspectorSpriteSheet2DSection({
           onChange={(blendMode) => onChange({ blendMode })}
         />
       </PropertyRow>
+
+      <InspectorTintCard
+        storageKey="inspector-ui2d:tint"
+        state={state}
+        isLocked={isLocked}
+        mergePrefix={`ss2d-tint-${targetId}`}
+        toggleAriaLabel="Toggle Sprite Sheet 2D Tint"
+        blendModeAriaLabel="Sprite Sheet 2D Tint Blend Mode"
+        onChange={onChange}
+      />
     </CollapsibleSection>
   );
 }
@@ -305,6 +326,16 @@ export function InspectorTextField2DSection({
           onChange={(blendMode) => onChange({ blendMode })}
         />
       </PropertyRow>
+
+      <InspectorTintCard
+        storageKey="inspector-ui2d:tint"
+        state={state}
+        isLocked={isLocked}
+        mergePrefix={`tf2d-tint-${targetId}`}
+        toggleAriaLabel="Toggle Text Field 2D Tint"
+        blendModeAriaLabel="Text Field 2D Tint Blend Mode"
+        onChange={onChange}
+      />
     </CollapsibleSection>
   );
 }

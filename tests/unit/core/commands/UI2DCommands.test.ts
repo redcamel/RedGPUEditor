@@ -272,14 +272,32 @@ describe('UI2DTypes & 2D Undo/Redo Commands', () => {
     const sp = createDefaultSprite2DSnapshot();
     expect(areSprite2DEqual(sp, cloneSprite2DSnapshot(sp))).toBe(true);
     expect(areSprite2DEqual(sp, { ...sp, opacity: 0.5 })).toBe(false);
+    expect(areSprite2DEqual(sp, { ...sp, useTint: true })).toBe(false);
+    expect(areSprite2DEqual(sp, { ...sp, tintHex: '#22c55e' })).toBe(false);
+    expect(areSprite2DEqual(sp, { ...sp, tintAlpha: 0.4 })).toBe(false);
+    expect(areSprite2DEqual(sp, { ...sp, tintBlendMode: 'SCREEN' })).toBe(false);
 
     const ss = createDefaultSpriteSheet2DSnapshot();
     expect(areSpriteSheet2DEqual(ss, cloneSpriteSheet2DSnapshot(ss))).toBe(true);
     expect(areSpriteSheet2DEqual(ss, { ...ss, frameRate: 24 })).toBe(false);
+    expect(areSpriteSheet2DEqual(ss, { ...ss, useTint: true, tintBlendMode: 'OVERLAY' })).toBe(false);
 
     const tf = createDefaultTextField2DSnapshot();
     expect(areTextField2DEqual(tf, cloneTextField2DSnapshot(tf))).toBe(true);
     expect(areTextField2DEqual(tf, { ...tf, borderRadius: [4, 4, 4, 8] })).toBe(false);
+    expect(areTextField2DEqual(tf, { ...tf, useTint: true, tintHex: '#00ff88' })).toBe(false);
+
+    // Clamping & legacy fallback safety for missing tint fields
+    const clamped = cloneSprite2DSnapshot({
+      useTint: true,
+      tintHex: 'invalid',
+      tintAlpha: 5,
+      tintBlendMode: 'UNKNOWN_MODE' as Sprite2DSnapshot['tintBlendMode'],
+    });
+    expect(clamped.useTint).toBe(true);
+    expect(clamped.tintHex).toBe('#ff0000');
+    expect(clamped.tintAlpha).toBe(1);
+    expect(clamped.tintBlendMode).toBe('MULTIPLY');
   });
 
   it('groups 2D nodes preserving Screen Pin & Offset on Group2D and restores child on Undo', () => {

@@ -12,7 +12,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { InspectorTintCard } from './InspectorTintCard';
 import styles from './InspectorMaterial.module.css';
 
 const ALPHA_BLEND_OPTIONS: SelectOption<string>[] = [
@@ -38,7 +38,7 @@ export function InspectorNonPbrTabs({
 }: InspectorNonPbrTabsProps) {
   const matType = pbrState.materialType;
 
-  const renderOpacityAndTint = () => (
+  const renderOpacity = () => (
     <>
       <PropertyRow
         label="Opacity"
@@ -64,38 +64,17 @@ export function InspectorNonPbrTabs({
           onChange={(v) => onUpdatePbr({ alphaBlend: Number(v) })}
         />
       </PropertyRow>
-      <PropertyDivider />
-      <PropertyRow label="Use Tint">
-        <ToggleInput
-          checked={pbrState.useTint}
-          disabled={isLocked}
-          onChange={(checked) => onUpdatePbr({ useTint: checked })}
-        />
-      </PropertyRow>
-      {pbrState.useTint ? (
-        <>
-          <PropertyRow label="Tint Color">
-            <ColorInput
-              value={pbrState.tintHex}
-              disabled={isLocked}
-              mergeKeyPrefix={`pbr-tint:${targetId}`}
-              onChange={(hex, mk) => onUpdatePbr({ tintHex: hex }, mk)}
-            />
-          </PropertyRow>
-          <PropertyRow label="Tint Alpha">
-            <SliderInput
-              value={pbrState.tintAlpha}
-              min={0}
-              max={1}
-              step={0.01}
-              disabled={isLocked}
-              mergeKeyPrefix={`pbr-tint-a:${targetId}`}
-              onChange={(v, mk) => onUpdatePbr({ tintAlpha: v }, mk)}
-            />
-          </PropertyRow>
-        </>
-      ) : null}
     </>
+  );
+
+  const renderTintCard = () => (
+    <InspectorTintCard
+      storageKey="inspector-mat:tint"
+      state={pbrState}
+      isLocked={isLocked}
+      mergePrefix={`mat-tint-${targetId}`}
+      onChange={onUpdatePbr}
+    />
   );
 
   const renderUvControls = () => (
@@ -170,8 +149,9 @@ export function InspectorNonPbrTabs({
             />
           </PropertyRow>
           <PropertyDivider />
-          {renderOpacityAndTint()}
+          {renderOpacity()}
         </PanelCard>
+        {renderTintCard()}
       </div>
     );
   }
@@ -193,8 +173,9 @@ export function InspectorNonPbrTabs({
           <PropertyDivider />
           {renderUvControls()}
           <PropertyDivider />
-          {renderOpacityAndTint()}
+          {renderOpacity()}
         </PanelCard>
+        {renderTintCard()}
       </div>
     );
   }
@@ -294,8 +275,9 @@ export function InspectorNonPbrTabs({
           />
         </PropertyRow>
         <PropertyDivider />
-        {renderOpacityAndTint()}
+        {renderOpacity()}
       </PanelCard>
+      {renderTintCard()}
 
       <PanelCard title="Phong Maps & UV" storageKey="inspector-mat-phong-maps">
         <PropertyRow label="Diffuse Map">

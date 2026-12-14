@@ -6,6 +6,7 @@ import {
   clonePBRMaterialSnapshot,
   isExternalTextureAssetId,
   type EnvironmentSnapshot,
+  type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import { captureTransform, type TransformSnapshot } from '../core/commands/SetTransformCommand';
 import {
@@ -156,12 +157,57 @@ function serializeNode(
   if (meta?.colorHex && !materialId) {
     result.colorHex = meta.colorHex;
   }
+  const registerPbrTextures = (pbr: Partial<PBRMaterialSnapshot> | undefined) => {
+    if (!pbr) return;
+    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
+      const channelTexId = pbr[PBR_TEXTURE_CHANNELS[i]];
+      if (isExternalTextureAssetId(channelTexId)) {
+        registerTextureAsset(channelTexId, ctx, assets);
+      }
+    }
+    const shaderUniforms = pbr.customShader?.uniforms;
+    if (shaderUniforms) {
+      for (let u = 0; u < shaderUniforms.length; u += 1) {
+        const entry = shaderUniforms[u];
+        if (entry.kind === 'texture' && typeof entry.value === 'string') {
+          if (isExternalTextureAssetId(entry.value)) {
+            registerTextureAsset(entry.value, ctx, assets);
+          }
+        }
+      }
+    }
+  };
+
+  const ensureSharedMaterialRegistered = (sharedId: string) => {
+    if (sharedMaterials[sharedId]) return;
+    const sharedInfo = ctx.getSharedMaterial?.(sharedId);
+    if (!sharedInfo) return;
+    const clonedPbr = clonePBRMaterialSnapshot(sharedInfo.pbr);
+    sharedMaterials[sharedId] = {
+      id: sharedInfo.id,
+      name: sharedInfo.name,
+      pbr: clonedPbr,
+      ...(sharedInfo.previewBackdrop ? { previewBackdrop: sharedInfo.previewBackdrop } : {}),
+    };
+    registerPbrTextures(clonedPbr);
+  };
+
   if (meta?.modelAssetId) {
     result.modelAssetId = meta.modelAssetId;
     const overrides = ctx.getGltfSubnodeOverrides?.(node);
     const clonedOverrides = cloneGltfSubnodeOverrides(overrides);
     if (clonedOverrides) {
       result.gltfSubnodeOverrides = clonedOverrides;
+      const ovKeys = Object.keys(clonedOverrides);
+      for (let i = 0; i < ovKeys.length; i += 1) {
+        const ov = clonedOverrides[ovKeys[i]];
+        if (ov?.sharedMaterialId) {
+          ensureSharedMaterialRegistered(ov.sharedMaterialId);
+        }
+        if (ov?.pbr) {
+          registerPbrTextures(ov.pbr);
+        }
+      }
     }
     if (!assets.gltfModels) assets.gltfModels = {};
     if (!assets.gltfModels[meta.modelAssetId]) {
@@ -176,41 +222,10 @@ function serializeNode(
   }
   if (meta?.sharedMaterialId) {
     result.sharedMaterialId = meta.sharedMaterialId;
-    if (!sharedMaterials[meta.sharedMaterialId]) {
-      const sharedInfo = ctx.getSharedMaterial?.(meta.sharedMaterialId);
-      if (sharedInfo) {
-        const clonedPbr = clonePBRMaterialSnapshot(sharedInfo.pbr);
-        sharedMaterials[meta.sharedMaterialId] = {
-          id: sharedInfo.id,
-          name: sharedInfo.name,
-          pbr: clonedPbr,
-          ...(sharedInfo.previewBackdrop ? { previewBackdrop: sharedInfo.previewBackdrop } : {}),
-        };
-        for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
-          const texId = clonedPbr[PBR_TEXTURE_CHANNELS[i]];
-          if (isExternalTextureAssetId(texId)) registerTextureAsset(texId, ctx, assets);
-        }
-      }
-    }
+    ensureSharedMaterialRegistered(meta.sharedMaterialId);
   }
   if (meta?.pbrState) {
-    for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
-      const channelTexId = meta.pbrState[PBR_TEXTURE_CHANNELS[i]];
-      if (isExternalTextureAssetId(channelTexId)) {
-        registerTextureAsset(channelTexId, ctx, assets);
-      }
-    }
-    const shaderUniforms = meta.pbrState.customShader?.uniforms;
-    if (shaderUniforms) {
-      for (let u = 0; u < shaderUniforms.length; u += 1) {
-        const entry = shaderUniforms[u];
-        if (entry.kind === 'texture' && typeof entry.value === 'string') {
-          if (isExternalTextureAssetId(entry.value)) {
-            registerTextureAsset(entry.value, ctx, assets);
-          }
-        }
-      }
-    }
+    registerPbrTextures(meta.pbrState);
   }
   if (meta?.lightState) {
     result.light = cloneLightSnapshot(meta.lightState);

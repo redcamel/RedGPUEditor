@@ -154,7 +154,8 @@ export function computeGltfSubnodeOverride(
   initialPbr?: PBRMaterialSnapshot,
   currentPbr?: PBRMaterialSnapshot,
   initialName?: string,
-  currentName?: string
+  currentName?: string,
+  currentSharedMaterialId?: string | null
 ): GltfSubnodeOverride | null {
   const transformDiff: Partial<TransformSnapshot> = {};
   let hasTransformDiff = false;
@@ -173,8 +174,12 @@ export function computeGltfSubnodeOverride(
       ? computeMeshRenderStateDelta(initialRenderState, currentRenderState)
       : undefined;
 
+  const trimmedSharedMaterialId =
+    typeof currentSharedMaterialId === 'string' ? currentSharedMaterialId.trim() : '';
+  const hasSharedMaterial = trimmedSharedMaterialId.length > 0;
+
   const pbrDiff =
-    initialPbr && currentPbr
+    !hasSharedMaterial && initialPbr && currentPbr
       ? computePbrMaterialDelta(initialPbr, currentPbr)
       : undefined;
 
@@ -184,7 +189,14 @@ export function computeGltfSubnodeOverride(
     trimmedCurrentName.length > 0 &&
     trimmedCurrentName !== initialName;
 
-  if (visible && !hasNameDiff && !hasTransformDiff && !renderStateDiff && !pbrDiff) {
+  if (
+    visible &&
+    !hasNameDiff &&
+    !hasTransformDiff &&
+    !renderStateDiff &&
+    !pbrDiff &&
+    !hasSharedMaterial
+  ) {
     return null;
   }
 
@@ -201,7 +213,9 @@ export function computeGltfSubnodeOverride(
   if (renderStateDiff) {
     override.meshRenderState = renderStateDiff;
   }
-  if (pbrDiff) {
+  if (hasSharedMaterial) {
+    override.sharedMaterialId = trimmedSharedMaterialId;
+  } else if (pbrDiff) {
     override.pbr = pbrDiff;
   }
   return override;
@@ -214,6 +228,7 @@ function cloneGltfSubnodeOverride(src: GltfSubnodeOverride): GltfSubnodeOverride
     ...(src.transform ? { transform: { ...src.transform } } : {}),
     ...(src.meshRenderState ? { meshRenderState: { ...src.meshRenderState } } : {}),
     ...(src.pbr ? { pbr: { ...src.pbr } } : {}),
+    ...(src.sharedMaterialId !== undefined ? { sharedMaterialId: src.sharedMaterialId } : {}),
   };
 }
 

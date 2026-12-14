@@ -3,6 +3,7 @@ import { markEditorInternal } from '../../../src/editor/core/EditorInternalTag';
 import { EditorObjectIdMap } from '../../../src/editor/core/EditorObjectIdMap';
 import {
   MATERIAL_TYPE,
+  PBR_TEXTURE_NONE,
   TONE_MAPPING_MODES,
   clonePBRMaterialSnapshot,
   createDefaultEnvironmentSnapshot,
@@ -10,6 +11,7 @@ import {
   createDefaultPBRMaterialSnapshot,
   type EnvironmentSnapshot,
 } from '../../../src/editor/core/LookDevTypes';
+import { collectReferencedAssetIdsFromSceneJson } from '../../../src/editor/controllers/ScenePersistenceController';
 import {
   DEFAULT_MESH_RENDER_STATE,
   MESH_CULL_MODE,
@@ -1647,5 +1649,78 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       kind: 'texture',
       value: 'tex-noise-1',
     });
+  });
+
+  it('collects all referenced asset IDs from scene JSON for preload while ignoring sentinel none', () => {
+    const rawJson = JSON.stringify({
+      environmentAssetId: 'hdr-env-1',
+      assets: {
+        textures: {
+          'tex-manifest-1': { id: 'tex-manifest-1', kind: 'texture', name: 'manifest.png' },
+        },
+        gltfModels: {
+          'gltf-manifest-1': { id: 'gltf-manifest-1', kind: 'gltf', name: 'truck.glb' },
+        },
+        materials: {
+          'mat-inline-1': {
+            id: 'mat-inline-1',
+            pbr: {
+              baseColorTextureId: 'tex-inline-base',
+              normalTextureId: PBR_TEXTURE_NONE,
+              metallicRoughnessTextureId: 'tex-inline-orm',
+              customShader: {
+                uniforms: [{ name: 'uTex', kind: 'texture', value: 'tex-inline-shader' }],
+              },
+            },
+          },
+        },
+      },
+      sharedMaterials: {
+        'shared-1': {
+          id: 'shared-1',
+          name: 'SharedMat',
+          pbr: {
+            baseColorTextureId: 'tex-shared-base',
+            emissiveTextureId: 'tex-shared-emissive',
+            occlusionTextureId: PBR_TEXTURE_NONE,
+          },
+        },
+      },
+      nodes: [
+        {
+          id: 'node-gltf',
+          modelAssetId: 'gltf-node-1',
+          gltfSubnodeOverrides: {
+            'Wheels': {
+              pbr: {
+                baseColorTextureId: 'tex-gltf-override',
+                normalTextureId: PBR_TEXTURE_NONE,
+              },
+            },
+          },
+          children: [
+            { id: 'sprite-1', sprite: { textureAssetId: 'tex-sprite-3d' } },
+            { id: 'particle-1', particle: { textureAssetId: 'tex-particle' } },
+          ],
+        },
+      ],
+      ui2dNodes: [{ id: 'ui-1', sprite2D: { textureAssetId: 'tex-ui-2d' } }],
+    });
+
+    const ids = new Set(collectReferencedAssetIdsFromSceneJson(rawJson));
+    expect(ids.has('hdr-env-1')).toBe(true);
+    expect(ids.has('tex-manifest-1')).toBe(true);
+    expect(ids.has('gltf-manifest-1')).toBe(true);
+    expect(ids.has('tex-inline-base')).toBe(true);
+    expect(ids.has('tex-inline-orm')).toBe(true);
+    expect(ids.has('tex-inline-shader')).toBe(true);
+    expect(ids.has('tex-shared-base')).toBe(true);
+    expect(ids.has('tex-shared-emissive')).toBe(true);
+    expect(ids.has('gltf-node-1')).toBe(true);
+    expect(ids.has('tex-gltf-override')).toBe(true);
+    expect(ids.has('tex-sprite-3d')).toBe(true);
+    expect(ids.has('tex-particle')).toBe(true);
+    expect(ids.has('tex-ui-2d')).toBe(true);
+    expect(ids.has(PBR_TEXTURE_NONE)).toBe(false);
   });
 });

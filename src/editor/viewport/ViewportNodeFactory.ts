@@ -188,6 +188,17 @@ export class ViewportNodeFactory {
       applyMeshRenderState: (mesh, state) => this.applyMeshRenderState(mesh, state),
       getPBRMaterialState: (mesh) => this.getPBRMaterialState(mesh),
       applyPBRMaterialState: (mesh, state) => this.applyPBRMaterialState(mesh, state),
+      getSharedMaterialId: (mesh) => this.getSharedMaterialId(mesh),
+      getSharedMaterialPbrState: (sharedMaterialId) => {
+        const entry = this.#deps.assetRegistry.get<PBRMaterialSnapshot>(sharedMaterialId);
+        if (!entry || entry.kind !== ASSET_KIND.MATERIAL || entry.metadata?.shared !== true) {
+          return null;
+        }
+        return clonePBRMaterialSnapshot(entry.resource);
+      },
+      setSharedMaterialBinding: (mesh, sharedMaterialId, pbrState) =>
+        this.setSharedMaterialBinding(mesh, sharedMaterialId, pbrState),
+      syncLibraryAssetRefCounts: () => this.syncLibraryAssetRefCounts(),
       bindPickingHandler: deps.bindPickingHandler,
       isAltPointerDown: deps.isAltPointerDown,
       isGltfRootOrSubnodeSelected: deps.isGltfRootOrSubnodeSelected,
@@ -447,7 +458,14 @@ export class ViewportNodeFactory {
     const needsShaderRebuild =
       normalized.materialType === MATERIAL_TYPE.SHADER &&
       isShaderPipelineChanged(prevPbr?.customShader, normalized.customShader);
-    if (!needsShaderRebuild && isMatchingRedGPUMaterialType(mesh.material, normalized.materialType)) {
+    const requiresUniqueClone =
+      this.#gltf.isOriginalMaterial(mesh.material) ||
+      this.#isMaterialReferencedInScene(mesh.material, mesh);
+    if (
+      !needsShaderRebuild &&
+      !requiresUniqueClone &&
+      isMatchingRedGPUMaterialType(mesh.material, normalized.materialType)
+    ) {
       material = mesh.material;
     } else {
       const prevMaterial = getNodeMaterialRaw(mesh);
@@ -472,7 +490,9 @@ export class ViewportNodeFactory {
     }
     this.#deps.setMeshShaderActive(mesh, normalized.materialType === MATERIAL_TYPE.SHADER);
 
-    const embeddedFallback = this.#gltf.getEmbeddedTextures(mesh);
+    const embeddedFallback = meta.sharedMaterialId
+      ? undefined
+      : this.#gltf.getEmbeddedTextures(mesh);
     applyMaterialStateToRedGPUMaterial(
       material,
       normalized,
@@ -537,7 +557,7 @@ export class ViewportNodeFactory {
     pbrState: PBRMaterialSnapshot
   ): boolean {
     const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || !this.#isPbrEditableMesh(mesh, meta) || isGltfSubnodeMetadata(meta)) return false;
+    if (!meta || !this.#isPbrEditableMesh(mesh, meta)) return false;
     if (sharedMaterialId) {
       const entry = this.#deps.assetRegistry.get(sharedMaterialId);
       const isValidShared =
@@ -834,6 +854,12 @@ export class ViewportNodeFactory {
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
         checkNode(node, false);
+        const gltfSubnodes = this.#gltf.getSubnodeMap(node);
+        if (gltfSubnodes) {
+          for (const subnode of gltfSubnodes.values()) {
+            checkNode(subnode, false);
+          }
+        }
         walk3D(node);
       }
     };
@@ -880,6 +906,12 @@ export class ViewportNodeFactory {
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
         this.#visitNodeAssetRefs(node, false, bump);
+        const gltfSubnodes = this.#gltf.getSubnodeMap(node);
+        if (gltfSubnodes) {
+          for (const subnode of gltfSubnodes.values()) {
+            this.#visitNodeAssetRefs(subnode, false, bump);
+          }
+        }
         walk(node);
       }
     };

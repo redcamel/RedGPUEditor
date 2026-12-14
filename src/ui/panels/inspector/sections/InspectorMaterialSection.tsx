@@ -173,7 +173,10 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     }
     onUpdatePbr({ materialName: trimmed });
   };
-  const deps = resolvePbrDependencyState(pbrState, { embeddedTextures });
+  const effectiveEmbeddedTextures = isShared ? undefined : embeddedTextures;
+  const deps = resolvePbrDependencyState(pbrState, {
+    embeddedTextures: effectiveEmbeddedTextures,
+  });
   const activeMapCount = deps.activeMapCount;
   const activeExtCount = countActivePbrExtensions(pbrState);
 
@@ -263,7 +266,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
                 onEnsureThumbnails={ensurePresetThumbnails}
                 onSelectPreset={(presetId) => {
                   const patch = buildPbrPresetPatch(presetId, {
-                    embeddedTextures,
+                    embeddedTextures: effectiveEmbeddedTextures,
                     clearAllEmbedded: targetId === 'multi' && !allowSharedMaterial,
                   });
                   if (patch) {
@@ -280,6 +283,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
         <InspectorNonPbrTabs
           targetId={targetId}
           pbrState={pbrState}
+          embeddedTextures={effectiveEmbeddedTextures}
           textureAssets={textureAssets}
           isLocked={isLocked}
           onUpdatePbr={onUpdatePbr}
@@ -352,7 +356,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
               targetId={targetId}
               pbrState={pbrState}
               mixedFields={mixedFields}
-              embeddedTextures={embeddedTextures}
+              embeddedTextures={effectiveEmbeddedTextures}
               deps={deps}
               textureAssets={textureAssets}
               isLocked={isLocked}
@@ -366,7 +370,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
                 targetId={targetId}
                 pbrState={pbrState}
                 mixedFields={mixedFields}
-                embeddedTextures={embeddedTextures}
+                embeddedTextures={effectiveEmbeddedTextures}
                 deps={deps}
                 textureAssets={textureAssets}
                 isLocked={isLocked}

@@ -127,6 +127,35 @@ describe('GltfHierarchyUtils', () => {
         roughnessFactor: 0.15,
       },
     });
+
+    const sharedAssigned = computeGltfSubnodeOverride(
+      initial,
+      initial,
+      true,
+      1e-5,
+      undefined,
+      undefined,
+      basePbr,
+      {
+        ...basePbr,
+        baseColorHex: '#2244ff',
+      },
+      'Wheels',
+      'Wheels',
+      'shared-mat-ppp'
+    );
+    expect(sharedAssigned).toEqual({
+      sharedMaterialId: 'shared-mat-ppp',
+    });
+
+    const clonedShared = cloneGltfSubnodeOverrides({
+      'Cesium_Milk_Truck/Node/Wheels': sharedAssigned ?? {},
+    });
+    expect(clonedShared).toEqual({
+      'Cesium_Milk_Truck/Node/Wheels': {
+        sharedMaterialId: 'shared-mat-ppp',
+      },
+    });
   });
 
   it('extracts glTF material names & primitive indices and formats display labels with badges', () => {

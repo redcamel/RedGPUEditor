@@ -121,7 +121,7 @@ export function useHierarchyTreeState({
           gltfCandidates.push({
             rawName: node.name || '',
             role: meta?.gltfSubnodeRole,
-            materialName: meta?.gltfMaterialName ?? app.getMaterialName(id),
+            materialName: app.getMaterialName(id) ?? meta?.gltfMaterialName,
             primitiveIndex: meta?.gltfPrimitiveIndex ?? null,
           });
         }

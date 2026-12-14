@@ -2,7 +2,11 @@ import { Code2 } from 'lucide-react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   MATERIAL_TYPE,
+  isClearedTextureId,
+  isExternalTextureAssetId,
+  type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
+  type PBRTextureChannel,
 } from '../../../../editor/core/LookDevTypes';
 import {
   SHADER_PRESET_ID,
@@ -30,6 +34,7 @@ const ALPHA_BLEND_OPTIONS: SelectOption<string>[] = [
 export interface InspectorNonPbrTabsProps {
   targetId: string;
   pbrState: PBRMaterialSnapshot;
+  embeddedTextures?: EmbeddedPbrTextureLabels;
   textureAssets: AssetEntry[];
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
@@ -39,12 +44,20 @@ export interface InspectorNonPbrTabsProps {
 export function InspectorNonPbrTabs({
   targetId,
   pbrState,
+  embeddedTextures,
   textureAssets,
   isLocked,
   onUpdatePbr,
   onOpenShaderEditor,
 }: InspectorNonPbrTabsProps) {
   const matType = pbrState.materialType;
+
+  const hasChannelTexture = (channel: PBRTextureChannel): boolean => {
+    const id = pbrState[channel];
+    if (isExternalTextureAssetId(id)) return true;
+    if (isClearedTextureId(id)) return false;
+    return Boolean(embeddedTextures?.[channel]);
+  };
 
   const renderOpacity = () => (
     <>
@@ -217,6 +230,7 @@ export function InspectorNonPbrTabs({
             <AssetSlot
               acceptKind={ASSET_KIND.TEXTURE}
               assetId={pbrState.baseColorTextureId}
+              embeddedLabel={embeddedTextures?.baseColorTextureId}
               assets={textureAssets}
               placeholder="None (Select Texture)"
               disabled={isLocked}
@@ -234,8 +248,14 @@ export function InspectorNonPbrTabs({
   }
 
   // Phong Material
+  const hasDiffuseMap = hasChannelTexture('baseColorTextureId');
+  const hasNormalMap = hasChannelTexture('normalTextureId');
+  const hasEmissiveMap = hasChannelTexture('emissiveTextureId');
+  const phongColorReason = hasDiffuseMap
+    ? 'Overridden by Diffuse Map (clear Diffuse Map to use Color)'
+    : null;
   const phongEmissiveStrengthReason =
-    !isHexColorModified(pbrState.emissiveHex, '#000000') && !pbrState.emissiveTextureId
+    !isHexColorModified(pbrState.emissiveHex, '#000000') && !hasEmissiveMap
       ? 'Requires Emissive Color or Map'
       : null;
 
@@ -245,11 +265,13 @@ export function InspectorNonPbrTabs({
         <PropertyRow
           label="Color"
           isModified={isHexColorModified(pbrState.baseColorHex, '#60a5fa')}
+          resetDisabled={isLocked || phongColorReason !== null}
+          disabledReason={phongColorReason}
           onReset={() => onUpdatePbr({ baseColorHex: '#60a5fa' })}
         >
           <ColorInput
             value={pbrState.baseColorHex}
-            disabled={isLocked}
+            disabled={isLocked || phongColorReason !== null}
             mergeKeyPrefix={`pbr-base-color:${targetId}`}
             onChange={(hex, mk) => onUpdatePbr({ baseColorHex: hex }, mk)}
           />
@@ -337,6 +359,7 @@ export function InspectorNonPbrTabs({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.baseColorTextureId}
+            embeddedLabel={embeddedTextures?.baseColorTextureId}
             assets={textureAssets}
             placeholder="None"
             disabled={isLocked}
@@ -347,13 +370,14 @@ export function InspectorNonPbrTabs({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.normalTextureId}
+            embeddedLabel={embeddedTextures?.normalTextureId}
             assets={textureAssets}
             placeholder="None"
             disabled={isLocked}
             onChange={(assetId) => onUpdatePbr({ normalTextureId: assetId })}
           />
         </PropertyRow>
-        {pbrState.normalTextureId ? (
+        {hasNormalMap ? (
           <PropertyRow
             label="Normal Scale"
             isModified={isNumberModified(pbrState.normalScale, 1)}
@@ -374,6 +398,7 @@ export function InspectorNonPbrTabs({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.specularTextureId}
+            embeddedLabel={embeddedTextures?.specularTextureId}
             assets={textureAssets}
             placeholder="None"
             disabled={isLocked}
@@ -384,6 +409,7 @@ export function InspectorNonPbrTabs({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.emissiveTextureId}
+            embeddedLabel={embeddedTextures?.emissiveTextureId}
             assets={textureAssets}
             placeholder="None"
             disabled={isLocked}
@@ -394,6 +420,7 @@ export function InspectorNonPbrTabs({
           <AssetSlot
             acceptKind={ASSET_KIND.TEXTURE}
             assetId={pbrState.occlusionTextureId}
+            embeddedLabel={embeddedTextures?.occlusionTextureId}
             assets={textureAssets}
             placeholder="None"
             disabled={isLocked}

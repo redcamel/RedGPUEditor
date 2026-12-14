@@ -73,6 +73,14 @@ export interface ViewportGltfManagerDeps {
   applyMeshRenderState: (mesh: RedGPU.Display.Mesh, state: MeshRenderStateSnapshot) => boolean;
   getPBRMaterialState: (mesh: RedGPU.Display.Mesh) => PBRMaterialSnapshot | null;
   applyPBRMaterialState: (mesh: RedGPU.Display.Mesh, state: PBRMaterialSnapshot) => boolean;
+  getSharedMaterialId: (mesh: RedGPU.Display.Mesh) => string | null;
+  getSharedMaterialPbrState: (sharedMaterialId: string) => PBRMaterialSnapshot | null;
+  setSharedMaterialBinding: (
+    mesh: RedGPU.Display.Mesh,
+    sharedMaterialId: string | null,
+    pbrState: PBRMaterialSnapshot
+  ) => boolean;
+  syncLibraryAssetRefCounts: () => boolean;
   bindPickingHandler: (
     targetMesh: RedGPU.Display.Mesh,
     lockCheckNode: object,
@@ -237,6 +245,7 @@ export class ViewportGltfManager {
       const currentPbr = this.#deps.getPBRMaterialState(subnode) ?? undefined;
       const initialName = this.#initialNames.get(subnode);
       const currentName = subnode.name ?? '';
+      const currentSharedMaterialId = this.#deps.getSharedMaterialId(subnode);
       const diff = computeGltfSubnodeOverride(
         initial,
         current,
@@ -247,7 +256,8 @@ export class ViewportGltfManager {
         initialPbr,
         currentPbr,
         initialName,
-        currentName
+        currentName,
+        currentSharedMaterialId
       );
       if (diff) {
         overrides[nodePath] = diff;
@@ -298,7 +308,15 @@ export class ViewportGltfManager {
           ...ov.meshRenderState,
         });
       }
-      if (ov.pbr) {
+      let restoredSharedMaterial = false;
+      if (ov.sharedMaterialId) {
+        const sharedPbr = this.#deps.getSharedMaterialPbrState(ov.sharedMaterialId);
+        if (sharedPbr) {
+          this.#deps.setSharedMaterialBinding(subnode, ov.sharedMaterialId, sharedPbr);
+          restoredSharedMaterial = true;
+        }
+      }
+      if (!restoredSharedMaterial && ov.pbr) {
         const basePbr = this.#deps.getPBRMaterialState(subnode);
         if (basePbr) {
           this.#deps.applyPBRMaterialState(subnode, {
@@ -308,6 +326,7 @@ export class ViewportGltfManager {
         }
       }
     }
+    this.#deps.syncLibraryAssetRefCounts();
   }
 
   applyVariant(mesh: RedGPU.Display.Mesh, variant: string | null): boolean {

@@ -328,9 +328,11 @@ export function captureLivePBRMaterialState(
         : defaults.opacity;
 
   const samplerOverrides = readPbrSamplerState(material);
+  const liveName = typeof material.name === 'string' ? material.name.trim() : '';
 
   return {
     ...defaults,
+    ...(liveName ? { materialName: liveName } : {}),
     baseColorHex,
     opacity,
     metallicFactor:

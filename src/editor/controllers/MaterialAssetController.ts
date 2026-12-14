@@ -210,17 +210,10 @@ export class MaterialAssetController {
     if (sharedMaterialId && !sharedPbr) return false;
 
     const items: AssignSharedMaterialItem[] = [];
-    const gltfSubmeshIds: string[] = [];
     for (let i = 0; i < nodeIds.length; i += 1) {
       const nodeId = nodeIds[i];
       const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
       if (!node || this.#ctx.isEffectivelyLocked(node)) {
-        continue;
-      }
-      if (this.#ctx.viewport.isGltfInternalSubmesh(node)) {
-        if (sharedPbr && this.#ctx.viewport.getPBRMaterialState(node)) {
-          gltfSubmeshIds.push(nodeId);
-        }
         continue;
       }
       const prevPbr = this.#ctx.viewport.getPBRMaterialState(node);
@@ -228,48 +221,47 @@ export class MaterialAssetController {
       const prevSharedId = this.#ctx.viewport.getSharedMaterialId(node);
       if (prevSharedId === sharedMaterialId) continue;
 
+      let nextPbrState: PBRMaterialSnapshot;
+      if (sharedPbr) {
+        nextPbrState = clonePBRMaterialSnapshot(sharedPbr);
+      } else if (this.#ctx.viewport.isGltfInternalSubmesh(node)) {
+        const detachedPbr = clonePBRMaterialSnapshot(prevPbr);
+        for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
+          const ch = PBR_TEXTURE_CHANNELS[c];
+          if (detachedPbr[ch] === null) {
+            detachedPbr[ch] = PBR_TEXTURE_NONE;
+          }
+        }
+        nextPbrState = detachedPbr;
+      } else {
+        nextPbrState = prevPbr;
+      }
+
       items.push({
         node,
         nodeId,
         prevSharedMaterialId: prevSharedId,
         prevPbrState: prevPbr,
         nextSharedMaterialId: sharedMaterialId,
-        nextPbrState: sharedPbr ? clonePBRMaterialSnapshot(sharedPbr) : prevPbr,
+        nextPbrState,
       });
     }
 
-    let applied = false;
-    if (items.length > 0) {
-      this.#ctx.history.execute(
-        new AssignSharedMaterialCommand({
-          items,
-          applyBinding: (target, nextSharedId, pbrState) =>
-            this.#ctx.viewport.setSharedMaterialBinding(
-              target as RedGPU.Display.Mesh,
-              nextSharedId,
-              pbrState
-            ),
-          syncAssetUsage: () => this.#ctx.syncAssetUsage(),
-          eventBus: this.#ctx.eventBus,
-        })
-      );
-      applied = true;
-    }
-
-    if (gltfSubmeshIds.length > 0 && sharedPbr) {
-      const gltfOverride = clonePBRMaterialSnapshot(sharedPbr);
-      for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
-        const ch = PBR_TEXTURE_CHANNELS[i];
-        if (gltfOverride[ch] === null) {
-          gltfOverride[ch] = PBR_TEXTURE_NONE;
-        }
-      }
-      if (this.setBatchPBRMaterialState(gltfSubmeshIds, gltfOverride)) {
-        applied = true;
-      }
-    }
-
-    return applied;
+    if (items.length === 0) return false;
+    this.#ctx.history.execute(
+      new AssignSharedMaterialCommand({
+        items,
+        applyBinding: (target, nextSharedId, pbrState) =>
+          this.#ctx.viewport.setSharedMaterialBinding(
+            target as RedGPU.Display.Mesh,
+            nextSharedId,
+            pbrState
+          ),
+        syncAssetUsage: () => this.#ctx.syncAssetUsage(),
+        eventBus: this.#ctx.eventBus,
+      })
+    );
+    return true;
   }
 
   #applySharedMaterialState(sharedMaterialId: string, nextState: PBRMaterialSnapshot): string[] {
@@ -386,6 +378,10 @@ export class MaterialAssetController {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return null;
     const meta = this.#ctx.viewport.getNodeMetadata(node);
+    if (meta?.sharedMaterialId) {
+      const sharedName = this.#ctx.assetRegistry.get(meta.sharedMaterialId)?.name?.trim();
+      if (sharedName) return sharedName;
+    }
     const pbrMatName = meta?.pbrState?.materialName?.trim();
     if (pbrMatName) return pbrMatName;
     const matName = getNodeMaterialName(node);

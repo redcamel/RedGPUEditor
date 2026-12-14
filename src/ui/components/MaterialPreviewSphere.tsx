@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
+import { MATERIAL_TYPE, type PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
 import type { CustomShaderSnapshot } from '../../editor/core/ShaderTypes';
 import {
   PREVIEW_BACKDROP,
@@ -308,7 +308,15 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
             {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
           </div>
           <div className={styles.meta}>
-            M {metallicText} · R {roughnessText} · IOR {iorText}
+            {pbr.materialType === MATERIAL_TYPE.PHONG
+              ? `Phong · Shininess ${mixedFields?.shininess ? '—' : Math.round(pbr.shininess)} · Spec ${mixedFields?.specularFactor ? '—' : pbr.specularFactor.toFixed(2)}`
+              : pbr.materialType === MATERIAL_TYPE.COLOR
+                ? `Color · ${mixedFields?.baseColorHex ? '—' : pbr.baseColorHex.toUpperCase()}`
+                : pbr.materialType === MATERIAL_TYPE.BITMAP
+                  ? 'Bitmap · Unlit Texture'
+                  : pbr.materialType === MATERIAL_TYPE.SHADER
+                    ? `WGSL · ${pbr.customShader?.uniforms.length ?? 0} uniforms`
+                    : `M ${metallicText} · R ${roughnessText} · IOR ${iorText}`}
           </div>
           {onChangePreviewBackdrop || actions ? (
             <div className={styles.actionRow}>

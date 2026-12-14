@@ -42,6 +42,7 @@ export interface GltfSubnodeOverride {
   transform?: Partial<TransformSnapshot>;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
   pbr?: Partial<PBRMaterialSnapshot>;
+  sharedMaterialId?: string;
 }
 
 export interface GltfSubnodeBreadcrumbItem {

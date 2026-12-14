@@ -8,7 +8,12 @@ import {
   asTransformTarget,
   getNodeParentContainer,
 } from '../core/redgpuTypeAdapters';
-import { NODE_KIND, is2DNodeKind, type NodeKind } from '../core/PrimitiveTypes';
+import {
+  GLTF_SUBNODE_ROLE,
+  NODE_KIND,
+  is2DNodeKind,
+  type NodeKind,
+} from '../core/PrimitiveTypes';
 import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
@@ -471,12 +476,32 @@ export class SceneGraphController {
     return created.id;
   }
 
+  #hasGltfJointInSubtree(root: object): boolean {
+    const meta = this.#ctx.viewport.getNodeMetadata(root);
+    if (meta?.gltfSubnodeRole === GLTF_SUBNODE_ROLE.JOINT) return true;
+    const children = (root as { children?: object[] }).children;
+    if (!Array.isArray(children)) return false;
+    for (let i = 0; i < children.length; i += 1) {
+      if (this.#hasGltfJointInSubtree(children[i])) return true;
+    }
+    return false;
+  }
+
   #removeObjectById(id: string): boolean {
     const scene = this.#ctx.viewport.scene;
     const rawNode = this.#ctx.idMap.getObject<object>(id);
     if (!scene || !rawNode) return false;
-    if (this.#ctx.viewport.isGltfInternalSubmesh(rawNode)) return false;
-    if (this.#ctx.nodeMeta.isLocked(rawNode)) return false;
+    if (this.#ctx.isEffectivelyLocked(rawNode)) return false;
+
+    const isGltfSubnode = this.#ctx.viewport.isGltfInternalSubmesh(rawNode);
+    if (isGltfSubnode && this.#hasGltfJointInSubtree(rawNode)) {
+      this.#ctx.eventBus.emit(EDITOR_EVENT.TOAST_PUSHED, {
+        level: 'warning',
+        title: 'Hierarchy',
+        message: 'Skeleton joint nodes cannot be deleted.',
+      });
+      return false;
+    }
 
     const meta = this.#ctx.viewport.getNodeMetadata(rawNode);
     if (is2DNodeKind(meta?.nodeKind)) {
@@ -522,9 +547,8 @@ export class SceneGraphController {
     }
 
     const node = rawNode as RedGPU.Display.Mesh;
-    const parent =
-      this.#ctx.viewport.findParentContainer(node) ??
-      asSceneContainer(scene);
+    const parent = this.#ctx.viewport.findParentContainer(node) ?? (isGltfSubnode ? null : asSceneContainer(scene));
+    if (!parent) return false;
 
     this.#ctx.history.execute(
       new RemoveObjectCommand({
@@ -538,8 +562,10 @@ export class SceneGraphController {
         },
         onDetach: (detached) => {
           this.#ctx.handleNodeDetached(detached);
+          this.#ctx.syncAssetUsage();
         },
         onPermanentRemove: (removedMesh, removedId) => {
+          if (isGltfSubnode) return;
           this.#ctx.viewport.releaseMeshAssets(removedMesh);
           this.#ctx.unregisterSubtreeIds(removedMesh, removedId);
         },

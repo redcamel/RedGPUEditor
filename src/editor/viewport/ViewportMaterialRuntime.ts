@@ -316,16 +316,23 @@ export class ViewportMaterialRuntime {
       }
     };
 
+    const walkAttachedSubtree = (root: object) => {
+      const children = (root as { children?: object[] }).children;
+      if (!Array.isArray(children)) return;
+      for (let i = 0; i < children.length; i += 1) {
+        const child = children[i];
+        checkNode(child, false);
+        walkAttachedSubtree(child);
+      }
+    };
+
     const walk3D = (container?: { children: RedGPU.Display.Mesh[] }) => {
       const nodes = this.#deps.getUserSceneChildren(container);
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
         checkNode(node, false);
-        const gltfSubnodes = this.#deps.getGltfSubnodeMap(node);
-        if (gltfSubnodes) {
-          for (const subnode of gltfSubnodes.values()) {
-            checkNode(subnode, false);
-          }
+        if (this.#deps.getGltfSubnodeMap(node)) {
+          walkAttachedSubtree(node);
         }
         walk3D(node);
       }
@@ -368,16 +375,23 @@ export class ViewportMaterialRuntime {
       }
     };
 
+    const walkAttachedSubtree = (root: object) => {
+      const children = (root as { children?: object[] }).children;
+      if (!Array.isArray(children)) return;
+      for (let i = 0; i < children.length; i += 1) {
+        const child = children[i];
+        this.#visitNodeAssetRefs(child, false, bump);
+        walkAttachedSubtree(child);
+      }
+    };
+
     const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
       const nodes = this.#deps.getUserSceneChildren(container);
       for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[i];
         this.#visitNodeAssetRefs(node, false, bump);
-        const gltfSubnodes = this.#deps.getGltfSubnodeMap(node);
-        if (gltfSubnodes) {
-          for (const subnode of gltfSubnodes.values()) {
-            this.#visitNodeAssetRefs(subnode, false, bump);
-          }
+        if (this.#deps.getGltfSubnodeMap(node)) {
+          walkAttachedSubtree(node);
         }
         walk(node);
       }

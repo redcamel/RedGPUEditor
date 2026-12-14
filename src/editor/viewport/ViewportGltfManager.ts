@@ -228,15 +228,35 @@ export class ViewportGltfManager {
     return initial ? { ...initial } : null;
   }
 
+  #collectAttachedSubtreeSet(rootNode: object): Set<object> {
+    const attached = new Set<object>();
+    const walk = (node: object) => {
+      attached.add(node);
+      const children = (node as { children?: object[] }).children;
+      if (!Array.isArray(children)) return;
+      for (let i = 0; i < children.length; i += 1) {
+        walk(children[i]);
+      }
+    };
+    walk(rootNode);
+    return attached;
+  }
+
   getSubnodeOverrides(rootNode: object): Record<string, GltfSubnodeOverride> | undefined {
     const subnodeMap = this.#subnodeMap.get(rootNode);
     if (!subnodeMap) return undefined;
 
+    const attachedSet = this.#collectAttachedSubtreeSet(rootNode);
     const overrides: Record<string, GltfSubnodeOverride> = {};
     let count = 0;
     for (const [nodePath, subnode] of subnodeMap.entries()) {
       const initial = this.#initialTransforms.get(subnode);
       if (!initial) continue;
+      if (!attachedSet.has(subnode)) {
+        overrides[nodePath] = { deleted: true };
+        count += 1;
+        continue;
+      }
       const current = captureTransform(asTransformTarget(subnode));
       const visible = this.#deps.nodeMeta.isVisible(subnode);
       const initialRenderState = this.#initialRenderStates.get(subnode);
@@ -281,6 +301,10 @@ export class ViewportGltfManager {
       const subnode = subnodeMap.get(nodePath);
       if (!subnode) continue;
       const ov = overrides[nodePath];
+      if (ov.deleted === true) {
+        this.#deps.findParentContainer(subnode)?.removeChild(subnode);
+        continue;
+      }
       if (typeof ov.name === 'string' && ov.name.trim()) {
         subnode.name = ov.name.trim();
       }

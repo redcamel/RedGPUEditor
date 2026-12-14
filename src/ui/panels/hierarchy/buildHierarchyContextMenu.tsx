@@ -13,7 +13,7 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
-import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
+import { GLTF_SUBNODE_ROLE, type NodeKind } from '../../../editor/core/PrimitiveTypes';
 import type { ContextMenuEntry } from '../../components/ContextMenu';
 import { CREATE_3D_NODE_GROUPS } from '../../createNodeCatalog';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
@@ -63,6 +63,9 @@ export function buildHierarchyRowContextMenu(
   actions: HierarchyContextMenuActions
 ): ContextMenuEntry[] {
   const canMutateRow = !entry.isGltfSubnode && !effectiveLocked;
+  const canDeleteRow =
+    !effectiveLocked &&
+    (!entry.isGltfSubnode || entry.gltfSubnodeRole !== GLTF_SUBNODE_ROLE.JOINT);
   const entries: ContextMenuEntry[] = [
     {
       id: 'create-child',
@@ -93,7 +96,7 @@ export function buildHierarchyRowContextMenu(
       label: 'Rename',
       icon: <Pencil size={14} />,
       shortcut: 'F2',
-      disabled: !canMutateRow,
+      disabled: effectiveLocked,
       onSelect: () => actions.onStartRename(entry),
     },
     { type: 'divider', id: 'div-view' },
@@ -137,7 +140,7 @@ export function buildHierarchyRowContextMenu(
       icon: <Trash2 size={14} />,
       shortcut: 'Del',
       danger: true,
-      disabled: !canMutateRow,
+      disabled: !canDeleteRow,
       onSelect: actions.onRemoveSelected,
     }
   );

@@ -9,6 +9,7 @@ import styles from './HierarchyPanel.module.css';
 export interface HierarchyHeaderProps {
   searchQuery: string;
   hasMutableUserSelection: boolean;
+  hasDeletableSelection: boolean;
   onSearchChange: (query: string) => void;
   onAddNode: (kind: NodeKind) => void;
   onDuplicateSelected: () => void;
@@ -18,6 +19,7 @@ export interface HierarchyHeaderProps {
 export function HierarchyHeader({
   searchQuery,
   hasMutableUserSelection,
+  hasDeletableSelection,
   onSearchChange,
   onAddNode,
   onDuplicateSelected,
@@ -128,7 +130,7 @@ export function HierarchyHeader({
           <button
             type="button"
             className={`${styles.iconButton} ${styles.iconButtonDanger}`}
-            disabled={!hasMutableUserSelection}
+            disabled={!hasDeletableSelection}
             onClick={onRemoveSelected}
             aria-label="Delete Selected"
           >

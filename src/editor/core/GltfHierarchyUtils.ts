@@ -155,8 +155,13 @@ export function computeGltfSubnodeOverride(
   currentPbr?: PBRMaterialSnapshot,
   initialName?: string,
   currentName?: string,
-  currentSharedMaterialId?: string | null
+  currentSharedMaterialId?: string | null,
+  isDeleted: boolean = false
 ): GltfSubnodeOverride | null {
+  if (isDeleted) {
+    return { deleted: true };
+  }
+
   const transformDiff: Partial<TransformSnapshot> = {};
   let hasTransformDiff = false;
 
@@ -225,6 +230,7 @@ function cloneGltfSubnodeOverride(src: GltfSubnodeOverride): GltfSubnodeOverride
   return {
     ...(src.name !== undefined ? { name: src.name } : {}),
     ...(src.visible !== undefined ? { visible: src.visible } : {}),
+    ...(src.deleted !== undefined ? { deleted: src.deleted } : {}),
     ...(src.transform ? { transform: { ...src.transform } } : {}),
     ...(src.meshRenderState ? { meshRenderState: { ...src.meshRenderState } } : {}),
     ...(src.pbr ? { pbr: { ...src.pbr } } : {}),

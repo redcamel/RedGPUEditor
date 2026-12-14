@@ -39,6 +39,7 @@ export interface GltfSubmeshInfo {
 export interface GltfSubnodeOverride {
   name?: string;
   visible?: boolean;
+  deleted?: boolean;
   transform?: Partial<TransformSnapshot>;
   meshRenderState?: Partial<MeshRenderStateSnapshot>;
   pbr?: Partial<PBRMaterialSnapshot>;

@@ -1,6 +1,6 @@
 import { ASSET_KIND, AssetRegistry, type AssetEntry, type AssetKind } from '../core/AssetRegistry';
 import { EDITOR_EVENT, EditorEventBus } from '../core/EditorEventBus';
-import { AssetBlobStore, type StoredAssetBlob } from './AssetBlobStore';
+import { AssetBlobStore, type StoredAssetBlob, type StoredAssetMeta } from './AssetBlobStore';
 import { packGltfPackages } from './GltfPackagePacker';
 import { convertHdrToCubeFaceUrls } from './HdrEquirectConverter';
 import { extractZipArchives, type AssetImportSource } from './ZipArchiveExtractor';
@@ -431,42 +431,7 @@ export class AssetImporter {
         continue;
       }
 
-      const resourceDescriptor = {
-        kind: record.kind,
-        name: record.name,
-        extension: record.extension,
-        mimeType: record.mimeType,
-        destroy: () => {
-          this.#revokeObjectUrl(record.assetId);
-        },
-      };
-
-      const compressionBadges =
-        Array.isArray(record.compressionBadges) && record.compressionBadges.length > 0
-          ? [...record.compressionBadges]
-          : undefined;
-
-      this.#registry.register(record.kind, resourceDescriptor, {
-        id: record.assetId,
-        name: record.name,
-        initialRefCount: 0,
-        keepAliveWhenUnused: true,
-        metadata: {
-          extension: record.extension,
-          ...(record.runtimeExtension ? { runtimeExtension: record.runtimeExtension } : {}),
-          mimeType: record.mimeType,
-          byteLength: record.byteLength,
-          contentKey: record.contentKey,
-          thumbnailDataUrl: record.thumbnailDataUrl,
-          ...(typeof record.thumbnailVersion === 'number'
-            ? { thumbnailVersion: record.thumbnailVersion }
-            : {}),
-          ...(compressionBadges ? { compressionBadges } : {}),
-          ...(record.folderId ? { folderId: record.folderId } : {}),
-          createdAt: record.createdAt,
-          source: 'imported',
-        },
-      });
+      this.#registerStoredAssetMeta(record);
 
       hydratedCount += 1;
     }
@@ -627,32 +592,47 @@ export class AssetImporter {
     });
     this.#crcCache.set(normalizedRecord.assetId, computeCrc32(bufferCopy));
 
-    this.#registry.register(normalizedRecord.kind, { assetId: normalizedRecord.assetId }, {
-      id: normalizedRecord.assetId,
-      name: normalizedRecord.name,
+    this.#registerStoredAssetMeta(normalizedRecord);
+    return true;
+  }
+
+  #registerStoredAssetMeta(record: StoredAssetMeta): void {
+    const resourceDescriptor = {
+      kind: record.kind,
+      name: record.name,
+      extension: record.extension,
+      mimeType: record.mimeType,
+      destroy: () => {
+        this.#revokeObjectUrl(record.assetId);
+      },
+    };
+
+    const compressionBadges =
+      Array.isArray(record.compressionBadges) && record.compressionBadges.length > 0
+        ? [...record.compressionBadges]
+        : undefined;
+
+    this.#registry.register(record.kind, resourceDescriptor, {
+      id: record.assetId,
+      name: record.name,
+      initialRefCount: 0,
       keepAliveWhenUnused: true,
       metadata: {
-        extension: normalizedRecord.extension,
-        ...(normalizedRecord.runtimeExtension
-          ? { runtimeExtension: normalizedRecord.runtimeExtension }
+        extension: record.extension,
+        ...(record.runtimeExtension ? { runtimeExtension: record.runtimeExtension } : {}),
+        mimeType: record.mimeType,
+        byteLength: record.byteLength,
+        contentKey: record.contentKey,
+        thumbnailDataUrl: record.thumbnailDataUrl,
+        ...(typeof record.thumbnailVersion === 'number'
+          ? { thumbnailVersion: record.thumbnailVersion }
           : {}),
-        mimeType: normalizedRecord.mimeType,
-        byteLength: normalizedRecord.byteLength,
-        contentKey: normalizedRecord.contentKey,
-        thumbnailDataUrl: normalizedRecord.thumbnailDataUrl,
-        ...(typeof normalizedRecord.thumbnailVersion === 'number'
-          ? { thumbnailVersion: normalizedRecord.thumbnailVersion }
-          : {}),
-        ...(Array.isArray(normalizedRecord.compressionBadges) &&
-        normalizedRecord.compressionBadges.length > 0
-          ? { compressionBadges: [...normalizedRecord.compressionBadges] }
-          : {}),
-        ...(normalizedRecord.folderId ? { folderId: normalizedRecord.folderId } : {}),
-        createdAt: normalizedRecord.createdAt,
+        ...(compressionBadges ? { compressionBadges } : {}),
+        ...(record.folderId ? { folderId: record.folderId } : {}),
+        createdAt: record.createdAt,
         source: 'imported',
       },
     });
-    return true;
   }
 
   async purgeUnusedIds(): Promise<string[]> {

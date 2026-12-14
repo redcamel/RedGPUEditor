@@ -1,10 +1,7 @@
 import type * as RedGPU from 'redgpu';
 import { ASSET_KIND } from '../core/AssetRegistry';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
-import {
-  createDefaultEnvironmentSnapshot,
-  createDefaultPBRMaterialSnapshot,
-} from '../core/LookDevTypes';
+import { createDefaultEnvironmentSnapshot } from '../core/LookDevTypes';
 import {
   DEFAULT_SCENE_NAME,
   SCENE_TEMPLATE_ID,
@@ -12,31 +9,23 @@ import {
   resolveNewSceneOptions,
   sanitizeSceneFilename,
   type NewSceneOptions,
-  type SceneTemplateDefinition,
 } from '../core/SceneTemplateCatalog';
-import {
-  NODE_KIND,
-  type MeshRenderStateSnapshot,
-  type NodeKind,
-} from '../core/PrimitiveTypes';
 import { createDefaultPostEffectSnapshot } from '../core/RenderDiagnosticsTypes';
-import {
-  createDefaultWindSnapshot,
-  type GltfSubnodeOverride,
-} from '../core/RuntimeSimulationTypes';
+import { createDefaultWindSnapshot } from '../core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
-import { isZipMagicBytes } from '../assets/ZipArchivePacker';
 import { AutoSaveStore } from '../serialization/AutoSaveStore';
 import {
   isFileSystemAccessSupported,
   isLocalFileHandleLike,
   isRedgpuPackageFilename,
   openLocalSceneFilePicker,
+  readLocalSceneFileHandle,
   saveLocalSceneFilePicker,
   stripSceneFileExtension,
   writeToLocalFileHandle,
   type LocalFileHandleLike,
   type LocalFileWritableData,
+  type LocalSceneFileContent,
 } from '../serialization/LocalSceneFileBridge';
 import {
   packRedgpuProjectPackage,
@@ -44,16 +33,13 @@ import {
   type PackableProjectAsset,
 } from '../serialization/RedgpuProjectPackage';
 import { collectReferencedAssetIdsFromSceneJson } from '../serialization/SceneAssetRefCollector';
-import {
-  deserializeScene,
-  type DeserializedNodeFactory,
-} from '../serialization/SceneDeserializer';
+import { deserializeScene } from '../serialization/SceneDeserializer';
 import { serializeScene } from '../serialization/SceneSerializer';
 import type { SerializedSharedMaterial } from '../serialization/SceneSchema';
-import type { ViewportBridge } from '../viewport/ViewportBridge';
 import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
 import { asSerializableNodeList } from '../viewport/redgpuInternalTypes';
 import type { EditorControllerContext } from './EditorControllerContext';
+import { SceneNodeHydrator } from './SceneNodeHydrator';
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
@@ -93,6 +79,7 @@ export type OpenLocalSceneResult =
 export class ScenePersistenceController {
   #ctx: EditorControllerContext;
   #deps: ScenePersistenceDeps;
+  #hydrator: SceneNodeHydrator;
   #autoSaveStore: AutoSaveStore;
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
@@ -109,6 +96,9 @@ export class ScenePersistenceController {
   constructor(ctx: EditorControllerContext, deps: ScenePersistenceDeps) {
     this.#ctx = ctx;
     this.#deps = deps;
+    this.#hydrator = new SceneNodeHydrator(ctx, {
+      applyTransformSnapshot: deps.applyTransformSnapshot,
+    });
     this.#autoSaveStore = new AutoSaveStore();
     this.#bindAutoSaveListeners();
   }
@@ -225,7 +215,12 @@ export class ScenePersistenceController {
 
       deserializeScene<RedGPU.Display.Mesh>(rawJson, {
         createNode: (params) =>
-          this.#createImported3DNode(params, scene, pendingGltfRestores, pendingShaderRestores),
+          this.#hydrator.createImported3DNode(
+            params,
+            scene,
+            pendingGltfRestores,
+            pendingShaderRestores
+          ),
         attachChild: (parent, child) => {
           if (parent) {
             parent.addChild(child);
@@ -296,93 +291,6 @@ export class ScenePersistenceController {
     );
   }
 
-  #createImported3DNode(
-    params: Parameters<DeserializedNodeFactory<RedGPU.Display.Mesh>['createNode']>[0],
-    scene: RedGPU.Display.Scene,
-    pendingGltfRestores: Array<() => Promise<void>>,
-    pendingShaderRestores: Array<() => Promise<void>>
-  ): RedGPU.Display.Mesh | null {
-    const {
-      id,
-      name,
-      nodeKind,
-      visible,
-      locked,
-      scaleLocked,
-      transform,
-      primitiveKind,
-      colorHex,
-      pbr,
-      sharedMaterialId,
-      light,
-      camera,
-      sprite,
-      spriteSheet,
-      textField,
-      particle,
-      customShader,
-      meshRenderState,
-      modelAssetId,
-      gltfSubnodeOverrides,
-    } = params;
-    const resolvedKind: NodeKind = nodeKind ?? primitiveKind ?? NODE_KIND.BOX;
-    if (resolvedKind === NODE_KIND.GLTF_MODEL && modelAssetId) {
-      const groupContainer = this.#ctx.viewport.createSceneNode(NODE_KIND.GROUP, {
-        id,
-        name,
-        visible,
-        locked,
-        scaleLocked,
-      });
-      if (!groupContainer) return null;
-      this.#deps.applyTransformSnapshot(groupContainer.node, transform);
-      pendingGltfRestores.push(async () => {
-        await this.#replacePlaceholderWithGltfAsync(
-          groupContainer.node,
-          id,
-          name,
-          modelAssetId,
-          transform,
-          visible,
-          locked,
-          scaleLocked,
-          meshRenderState,
-          gltfSubnodeOverrides
-        );
-      });
-      return groupContainer.node;
-    }
-
-    const created = this.#ctx.viewport.createSceneNode(resolvedKind, {
-      id,
-      name,
-      colorHex,
-      visible,
-      locked,
-      scaleLocked,
-      sharedMaterialId,
-      pbrState: pbr,
-      lightState: light,
-      cameraState: camera,
-      spriteState: sprite,
-      spriteSheetState: spriteSheet,
-      textFieldState: textField,
-      particleState: particle,
-      customShaderState: customShader,
-      meshRenderState,
-    });
-    if (!created) return null;
-    this.#deps.applyTransformSnapshot(created.node, transform);
-    if (customShader?.enabled) {
-      pendingShaderRestores.push(async () => {
-        if (this.#ctx.viewport.scene === scene) {
-          await this.#ctx.viewport.applyCustomShaderStateAsync(created.node, customShader);
-        }
-      });
-    }
-    return created.node;
-  }
-
   #runPendingAsyncRestores(
     scene: RedGPU.Display.Scene,
     pendingGltfRestores: Array<() => Promise<void>>,
@@ -430,34 +338,7 @@ export class ScenePersistenceController {
   }
 
   populateDefaultScene(options?: { includeBox?: boolean }): void {
-    const scene = this.#ctx.viewport.scene;
-    if (!scene) return;
-
-    const dirCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
-      name: 'Directional Light',
-      colorHex: '#ffffff',
-    });
-    if (dirCreated) {
-      dirCreated.node.x = 3;
-      dirCreated.node.y = 5;
-      dirCreated.node.z = 3;
-      scene.addChild(dirCreated.node);
-    }
-
-    if (options?.includeBox) {
-      const boxCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.BOX, {
-        name: 'Box_1',
-      });
-      if (boxCreated) {
-        scene.addChild(boxCreated.node);
-        this.#ctx.state.setSelection([boxCreated.id]);
-      }
-    }
-
-    this.#ctx.syncAssetUsage();
-    this.#ctx.eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#ctx.state.sceneId });
-    this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
-    this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
+    this.#hydrator.populateDefaultScene(options);
   }
 
   async newScene(options?: Partial<NewSceneOptions>): Promise<void> {
@@ -480,7 +361,7 @@ export class ScenePersistenceController {
 
       const scene = this.#ctx.viewport.scene;
       if (scene) {
-        this.#populateTemplateSceneNodes(scene, template, resolved);
+        this.#hydrator.populateTemplateSceneNodes(scene, template, resolved);
         if (options) {
           this.#deps.applyEnvironmentPreset(resolved.environmentPresetId);
           this.#deps.applyRenderingPreset(resolved.renderingPresetId);
@@ -497,74 +378,6 @@ export class ScenePersistenceController {
     }
 
     await this.saveAutoSnapshot();
-  }
-
-  #populateTemplateSceneNodes(
-    scene: RedGPU.Display.Scene,
-    template: SceneTemplateDefinition,
-    resolved: NewSceneOptions
-  ): void {
-    const dirCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
-      name: 'Directional Light',
-      colorHex: '#ffffff',
-    });
-    if (dirCreated) {
-      dirCreated.node.x = 3;
-      dirCreated.node.y = 5;
-      dirCreated.node.z = 3;
-      scene.addChild(dirCreated.node);
-    }
-
-    if (template.includeRimLight) {
-      const rimCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.POINT_LIGHT, {
-        name: 'Rim Light',
-        colorHex: '#9ec5ff',
-      });
-      if (rimCreated) {
-        rimCreated.node.x = -3;
-        rimCreated.node.y = 3.2;
-        rimCreated.node.z = -3;
-        scene.addChild(rimCreated.node);
-      }
-    }
-
-    if (resolved.includeGroundPlane) {
-      const groundPbr = {
-        ...createDefaultPBRMaterialSnapshot('#3a414d'),
-        materialName: 'Ground Matte',
-        roughnessFactor: 0.85,
-        metallicFactor: 0,
-      };
-      const groundCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.PLANE, {
-        name: 'Ground',
-        colorHex: '#3a414d',
-        pbrState: groundPbr,
-        meshRenderState: {
-          castShadow: false,
-          receiveShadow: true,
-        },
-      });
-      if (groundCreated) {
-        groundCreated.node.x = 0;
-        groundCreated.node.y = 0;
-        groundCreated.node.z = 0;
-        groundCreated.node.rotationX = -90;
-        groundCreated.node.scaleX = 6;
-        groundCreated.node.scaleY = 6;
-        scene.addChild(groundCreated.node);
-      }
-    }
-
-    if (template.includeSampleBox) {
-      const boxCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.BOX, {
-        name: 'Box_1',
-      });
-      if (boxCreated) {
-        boxCreated.node.y = resolved.includeGroundPlane ? 0.5 : 0;
-        scene.addChild(boxCreated.node);
-        this.#ctx.state.setSelection([boxCreated.id]);
-      }
-    }
   }
 
   async saveAutoSnapshot(): Promise<number | null> {
@@ -733,19 +546,21 @@ export class ScenePersistenceController {
       return { status: 'error', message: result.message };
     }
 
+    return this.#loadAndAttachLocalFile(
+      result.handle,
+      result.format === 'package'
+        ? { format: 'package', buffer: result.buffer }
+        : { format: 'json', text: result.text }
+    );
+  }
+
+  async openFromLocalFileHandle(handle: LocalFileHandleLike): Promise<OpenLocalSceneResult> {
+    if (!this.#ctx.viewport.scene) {
+      return { status: 'error', message: 'Scene is not initialized.' };
+    }
     try {
-      if (result.format === 'package') {
-        await this.importProjectPackageAsync(result.buffer, result.name);
-      } else {
-        await this.importSceneJsonAsync(result.text, {
-          fallbackSceneName: stripSceneFileExtension(result.name),
-          saveSnapshotAfterRestore: true,
-        });
-      }
-      this.#isFileDirty = false;
-      this.#setLocalFileHandle(result.handle);
-      await this.#autoSaveStore.saveFileHandle(result.handle);
-      return { status: 'opened', fileName: result.name };
+      const content = await readLocalSceneFileHandle(handle);
+      return await this.#loadAndAttachLocalFile(handle, content);
     } catch (err) {
       return {
         status: 'error',
@@ -754,25 +569,15 @@ export class ScenePersistenceController {
     }
   }
 
-  async openFromLocalFileHandle(handle: LocalFileHandleLike): Promise<OpenLocalSceneResult> {
-    if (!this.#ctx.viewport.scene) {
-      return { status: 'error', message: 'Scene is not initialized.' };
-    }
+  async #loadAndAttachLocalFile(
+    handle: LocalFileHandleLike,
+    content: LocalSceneFileContent
+  ): Promise<OpenLocalSceneResult> {
     try {
-      const file = await handle.getFile();
-      if (typeof file.arrayBuffer === 'function') {
-        const buffer = await file.arrayBuffer();
-        if (isZipMagicBytes(buffer)) {
-          await this.importProjectPackageAsync(buffer, handle.name);
-        } else {
-          await this.importSceneJsonAsync(new TextDecoder('utf-8').decode(buffer), {
-            fallbackSceneName: stripSceneFileExtension(handle.name),
-            saveSnapshotAfterRestore: true,
-          });
-        }
+      if (content.format === 'package') {
+        await this.importProjectPackageAsync(content.buffer, handle.name);
       } else {
-        const text = await file.text();
-        await this.importSceneJsonAsync(text, {
+        await this.importSceneJsonAsync(content.text, {
           fallbackSceneName: stripSceneFileExtension(handle.name),
           saveSnapshotAfterRestore: true,
         });
@@ -846,74 +651,6 @@ export class ScenePersistenceController {
       this.#unsubscribers[i]();
     }
     this.#unsubscribers.length = 0;
-  }
-
-  async #replacePlaceholderWithGltfAsync(
-    placeholder: RedGPU.Display.Mesh,
-    id: string,
-    name: string,
-    modelAssetId: string,
-    transform: TransformSnapshot,
-    visible: boolean,
-    locked: boolean,
-    scaleLocked: boolean,
-    meshRenderState?: Partial<MeshRenderStateSnapshot>,
-    gltfSubnodeOverrides?: Record<string, GltfSubnodeOverride>
-  ): Promise<void> {
-    const scene = this.#ctx.viewport.scene;
-    if (!scene) return;
-    const acquired = await this.#ctx.assetImporter.acquireObjectUrlAsync(modelAssetId);
-    if (!acquired) return;
-    const initialParent = this.#ctx.viewport.findParentContainer(placeholder);
-    if (!initialParent) return;
-
-    let created: Awaited<ReturnType<ViewportBridge['instantiateGltfAsset']>> = null;
-    try {
-      created = await this.#ctx.viewport.instantiateGltfAsset({
-        assetId: modelAssetId,
-        url: acquired.taggedUrl,
-        name,
-        id,
-        visible,
-        locked,
-        scaleLocked,
-        meshRenderState,
-        gltfSubnodeOverrides,
-      });
-    } catch {
-      return;
-    }
-    if (!created) return;
-
-    const currentParent =
-      this.#ctx.viewport.scene === scene ? this.#ctx.viewport.findParentContainer(placeholder) : null;
-    if (!currentParent) {
-      this.#ctx.viewport.releaseMeshAssets(created.node);
-      this.#ctx.idMap.unregisterObject(created.node);
-      return;
-    }
-
-    const indexInParent = currentParent.children.indexOf(placeholder);
-    const existingChildren = this.#ctx.viewport.getUserSceneChildren(placeholder);
-    for (let i = 0; i < existingChildren.length; i += 1) {
-      placeholder.removeChild(existingChildren[i]);
-    }
-
-    this.#ctx.idMap.unregisterObject(placeholder);
-    this.#ctx.viewport.releaseMeshAssets(placeholder);
-    currentParent.removeChild(placeholder);
-
-    this.#deps.applyTransformSnapshot(created.node, transform);
-    if (typeof currentParent.addChildAt === 'function' && indexInParent >= 0) {
-      currentParent.addChildAt(created.node, indexInParent);
-    } else {
-      currentParent.addChild(created.node);
-    }
-
-    for (let i = 0; i < existingChildren.length; i += 1) {
-      created.node.addChild(existingChildren[i]);
-    }
-    this.#ctx.syncAssetUsage();
   }
 
   #clearUserScene(): void {

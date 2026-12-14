@@ -63,6 +63,10 @@ export const SCENE_FILE_PICKER_TYPES: FilePickerAcceptType[] = [
   },
 ];
 
+export type LocalSceneFileContent =
+  | { format: 'package'; buffer: ArrayBuffer }
+  | { format: 'json'; text: string };
+
 export type OpenLocalSceneFileResult =
   | { status: 'ok'; format: 'package'; handle: LocalFileHandleLike; name: string; buffer: ArrayBuffer }
   | { status: 'ok'; format: 'json'; handle: LocalFileHandleLike; name: string; text: string }
@@ -128,6 +132,20 @@ export function stripSceneFileExtension(fileName: string): string {
   return withoutExt.length > 0 ? withoutExt : trimmed;
 }
 
+export async function readLocalSceneFileHandle(
+  handle: LocalFileHandleLike
+): Promise<LocalSceneFileContent> {
+  const file = await handle.getFile();
+  if (typeof file.arrayBuffer === 'function') {
+    const buffer = await file.arrayBuffer();
+    if (isZipMagicBytes(buffer)) {
+      return { format: 'package', buffer };
+    }
+    return { format: 'json', text: textDecoder.decode(buffer) };
+  }
+  return { format: 'json', text: await file.text() };
+}
+
 export async function openLocalSceneFilePicker(
   win?: FileSystemPickerWindow | null
 ): Promise<OpenLocalSceneFileResult> {
@@ -145,34 +163,22 @@ export async function openLocalSceneFilePicker(
     if (!handle) {
       return { status: 'cancelled' };
     }
-    const file = await handle.getFile();
-    if (typeof file.arrayBuffer === 'function') {
-      const buffer = await file.arrayBuffer();
-      if (isZipMagicBytes(buffer)) {
-        return {
-          status: 'ok',
-          format: 'package',
-          handle,
-          name: handle.name,
-          buffer,
-        };
-      }
+    const content = await readLocalSceneFileHandle(handle);
+    if (content.format === 'package') {
       return {
         status: 'ok',
-        format: 'json',
+        format: 'package',
         handle,
         name: handle.name,
-        text: textDecoder.decode(buffer),
+        buffer: content.buffer,
       };
     }
-
-    const text = await file.text();
     return {
       status: 'ok',
       format: 'json',
       handle,
       name: handle.name,
-      text,
+      text: content.text,
     };
   } catch (err) {
     if (isAbortError(err)) {

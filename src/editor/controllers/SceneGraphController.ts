@@ -495,9 +495,9 @@ export class SceneGraphController {
 
     const isGltfSubnode = this.#ctx.viewport.isGltfInternalSubmesh(rawNode);
     if (isGltfSubnode && this.#hasGltfJointInSubtree(rawNode)) {
-      this.#ctx.eventBus.emit(EDITOR_EVENT.TOAST_PUSHED, {
-        level: 'warning',
-        title: 'Hierarchy',
+      this.#ctx.eventBus.emit(EDITOR_EVENT.NOTIFICATION, {
+        level: 'warn',
+        source: 'Hierarchy',
         message: 'Skeleton joint nodes cannot be deleted.',
       });
       return false;

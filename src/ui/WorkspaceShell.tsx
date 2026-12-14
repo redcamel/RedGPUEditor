@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
   type RedDokiaController,
+  type RedDokiaLayoutNode,
   type RedDokiaLayoutSchema,
   type RedDokiaViewSchema,
 } from 'reddokia/react';
@@ -124,12 +125,33 @@ function downloadJsonFile(filename: string, content: string): void {
   URL.revokeObjectURL(url);
 }
 
+function hasLayoutNodeId(node: RedDokiaLayoutNode, targetId: string): boolean {
+  if (node.id === targetId) return true;
+  if (node.type === 'split') {
+    for (let i = 0; i < node.children.length; i += 1) {
+      if (hasLayoutNodeId(node.children[i], targetId)) return true;
+    }
+  }
+  return false;
+}
+
+function hasLayoutViewId(node: RedDokiaLayoutNode, targetViewId: string): boolean {
+  if (node.type === 'group') {
+    return node.views.includes(targetViewId);
+  }
+  for (let i = 0; i < node.children.length; i += 1) {
+    if (hasLayoutViewId(node.children[i], targetViewId)) return true;
+  }
+  return false;
+}
+
 export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const assetInputRef = useRef<HTMLInputElement | null>(null);
   const dokiaControllerRef = useRef<RedDokiaController | null>(null);
   const preSplitLayoutJsonRef = useRef<string | null>(null);
+  const closingShaderGuardRef = useRef(false);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
   const isDirty = useIsDirty();
 
@@ -363,6 +385,39 @@ export function WorkspaceShell() {
         storageKey="redgpu-editor-layout-v3"
         onReady={(controller) => {
           dokiaControllerRef.current = controller;
+        }}
+        onBeforeCloseView={(viewId) => {
+          if (viewId !== 'shader' || closingShaderGuardRef.current) return true;
+          const controller = dokiaControllerRef.current;
+          if (!controller) return true;
+
+          const inShaderSplit =
+            Boolean(preSplitLayoutJsonRef.current) ||
+            hasLayoutNodeId(controller.getLayoutState().rootGrid, 'contents-shader-pane');
+          if (!inShaderSplit) return true;
+
+          const saved = preSplitLayoutJsonRef.current;
+          preSplitLayoutJsonRef.current = null;
+
+          let restored = false;
+          if (saved) {
+            restored = controller.importLayoutJson(saved);
+          }
+          if (!restored) {
+            controller.setLayout(
+              buildWorkspaceLayoutPreset(WORKSPACE_LAYOUT_PRESET.DEFAULT, topBar, statusBar)
+            );
+          }
+
+          if (hasLayoutViewId(controller.getLayoutState().rootGrid, 'shader')) {
+            closingShaderGuardRef.current = true;
+            try {
+              controller.closeView('shader');
+            } finally {
+              closingShaderGuardRef.current = false;
+            }
+          }
+          return false;
         }}
       />
       <ToastContainer />

@@ -22,6 +22,7 @@ import {
   stripSceneFileExtension,
   type LocalFileWritableData,
 } from '../editor/serialization/LocalSceneFileBridge';
+import { attachPwaLaunchQueue } from '../editor/serialization/PwaLaunchQueueBridge';
 import { collectInputAssetSources } from './utils/droppedFilesCollector';
 import { useEditorApp } from './EditorAppContext';
 import {
@@ -175,6 +176,19 @@ export function WorkspaceShell() {
       }
     });
   }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs]);
+
+  useEffect(() => {
+    attachPwaLaunchQueue((handle) => {
+      void app.enqueueLaunchFileHandle(handle).then((result) => {
+        if (!result) return;
+        if (result.status === 'opened') {
+          app.notify('success', `Opened "${result.fileName}"`, 'File');
+        } else if (result.status === 'error') {
+          app.notify('error', `Failed to open "${handle.name}": ${result.message}`, 'File');
+        }
+      });
+    });
+  }, [app]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {

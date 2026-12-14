@@ -25,6 +25,7 @@ import {
   type GltfSubnodeOverride,
 } from '../core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
+import { isZipMagicBytes } from '../assets/ZipArchivePacker';
 import { AutoSaveStore } from '../serialization/AutoSaveStore';
 import {
   isFileSystemAccessSupported,
@@ -96,6 +97,7 @@ export class ScenePersistenceController {
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
   #localFileHandle: LocalFileHandleLike | null = null;
+  #pendingLaunchHandle: LocalFileHandleLike | null = null;
   #isAutoSaveDirty: boolean = false;
   #isFileDirty: boolean = false;
   #isDirty: boolean = false;
@@ -752,10 +754,63 @@ export class ScenePersistenceController {
     }
   }
 
+  async openFromLocalFileHandle(handle: LocalFileHandleLike): Promise<OpenLocalSceneResult> {
+    if (!this.#ctx.viewport.scene) {
+      return { status: 'error', message: 'Scene is not initialized.' };
+    }
+    try {
+      const file = await handle.getFile();
+      if (typeof file.arrayBuffer === 'function') {
+        const buffer = await file.arrayBuffer();
+        if (isZipMagicBytes(buffer)) {
+          await this.importProjectPackageAsync(buffer, handle.name);
+        } else {
+          await this.importSceneJsonAsync(new TextDecoder('utf-8').decode(buffer), {
+            fallbackSceneName: stripSceneFileExtension(handle.name),
+            saveSnapshotAfterRestore: true,
+          });
+        }
+      } else {
+        const text = await file.text();
+        await this.importSceneJsonAsync(text, {
+          fallbackSceneName: stripSceneFileExtension(handle.name),
+          saveSnapshotAfterRestore: true,
+        });
+      }
+      this.#isFileDirty = false;
+      this.#setLocalFileHandle(handle);
+      await this.#autoSaveStore.saveFileHandle(handle);
+      return { status: 'opened', fileName: handle.name };
+    } catch (err) {
+      return {
+        status: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async enqueueLaunchFileHandle(
+    handle: LocalFileHandleLike
+  ): Promise<OpenLocalSceneResult | null> {
+    if (this.#ctx.viewport.scene) {
+      return this.openFromLocalFileHandle(handle);
+    }
+    this.#pendingLaunchHandle = handle;
+    return null;
+  }
+
   async restoreAutoSnapshot(): Promise<boolean> {
     if (!this.#ctx.viewport.scene) return false;
     try {
       await this.#ctx.assetImporter.hydrateFromBlobStore();
+      if (this.#pendingLaunchHandle) {
+        const pending = this.#pendingLaunchHandle;
+        this.#pendingLaunchHandle = null;
+        const launched = await this.openFromLocalFileHandle(pending);
+        if (launched.status === 'opened') {
+          return true;
+        }
+      }
       const [record, storedHandle] = await Promise.all([
         this.#autoSaveStore.load(),
         this.#autoSaveStore.loadFileHandle(),

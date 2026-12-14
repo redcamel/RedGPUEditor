@@ -83,6 +83,7 @@ import {
 } from './controllers/ScenePersistenceController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
+import type { LocalFileHandleLike } from './serialization/LocalSceneFileBridge';
 import {
   loadViewportPrefs,
   saveViewportPrefs,
@@ -1369,6 +1370,16 @@ export class EditorApp {
 
   async openLocalSceneFile(): Promise<OpenLocalSceneResult> {
     return this.#persistence.openLocalSceneFile();
+  }
+
+  async openFromLocalFileHandle(handle: LocalFileHandleLike): Promise<OpenLocalSceneResult> {
+    return this.#persistence.openFromLocalFileHandle(handle);
+  }
+
+  async enqueueLaunchFileHandle(
+    handle: LocalFileHandleLike
+  ): Promise<OpenLocalSceneResult | null> {
+    return this.#persistence.enqueueLaunchFileHandle(handle);
   }
 
   async saveScene(): Promise<SaveSceneResult> {

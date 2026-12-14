@@ -23,6 +23,14 @@ const bootTimeout = new Promise<void>((resolve) => {
   setTimeout(resolve, 150);
 });
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      // Service worker registration is optional for PWA installability.
+    });
+  });
+}
+
 void Promise.race([presetsPromise, bootTimeout]).then(() => {
   createRoot(rootElement).render(
     <StrictMode>

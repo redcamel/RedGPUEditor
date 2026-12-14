@@ -1,0 +1,47 @@
+{
+  "id": "./",
+  "name": "RedGPU Editor",
+  "short_name": "RedGPU",
+  "description": "WebGPU 3D Scene & Shader Studio powered by RedGPU and RedDokia",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {
+      "src": "./icons/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "file_handlers": [
+    {
+      "name": "RedGPU Project",
+      "action": "./",
+      "accept": {
+        "application/x-redgpu-project": [".redgpu"]
+      },
+      "icons": [
+        {
+          "src": "./icons/redgpu-file-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        },
+        {
+          "src": "./icons/redgpu-file-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
+    }
+  ]
+}

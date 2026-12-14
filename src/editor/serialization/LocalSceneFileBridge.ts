@@ -1,17 +1,26 @@
+import { isZipMagicBytes } from '../assets/ZipArchivePacker';
+
 export type LocalFilePermissionState = 'granted' | 'denied' | 'prompt';
 
 export interface LocalFilePermissionDescriptor {
   mode?: 'read' | 'readwrite';
 }
 
+export type LocalFileWritableData = string | Blob;
+
 export interface LocalFileWritableLike {
-  write: (data: string) => Promise<void>;
+  write: (data: LocalFileWritableData) => Promise<void>;
   close: () => Promise<void>;
+}
+
+export interface LocalFileObjectLike {
+  text: () => Promise<string>;
+  arrayBuffer?: () => Promise<ArrayBuffer>;
 }
 
 export interface LocalFileHandleLike {
   name: string;
-  getFile: () => Promise<{ text: () => Promise<string> }>;
+  getFile: () => Promise<LocalFileObjectLike>;
   createWritable: () => Promise<LocalFileWritableLike>;
   queryPermission?: (desc?: LocalFilePermissionDescriptor) => Promise<LocalFilePermissionState>;
   requestPermission?: (desc?: LocalFilePermissionDescriptor) => Promise<LocalFilePermissionState>;
@@ -41,7 +50,13 @@ export interface FileSystemPickerWindow {
 
 export const SCENE_FILE_PICKER_TYPES: FilePickerAcceptType[] = [
   {
-    description: 'RedGPU Scene JSON',
+    description: 'RedGPU Project Package (.redgpu)',
+    accept: {
+      'application/octet-stream': ['.redgpu', '.redgpu.zip'],
+    },
+  },
+  {
+    description: 'RedGPU Scene JSON (.redgpu.json)',
     accept: {
       'application/json': ['.redgpu.json', '.json'],
     },
@@ -49,7 +64,8 @@ export const SCENE_FILE_PICKER_TYPES: FilePickerAcceptType[] = [
 ];
 
 export type OpenLocalSceneFileResult =
-  | { status: 'ok'; handle: LocalFileHandleLike; name: string; text: string }
+  | { status: 'ok'; format: 'package'; handle: LocalFileHandleLike; name: string; buffer: ArrayBuffer }
+  | { status: 'ok'; format: 'json'; handle: LocalFileHandleLike; name: string; text: string }
   | { status: 'cancelled' }
   | { status: 'unsupported' }
   | { status: 'error'; message: string };
@@ -64,6 +80,8 @@ export type WriteLocalFileResult =
   | { status: 'ok' }
   | { status: 'denied' }
   | { status: 'error'; message: string };
+
+const textDecoder = new TextDecoder('utf-8');
 
 function resolvePickerWindow(win?: FileSystemPickerWindow | null): FileSystemPickerWindow | null {
   if (win !== undefined) return win;
@@ -99,9 +117,14 @@ export function isFileSystemAccessSupported(win?: FileSystemPickerWindow | null)
   );
 }
 
+export function isRedgpuPackageFilename(fileName: string): boolean {
+  const lower = fileName.trim().toLowerCase();
+  return lower.endsWith('.redgpu') || lower.endsWith('.redgpu.zip') || lower.endsWith('.zip');
+}
+
 export function stripSceneFileExtension(fileName: string): string {
   const trimmed = fileName.trim();
-  const withoutExt = trimmed.replace(/(\.redgpu)?\.json$/i, '').trim();
+  const withoutExt = trimmed.replace(/(\.redgpu\.json|\.redgpu\.zip|\.redgpu|\.json|\.zip)$/i, '').trim();
   return withoutExt.length > 0 ? withoutExt : trimmed;
 }
 
@@ -123,9 +146,30 @@ export async function openLocalSceneFilePicker(
       return { status: 'cancelled' };
     }
     const file = await handle.getFile();
+    if (typeof file.arrayBuffer === 'function') {
+      const buffer = await file.arrayBuffer();
+      if (isZipMagicBytes(buffer)) {
+        return {
+          status: 'ok',
+          format: 'package',
+          handle,
+          name: handle.name,
+          buffer,
+        };
+      }
+      return {
+        status: 'ok',
+        format: 'json',
+        handle,
+        name: handle.name,
+        text: textDecoder.decode(buffer),
+      };
+    }
+
     const text = await file.text();
     return {
       status: 'ok',
+      format: 'json',
       handle,
       name: handle.name,
       text,
@@ -144,7 +188,9 @@ export async function openLocalSceneFilePicker(
 export async function saveLocalSceneFilePicker(
   win: FileSystemPickerWindow | null | undefined,
   suggestedName: string,
-  content: string
+  contentOrResolver:
+    | LocalFileWritableData
+    | ((fileName: string) => Promise<LocalFileWritableData> | LocalFileWritableData)
 ): Promise<SaveLocalSceneFileResult> {
   const target = resolvePickerWindow(win);
   if (!target || typeof target.showSaveFilePicker !== 'function') {
@@ -156,8 +202,12 @@ export async function saveLocalSceneFilePicker(
       suggestedName,
       types: SCENE_FILE_PICKER_TYPES,
     });
+    const payload =
+      typeof contentOrResolver === 'function'
+        ? await contentOrResolver(handle.name)
+        : contentOrResolver;
     const writable = await handle.createWritable();
-    await writable.write(content);
+    await writable.write(payload);
     await writable.close();
     return {
       status: 'ok',
@@ -177,7 +227,9 @@ export async function saveLocalSceneFilePicker(
 
 export async function writeToLocalFileHandle(
   handle: LocalFileHandleLike,
-  content: string
+  contentOrResolver:
+    | LocalFileWritableData
+    | (() => Promise<LocalFileWritableData> | LocalFileWritableData)
 ): Promise<WriteLocalFileResult> {
   try {
     if (typeof handle.queryPermission === 'function') {
@@ -193,8 +245,10 @@ export async function writeToLocalFileHandle(
       }
     }
 
+    const payload =
+      typeof contentOrResolver === 'function' ? await contentOrResolver() : contentOrResolver;
     const writable = await handle.createWritable();
-    await writable.write(content);
+    await writable.write(payload);
     await writable.close();
     return { status: 'ok' };
   } catch (err) {

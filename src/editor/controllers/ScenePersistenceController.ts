@@ -29,12 +29,19 @@ import { AutoSaveStore } from '../serialization/AutoSaveStore';
 import {
   isFileSystemAccessSupported,
   isLocalFileHandleLike,
+  isRedgpuPackageFilename,
   openLocalSceneFilePicker,
   saveLocalSceneFilePicker,
   stripSceneFileExtension,
   writeToLocalFileHandle,
   type LocalFileHandleLike,
+  type LocalFileWritableData,
 } from '../serialization/LocalSceneFileBridge';
+import {
+  packRedgpuProjectPackage,
+  unpackRedgpuProjectPackage,
+  type PackableProjectAsset,
+} from '../serialization/RedgpuProjectPackage';
 import { collectReferencedAssetIdsFromSceneJson } from '../serialization/SceneAssetRefCollector';
 import {
   deserializeScene,
@@ -73,7 +80,7 @@ export type SaveSceneResult =
 export type SaveSceneAsResult =
   | { status: 'saved-file'; fileName: string }
   | { status: 'cancelled' }
-  | { status: 'unsupported'; json: string; suggestedName: string }
+  | { status: 'unsupported'; payload: LocalFileWritableData; suggestedName: string }
   | { status: 'error'; message: string };
 
 export type OpenLocalSceneResult =
@@ -570,6 +577,68 @@ export class ScenePersistenceController {
     return record.savedAt;
   }
 
+  async exportProjectPackageBlob(): Promise<Blob> {
+    const sceneJson = this.exportSceneJson();
+    const assetIds = collectReferencedAssetIdsFromSceneJson(sceneJson);
+    const packedAssets: PackableProjectAsset[] = [];
+
+    const taskId =
+      assetIds.length > 0
+        ? this.#ctx.tasks.begin({
+            category: 'scene',
+            label: 'Packaging .redgpu',
+            completed: 0,
+            total: assetIds.length,
+          })
+        : null;
+
+    try {
+      for (let i = 0; i < assetIds.length; i += 1) {
+        const assetId = assetIds[i];
+        const exported = await this.#ctx.assetImporter.exportAssetForPackage(assetId);
+        if (exported) {
+          packedAssets.push(exported);
+        }
+        if (taskId) {
+          this.#ctx.tasks.update(taskId, {
+            completed: i + 1,
+            detail: exported?.name,
+          });
+        }
+      }
+      return packRedgpuProjectPackage(sceneJson, packedAssets);
+    } finally {
+      if (taskId) {
+        this.#ctx.tasks.end(taskId);
+      }
+    }
+  }
+
+  async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {
+    const taskId = this.#ctx.tasks.begin({
+      category: 'scene',
+      label: 'Opening .redgpu',
+      detail: packageName,
+    });
+    try {
+      const unpacked = await unpackRedgpuProjectPackage(buffer, packageName);
+      let newlyRestoredCount = 0;
+      for (let i = 0; i < unpacked.assets.length; i += 1) {
+        const added = await this.#ctx.assetImporter.restoreAssetFromPackage(unpacked.assets[i]);
+        if (added) newlyRestoredCount += 1;
+      }
+      if (newlyRestoredCount > 0) {
+        this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'import' });
+      }
+      await this.importSceneJsonAsync(unpacked.sceneJson, {
+        fallbackSceneName: packageName ? stripSceneFileExtension(packageName) : undefined,
+        saveSnapshotAfterRestore: true,
+      });
+    } finally {
+      this.#ctx.tasks.end(taskId);
+    }
+  }
+
   async saveScene(): Promise<SaveSceneResult> {
     if (!this.#ctx.viewport.scene) {
       return { status: 'error', message: 'Scene is not initialized.' };
@@ -577,8 +646,11 @@ export class ScenePersistenceController {
 
     const handle = this.#localFileHandle;
     if (handle) {
-      const json = this.exportSceneJson();
-      const writeResult = await writeToLocalFileHandle(handle, json);
+      const writeResult = await writeToLocalFileHandle(handle, () =>
+        isRedgpuPackageFilename(handle.name)
+          ? this.exportProjectPackageBlob()
+          : this.exportSceneJson()
+      );
       if (writeResult.status === 'ok') {
         this.#isFileDirty = false;
         await this.saveAutoSnapshot();
@@ -615,9 +687,12 @@ export class ScenePersistenceController {
       return { status: 'error', message: 'Scene is not initialized.' };
     }
 
-    const json = this.exportSceneJson();
-    const suggestedName = `${sanitizeSceneFilename(this.#ctx.state.sceneName)}.redgpu.json`;
-    const result = await saveLocalSceneFilePicker(undefined, suggestedName, json);
+    const suggestedName = `${sanitizeSceneFilename(this.#ctx.state.sceneName)}.redgpu`;
+    const result = await saveLocalSceneFilePicker(undefined, suggestedName, (chosenName) =>
+      isRedgpuPackageFilename(chosenName)
+        ? this.exportProjectPackageBlob()
+        : this.exportSceneJson()
+    );
 
     if (result.status === 'ok') {
       this.#isFileDirty = false;
@@ -628,8 +703,9 @@ export class ScenePersistenceController {
     }
 
     if (result.status === 'unsupported') {
+      const payload = await this.exportProjectPackageBlob();
       await this.saveAutoSnapshot();
-      return { status: 'unsupported', json, suggestedName };
+      return { status: 'unsupported', payload, suggestedName };
     }
 
     if (result.status === 'cancelled') {
@@ -656,10 +732,14 @@ export class ScenePersistenceController {
     }
 
     try {
-      await this.importSceneJsonAsync(result.text, {
-        fallbackSceneName: stripSceneFileExtension(result.name),
-        saveSnapshotAfterRestore: true,
-      });
+      if (result.format === 'package') {
+        await this.importProjectPackageAsync(result.buffer, result.name);
+      } else {
+        await this.importSceneJsonAsync(result.text, {
+          fallbackSceneName: stripSceneFileExtension(result.name),
+          saveSnapshotAfterRestore: true,
+        });
+      }
       this.#isFileDirty = false;
       this.#setLocalFileHandle(result.handle);
       await this.#autoSaveStore.saveFileHandle(result.handle);

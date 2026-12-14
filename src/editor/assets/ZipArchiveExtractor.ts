@@ -238,6 +238,15 @@ async function extractSingleZip(
   return extracted;
 }
 
+export async function extractZipBuffer(
+  zipName: string,
+  buffer: ArrayBuffer
+): Promise<{ files: AssetImportSource[]; warnings: string[] }> {
+  const warnings: string[] = [];
+  const files = await extractSingleZip(zipName, buffer, warnings);
+  return { files, warnings };
+}
+
 export async function extractZipArchives(
   inputs: AssetImportSource[]
 ): Promise<ZipExtractionResult> {

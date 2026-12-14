@@ -3,6 +3,7 @@ import { AutoSaveStore } from '../../../src/editor/serialization/AutoSaveStore';
 import {
   isFileSystemAccessSupported,
   isLocalFileHandleLike,
+  isRedgpuPackageFilename,
   openLocalSceneFilePicker,
   saveLocalSceneFilePicker,
   stripSceneFileExtension,
@@ -10,27 +11,30 @@ import {
   type FileSystemPickerWindow,
   type LocalFileHandleLike,
   type LocalFilePermissionState,
+  type LocalFileWritableData,
 } from '../../../src/editor/serialization/LocalSceneFileBridge';
 
 function createMockHandle(options?: {
   name?: string;
   text?: string;
+  buffer?: ArrayBuffer;
   queryState?: LocalFilePermissionState;
   requestState?: LocalFilePermissionState;
 }): {
   handle: LocalFileHandleLike;
-  written: string[];
+  written: LocalFileWritableData[];
   closedCount: { value: number };
 } {
-  const written: string[] = [];
+  const written: LocalFileWritableData[] = [];
   const closedCount = { value: 0 };
   const handle: LocalFileHandleLike = {
-    name: options?.name ?? 'showroom.redgpu.json',
+    name: options?.name ?? 'showroom.redgpu',
     getFile: async () => ({
       text: async () => options?.text ?? '{"schemaVersion":"1.3.0"}',
+      ...(options?.buffer ? { arrayBuffer: async () => options.buffer as ArrayBuffer } : {}),
     }),
     createWritable: async () => ({
-      write: async (data: string) => {
+      write: async (data: LocalFileWritableData) => {
         written.push(data);
       },
       close: async () => {
@@ -60,11 +64,16 @@ describe('LocalSceneFileBridge', () => {
     ).toBe(true);
   });
 
-  it('strips .redgpu.json and .json extensions cleanly', () => {
+  it('strips .redgpu, .redgpu.zip, .redgpu.json, and .json extensions cleanly', () => {
+    expect(stripSceneFileExtension('Showroom.redgpu')).toBe('Showroom');
+    expect(stripSceneFileExtension('Showroom.redgpu.zip')).toBe('Showroom');
     expect(stripSceneFileExtension('Showroom.redgpu.json')).toBe('Showroom');
     expect(stripSceneFileExtension('my_scene.JSON')).toBe('my_scene');
     expect(stripSceneFileExtension('PlainName')).toBe('PlainName');
     expect(stripSceneFileExtension('.json')).toBe('.json');
+    expect(isRedgpuPackageFilename('Showroom.redgpu')).toBe(true);
+    expect(isRedgpuPackageFilename('Showroom.redgpu.zip')).toBe(true);
+    expect(isRedgpuPackageFilename('Showroom.redgpu.json')).toBe(false);
   });
 
   it('validates file handle duck-typing safely', () => {
@@ -91,10 +100,19 @@ describe('LocalSceneFileBridge', () => {
     };
     const res = await openLocalSceneFilePicker(okWin);
     expect(res.status).toBe('ok');
-    if (res.status === 'ok') {
+    if (res.status === 'ok' && res.format === 'json') {
       expect(res.name).toBe('demo.redgpu.json');
       expect(res.text).toBe('{"ok":true}');
       expect(res.handle).toBe(handle);
+    }
+
+    const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+    const pkgMock = createMockHandle({ name: 'bundle.redgpu', buffer: zipBytes.buffer });
+    const pkgRes = await openLocalSceneFilePicker({ showOpenFilePicker: async () => [pkgMock.handle] });
+    expect(pkgRes.status).toBe('ok');
+    if (pkgRes.status === 'ok') {
+      expect(pkgRes.format).toBe('package');
+      expect(pkgRes.name).toBe('bundle.redgpu');
     }
   });
 

@@ -4,6 +4,8 @@ import { AssetBlobStore, type StoredAssetBlob } from './AssetBlobStore';
 import { packGltfPackages } from './GltfPackagePacker';
 import { convertHdrToCubeFaceUrls } from './HdrEquirectConverter';
 import { extractZipArchives, type AssetImportSource } from './ZipArchiveExtractor';
+import { computeCrc32 } from './ZipArchivePacker';
+import type { PackableProjectAsset } from '../serialization/RedgpuProjectPackage';
 export type { AssetImportSource } from './ZipArchiveExtractor';
 import {
   DefaultThumbnailGenerator,
@@ -86,6 +88,7 @@ export class AssetImporter {
   #inflightBufferLoads: Map<string, Promise<boolean>> = new Map();
   #objectUrls: Map<string, AcquiredAssetUrl> = new Map();
   #hdrCubeUrlCache: Map<string, [string, string, string, string, string, string]> = new Map();
+  #crcCache: Map<string, number> = new Map();
 
   constructor(
     registry: AssetRegistry,
@@ -517,6 +520,141 @@ export class AssetImporter {
     await this.#blobStore.updateMeta(assetId, { folderId });
   }
 
+  async exportAssetForPackage(assetId: string): Promise<PackableProjectAsset | null> {
+    const loaded = await this.ensureAssetBuffer(assetId);
+    if (!loaded) return null;
+    const cached = this.#bufferCache.get(assetId);
+    if (!cached) return null;
+
+    const storedMeta = await this.#blobStore.getMeta(assetId);
+    const entry = this.#registry.get(assetId);
+    if (!storedMeta && !entry) return null;
+
+    let crc = this.#crcCache.get(assetId);
+    if (crc === undefined) {
+      crc = computeCrc32(cached.buffer);
+      this.#crcCache.set(assetId, crc);
+    }
+
+    const kind = storedMeta?.kind ?? entry?.kind ?? ASSET_KIND.TEXTURE;
+    const name = storedMeta?.name ?? entry?.name ?? `${assetId}.bin`;
+    const extension =
+      storedMeta?.extension ??
+      (typeof entry?.metadata?.extension === 'string' ? entry.metadata.extension : cached.extension);
+    const runtimeExtension =
+      storedMeta?.runtimeExtension ??
+      (typeof entry?.metadata?.runtimeExtension === 'string'
+        ? entry.metadata.runtimeExtension
+        : undefined);
+    const mimeType = storedMeta?.mimeType ?? cached.mimeType;
+    const contentKey =
+      storedMeta?.contentKey ??
+      (typeof entry?.metadata?.contentKey === 'string'
+        ? entry.metadata.contentKey
+        : computeContentKey(kind, cached.buffer));
+    const thumbnailDataUrl =
+      storedMeta?.thumbnailDataUrl ??
+      (typeof entry?.metadata?.thumbnailDataUrl === 'string'
+        ? entry.metadata.thumbnailDataUrl
+        : null);
+    const thumbnailVersion =
+      storedMeta?.thumbnailVersion ??
+      (typeof entry?.metadata?.thumbnailVersion === 'number'
+        ? entry.metadata.thumbnailVersion
+        : undefined);
+    const compressionBadges =
+      storedMeta?.compressionBadges ??
+      (Array.isArray(entry?.metadata?.compressionBadges)
+        ? (entry.metadata.compressionBadges as GltfCompressionBadge[])
+        : undefined);
+    const folderId =
+      storedMeta?.folderId !== undefined
+        ? storedMeta.folderId
+        : typeof entry?.metadata?.folderId === 'string'
+          ? entry.metadata.folderId
+          : undefined;
+    const createdAt =
+      storedMeta?.createdAt ??
+      (typeof entry?.metadata?.createdAt === 'number' ? entry.metadata.createdAt : Date.now());
+
+    return {
+      assetId,
+      kind,
+      name,
+      extension,
+      ...(runtimeExtension ? { runtimeExtension } : {}),
+      mimeType,
+      byteLength: cached.buffer.byteLength,
+      contentKey,
+      thumbnailDataUrl,
+      ...(typeof thumbnailVersion === 'number' ? { thumbnailVersion } : {}),
+      ...(compressionBadges && compressionBadges.length > 0
+        ? { compressionBadges: [...compressionBadges] }
+        : {}),
+      ...(folderId !== undefined ? { folderId } : {}),
+      createdAt,
+      buffer: cached.buffer,
+      crc32: crc,
+    };
+  }
+
+  async restoreAssetFromPackage(record: StoredAssetBlob): Promise<boolean> {
+    const runtimeExtension = record.runtimeExtension || record.extension;
+    const existing = this.#registry.get(record.assetId);
+    if (existing) {
+      if (!this.#bufferCache.has(record.assetId)) {
+        this.#bufferCache.set(record.assetId, {
+          buffer: record.buffer.slice(0),
+          mimeType: record.mimeType || 'application/octet-stream',
+          extension: runtimeExtension,
+        });
+      }
+      return false;
+    }
+
+    const bufferCopy = record.buffer.slice(0);
+    const normalizedRecord: StoredAssetBlob = {
+      ...record,
+      byteLength: bufferCopy.byteLength,
+      contentKey: record.contentKey || computeContentKey(record.kind, bufferCopy),
+      buffer: bufferCopy,
+    };
+    await this.#blobStore.save(normalizedRecord);
+    this.#bufferCache.set(normalizedRecord.assetId, {
+      buffer: bufferCopy,
+      mimeType: normalizedRecord.mimeType || 'application/octet-stream',
+      extension: runtimeExtension,
+    });
+    this.#crcCache.set(normalizedRecord.assetId, computeCrc32(bufferCopy));
+
+    this.#registry.register(normalizedRecord.kind, { assetId: normalizedRecord.assetId }, {
+      id: normalizedRecord.assetId,
+      name: normalizedRecord.name,
+      keepAliveWhenUnused: true,
+      metadata: {
+        extension: normalizedRecord.extension,
+        ...(normalizedRecord.runtimeExtension
+          ? { runtimeExtension: normalizedRecord.runtimeExtension }
+          : {}),
+        mimeType: normalizedRecord.mimeType,
+        byteLength: normalizedRecord.byteLength,
+        contentKey: normalizedRecord.contentKey,
+        thumbnailDataUrl: normalizedRecord.thumbnailDataUrl,
+        ...(typeof normalizedRecord.thumbnailVersion === 'number'
+          ? { thumbnailVersion: normalizedRecord.thumbnailVersion }
+          : {}),
+        ...(Array.isArray(normalizedRecord.compressionBadges) &&
+        normalizedRecord.compressionBadges.length > 0
+          ? { compressionBadges: [...normalizedRecord.compressionBadges] }
+          : {}),
+        ...(normalizedRecord.folderId ? { folderId: normalizedRecord.folderId } : {}),
+        createdAt: normalizedRecord.createdAt,
+        source: 'imported',
+      },
+    });
+    return true;
+  }
+
   async purgeUnusedIds(): Promise<string[]> {
     const purged = this.#registry.purgeUnusedEntries();
     const purgedIds: string[] = [];
@@ -527,6 +665,7 @@ export class AssetImporter {
       this.#hdrCubeUrlCache.delete(entry.id);
       this.#bufferCache.delete(entry.id);
       this.#inflightBufferLoads.delete(entry.id);
+      this.#crcCache.delete(entry.id);
       await this.#blobStore.delete(entry.id);
     }
 
@@ -547,6 +686,7 @@ export class AssetImporter {
     this.#hdrCubeUrlCache.delete(assetId);
     this.#bufferCache.delete(assetId);
     this.#inflightBufferLoads.delete(assetId);
+    this.#crcCache.delete(assetId);
     await this.#blobStore.delete(assetId);
     this.#eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'purge', assetId });
     return true;
@@ -560,5 +700,6 @@ export class AssetImporter {
     this.#hdrCubeUrlCache.clear();
     this.#bufferCache.clear();
     this.#inflightBufferLoads.clear();
+    this.#crcCache.clear();
   }
 }

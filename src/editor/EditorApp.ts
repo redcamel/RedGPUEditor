@@ -1335,6 +1335,14 @@ export class EditorApp {
     await this.#persistence.importSceneJsonAsync(rawJson, options);
   }
 
+  async exportProjectPackageBlob(): Promise<Blob> {
+    return this.#persistence.exportProjectPackageBlob();
+  }
+
+  async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {
+    await this.#persistence.importProjectPackageAsync(buffer, packageName);
+  }
+
   populateDefaultScene(options?: { includeBox?: boolean }): void {
     this.#persistence.populateDefaultScene(options);
   }

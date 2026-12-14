@@ -16,8 +16,12 @@ import {
   type RedDokiaViewSchema,
 } from 'reddokia/react';
 import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
+import { isZipMagicBytes } from '../editor/assets/ZipArchivePacker';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
-import { stripSceneFileExtension } from '../editor/serialization/LocalSceneFileBridge';
+import {
+  stripSceneFileExtension,
+  type LocalFileWritableData,
+} from '../editor/serialization/LocalSceneFileBridge';
 import { collectInputAssetSources } from './utils/droppedFilesCollector';
 import { useEditorApp } from './EditorAppContext';
 import {
@@ -66,8 +70,9 @@ const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   shader: Code2,
 });
 
-function downloadJsonFile(filename: string, content: string): void {
-  const blob = new Blob([content], { type: 'application/json' });
+function downloadSceneFile(filename: string, payload: LocalFileWritableData): void {
+  const blob =
+    payload instanceof Blob ? payload : new Blob([payload], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -144,7 +149,7 @@ export function WorkspaceShell() {
       if (result.status === 'saved-file') {
         app.notify('success', `Saved as "${result.fileName}"`, 'Save');
       } else if (result.status === 'unsupported') {
-        downloadJsonFile(result.suggestedName, result.json);
+        downloadSceneFile(result.suggestedName, result.payload);
         app.notify('success', `Downloaded "${result.suggestedName}"`, 'Save');
       } else if (result.status === 'error') {
         app.notify('error', `Save As failed: ${result.message}`, 'Save');
@@ -341,19 +346,21 @@ export function WorkspaceShell() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".json,application/json"
+        accept=".redgpu,.redgpu.zip,.json,application/json"
         className={styles.hiddenFileInput}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
           if (!file) return;
-          void file.text().then((text) => {
+          void file.arrayBuffer().then((buffer) => {
             void app.clearLocalFileHandle();
-            void app
-              .importSceneJsonAsync(text, {
-                fallbackSceneName: stripSceneFileExtension(file.name),
-                saveSnapshotAfterRestore: true,
-              })
+            const loadPromise = isZipMagicBytes(buffer)
+              ? app.importProjectPackageAsync(buffer, file.name)
+              : app.importSceneJsonAsync(new TextDecoder('utf-8').decode(buffer), {
+                  fallbackSceneName: stripSceneFileExtension(file.name),
+                  saveSnapshotAfterRestore: true,
+                });
+            void loadPromise
               .then(() => {
                 app.notify('success', `Opened "${file.name}"`, 'File');
               })

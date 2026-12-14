@@ -11,7 +11,11 @@ import { createDefaultWindSnapshot } from '../../../src/editor/core/RuntimeSimul
 import { SceneNodeMeta } from '../../../src/editor/core/SceneNodeMeta';
 import type { EditorControllerContext } from '../../../src/editor/controllers/EditorControllerContext';
 import { ScenePersistenceController } from '../../../src/editor/controllers/ScenePersistenceController';
-import type { LocalFileHandleLike } from '../../../src/editor/serialization/LocalSceneFileBridge';
+import type {
+  LocalFileHandleLike,
+  LocalFileWritableData,
+} from '../../../src/editor/serialization/LocalSceneFileBridge';
+import { isZipMagicBytes } from '../../../src/editor/assets/ZipArchivePacker';
 
 function createPersistenceHarness() {
   const eventBus = new EditorEventBus();
@@ -82,16 +86,16 @@ describe('ScenePersistenceController local file workflow', () => {
     vi.unstubAllGlobals();
   });
 
-  it('triggers Save As on first Ctrl+S, preserves file-dirty across autosave, and overwrites directly on second Ctrl+S', async () => {
-    const written: string[] = [];
+  it('triggers Save As (.redgpu) on first Ctrl+S, preserves file-dirty across autosave, and overwrites directly on second Ctrl+S', async () => {
+    const written: LocalFileWritableData[] = [];
     let pickerCalls = 0;
     let lastSuggestedName = '';
 
     const handle: LocalFileHandleLike = {
-      name: 'showroom_v25.redgpu.json',
-      getFile: async () => ({ text: async () => written[written.length - 1] ?? '{}' }),
+      name: 'showroom_v26.redgpu',
+      getFile: async () => ({ text: async () => '{}' }),
       createWritable: async () => ({
-        write: async (data: string) => {
+        write: async (data: LocalFileWritableData) => {
           written.push(data);
         },
         close: async () => {},
@@ -110,15 +114,17 @@ describe('ScenePersistenceController local file workflow', () => {
     });
 
     const { controller, eventBus, state } = createPersistenceHarness();
-    state.setSceneName('Showroom V25');
+    state.setSceneName('Showroom V26');
 
-    // 1. First saveScene() with no handle -> triggers Save As picker
+    // 1. First saveScene() with no handle -> triggers Save As picker with .redgpu default
     const first = await controller.saveScene();
-    expect(first).toEqual({ status: 'saved-file', fileName: 'showroom_v25.redgpu.json' });
+    expect(first).toEqual({ status: 'saved-file', fileName: 'showroom_v26.redgpu' });
     expect(pickerCalls).toBe(1);
-    expect(lastSuggestedName).toBe('Showroom_V25.redgpu.json');
+    expect(lastSuggestedName).toBe('Showroom_V26.redgpu');
     expect(written.length).toBe(1);
-    expect(controller.currentFileName).toBe('showroom_v25.redgpu.json');
+    expect(written[0]).toBeInstanceOf(Blob);
+    expect(isZipMagicBytes(await (written[0] as Blob).arrayBuffer())).toBe(true);
+    expect(controller.currentFileName).toBe('showroom_v26.redgpu');
     expect(controller.hasLocalFileHandle).toBe(true);
     expect(controller.isDirty).toBe(false);
 
@@ -130,9 +136,10 @@ describe('ScenePersistenceController local file workflow', () => {
 
     // 3. Second saveScene() -> overwrites directly without opening picker and clears dirty
     const second = await controller.saveScene();
-    expect(second).toEqual({ status: 'saved-file', fileName: 'showroom_v25.redgpu.json' });
+    expect(second).toEqual({ status: 'saved-file', fileName: 'showroom_v26.redgpu' });
     expect(pickerCalls).toBe(1);
     expect(written.length).toBe(2);
+    expect(written[1]).toBeInstanceOf(Blob);
     expect(controller.isDirty).toBe(false);
 
     // 4. newScene() -> detaches handle and saves clean initial snapshot
@@ -145,7 +152,7 @@ describe('ScenePersistenceController local file workflow', () => {
     controller.dispose();
   });
 
-  it('falls back cleanly on Safari/Firefox when File System Access API is unavailable', async () => {
+  it('falls back cleanly on Safari/Firefox with portable .redgpu Blob when File System Access API is unavailable', async () => {
     vi.stubGlobal('window', {});
 
     const { controller, state } = createPersistenceHarness();
@@ -158,8 +165,9 @@ describe('ScenePersistenceController local file workflow', () => {
     const saveAsRes = await controller.saveSceneAs();
     expect(saveAsRes.status).toBe('unsupported');
     if (saveAsRes.status === 'unsupported') {
-      expect(saveAsRes.suggestedName).toBe('Safari_Scene.redgpu.json');
-      expect(saveAsRes.json).toContain('"sceneName": "Safari Scene"');
+      expect(saveAsRes.suggestedName).toBe('Safari_Scene.redgpu');
+      expect(saveAsRes.payload).toBeInstanceOf(Blob);
+      expect(isZipMagicBytes(await (saveAsRes.payload as Blob).arrayBuffer())).toBe(true);
     }
 
     controller.dispose();

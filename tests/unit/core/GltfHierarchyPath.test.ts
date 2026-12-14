@@ -156,6 +156,29 @@ describe('GltfHierarchyUtils', () => {
         sharedMaterialId: 'shared-mat-ppp',
       },
     });
+
+    const deletedOverride = computeGltfSubnodeOverride(
+      initial,
+      initial,
+      true,
+      1e-5,
+      undefined,
+      undefined,
+      basePbr,
+      basePbr,
+      'Wheels',
+      'Wheels',
+      null,
+      true
+    );
+    expect(deletedOverride).toEqual({ deleted: true });
+    expect(
+      cloneGltfSubnodeOverrides({
+        'Cesium_Milk_Truck/Node/Wheels': deletedOverride ?? {},
+      })
+    ).toEqual({
+      'Cesium_Milk_Truck/Node/Wheels': { deleted: true },
+    });
   });
 
   it('extracts glTF material names & primitive indices and formats display labels with badges', () => {

@@ -7,7 +7,11 @@ import {
 } from 'react';
 import type * as RedGPU from 'redgpu';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
-import { is2DNodeKind, type NodeKind } from '../../../editor/core/PrimitiveTypes';
+import {
+  GLTF_SUBNODE_ROLE,
+  is2DNodeKind,
+  type NodeKind,
+} from '../../../editor/core/PrimitiveTypes';
 import { EditorContextMenu } from '../../components/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
@@ -207,6 +211,14 @@ export function HierarchyPanel() {
     return obj ? !app.nodeMeta.isLocked(obj) && !app.viewport.isGltfInternalSubmesh(obj) : false;
   });
 
+  const hasDeletableSelection = selectedIds.some((id) => {
+    const obj = app.idMap.getObject(id);
+    if (!obj || app.nodeMeta.isLocked(obj)) return false;
+    if (!app.viewport.isGltfInternalSubmesh(obj)) return true;
+    const meta = app.viewport.getNodeMetadata(obj);
+    return meta?.gltfSubnodeRole !== GLTF_SUBNODE_ROLE.JOINT;
+  });
+
   const handleTreeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (editingId !== null || event.target instanceof HTMLInputElement) return;
     if (visibleOrderedIds.length === 0) return;
@@ -292,6 +304,7 @@ export function HierarchyPanel() {
       <HierarchyHeader
         searchQuery={searchQuery}
         hasMutableUserSelection={hasMutableUserSelection}
+        hasDeletableSelection={hasDeletableSelection}
         onSearchChange={setSearchQuery}
         onAddNode={(kind) => handleAddNode(kind, null)}
         onDuplicateSelected={() => app.duplicateSelectedObjects()}

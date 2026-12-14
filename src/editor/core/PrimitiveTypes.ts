@@ -30,6 +30,7 @@ export const PRIMITIVE_KIND = Object.freeze({
   BOX: 'box',
   SPHERE: 'sphere',
   PLANE: 'plane',
+  GROUND: 'ground',
 } as const);
 
 export type PrimitiveKind = (typeof PRIMITIVE_KIND)[keyof typeof PRIMITIVE_KIND];
@@ -38,6 +39,7 @@ export const NODE_KIND = Object.freeze({
   BOX: 'box',
   SPHERE: 'sphere',
   PLANE: 'plane',
+  GROUND: 'ground',
   GROUP: 'group',
   CAMERA: 'camera',
   DIRECTIONAL_LIGHT: 'directionalLight',

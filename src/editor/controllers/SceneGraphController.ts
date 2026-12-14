@@ -111,7 +111,11 @@ export class SceneGraphController {
       } else if (kind === NODE_KIND.CAMERA) {
         created.node.y = 1.6;
         created.node.z = 3.0;
-      } else if (kind === NODE_KIND.PLANE || kind === NODE_KIND.GROUP) {
+      } else if (
+        kind === NODE_KIND.PLANE ||
+        kind === NODE_KIND.GROUND ||
+        kind === NODE_KIND.GROUP
+      ) {
         created.node.y = 0;
       } else {
         created.node.y = 0.5;

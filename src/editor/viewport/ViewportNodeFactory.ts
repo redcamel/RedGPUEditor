@@ -257,7 +257,12 @@ export class ViewportNodeFactory {
       return { node: groupAsMesh, id, metadata };
     }
 
-    if (kind === NODE_KIND.BOX || kind === NODE_KIND.SPHERE || kind === NODE_KIND.PLANE) {
+    if (
+      kind === NODE_KIND.BOX ||
+      kind === NODE_KIND.SPHERE ||
+      kind === NODE_KIND.PLANE ||
+      kind === NODE_KIND.GROUND
+    ) {
       const primitive = this.#createPrimitiveMesh(kind, options);
       if (!primitive) return null;
       this.#applyInitialFlags(primitive.mesh, options);
@@ -645,7 +650,11 @@ export class ViewportNodeFactory {
     const ctx = this.#deps.getRedGPUContext();
     if (!ctx) return null;
 
-    let geometry: RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Plane;
+    let geometry:
+      | RedGPU.Primitive.Box
+      | RedGPU.Primitive.Sphere
+      | RedGPU.Primitive.Plane
+      | RedGPU.Primitive.Ground;
     let defaultName = 'Box';
     let defaultColor = '#5b8def';
 
@@ -657,6 +666,10 @@ export class ViewportNodeFactory {
       geometry = new RedGPU.Primitive.Plane(ctx, 2, 2);
       defaultName = 'Plane';
       defaultColor = '#5b8af0';
+    } else if (kind === PRIMITIVE_KIND.GROUND) {
+      geometry = new RedGPU.Primitive.Ground(ctx, 10, 10, 1, 1);
+      defaultName = 'Ground';
+      defaultColor = '#c8cfd8';
     } else {
       geometry = new RedGPU.Primitive.Box(ctx, 1, 1, 1);
       defaultName = 'Box';

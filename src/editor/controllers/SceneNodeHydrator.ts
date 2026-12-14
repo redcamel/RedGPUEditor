@@ -180,7 +180,7 @@ export class SceneNodeHydrator {
         roughnessFactor: 0.85,
         metallicFactor: 0,
       };
-      const groundCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.PLANE, {
+      const groundCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.GROUND, {
         name: 'Ground',
         colorHex: '#3a414d',
         pbrState: groundPbr,
@@ -193,9 +193,9 @@ export class SceneNodeHydrator {
         groundCreated.node.x = 0;
         groundCreated.node.y = 0;
         groundCreated.node.z = 0;
-        groundCreated.node.rotationX = -90;
-        groundCreated.node.scaleX = 6;
-        groundCreated.node.scaleY = 6;
+        groundCreated.node.scaleX = 1.2;
+        groundCreated.node.scaleY = 1;
+        groundCreated.node.scaleZ = 1.2;
         scene.addChild(groundCreated.node);
       }
     }

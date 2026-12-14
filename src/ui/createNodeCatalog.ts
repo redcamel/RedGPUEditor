@@ -33,6 +33,7 @@ export const CREATE_NODE_GROUPS: CreateNodeGroupSpec[] = [
       createItem('create-box', NODE_KIND.BOX),
       createItem('create-sphere', NODE_KIND.SPHERE),
       createItem('create-plane', NODE_KIND.PLANE),
+      createItem('create-ground', NODE_KIND.GROUND),
       createItem('create-group', NODE_KIND.GROUP),
     ],
   },

@@ -1013,7 +1013,14 @@ export class ViewportNodeFactory {
   #isPbrEditableMesh(mesh: RedGPU.Display.Mesh, meta?: EditorNodeMetadata): boolean {
     if (!meta) return false;
     if (isTextureTargetMetadata(meta)) return true;
-    return isGltfSubnodeMetadata(meta) && mesh.material instanceof RedGPU.Material.PBRMaterial;
+    return (
+      isGltfSubnodeMetadata(meta) &&
+      (mesh.material instanceof RedGPU.Material.PBRMaterial ||
+        mesh.material instanceof RedGPU.Material.ShaderMaterial ||
+        mesh.material instanceof RedGPU.Material.ColorMaterial ||
+        mesh.material instanceof RedGPU.Material.PhongMaterial ||
+        mesh.material instanceof RedGPU.Material.BitmapMaterial)
+    );
   }
 
   #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {

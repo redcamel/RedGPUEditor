@@ -129,6 +129,7 @@ export function WorkspaceShell() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const assetInputRef = useRef<HTMLInputElement | null>(null);
   const dokiaControllerRef = useRef<RedDokiaController | null>(null);
+  const preSplitLayoutJsonRef = useRef<string | null>(null);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
   const isDirty = useIsDirty();
 
@@ -166,7 +167,9 @@ export function WorkspaceShell() {
       dokiaControllerRef.current?.openView(panelId);
     });
     const unsubShader = app.eventBus.on(EDITOR_EVENT.SHADER_EDITOR_OPEN_REQUESTED, () => {
-      dokiaControllerRef.current?.openView('shader');
+      app.eventBus.emit(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, {
+        presetId: WORKSPACE_LAYOUT_PRESET.SHADER,
+      });
     });
     return () => {
       unsubPanel();
@@ -269,28 +272,32 @@ export function WorkspaceShell() {
     return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId, openViewId }) => {
       const controller = dokiaControllerRef.current;
       if (!controller) return;
-      const nextLayout = buildWorkspaceLayoutPreset(
-        presetId as WorkspaceLayoutPresetId,
-        topBar,
-        statusBar
-      );
-      if (openViewId === 'shader' && presetId === WORKSPACE_LAYOUT_PRESET.DEFAULT) {
-        if (nextLayout.leftTopEdgeBar && !Array.isArray(nextLayout.leftTopEdgeBar)) {
-          nextLayout.leftTopEdgeBar.minSize = 160;
-          nextLayout.leftTopEdgeBar.size = 180;
+
+      if (presetId === WORKSPACE_LAYOUT_PRESET.SHADER) {
+        if (!preSplitLayoutJsonRef.current) {
+          preSplitLayoutJsonRef.current = controller.exportLayoutJson();
         }
-        if (nextLayout.rightTopEdgeBar && !Array.isArray(nextLayout.rightTopEdgeBar)) {
-          nextLayout.rightTopEdgeBar.minSize = RIGHT_PANEL_MIN_WIDTH;
-          nextLayout.rightTopEdgeBar.size = RIGHT_PANEL_MIN_WIDTH;
-        }
-        if (nextLayout.bottomLeftEdgeBar && !Array.isArray(nextLayout.bottomLeftEdgeBar)) {
-          nextLayout.bottomLeftEdgeBar.minSize = 120;
-          nextLayout.bottomLeftEdgeBar.size = 150;
+        controller.setLayout(
+          buildWorkspaceLayoutPreset(WORKSPACE_LAYOUT_PRESET.SHADER, topBar, statusBar)
+        );
+        return;
+      }
+
+      if (openViewId === 'shader' && preSplitLayoutJsonRef.current) {
+        const saved = preSplitLayoutJsonRef.current;
+        preSplitLayoutJsonRef.current = null;
+        if (controller.importLayoutJson(saved)) {
+          controller.openView('shader', 'contents');
+          return;
         }
       }
-      controller.setLayout(nextLayout);
+
+      preSplitLayoutJsonRef.current = null;
+      controller.setLayout(
+        buildWorkspaceLayoutPreset(presetId as WorkspaceLayoutPresetId, topBar, statusBar)
+      );
       if (openViewId) {
-        controller.openView(openViewId);
+        controller.openView(openViewId, openViewId === 'shader' ? 'contents' : undefined);
       }
     });
   }, [app, topBar, statusBar]);
@@ -353,7 +360,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v2"
+        storageKey="redgpu-editor-layout-v3"
         onReady={(controller) => {
           dokiaControllerRef.current = controller;
         }}

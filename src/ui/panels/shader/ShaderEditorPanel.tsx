@@ -88,7 +88,7 @@ export function ShaderEditorPanel() {
     nodeId: string | null;
   }>(() => app.getActiveShaderEditorTarget());
 
-  const [isSplitLayout, setIsSplitLayout] = useState(false);
+  const [isSplitLayout, setIsSplitLayout] = useState(true);
 
   useEffect(() => {
     const offOpen = app.eventBus.on(EDITOR_EVENT.SHADER_EDITOR_OPEN_REQUESTED, (payload) => {

@@ -463,7 +463,9 @@ export class ViewportNodeFactory {
       if (
         prevMaterial &&
         prevMaterial !== (material as unknown) &&
-        !this.#deps.assetRegistry.getIdByResource(prevMaterial)
+        !this.#deps.assetRegistry.getIdByResource(prevMaterial) &&
+        !this.#gltf.isOriginalMaterial(prevMaterial) &&
+        !this.#isMaterialReferencedInScene(prevMaterial, mesh)
       ) {
         prevMaterial.destroy?.();
       }
@@ -500,6 +502,29 @@ export class ViewportNodeFactory {
       this.syncLibraryAssetRefCounts();
     }
     return true;
+  }
+
+  #isMaterialReferencedInScene(
+    material: unknown,
+    excludeMesh: RedGPU.Display.Mesh
+  ): boolean {
+    const scene = this.#deps.getScene();
+    if (!scene) return false;
+
+    const walk = (container: { children?: RedGPU.Display.Mesh[] }): boolean => {
+      const children = container.children;
+      if (!Array.isArray(children)) return false;
+      for (let i = 0; i < children.length; i += 1) {
+        const node = children[i];
+        if (node !== excludeMesh && getNodeMaterialRaw(node) === material) {
+          return true;
+        }
+        if (walk(node)) return true;
+      }
+      return false;
+    };
+
+    return walk(asNamedChildrenHost(scene));
   }
 
   getSharedMaterialId(mesh: RedGPU.Display.Mesh): string | null {

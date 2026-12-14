@@ -93,6 +93,7 @@ export class ViewportGltfManager {
   #initialRenderStates: WeakMap<object, MeshRenderStateSnapshot> = new WeakMap();
   #initialPbrStates: WeakMap<object, PBRMaterialSnapshot> = new WeakMap();
   #embeddedTextures: WeakMap<object, EmbeddedPbrTextures> = new WeakMap();
+  #originalMaterials: WeakSet<object> = new WeakSet();
 
   constructor(deps: ViewportGltfManagerDeps) {
     this.#deps = deps;
@@ -104,6 +105,10 @@ export class ViewportGltfManager {
 
   getEmbeddedTextures(node: object): EmbeddedPbrTextures | undefined {
     return this.#embeddedTextures.get(node);
+  }
+
+  isOriginalMaterial(material: unknown): boolean {
+    return material !== null && typeof material === 'object' && this.#originalMaterials.has(material);
   }
 
   getSubnodeMap(rootNode: object): Map<string, RedGPU.Display.Mesh> | undefined {
@@ -334,6 +339,7 @@ export class ViewportGltfManager {
     this.#initialRenderStates = new WeakMap();
     this.#initialPbrStates = new WeakMap();
     this.#embeddedTextures = new WeakMap();
+    this.#originalMaterials = new WeakSet();
   }
 
   #indexAndBindSubtree(
@@ -405,6 +411,9 @@ export class ViewportGltfManager {
           wireShadowMap
         )
       );
+      if (subnode.material && typeof subnode.material === 'object') {
+        this.#originalMaterials.add(subnode.material);
+      }
       if (subnode.material instanceof RedGPU.Material.PBRMaterial) {
         const mat = subnode.material;
         this.#initialPbrStates.set(subnode, captureLivePBRMaterialState(mat));

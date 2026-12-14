@@ -19,7 +19,9 @@ export interface DefaultKeymapDeps {
   isEffectivelyLocked: (node: object) => boolean;
   onDuplicateSelected: () => void;
   onGroupSelected: () => void;
-  onSaveSnapshot: () => void;
+  onOpenScene: () => void;
+  onSaveScene: () => void;
+  onSaveSceneAs: () => void;
   onRemoveSelected: () => void;
   onFocusSelected: () => void;
   onNudge2D?: (dx: number, dy: number) => boolean;
@@ -61,11 +63,33 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     },
   });
   deps.keymap.register({
-    id: 'save-snapshot',
+    id: 'open-scene',
+    key: 'o',
+    ctrlOrMeta: true,
+    shift: false,
+    allowInInput: true,
+    handler: () => {
+      deps.onOpenScene();
+    },
+  });
+  deps.keymap.register({
+    id: 'save-scene',
     key: 's',
     ctrlOrMeta: true,
+    shift: false,
+    allowInInput: true,
     handler: () => {
-      deps.onSaveSnapshot();
+      deps.onSaveScene();
+    },
+  });
+  deps.keymap.register({
+    id: 'save-scene-as',
+    key: 's',
+    ctrlOrMeta: true,
+    shift: true,
+    allowInInput: true,
+    handler: () => {
+      deps.onSaveSceneAs();
     },
   });
   deps.keymap.register({

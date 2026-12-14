@@ -21,9 +21,11 @@ export interface WorkspaceMenuBuilderDeps {
   app: EditorApp;
   version: string;
   statusBar: RedDokiaStatusBarSchema;
+  onRequestNewScene: () => void;
+  onRequestOpenScene: () => void;
+  onRequestSaveScene: () => void;
+  onRequestSaveSceneAs: () => void;
   onRequestImportAssets: () => void;
-  onRequestOpenSceneJson: () => void;
-  onDownloadSceneJson: (filename: string, content: string) => void;
   onChangeTheme: (themeId: EditorThemeId) => void;
 }
 
@@ -34,9 +36,11 @@ export function buildWorkspaceTopBarSchema(
     app,
     version,
     statusBar,
+    onRequestNewScene,
+    onRequestOpenScene,
+    onRequestSaveScene,
+    onRequestSaveSceneAs,
     onRequestImportAssets,
-    onRequestOpenSceneJson,
-    onDownloadSceneJson,
     onChangeTheme,
   } = deps;
 
@@ -60,38 +64,33 @@ export function buildWorkspaceTopBarSchema(
         items: [
           {
             id: 'new-scene',
-            label: 'New Scene',
-            action: () => {
-              void app.newScene();
-            },
+            label: 'New Scene...',
+            action: onRequestNewScene,
+          },
+          {
+            id: 'open-scene',
+            label: 'Open Scene...',
+            shortcut: 'Ctrl+O',
+            action: onRequestOpenScene,
+          },
+          {
+            id: 'save-scene',
+            label: 'Save',
+            shortcut: 'Ctrl+S',
+            dividerBefore: true,
+            action: onRequestSaveScene,
+          },
+          {
+            id: 'save-scene-as',
+            label: 'Save As...',
+            shortcut: 'Ctrl+Shift+S',
+            action: onRequestSaveSceneAs,
           },
           {
             id: 'import-assets',
             label: 'Import Assets...',
             dividerBefore: true,
             action: onRequestImportAssets,
-          },
-          {
-            id: 'save-snapshot',
-            label: 'Save Snapshot',
-            shortcut: 'Ctrl+S',
-            action: () => {
-              void app.saveAutoSnapshot();
-            },
-          },
-          {
-            id: 'export-json',
-            label: 'Export scene.redgpu.json',
-            dividerBefore: true,
-            action: () => {
-              const json = app.exportSceneJson();
-              onDownloadSceneJson('scene.redgpu.json', json);
-            },
-          },
-          {
-            id: 'import-json',
-            label: 'Open scene.redgpu.json...',
-            action: onRequestOpenSceneJson,
           },
         ],
       },

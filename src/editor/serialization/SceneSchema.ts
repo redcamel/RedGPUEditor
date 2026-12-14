@@ -108,6 +108,7 @@ export interface SerializedNode2D {
 export interface SerializedScene {
   schemaVersion: string;
   sceneId: string;
+  sceneName?: string;
   environmentAssetId?: string;
   environment?: EnvironmentSnapshot;
   postEffect?: PostEffectSnapshot;

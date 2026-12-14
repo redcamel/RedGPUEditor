@@ -7,7 +7,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
   type RedDokiaController,
@@ -18,13 +18,17 @@ import {
 import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
+import { DEFAULT_SCENE_NAME, normalizeSceneName } from '../editor/core/SceneTemplateCatalog';
+import { stripSceneFileExtension } from '../editor/serialization/LocalSceneFileBridge';
 import { collectInputAssetSources } from './utils/droppedFilesCollector';
 import { useEditorApp } from './EditorAppContext';
 import {
   useHistoryStatus,
   useIsDirty,
   useLastSavedAt,
+  useLocalFileState,
   usePerformanceMetrics,
+  useSceneName,
   useSelectedIds,
 } from './hooks/useEditorState';
 import {
@@ -49,6 +53,7 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { NewSceneDialog } from './components/NewSceneDialog';
 import { StatusBarTaskProgress } from './components/StatusBarTaskProgress';
 import { ToastContainer } from './components/ToastContainer';
 import packageJson from '../../package.json';
@@ -75,13 +80,95 @@ function formatSavedTime(timestamp: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
+function ViewportSceneTitle() {
+  const app = useEditorApp();
+  const sceneName = useSceneName();
+  const localFile = useLocalFileState();
+  const isDirty = useIsDirty();
+  const [draft, setDraft] = useState(sceneName);
+  const cancelledRef = useRef(false);
+
+  useEffect(() => {
+    setDraft(sceneName);
+  }, [sceneName]);
+
+  const commit = () => {
+    const normalized = normalizeSceneName(draft);
+    setDraft(normalized);
+    if (normalized !== sceneName) {
+      app.setSceneName(normalized);
+    }
+  };
+
+  return (
+    <div className={styles.viewportTitleWrap}>
+      {isDirty ? (
+        <span
+          className={styles.viewportTitleDirtyDot}
+          title="Unsaved changes"
+          aria-hidden="true"
+        />
+      ) : null}
+      <input
+        type="text"
+        className={styles.viewportTitleInput}
+        data-testid="viewport-scene-title-input"
+        aria-label="Scene title"
+        title="Click to rename scene"
+        value={draft}
+        placeholder={DEFAULT_SCENE_NAME}
+        maxLength={80}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          if (cancelledRef.current) {
+            cancelledRef.current = false;
+            return;
+          }
+          commit();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            cancelledRef.current = true;
+            setDraft(sceneName);
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      {localFile.fileName ? (
+        <span
+          className={styles.viewportTitleFileBadge}
+          data-testid="viewport-local-file-badge"
+          title={`Linked file: ${localFile.fileName}`}
+        >
+          {localFile.fileName}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function StatusBarLeft() {
+  const sceneName = useSceneName();
+  const localFile = useLocalFileState();
   const selectedIds = useSelectedIds();
   const history = useHistoryStatus();
   const savedAt = useLastSavedAt();
   const isDirty = useIsDirty();
+  const displayName = localFile.fileName ?? sceneName;
+  const titleText = localFile.fileName ? `${sceneName} (${localFile.fileName})` : sceneName;
   return (
     <div className={styles.statusSegment}>
+      <span
+        className={styles.statusSceneName}
+        data-testid="status-scene-name"
+        title={titleText}
+      >
+        {displayName}
+      </span>
       <span>Selected: {selectedIds.length}</span>
       <span>
         Undo: {history.undoCount} / Redo: {history.redoCount}
@@ -153,11 +240,72 @@ export function WorkspaceShell() {
   const preSplitLayoutJsonRef = useRef<string | null>(null);
   const closingShaderGuardRef = useRef(false);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
+  const [newSceneOpen, setNewSceneOpen] = useState(false);
   const isDirty = useIsDirty();
+  const sceneName = useSceneName();
+  const localFile = useLocalFileState();
+
+  const handleOpenScene = useCallback(() => {
+    void app.openLocalSceneFile().then((result) => {
+      if (result.status === 'opened') {
+        app.notify('success', `Opened "${result.fileName}"`, 'File');
+      } else if (result.status === 'unsupported') {
+        fileInputRef.current?.click();
+      } else if (result.status === 'error') {
+        app.notify('error', `Failed to open scene: ${result.message}`, 'File');
+      }
+    });
+  }, [app]);
+
+  const handleSaveScene = useCallback(() => {
+    void app.saveScene().then((result) => {
+      if (result.status === 'saved-file') {
+        app.notify('success', `Saved "${result.fileName}"`, 'Save');
+      } else if (result.status === 'saved-autosave') {
+        app.notify('success', 'Scene saved to browser storage', 'Save');
+      } else if (result.status === 'fallback-autosave') {
+        app.notify(
+          'warn',
+          `Backed up in browser (${result.reason}). Use Save As to write "${result.fileName}".`,
+          'Save'
+        );
+      } else if (result.status === 'error') {
+        app.notify('error', `Save failed: ${result.message}`, 'Save');
+      }
+    });
+  }, [app]);
+
+  const handleSaveSceneAs = useCallback(() => {
+    void app.saveSceneAs().then((result) => {
+      if (result.status === 'saved-file') {
+        app.notify('success', `Saved as "${result.fileName}"`, 'Save');
+      } else if (result.status === 'unsupported') {
+        downloadJsonFile(result.suggestedName, result.json);
+        app.notify('success', `Downloaded "${result.suggestedName}"`, 'Save');
+      } else if (result.status === 'error') {
+        app.notify('error', `Save As failed: ${result.message}`, 'Save');
+      }
+    });
+  }, [app]);
 
   useEffect(() => {
-    document.title = isDirty ? '● RedGPU Editor' : 'RedGPU Editor';
-  }, [isDirty]);
+    const displayLabel = localFile.fileName ?? sceneName;
+    document.title = isDirty
+      ? `● ${displayLabel} — RedGPU Editor`
+      : `${displayLabel} — RedGPU Editor`;
+  }, [isDirty, localFile.fileName, sceneName]);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, ({ action }) => {
+      if (action === 'open') {
+        handleOpenScene();
+      } else if (action === 'save') {
+        handleSaveScene();
+      } else if (action === 'saveAs') {
+        handleSaveSceneAs();
+      }
+    });
+  }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -213,6 +361,7 @@ export function WorkspaceShell() {
         title: '3D Viewport',
         icon: PANEL_ICON_SVG.viewport,
         component: ViewportPanel,
+        groupActions: ViewportSceneTitle,
         closable: false,
       },
       {
@@ -270,12 +419,11 @@ export function WorkspaceShell() {
       app,
       version: EDITOR_VERSION,
       statusBar: nextStatusBar,
+      onRequestNewScene: () => setNewSceneOpen(true),
+      onRequestOpenScene: handleOpenScene,
+      onRequestSaveScene: handleSaveScene,
+      onRequestSaveSceneAs: handleSaveSceneAs,
       onRequestImportAssets: () => assetInputRef.current?.click(),
-      onRequestOpenSceneJson: () => fileInputRef.current?.click(),
-      onDownloadSceneJson: (filename, content) => {
-        downloadJsonFile(filename, content);
-        app.notify('success', `Exported "${filename}"`, 'Scene');
-      },
       onChangeTheme: setThemeId,
     });
 
@@ -288,7 +436,7 @@ export function WorkspaceShell() {
         nextStatusBar
       ) as RedDokiaLayoutSchema,
     };
-  }, [app]);
+  }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs]);
 
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId, openViewId }) => {
@@ -336,14 +484,18 @@ export function WorkspaceShell() {
           event.target.value = '';
           if (!file) return;
           void file.text().then((text) => {
+            void app.clearLocalFileHandle();
             void app
-              .importSceneJsonAsync(text)
+              .importSceneJsonAsync(text, {
+                fallbackSceneName: stripSceneFileExtension(file.name),
+                saveSnapshotAfterRestore: true,
+              })
               .then(() => {
-                app.notify('success', `Loaded "${file.name}"`, 'Scene');
+                app.notify('success', `Opened "${file.name}"`, 'File');
               })
               .catch((err) => {
                 const msg = err instanceof Error ? err.message : String(err);
-                app.notify('error', `Failed to load "${file.name}": ${msg}`, 'Scene');
+                app.notify('error', `Failed to load "${file.name}": ${msg}`, 'File');
               });
           });
         }}
@@ -418,6 +570,17 @@ export function WorkspaceShell() {
             }
           }
           return false;
+        }}
+      />
+      <NewSceneDialog
+        open={newSceneOpen}
+        isDirty={isDirty}
+        onCancel={() => setNewSceneOpen(false)}
+        onCreate={(options) => {
+          setNewSceneOpen(false);
+          void app.newScene(options).then(() => {
+            app.notify('success', `Created "${options.sceneName}"`, 'Scene');
+          });
         }}
       />
       <ToastContainer />

@@ -97,7 +97,7 @@
 }
 
 .menu {
-  z-index: var(--ed-z-dropdown);
+  z-index: var(--select-menu-z-index, var(--ed-z-dropdown));
   min-width: max(var(--select-menu-min-width, 136px), var(--radix-select-trigger-width));
   max-height: var(--radix-select-content-available-height);
   overflow: hidden;

@@ -141,6 +141,9 @@ export function migrateSchema(raw: unknown): SerializedScene {
   const result: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: typeof candidate.sceneId === 'string' ? candidate.sceneId : 'imported-scene',
+    ...(typeof candidate.sceneName === 'string' && candidate.sceneName.trim()
+      ? { sceneName: candidate.sceneName.trim() }
+      : {}),
     assets: normalizedAssets,
     nodes: candidate.nodes.map((node) =>
       normalizeNodeRecursive(node as LegacySerializedNodeInput, normalizedAssets)

@@ -18,11 +18,14 @@ export const EDITOR_EVENT = Object.freeze({
   SHADER_COMPILED: 'shaderCompiled',
   SHADER_EDITOR_OPEN_REQUESTED: 'shaderEditorOpenRequested',
   SCENE_CHANGED: 'sceneChanged',
+  SCENE_NAME_CHANGED: 'sceneNameChanged',
   RENAME_REQUESTED: 'renameRequested',
   PANEL_FOCUS_REQUESTED: 'panelFocusRequested',
   LAYOUT_PRESET_REQUESTED: 'layoutPresetRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
   DIRTY_CHANGED: 'dirtyChanged',
+  LOCAL_FILE_CHANGED: 'localFileChanged',
+  LOCAL_FILE_ACTION_REQUESTED: 'localFileActionRequested',
   ASSETS_CHANGED: 'assetsChanged',
   PERFORMANCE_UPDATED: 'performanceUpdated',
   VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
@@ -34,6 +37,7 @@ export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
 
 export type GizmoMode = 'select' | 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'world' | 'local';
+export type LocalFileAction = 'open' | 'save' | 'saveAs';
 export type EditorNotificationLevel = 'info' | 'success' | 'warn' | 'error';
 
 export interface EditorNotificationPayload {
@@ -75,11 +79,14 @@ export interface EditorEventMap {
   };
   shaderEditorOpenRequested: { assetId: string | null; nodeId: string | null };
   sceneChanged: { sceneId: string };
+  sceneNameChanged: { sceneName: string };
   renameRequested: { targetId: string };
   panelFocusRequested: { panelId: string };
   layoutPresetRequested: { presetId: string; openViewId?: string };
   autosaveChanged: { savedAt: number | null };
   dirtyChanged: { isDirty: boolean };
+  localFileChanged: { fileName: string | null; hasHandle: boolean };
+  localFileActionRequested: { action: LocalFileAction };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
   performanceUpdated: PerformanceMetricsSnapshot;
   viewportConfigChanged: {

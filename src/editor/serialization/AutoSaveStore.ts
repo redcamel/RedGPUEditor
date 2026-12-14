@@ -7,9 +7,11 @@ const DB_NAME = 'redgpu-editor-db';
 const DB_VERSION = 1;
 const STORE_NAME = 'autosave';
 const RECORD_KEY = 'latest-scene';
+const HANDLE_KEY = 'latest-file-handle';
 
 export class AutoSaveStore {
   #memoryRecord: AutoSaveRecord | null = null;
+  #memoryFileHandle: unknown | null = null;
 
   async save(sceneJson: string): Promise<AutoSaveRecord> {
     const record: AutoSaveRecord = {
@@ -87,6 +89,79 @@ export class AutoSaveStore {
       });
     } finally {
       db.close();
+    }
+  }
+
+  async saveFileHandle(handle: unknown): Promise<void> {
+    if (typeof indexedDB === 'undefined') {
+      this.#memoryFileHandle = handle;
+      return;
+    }
+
+    try {
+      const db = await this.#openDatabase();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          store.put(handle, HANDLE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('Failed to write file handle.'));
+          tx.onabort = () => reject(tx.error ?? new Error('File handle write aborted.'));
+        });
+      } finally {
+        db.close();
+      }
+    } catch {
+      // Non-clonable handle or restricted IndexedDB environment: fall back silently.
+    }
+  }
+
+  async loadFileHandle(): Promise<unknown | null> {
+    if (typeof indexedDB === 'undefined') {
+      return this.#memoryFileHandle;
+    }
+
+    try {
+      const db = await this.#openDatabase();
+      try {
+        return await new Promise<unknown | null>((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const request = store.get(HANDLE_KEY);
+          request.onsuccess = () => resolve(request.result ?? null);
+          request.onerror = () => reject(request.error ?? new Error('Failed to read file handle.'));
+        });
+      } finally {
+        db.close();
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  async clearFileHandle(): Promise<void> {
+    if (typeof indexedDB === 'undefined') {
+      this.#memoryFileHandle = null;
+      return;
+    }
+
+    try {
+      const db = await this.#openDatabase();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          store.delete(HANDLE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('Failed to clear file handle.'));
+          tx.onabort = () => reject(tx.error ?? new Error('File handle clear aborted.'));
+        });
+      } finally {
+        db.close();
+      }
+    } catch {
+      // Ignore clear failure on restricted storage.
     }
   }
 

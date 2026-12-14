@@ -56,6 +56,7 @@ export interface SerializableNodeLike extends TransformSnapshot {
 
 export interface SerializeSceneContext {
   sceneId: string;
+  sceneName?: string;
   environmentAssetId?: string | null;
   environment?: EnvironmentSnapshot | null;
   postEffect?: PostEffectSnapshot | null;
@@ -385,9 +386,11 @@ export function serializeScene(
     }
   }
 
+  const trimmedSceneName = typeof ctx.sceneName === 'string' ? ctx.sceneName.trim() : '';
   const sceneResult: SerializedScene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
     sceneId: ctx.sceneId,
+    ...(trimmedSceneName ? { sceneName: trimmedSceneName } : {}),
     ...(Object.keys(sharedMaterials).length > 0 ? { sharedMaterials } : {}),
     assets,
     nodes,

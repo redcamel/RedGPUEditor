@@ -4,8 +4,17 @@ import { EDITOR_EVENT } from '../core/EditorEventBus';
 import {
   PBR_TEXTURE_CHANNELS,
   createDefaultEnvironmentSnapshot,
+  createDefaultPBRMaterialSnapshot,
   isExternalTextureAssetId,
 } from '../core/LookDevTypes';
+import {
+  DEFAULT_SCENE_NAME,
+  SCENE_TEMPLATE_ID,
+  getSceneTemplateById,
+  resolveNewSceneOptions,
+  sanitizeSceneFilename,
+  type NewSceneOptions,
+} from '../core/SceneTemplateCatalog';
 import {
   NODE_KIND,
   type MeshRenderStateSnapshot,
@@ -18,6 +27,15 @@ import {
 } from '../core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { AutoSaveStore } from '../serialization/AutoSaveStore';
+import {
+  isFileSystemAccessSupported,
+  isLocalFileHandleLike,
+  openLocalSceneFilePicker,
+  saveLocalSceneFilePicker,
+  stripSceneFileExtension,
+  writeToLocalFileHandle,
+  type LocalFileHandleLike,
+} from '../serialization/LocalSceneFileBridge';
 import {
   deserializeScene,
   type DeserializedNodeFactory,
@@ -126,10 +144,36 @@ export function collectReferencedAssetIdsFromSceneJson(rawJson: string): string[
 
 export interface ScenePersistenceDeps {
   applyEnvironmentInternal: (assetId: string | null) => boolean;
+  applyEnvironmentPreset: (presetId: string) => boolean;
+  applyRenderingPreset: (presetId: string) => boolean;
   applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
   getSharedMaterialInfo: (id: string) => SerializedSharedMaterial | null;
   restoreSharedMaterial: (material: SerializedSharedMaterial) => void;
 }
+
+export interface ImportSceneJsonOptions {
+  fallbackSceneName?: string;
+  saveSnapshotAfterRestore?: boolean;
+}
+
+export type SaveSceneResult =
+  | { status: 'saved-file'; fileName: string }
+  | { status: 'saved-autosave' }
+  | { status: 'fallback-autosave'; fileName: string; reason: string }
+  | { status: 'cancelled' }
+  | { status: 'error'; message: string };
+
+export type SaveSceneAsResult =
+  | { status: 'saved-file'; fileName: string }
+  | { status: 'cancelled' }
+  | { status: 'unsupported'; json: string; suggestedName: string }
+  | { status: 'error'; message: string };
+
+export type OpenLocalSceneResult =
+  | { status: 'opened'; fileName: string }
+  | { status: 'cancelled' }
+  | { status: 'unsupported' }
+  | { status: 'error'; message: string };
 
 export class ScenePersistenceController {
   #ctx: EditorControllerContext;
@@ -137,9 +181,13 @@ export class ScenePersistenceController {
   #autoSaveStore: AutoSaveStore;
   #autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
   #lastSavedAt: number | null = null;
+  #localFileHandle: LocalFileHandleLike | null = null;
+  #isAutoSaveDirty: boolean = false;
+  #isFileDirty: boolean = false;
   #isDirty: boolean = false;
   #suppressAutoSave: boolean = false;
   #pendingAsyncRestores: number = 0;
+  #pendingSnapshotAfterRestore: boolean = false;
   #unsubscribers: Array<() => void> = [];
 
   constructor(ctx: EditorControllerContext, deps: ScenePersistenceDeps) {
@@ -157,10 +205,50 @@ export class ScenePersistenceController {
     return this.#isDirty;
   }
 
-  #setDirty(next: boolean): void {
+  get currentFileName(): string | null {
+    return this.#localFileHandle?.name ?? null;
+  }
+
+  get hasLocalFileHandle(): boolean {
+    return this.#localFileHandle !== null;
+  }
+
+  #syncDirty(): void {
+    const next = this.#localFileHandle
+      ? this.#isFileDirty || this.#isAutoSaveDirty
+      : this.#isAutoSaveDirty;
     if (this.#isDirty === next) return;
     this.#isDirty = next;
     this.#ctx.eventBus.emit(EDITOR_EVENT.DIRTY_CHANGED, { isDirty: next });
+  }
+
+  #markEdited(): void {
+    this.#isAutoSaveDirty = true;
+    if (this.#localFileHandle) {
+      this.#isFileDirty = true;
+    }
+    this.#syncDirty();
+  }
+
+  #setLocalFileHandle(handle: LocalFileHandleLike | null): void {
+    const prevName = this.#localFileHandle?.name ?? null;
+    const prevHas = this.#localFileHandle !== null;
+    this.#localFileHandle = handle;
+    const nextName = handle?.name ?? null;
+    const nextHas = handle !== null;
+    if (prevName !== nextName || prevHas !== nextHas) {
+      this.#ctx.eventBus.emit(EDITOR_EVENT.LOCAL_FILE_CHANGED, {
+        fileName: nextName,
+        hasHandle: nextHas,
+      });
+    }
+    this.#syncDirty();
+  }
+
+  async clearLocalFileHandle(): Promise<void> {
+    this.#isFileDirty = false;
+    this.#setLocalFileHandle(null);
+    await this.#autoSaveStore.clearFileHandle();
   }
 
   setAutoSaveSuppressed(suppressed: boolean): void {
@@ -171,6 +259,7 @@ export class ScenePersistenceController {
     const children = asSerializableNodeList(this.#ctx.viewport.getUserSceneChildren());
     const serialized = serializeScene(children, {
       sceneId: this.#ctx.state.sceneId,
+      sceneName: this.#ctx.state.sceneName,
       environmentAssetId: this.#ctx.viewport.environmentAssetId,
       environment: this.#ctx.viewport.getEnvironmentState(),
       postEffect: this.#ctx.viewport.getPostEffectState(),
@@ -206,7 +295,7 @@ export class ScenePersistenceController {
     return JSON.stringify(serialized, null, 2);
   }
 
-  importSceneJson(rawJson: string): void {
+  importSceneJson(rawJson: string, options?: ImportSceneJsonOptions): void {
     const scene = this.#ctx.viewport.scene;
     if (!scene) return;
 
@@ -216,6 +305,7 @@ export class ScenePersistenceController {
     this.#suppressAutoSave = true;
     try {
       this.#clearUserScene();
+      let importedSceneName: string | null = null;
 
       deserializeScene<RedGPU.Display.Mesh>(rawJson, {
         createNode: (params) =>
@@ -249,6 +339,9 @@ export class ScenePersistenceController {
         restoreSharedMaterial: (material) => {
           this.#deps.restoreSharedMaterial(material);
         },
+        applySceneName: (sceneName) => {
+          importedSceneName = sceneName;
+        },
         applyEnvironment: (environmentAssetId) => {
           if (environmentAssetId) {
             this.#deps.applyEnvironmentInternal(environmentAssetId);
@@ -265,6 +358,12 @@ export class ScenePersistenceController {
         },
       });
 
+      const resolvedSceneName =
+        importedSceneName ??
+        (options?.fallbackSceneName && options.fallbackSceneName.trim().length > 0
+          ? options.fallbackSceneName.trim()
+          : DEFAULT_SCENE_NAME);
+      this.#ctx.state.setSceneName(resolvedSceneName);
       this.#ctx.syncAssetUsage();
       this.#ctx.eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId: this.#ctx.state.sceneId });
       this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
@@ -273,7 +372,12 @@ export class ScenePersistenceController {
       this.#suppressAutoSave = false;
     }
 
-    this.#runPendingAsyncRestores(scene, pendingGltfRestores, pendingShaderRestores);
+    this.#runPendingAsyncRestores(
+      scene,
+      pendingGltfRestores,
+      pendingShaderRestores,
+      options?.saveSnapshotAfterRestore === true
+    );
   }
 
   #createImported3DNode(
@@ -366,8 +470,21 @@ export class ScenePersistenceController {
   #runPendingAsyncRestores(
     scene: RedGPU.Display.Scene,
     pendingGltfRestores: Array<() => Promise<void>>,
-    pendingShaderRestores: Array<() => Promise<void>>
+    pendingShaderRestores: Array<() => Promise<void>>,
+    saveSnapshotAfterRestore: boolean = false
   ): void {
+    if (saveSnapshotAfterRestore) {
+      this.#pendingSnapshotAfterRestore = true;
+    }
+
+    const onRestoreBatchSettled = () => {
+      this.#pendingAsyncRestores = Math.max(0, this.#pendingAsyncRestores - 1);
+      if (this.#pendingAsyncRestores === 0 && this.#pendingSnapshotAfterRestore) {
+        this.#pendingSnapshotAfterRestore = false;
+        void this.saveAutoSnapshot();
+      }
+    };
+
     if (pendingGltfRestores.length > 0) {
       this.#pendingAsyncRestores += 1;
       void Promise.all(pendingGltfRestores.map((task) => task()))
@@ -378,16 +495,21 @@ export class ScenePersistenceController {
             this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
           }
         })
-        .finally(() => {
-          this.#pendingAsyncRestores = Math.max(0, this.#pendingAsyncRestores - 1);
-        });
+        .finally(onRestoreBatchSettled);
     }
 
     if (pendingShaderRestores.length > 0) {
       this.#pendingAsyncRestores += 1;
-      void Promise.all(pendingShaderRestores.map((task) => task())).finally(() => {
-        this.#pendingAsyncRestores = Math.max(0, this.#pendingAsyncRestores - 1);
-      });
+      void Promise.all(pendingShaderRestores.map((task) => task())).finally(onRestoreBatchSettled);
+    }
+
+    if (
+      pendingGltfRestores.length === 0 &&
+      pendingShaderRestores.length === 0 &&
+      this.#pendingSnapshotAfterRestore
+    ) {
+      this.#pendingSnapshotAfterRestore = false;
+      void this.saveAutoSnapshot();
     }
   }
 
@@ -422,19 +544,104 @@ export class ScenePersistenceController {
     this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
   }
 
-  async newScene(): Promise<void> {
+  async newScene(options?: Partial<NewSceneOptions>): Promise<void> {
+    const resolved = options
+      ? resolveNewSceneOptions(options)
+      : resolveNewSceneOptions({ templateId: SCENE_TEMPLATE_ID.EMPTY_3D });
+    const template = getSceneTemplateById(resolved.templateId);
+
     this.#clearAutoSaveTimer();
     this.#suppressAutoSave = true;
     try {
-      this.#clearUserScene();
       await this.#autoSaveStore.clear();
+      await this.clearLocalFileHandle();
+      this.#clearUserScene();
       this.#lastSavedAt = null;
-      this.#setDirty(false);
+      this.#isAutoSaveDirty = false;
+      this.#isFileDirty = false;
+      this.#syncDirty();
       this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: null });
-      this.populateDefaultScene({ includeBox: false });
+
+      const scene = this.#ctx.viewport.scene;
+      if (scene) {
+        const dirCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
+          name: 'Directional Light',
+          colorHex: '#ffffff',
+        });
+        if (dirCreated) {
+          dirCreated.node.x = 3;
+          dirCreated.node.y = 5;
+          dirCreated.node.z = 3;
+          scene.addChild(dirCreated.node);
+        }
+
+        if (template.includeRimLight) {
+          const rimCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.POINT_LIGHT, {
+            name: 'Rim Light',
+            colorHex: '#9ec5ff',
+          });
+          if (rimCreated) {
+            rimCreated.node.x = -3;
+            rimCreated.node.y = 3.2;
+            rimCreated.node.z = -3;
+            scene.addChild(rimCreated.node);
+          }
+        }
+
+        if (resolved.includeGroundPlane) {
+          const groundPbr = {
+            ...createDefaultPBRMaterialSnapshot('#3a414d'),
+            materialName: 'Ground Matte',
+            roughnessFactor: 0.85,
+            metallicFactor: 0,
+          };
+          const groundCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.PLANE, {
+            name: 'Ground',
+            colorHex: '#3a414d',
+            pbrState: groundPbr,
+            meshRenderState: {
+              castShadow: false,
+              receiveShadow: true,
+            },
+          });
+          if (groundCreated) {
+            groundCreated.node.x = 0;
+            groundCreated.node.y = 0;
+            groundCreated.node.z = 0;
+            groundCreated.node.rotationX = -90;
+            groundCreated.node.scaleX = 6;
+            groundCreated.node.scaleY = 6;
+            scene.addChild(groundCreated.node);
+          }
+        }
+
+        if (template.includeSampleBox) {
+          const boxCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.BOX, {
+            name: 'Box_1',
+          });
+          if (boxCreated) {
+            boxCreated.node.y = resolved.includeGroundPlane ? 0.5 : 0;
+            scene.addChild(boxCreated.node);
+            this.#ctx.state.setSelection([boxCreated.id]);
+          }
+        }
+
+        if (options) {
+          this.#deps.applyEnvironmentPreset(resolved.environmentPresetId);
+          this.#deps.applyRenderingPreset(resolved.renderingPresetId);
+          this.#ctx.history.clear();
+        }
+      }
+
+      this.#ctx.state.setSceneName(resolved.sceneName);
+      this.#ctx.syncAssetUsage();
+      this.#ctx.eventBus.emit(EDITOR_EVENT.HIERARCHY_CHANGED, { reason: 'reset' });
+      this.#ctx.eventBus.emit(EDITOR_EVENT.ASSETS_CHANGED, { reason: 'reset' });
     } finally {
       this.#suppressAutoSave = false;
     }
+
+    await this.saveAutoSnapshot();
   }
 
   async saveAutoSnapshot(): Promise<number | null> {
@@ -443,16 +650,122 @@ export class ScenePersistenceController {
     const json = this.exportSceneJson();
     const record = await this.#autoSaveStore.save(json);
     this.#lastSavedAt = record.savedAt;
-    this.#setDirty(false);
+    this.#isAutoSaveDirty = false;
+    this.#syncDirty();
     this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
     return record.savedAt;
+  }
+
+  async saveScene(): Promise<SaveSceneResult> {
+    if (!this.#ctx.viewport.scene) {
+      return { status: 'error', message: 'Scene is not initialized.' };
+    }
+
+    const handle = this.#localFileHandle;
+    if (handle) {
+      const json = this.exportSceneJson();
+      const writeResult = await writeToLocalFileHandle(handle, json);
+      if (writeResult.status === 'ok') {
+        this.#isFileDirty = false;
+        await this.saveAutoSnapshot();
+        return { status: 'saved-file', fileName: handle.name };
+      }
+
+      await this.saveAutoSnapshot();
+      const reason =
+        writeResult.status === 'denied' ? 'Write permission denied' : writeResult.message;
+      return { status: 'fallback-autosave', fileName: handle.name, reason };
+    }
+
+    if (isFileSystemAccessSupported()) {
+      const saveAsResult = await this.saveSceneAs();
+      if (saveAsResult.status === 'saved-file') {
+        return saveAsResult;
+      }
+      if (saveAsResult.status === 'cancelled') {
+        await this.saveAutoSnapshot();
+        return { status: 'cancelled' };
+      }
+      if (saveAsResult.status === 'error') {
+        await this.saveAutoSnapshot();
+        return saveAsResult;
+      }
+    }
+
+    await this.saveAutoSnapshot();
+    return { status: 'saved-autosave' };
+  }
+
+  async saveSceneAs(): Promise<SaveSceneAsResult> {
+    if (!this.#ctx.viewport.scene) {
+      return { status: 'error', message: 'Scene is not initialized.' };
+    }
+
+    const json = this.exportSceneJson();
+    const suggestedName = `${sanitizeSceneFilename(this.#ctx.state.sceneName)}.redgpu.json`;
+    const result = await saveLocalSceneFilePicker(undefined, suggestedName, json);
+
+    if (result.status === 'ok') {
+      this.#isFileDirty = false;
+      this.#setLocalFileHandle(result.handle);
+      await this.#autoSaveStore.saveFileHandle(result.handle);
+      await this.saveAutoSnapshot();
+      return { status: 'saved-file', fileName: result.name };
+    }
+
+    if (result.status === 'unsupported') {
+      await this.saveAutoSnapshot();
+      return { status: 'unsupported', json, suggestedName };
+    }
+
+    if (result.status === 'cancelled') {
+      return { status: 'cancelled' };
+    }
+
+    return { status: 'error', message: result.message };
+  }
+
+  async openLocalSceneFile(): Promise<OpenLocalSceneResult> {
+    if (!this.#ctx.viewport.scene) {
+      return { status: 'error', message: 'Scene is not initialized.' };
+    }
+
+    const result = await openLocalSceneFilePicker(undefined);
+    if (result.status === 'unsupported') {
+      return { status: 'unsupported' };
+    }
+    if (result.status === 'cancelled') {
+      return { status: 'cancelled' };
+    }
+    if (result.status === 'error') {
+      return { status: 'error', message: result.message };
+    }
+
+    try {
+      await this.importSceneJsonAsync(result.text, {
+        fallbackSceneName: stripSceneFileExtension(result.name),
+        saveSnapshotAfterRestore: true,
+      });
+      this.#isFileDirty = false;
+      this.#setLocalFileHandle(result.handle);
+      await this.#autoSaveStore.saveFileHandle(result.handle);
+      return { status: 'opened', fileName: result.name };
+    } catch (err) {
+      return {
+        status: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
   }
 
   async restoreAutoSnapshot(): Promise<boolean> {
     if (!this.#ctx.viewport.scene) return false;
     try {
       await this.#ctx.assetImporter.hydrateFromBlobStore();
-      const record = await this.#autoSaveStore.load();
+      const [record, storedHandle] = await Promise.all([
+        this.#autoSaveStore.load(),
+        this.#autoSaveStore.loadFileHandle(),
+      ]);
       if (!record) return false;
       const referencedIds = collectReferencedAssetIdsFromSceneJson(record.sceneJson);
       if (referencedIds.length > 0) {
@@ -460,7 +773,9 @@ export class ScenePersistenceController {
       }
       this.importSceneJson(record.sceneJson);
       this.#lastSavedAt = record.savedAt;
-      this.#setDirty(false);
+      this.#isAutoSaveDirty = false;
+      this.#isFileDirty = false;
+      this.#setLocalFileHandle(isLocalFileHandleLike(storedHandle) ? storedHandle : null);
       this.#ctx.eventBus.emit(EDITOR_EVENT.AUTOSAVE_CHANGED, { savedAt: record.savedAt });
       return true;
     } catch {
@@ -468,12 +783,12 @@ export class ScenePersistenceController {
     }
   }
 
-  async importSceneJsonAsync(rawJson: string): Promise<void> {
+  async importSceneJsonAsync(rawJson: string, options?: ImportSceneJsonOptions): Promise<void> {
     const referencedIds = collectReferencedAssetIdsFromSceneJson(rawJson);
     if (referencedIds.length > 0) {
       await this.#ctx.assetImporter.preloadAssetBuffers(referencedIds);
     }
-    this.importSceneJson(rawJson);
+    this.importSceneJson(rawJson, options);
   }
 
   dispose(): void {
@@ -565,6 +880,7 @@ export class ScenePersistenceController {
     this.#ctx.viewport.applyPostEffectState(createDefaultPostEffectSnapshot());
     this.#ctx.viewport.applyWindState(createDefaultWindSnapshot());
 
+    this.#ctx.viewport.clearRenderCastingLists();
     const existingChildren = this.#ctx.viewport.getUserSceneChildren();
     for (let i = 0; i < existingChildren.length; i += 1) {
       const child = existingChildren[i];
@@ -591,7 +907,7 @@ export class ScenePersistenceController {
       if (this.#suppressAutoSave || this.#pendingAsyncRestores > 0 || !this.#ctx.viewport.scene) {
         return;
       }
-      this.#setDirty(true);
+      this.#markEdited();
       this.#clearAutoSaveTimer();
       this.#autoSaveTimer = setTimeout(() => {
         this.#autoSaveTimer = null;
@@ -601,6 +917,7 @@ export class ScenePersistenceController {
 
     this.#unsubscribers.push(
       this.#ctx.eventBus.on(EDITOR_EVENT.HISTORY_CHANGED, schedule),
+      this.#ctx.eventBus.on(EDITOR_EVENT.SCENE_NAME_CHANGED, schedule),
       this.#ctx.eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, (payload) => {
         if (payload.reason !== 'reset') {
           schedule();

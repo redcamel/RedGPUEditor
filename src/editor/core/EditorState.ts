@@ -4,6 +4,7 @@ import {
   type GizmoMode,
   type TransformSpace,
 } from './EditorEventBus';
+import { DEFAULT_SCENE_NAME, normalizeSceneName } from './SceneTemplateCatalog';
 
 export const GIZMO_MODE = Object.freeze({
   SELECT: 'select',
@@ -21,6 +22,7 @@ export class EditorState {
   #eventBus: EditorEventBus;
   #scene: unknown = null;
   #sceneId: string = 'default-scene';
+  #sceneName: string = DEFAULT_SCENE_NAME;
   #selectedIds: string[] = [];
   #selectedAssetId: string | null = null;
   #selectionAnchorId: string | null = null;
@@ -42,6 +44,10 @@ export class EditorState {
 
   get sceneId(): string {
     return this.#sceneId;
+  }
+
+  get sceneName(): string {
+    return this.#sceneName;
   }
 
   get selectedIds(): string[] {
@@ -80,6 +86,13 @@ export class EditorState {
       this.#eventBus.emit(EDITOR_EVENT.ASSET_SELECTION_CHANGED, { selectedAssetId: null });
     }
     this.#eventBus.emit(EDITOR_EVENT.SCENE_CHANGED, { sceneId });
+  }
+
+  setSceneName(name: string): void {
+    const normalized = normalizeSceneName(name);
+    if (this.#sceneName === normalized) return;
+    this.#sceneName = normalized;
+    this.#eventBus.emit(EDITOR_EVENT.SCENE_NAME_CHANGED, { sceneName: normalized });
   }
 
   setSelection(ids: string[], preserveAnchor: boolean = false): void {

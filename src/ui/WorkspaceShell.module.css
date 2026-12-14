@@ -18,6 +18,14 @@
   color: var(--ed-accent-secondary);
 }
 
+.statusSceneName {
+  color: var(--ed-text-primary);
+  font-weight: 600;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .statusDirty {
   display: inline-flex;
   align-items: center;
@@ -36,4 +44,61 @@
 
 .hiddenFileInput {
   display: none;
+}
+
+.viewportTitleWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.viewportTitleInput {
+  width: 180px;
+  height: var(--ed-control-height);
+  padding: 0 7px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background-color: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-sans);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.viewportTitleInput:hover {
+  border-color: var(--ed-border-strong);
+}
+
+.viewportTitleInput:focus {
+  border-color: var(--ed-accent-secondary);
+}
+
+.viewportTitleInput::placeholder {
+  color: var(--ed-text-muted);
+  font-weight: 400;
+}
+
+.viewportTitleFileBadge {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-2xs);
+}
+
+.viewportTitleDirtyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ed-status-warn);
+  flex-shrink: 0;
 }

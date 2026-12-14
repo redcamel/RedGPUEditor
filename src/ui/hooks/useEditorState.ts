@@ -157,6 +157,39 @@ export function useIsDirty(): boolean {
   return isDirty;
 }
 
+export function useSceneName(): string {
+  const app = useEditorApp();
+  return useSyncExternalStore(
+    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.SCENE_NAME_CHANGED, onStoreChange),
+    () => app.sceneName
+  );
+}
+
+export interface LocalFileState {
+  fileName: string | null;
+  hasHandle: boolean;
+}
+
+export function useLocalFileState(): LocalFileState {
+  const app = useEditorApp();
+  const [state, setState] = useState<LocalFileState>(() => ({
+    fileName: app.currentFileName,
+    hasHandle: app.hasLocalFileHandle,
+  }));
+
+  useEffect(() => {
+    setState({
+      fileName: app.currentFileName,
+      hasHandle: app.hasLocalFileHandle,
+    });
+    return app.eventBus.on(EDITOR_EVENT.LOCAL_FILE_CHANGED, (payload) => {
+      setState(payload);
+    });
+  }, [app]);
+
+  return state;
+}
+
 export function useBackgroundTasks(): EditorTaskSnapshot[] {
   const app = useEditorApp();
   const [tasks, setTasks] = useState<EditorTaskSnapshot[]>(() => app.listBackgroundTasks());

@@ -63,6 +63,7 @@ import type {
   TextField3DSnapshot,
   WindSnapshot,
 } from './core/RuntimeSimulationTypes';
+import type { NewSceneOptions } from './core/SceneTemplateCatalog';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import type { BatchTransformItem } from './core/commands/BatchTransformCommand';
 import type { LayerOrder2DAction } from './core/commands/Reorder2DLayerCommand';
@@ -73,7 +74,13 @@ import type { EditorControllerContext } from './controllers/EditorControllerCont
 import { LookDevController } from './controllers/LookDevController';
 import { MaterialAssetController } from './controllers/MaterialAssetController';
 import { SceneGraphController } from './controllers/SceneGraphController';
-import { ScenePersistenceController } from './controllers/ScenePersistenceController';
+import {
+  ScenePersistenceController,
+  type ImportSceneJsonOptions,
+  type OpenLocalSceneResult,
+  type SaveSceneAsResult,
+  type SaveSceneResult,
+} from './controllers/ScenePersistenceController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
 import {
@@ -189,6 +196,8 @@ export class EditorApp {
 
     this.#persistence = new ScenePersistenceController(controllerCtx, {
       applyEnvironmentInternal: (assetId) => this.#lookDev.applyEnvironmentInternal(assetId),
+      applyEnvironmentPreset: (presetId) => this.#lookDev.applyEnvironmentPreset(presetId),
+      applyRenderingPreset: (presetId) => this.#lookDev.applyRenderingPreset(presetId),
       applyTransformSnapshot: (node, transform) =>
         this.#sceneGraph.applyTransformSnapshot(node, transform),
       getSharedMaterialInfo: (id) => {
@@ -262,12 +271,14 @@ export class EditorApp {
       onGroupSelected: () => {
         this.groupSelectedObjects();
       },
-      onSaveSnapshot: () => {
-        void this.saveAutoSnapshot().then((savedAt) => {
-          if (savedAt !== null) {
-            this.notify('success', 'Scene saved', 'Save');
-          }
-        });
+      onOpenScene: () => {
+        this.#eventBus.emit(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, { action: 'open' });
+      },
+      onSaveScene: () => {
+        this.#eventBus.emit(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, { action: 'save' });
+      },
+      onSaveSceneAs: () => {
+        this.#eventBus.emit(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, { action: 'saveAs' });
       },
       onRemoveSelected: () => {
         this.removeSelectedObjects();
@@ -1316,20 +1327,52 @@ export class EditorApp {
     return this.#persistence.exportSceneJson();
   }
 
-  importSceneJson(rawJson: string): void {
-    this.#persistence.importSceneJson(rawJson);
+  importSceneJson(rawJson: string, options?: ImportSceneJsonOptions): void {
+    this.#persistence.importSceneJson(rawJson, options);
   }
 
-  async importSceneJsonAsync(rawJson: string): Promise<void> {
-    await this.#persistence.importSceneJsonAsync(rawJson);
+  async importSceneJsonAsync(rawJson: string, options?: ImportSceneJsonOptions): Promise<void> {
+    await this.#persistence.importSceneJsonAsync(rawJson, options);
   }
 
   populateDefaultScene(options?: { includeBox?: boolean }): void {
     this.#persistence.populateDefaultScene(options);
   }
 
-  async newScene(): Promise<void> {
-    return this.#persistence.newScene();
+  get sceneName(): string {
+    return this.#state.sceneName;
+  }
+
+  setSceneName(name: string): void {
+    this.#state.setSceneName(name);
+  }
+
+  get currentFileName(): string | null {
+    return this.#persistence.currentFileName;
+  }
+
+  get hasLocalFileHandle(): boolean {
+    return this.#persistence.hasLocalFileHandle;
+  }
+
+  async newScene(options?: Partial<NewSceneOptions>): Promise<void> {
+    return this.#persistence.newScene(options);
+  }
+
+  async openLocalSceneFile(): Promise<OpenLocalSceneResult> {
+    return this.#persistence.openLocalSceneFile();
+  }
+
+  async saveScene(): Promise<SaveSceneResult> {
+    return this.#persistence.saveScene();
+  }
+
+  async saveSceneAs(): Promise<SaveSceneAsResult> {
+    return this.#persistence.saveSceneAs();
+  }
+
+  async clearLocalFileHandle(): Promise<void> {
+    return this.#persistence.clearLocalFileHandle();
   }
 
   async saveAutoSnapshot(): Promise<number | null> {

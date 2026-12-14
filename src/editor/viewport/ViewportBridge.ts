@@ -71,7 +71,7 @@ import { ViewportPerfMonitor } from './ViewportPerfMonitor';
 import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
 import { GIZMO_AXIS_MASK } from './gizmo/GizmoTypes';
 import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
-import { asSceneContainerLike } from './redgpuInternalTypes';
+import { asSceneContainerLike, resetViewCastingLists } from './redgpuInternalTypes';
 
 export type { CreateSceneNodeOptions, MarqueeRectSnapshot };
 
@@ -919,7 +919,12 @@ export class ViewportBridge {
     return this.#nodeFactory.findAssetReferenceNodeIds(assetId, this.#ui2d.root2DChildren);
   }
 
+  clearRenderCastingLists(): void {
+    resetViewCastingLists(this.#view, this.#scene);
+  }
+
   releaseMeshAssets(mesh: object): void {
+    this.clearRenderCastingLists();
     this.#nodeFactory.releaseMeshAssets(mesh);
   }
 
@@ -1322,6 +1327,7 @@ export class ViewportBridge {
         renderer.renderFrame(redGPUContext, timeMs);
         this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
       } catch (err) {
+        this.clearRenderCastingLists();
         const now = performance.now();
         if (now - this.#lastRenderErrorAt > 2000) {
           this.#lastRenderErrorAt = now;

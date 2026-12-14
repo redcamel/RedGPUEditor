@@ -63,6 +63,26 @@ export function clearViewSkyAtmosphere(view: RedGPU.Display.View3D): void {
   view.skyAtmosphere = null as unknown as RedGPU.Display.SkyAtmosphere;
 }
 
+export function resetViewCastingLists(
+  view: RedGPU.Display.View3D | null,
+  scene: RedGPU.Display.Scene | null
+): void {
+  if (view) {
+    const pickingManager = (
+      view as unknown as { pickingManager?: { resetCastingList?: () => void } }
+    ).pickingManager;
+    pickingManager?.resetCastingList?.();
+  }
+  if (scene) {
+    const directionalShadowManager = (
+      scene as unknown as {
+        shadowManager?: { directionalShadowManager?: { resetCastingList?: () => void } };
+      }
+    ).shadowManager?.directionalShadowManager;
+    directionalShadowManager?.resetCastingList?.();
+  }
+}
+
 export function clearMeshGeometryAndMaterial(mesh: RedGPU.Display.Mesh): void {
   mesh.geometry = null as unknown as RedGPU.Primitive.Sphere;
   mesh.material = null as unknown as RedGPU.Material.PBRMaterial;

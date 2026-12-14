@@ -29,6 +29,7 @@ export interface SelectInputProps<T extends string = string> {
   menuMinWidth?: number;
   align?: 'start' | 'end';
   dataTestId?: string;
+  inModal?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -61,6 +62,7 @@ export function SelectInput<T extends string = string>({
   menuMinWidth = DEFAULT_MENU_MIN_WIDTH,
   align = 'start',
   dataTestId,
+  inModal = false,
   onOpenChange,
 }: SelectInputProps<T>) {
   const selectedOption = useMemo(
@@ -96,6 +98,7 @@ export function SelectInput<T extends string = string>({
 
   const contentStyle = {
     '--select-menu-min-width': `${menuMinWidth}px`,
+    ...(inModal ? { '--select-menu-z-index': 'calc(var(--ed-z-modal) + 10)' } : null),
   } as CSSProperties;
 
   return (

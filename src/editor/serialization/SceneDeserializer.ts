@@ -94,6 +94,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
   }) => object | null;
   attachChild2D?: (parent: object | null, child: object) => void;
   restoreSharedMaterial?: (material: SerializedSharedMaterial) => void;
+  applySceneName?: (sceneName: string) => void;
   applyEnvironment?: (environmentAssetId: string | null) => void;
   applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
   applyPostEffectState?: (postEffect: PostEffectSnapshot) => void;
@@ -209,6 +210,9 @@ export function deserializeScene<TNode>(
     }
   }
 
+  if (typeof migrated.sceneName === 'string' && migrated.sceneName.trim()) {
+    factory.applySceneName?.(migrated.sceneName.trim());
+  }
   factory.applyEnvironment?.(migrated.environmentAssetId ?? null);
   if (migrated.environment) {
     factory.applyEnvironmentState?.(cloneEnvironmentSnapshot(migrated.environment));

@@ -185,6 +185,7 @@ export function ViewportPanel() {
         {viewportConfig.layout !== VIEWPORT_LAYOUT.QUAD ? <ViewportControlsPopover /> : null}
         {viewportConfig.showViewCube ? (
           <ViewportViewCube
+            style={viewportConfig.viewGizmoStyle}
             isQuad={viewportConfig.layout === VIEWPORT_LAYOUT.QUAD}
             quadSplitX={quadSplit.x}
           />

@@ -1,6 +1,7 @@
 import type {
   PerformanceMetricsSnapshot,
   ShadingMode,
+  ViewGizmoStyle,
   ViewportLayout,
 } from './RenderDiagnosticsTypes';
 import type { WgslDiagnostic } from './ShaderTypes';
@@ -88,6 +89,7 @@ export interface EditorEventMap {
     showGrid: boolean;
     showAxis: boolean;
     showViewCube: boolean;
+    viewGizmoStyle: ViewGizmoStyle;
   };
   notification: EditorNotificationPayload;
   tasksChanged: { tasks: EditorTaskSnapshot[] };

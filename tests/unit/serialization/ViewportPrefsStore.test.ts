@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../../../src/editor/core/EditorState';
 import {
   SHADING_MODE,
+  VIEW_GIZMO_STYLE,
   VIEWPORT_LAYOUT,
 } from '../../../src/editor/core/RenderDiagnosticsTypes';
 import {
@@ -32,6 +33,7 @@ describe('ViewportPrefsStore', () => {
         showGrid: false,
         showAxis: false,
         showViewCube: false,
+        viewGizmoStyle: 'invalid-style',
         gizmoMode: GIZMO_MODE.ROTATE,
         transformSpace: TRANSFORM_SPACE.LOCAL,
         snapEnabled: true,
@@ -42,6 +44,7 @@ describe('ViewportPrefsStore', () => {
       showGrid: false,
       showAxis: false,
       showViewCube: false,
+      viewGizmoStyle: VIEW_GIZMO_STYLE.AXIS,
       gizmoMode: GIZMO_MODE.ROTATE,
       transformSpace: TRANSFORM_SPACE.LOCAL,
       snapEnabled: true,
@@ -65,6 +68,7 @@ describe('ViewportPrefsStore', () => {
       showGrid: false,
       showAxis: false,
       showViewCube: false,
+      viewGizmoStyle: VIEW_GIZMO_STYLE.CUBE,
       gizmoMode: GIZMO_MODE.SCALE,
       transformSpace: TRANSFORM_SPACE.LOCAL,
       snapEnabled: true,

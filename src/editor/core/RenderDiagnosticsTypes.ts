@@ -60,6 +60,13 @@ export const VIEWPORT_LAYOUT = Object.freeze({
 
 export type ViewportLayout = (typeof VIEWPORT_LAYOUT)[keyof typeof VIEWPORT_LAYOUT];
 
+export const VIEW_GIZMO_STYLE = Object.freeze({
+  AXIS: 'axis',
+  CUBE: 'cube',
+} as const);
+
+export type ViewGizmoStyle = (typeof VIEW_GIZMO_STYLE)[keyof typeof VIEW_GIZMO_STYLE];
+
 export interface PostEffectSnapshot {
   aaMode: AAMode;
   useAutoExposure: boolean;

@@ -2,8 +2,10 @@ import type { GizmoMode, TransformSpace } from '../core/EditorEventBus';
 import { GIZMO_MODE, TRANSFORM_SPACE } from '../core/EditorState';
 import {
   SHADING_MODE,
+  VIEW_GIZMO_STYLE,
   VIEWPORT_LAYOUT,
   type ShadingMode,
+  type ViewGizmoStyle,
   type ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
 
@@ -23,6 +25,7 @@ export interface ViewportPrefsSnapshot {
   showGrid: boolean;
   showAxis: boolean;
   showViewCube: boolean;
+  viewGizmoStyle: ViewGizmoStyle;
   gizmoMode: GizmoMode;
   transformSpace: TransformSpace;
   snapEnabled: boolean;
@@ -35,6 +38,7 @@ export const DEFAULT_VIEWPORT_PREFS: ViewportPrefsSnapshot = Object.freeze({
   showGrid: true,
   showAxis: true,
   showViewCube: true,
+  viewGizmoStyle: VIEW_GIZMO_STYLE.AXIS,
   gizmoMode: GIZMO_MODE.TRANSLATE,
   transformSpace: TRANSFORM_SPACE.WORLD,
   snapEnabled: false,
@@ -45,6 +49,7 @@ const VALID_SHADING_MODES = new Set<string>(Object.values(SHADING_MODE));
 const VALID_GIZMO_MODES = new Set<string>(Object.values(GIZMO_MODE));
 const VALID_TRANSFORM_SPACES = new Set<string>(Object.values(TRANSFORM_SPACE));
 const VALID_VIEWPORT_LAYOUTS = new Set<string>(Object.values(VIEWPORT_LAYOUT));
+const VALID_VIEW_GIZMO_STYLES = new Set<string>(Object.values(VIEW_GIZMO_STYLE));
 
 const MIN_CAMERA_TILT_DEG = -89.9;
 const MAX_CAMERA_TILT_DEG = 89.9;
@@ -103,6 +108,10 @@ export function normalizeViewportPrefs(raw: unknown): ViewportPrefsSnapshot {
       typeof obj.showViewCube === 'boolean'
         ? obj.showViewCube
         : DEFAULT_VIEWPORT_PREFS.showViewCube,
+    viewGizmoStyle:
+      typeof obj.viewGizmoStyle === 'string' && VALID_VIEW_GIZMO_STYLES.has(obj.viewGizmoStyle)
+        ? (obj.viewGizmoStyle as ViewGizmoStyle)
+        : DEFAULT_VIEWPORT_PREFS.viewGizmoStyle,
     gizmoMode:
       typeof obj.gizmoMode === 'string' && VALID_GIZMO_MODES.has(obj.gizmoMode)
         ? (obj.gizmoMode as GizmoMode)

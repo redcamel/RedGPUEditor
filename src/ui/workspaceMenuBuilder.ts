@@ -5,7 +5,11 @@ import type {
 } from 'reddokia/react';
 import type { EditorApp } from '../editor/EditorApp';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
-import { VIEWPORT_LAYOUT, type ViewportLayout } from '../editor/core/RenderDiagnosticsTypes';
+import {
+  VIEW_GIZMO_STYLE,
+  VIEWPORT_LAYOUT,
+  type ViewportLayout,
+} from '../editor/core/RenderDiagnosticsTypes';
 import {
   WORKSPACE_LAYOUT_PRESET,
   buildWorkspaceLayoutPreset,
@@ -208,6 +212,29 @@ export function buildWorkspaceTopBarSchema(
               app.setViewportLayout(VIEWPORT_LAYOUT.SINGLE);
               controller.resetLayout();
             },
+          },
+          {
+            id: 'view-gizmo-style',
+            label: 'Orientation Gizmo',
+            dividerBefore: true,
+            items: [
+              {
+                id: 'gizmo-axis',
+                label: 'Axis Gizmo (PlayCanvas)',
+                action: () => {
+                  app.setShowViewCube(true);
+                  app.setViewGizmoStyle(VIEW_GIZMO_STYLE.AXIS);
+                },
+              },
+              {
+                id: 'gizmo-cube',
+                label: 'View Cube',
+                action: () => {
+                  app.setShowViewCube(true);
+                  app.setViewGizmoStyle(VIEW_GIZMO_STYLE.CUBE);
+                },
+              },
+            ],
           },
           {
             id: 'view-theme',

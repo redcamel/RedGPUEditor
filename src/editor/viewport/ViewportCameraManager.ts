@@ -2,10 +2,12 @@ import * as RedGPU from 'redgpu';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
 import {
+  VIEW_GIZMO_STYLE,
   VIEWPORT_LAYOUT,
   cloneCameraSnapshot,
   createDefaultCameraSnapshot,
   type CameraSnapshot,
+  type ViewGizmoStyle,
   type ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
 import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
@@ -68,6 +70,7 @@ export class ViewportCameraManager {
   #showGrid: boolean = true;
   #showAxis: boolean = true;
   #showViewCube: boolean = true;
+  #viewGizmoStyle: ViewGizmoStyle = VIEW_GIZMO_STYLE.AXIS;
   #quadAuxViews: RedGPU.Display.View3D[] = [];
   #quadOrthoControllers: EditorOrthoCameraController[] = [];
   #quadSplitX: number = 0.5;
@@ -151,6 +154,10 @@ export class ViewportCameraManager {
 
   get showViewCube(): boolean {
     return this.#showViewCube;
+  }
+
+  get viewGizmoStyle(): ViewGizmoStyle {
+    return this.#viewGizmoStyle;
   }
 
   computeWorldRay(
@@ -270,6 +277,12 @@ export class ViewportCameraManager {
     const next = Boolean(enabled);
     if (this.#showViewCube === next) return;
     this.#showViewCube = next;
+    this.#deps.emitViewportConfig();
+  }
+
+  setViewGizmoStyle(style: ViewGizmoStyle): void {
+    if (this.#viewGizmoStyle === style) return;
+    this.#viewGizmoStyle = style;
     this.#deps.emitViewportConfig();
   }
 

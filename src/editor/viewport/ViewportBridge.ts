@@ -25,6 +25,7 @@ import type {
   PerformanceMetricsSnapshot,
   PostEffectSnapshot,
   ShadingMode,
+  ViewGizmoStyle,
   ViewportLayout,
 } from '../core/RenderDiagnosticsTypes';
 import type {
@@ -471,6 +472,10 @@ export class ViewportBridge {
 
   get showViewCube(): boolean {
     return this.#cameraManager.showViewCube;
+  }
+
+  get viewGizmoStyle(): ViewGizmoStyle {
+    return this.#cameraManager.viewGizmoStyle;
   }
 
   getPerformanceMetrics(): PerformanceMetricsSnapshot {
@@ -1007,6 +1012,10 @@ export class ViewportBridge {
     this.#cameraManager.setShowViewCube(enabled);
   }
 
+  setViewGizmoStyle(style: ViewGizmoStyle): void {
+    this.#cameraManager.setViewGizmoStyle(style);
+  }
+
   setViewportLayout(layout: ViewportLayout): void {
     this.#cameraManager.setViewportLayout(layout);
     if (this.#canvas) {
@@ -1343,6 +1352,7 @@ export class ViewportBridge {
       showGrid: this.#cameraManager.showGrid,
       showAxis: this.#cameraManager.showAxis,
       showViewCube: this.#cameraManager.showViewCube,
+      viewGizmoStyle: this.#cameraManager.viewGizmoStyle,
     });
   }
 }

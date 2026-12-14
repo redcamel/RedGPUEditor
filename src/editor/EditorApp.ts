@@ -51,6 +51,7 @@ import type {
   PerformanceMetricsSnapshot,
   PostEffectSnapshot,
   ShadingMode,
+  ViewGizmoStyle,
   ViewportLayout,
 } from './core/RenderDiagnosticsTypes';
 import type {
@@ -926,6 +927,14 @@ export class EditorApp {
     this.#viewport.setShowViewCube(enabled);
   }
 
+  getViewGizmoStyle(): ViewGizmoStyle {
+    return this.#viewport.viewGizmoStyle;
+  }
+
+  setViewGizmoStyle(style: ViewGizmoStyle): void {
+    this.#viewport.setViewGizmoStyle(style);
+  }
+
   getViewportLayout(): ViewportLayout {
     return this.#viewport.viewportLayout;
   }
@@ -1408,6 +1417,7 @@ export class EditorApp {
       this.#viewport.setShowGrid(prefs.showGrid);
       this.#viewport.setShowAxis(prefs.showAxis);
       this.#viewport.setShowViewCube(prefs.showViewCube);
+      this.#viewport.setViewGizmoStyle(prefs.viewGizmoStyle);
       this.#viewport.setShadingMode(prefs.shadingMode);
       this.#viewport.setViewportLayout(prefs.viewportLayout);
       if (includeCameraPose && prefs.cameraPose) {
@@ -1520,6 +1530,7 @@ export class EditorApp {
         this.#viewportPrefs.showGrid = cfg.showGrid;
         this.#viewportPrefs.showAxis = cfg.showAxis;
         this.#viewportPrefs.showViewCube = cfg.showViewCube;
+        this.#viewportPrefs.viewGizmoStyle = cfg.viewGizmoStyle;
         this.#viewportPrefs.viewportLayout = cfg.layout;
         this.#persistViewportPrefs();
       })

@@ -9,6 +9,7 @@ import type { WgslDiagnostic } from '../../editor/core/ShaderTypes';
 import {
   type PerformanceMetricsSnapshot,
   type ShadingMode,
+  type ViewGizmoStyle,
   type ViewportLayout,
 } from '../../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from '../EditorAppContext';
@@ -262,6 +263,7 @@ export interface ViewportConfigState {
   showGrid: boolean;
   showAxis: boolean;
   showViewCube: boolean;
+  viewGizmoStyle: ViewGizmoStyle;
 }
 
 export function useViewportConfig(): ViewportConfigState {
@@ -273,6 +275,7 @@ export function useViewportConfig(): ViewportConfigState {
     showGrid: app.getShowGrid(),
     showAxis: app.getShowAxis(),
     showViewCube: app.getShowViewCube(),
+    viewGizmoStyle: app.getViewGizmoStyle(),
   }));
 
   useEffect(() => {

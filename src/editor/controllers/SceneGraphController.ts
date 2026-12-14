@@ -249,7 +249,6 @@ export class SceneGraphController {
   renameObject(nodeId: string, nextName: string): boolean {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return false;
-    if (this.#ctx.viewport.isGltfInternalSubmesh(node)) return false;
     if (this.#ctx.isEffectivelyLocked(node)) return false;
 
     const trimmed = nextName.trim();

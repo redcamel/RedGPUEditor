@@ -408,7 +408,6 @@ export function InspectorPanel() {
         isLocked={isLocked}
         isVisible={isVisible}
         isVisibleMixed={isVisibleMixed}
-        isGltfSubnode={isGltfSubnode}
         gltfSubnodeInfo={gltfSubnodeInfo}
         onRename={(name) => app.renameObject(targetId, name)}
         onToggleVisibility={updateVisibility}
@@ -516,6 +515,9 @@ export function InspectorPanel() {
           onUpdatePbr={updatePbr}
           onAssignSharedMaterial={handleAssignSharedMaterial}
           onSaveAsSharedMaterial={handleSaveAsSharedMaterial}
+          onRenameSharedMaterial={(id, nextName) => {
+            app.renameAsset(id, nextName);
+          }}
           onRenderPreview={handleRenderPreview}
           onRenderPresetPreview={handleRenderPresetPreview}
           previewBackdrop={objectMaterialBackdrop}

@@ -85,6 +85,9 @@ export function InspectorStandaloneMaterialView({
         isStandaloneAsset
         isLocked={false}
         onUpdatePbr={handleUpdateStandaloneMaterial}
+        onRenameSharedMaterial={(id, nextName) => {
+          app.renameAsset(id, nextName);
+        }}
         onRenderPreview={handleRenderStandalonePreview}
         onRenderPresetPreview={onRenderPresetPreview}
         previewBackdrop={standaloneBackdrop}

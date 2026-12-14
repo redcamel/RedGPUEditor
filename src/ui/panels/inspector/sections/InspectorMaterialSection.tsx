@@ -83,6 +83,7 @@ interface InspectorMaterialSectionProps {
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
   onAssignSharedMaterial?: (sharedMaterialId: string | null) => void;
   onSaveAsSharedMaterial?: () => void;
+  onRenameSharedMaterial?: (sharedMaterialId: string, nextName: string) => void;
   onRenderPreview?: (pbr: PBRMaterialSnapshot) => Promise<string | null>;
   onRenderPresetPreview?: (
     pbr: PBRMaterialSnapshot,
@@ -113,6 +114,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   onUpdatePbr,
   onAssignSharedMaterial,
   onSaveAsSharedMaterial,
+  onRenameSharedMaterial,
   onRenderPreview,
   onRenderPresetPreview,
   previewBackdrop = PREVIEW_BACKDROP.CHECKER,
@@ -143,8 +145,34 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   const sharedMaterialName = isShared
     ? sharedMaterials.find((entry) => entry.id === sharedMaterialId)?.name
     : undefined;
-  const resolvedMaterialTitle = sharedMaterialName || materialName?.trim() || undefined;
+  const resolvedMaterialTitle =
+    sharedMaterialName ||
+    pbrState.materialName?.trim() ||
+    (pbrState.materialType === MATERIAL_TYPE.SHADER ? pbrState.customShader?.label?.trim() : undefined) ||
+    materialName?.trim() ||
+    undefined;
   const isTitleMixed = materialTitleMixed ?? sharedMaterialMixed;
+
+  const handleRenameMaterial = (nextName: string) => {
+    if (isLocked) return;
+    const trimmed = nextName.trim();
+    if (!trimmed) return;
+    if (isShared && sharedMaterialId && onRenameSharedMaterial) {
+      onRenameSharedMaterial(sharedMaterialId, trimmed);
+      return;
+    }
+    if (pbrState.materialType === MATERIAL_TYPE.SHADER && pbrState.customShader) {
+      onUpdatePbr({
+        materialName: trimmed,
+        customShader: {
+          ...pbrState.customShader,
+          label: trimmed,
+        },
+      });
+      return;
+    }
+    onUpdatePbr({ materialName: trimmed });
+  };
   const deps = resolvePbrDependencyState(pbrState, { embeddedTextures });
   const activeMapCount = deps.activeMapCount;
   const activeExtCount = countActivePbrExtensions(pbrState);
@@ -188,6 +216,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
           mixedFields={mixedFields}
           materialMixed={isTitleMixed}
           materialTitle={resolvedMaterialTitle}
+          onRenameMaterial={isLocked || isTitleMixed ? undefined : handleRenameMaterial}
           badge={sharedBadge}
           actions={sharedAction}
           onExtensionTagClick={handleJumpToExtensions}

@@ -35,7 +35,6 @@ function areCustomShadersEqual(
   if (!a || !b) return false;
   if (
     a.enabled !== b.enabled ||
-    a.label !== b.label ||
     a.fragmentBody !== b.fragmentBody ||
     a.helpers !== b.helpers ||
     a.transparent !== b.transparent ||
@@ -67,6 +66,7 @@ function arePbrSnapshotsEqual(
   if (!a) return false;
   for (const key in b) {
     const k = key as keyof PBRMaterialSnapshot;
+    if (k === 'materialName') continue;
     if (k === 'customShader') {
       if (!areCustomShadersEqual(a.customShader, b.customShader)) return false;
       continue;
@@ -89,6 +89,7 @@ export interface MaterialPreviewSphereProps {
   mixedFields?: Partial<Record<keyof PBRMaterialSnapshot, boolean>>;
   materialMixed?: boolean;
   materialTitle?: string;
+  onRenameMaterial?: (nextName: string) => void;
   badge?: ReactNode;
   actions?: ReactNode;
   onExtensionTagClick?: () => void;
@@ -105,6 +106,7 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   mixedFields,
   materialMixed = false,
   materialTitle,
+  onRenameMaterial,
   badge,
   actions,
   onExtensionTagClick,
@@ -123,6 +125,7 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   }
   const pbrVersion = pbrVersionRef.current;
   const [gpuPreviewUrl, setGpuPreviewUrl] = useState<string | null>(null);
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const nextReqIdRef = useRef(0);
   const appliedReqIdRef = useRef(0);
@@ -187,6 +190,18 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
   const resolvedTitle = materialMixed
     ? 'Multiple Materials'
     : materialTitle?.trim() || 'Default Material';
+  const canRenameTitle = Boolean(onRenameMaterial) && !materialMixed;
+  const displayedTitleDraft = titleDraft ?? resolvedTitle;
+
+  const commitTitleEdit = () => {
+    const draft = titleDraft;
+    setTitleDraft(null);
+    if (draft === null) return;
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== resolvedTitle && onRenameMaterial) {
+      onRenameMaterial(trimmed);
+    }
+  };
 
   const activeTags: string[] = [];
   if (pbr.unlit && !mixedFields?.unlit) activeTags.push('Unlit');
@@ -267,7 +282,28 @@ export const MaterialPreviewSphere = memo(function MaterialPreviewSphere({
         )}
         <div className={styles.summary}>
           <div className={styles.titleRow}>
-            <span className={styles.title}>{resolvedTitle}</span>
+            {canRenameTitle ? (
+              <input
+                type="text"
+                className={styles.titleInput}
+                data-testid="material-title-input"
+                aria-label="Material Name"
+                value={displayedTitleDraft}
+                onFocus={() => setTitleDraft(resolvedTitle)}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={commitTitleEdit}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                  } else if (e.key === 'Escape') {
+                    setTitleDraft(null);
+                    e.currentTarget.blur();
+                  }
+                }}
+              />
+            ) : (
+              <span className={styles.title}>{resolvedTitle}</span>
+            )}
             {badge}
             {hasAnyMixed ? <span className={styles.mixedBadge}>Mixed</span> : null}
           </div>

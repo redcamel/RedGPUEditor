@@ -152,7 +152,9 @@ export function computeGltfSubnodeOverride(
   initialRenderState?: MeshRenderStateSnapshot,
   currentRenderState?: MeshRenderStateSnapshot,
   initialPbr?: PBRMaterialSnapshot,
-  currentPbr?: PBRMaterialSnapshot
+  currentPbr?: PBRMaterialSnapshot,
+  initialName?: string,
+  currentName?: string
 ): GltfSubnodeOverride | null {
   const transformDiff: Partial<TransformSnapshot> = {};
   let hasTransformDiff = false;
@@ -176,11 +178,20 @@ export function computeGltfSubnodeOverride(
       ? computePbrMaterialDelta(initialPbr, currentPbr)
       : undefined;
 
-  if (visible && !hasTransformDiff && !renderStateDiff && !pbrDiff) {
+  const trimmedCurrentName = typeof currentName === 'string' ? currentName.trim() : '';
+  const hasNameDiff =
+    typeof initialName === 'string' &&
+    trimmedCurrentName.length > 0 &&
+    trimmedCurrentName !== initialName;
+
+  if (visible && !hasNameDiff && !hasTransformDiff && !renderStateDiff && !pbrDiff) {
     return null;
   }
 
   const override: GltfSubnodeOverride = {};
+  if (hasNameDiff) {
+    override.name = trimmedCurrentName;
+  }
   if (!visible) {
     override.visible = false;
   }
@@ -198,6 +209,7 @@ export function computeGltfSubnodeOverride(
 
 function cloneGltfSubnodeOverride(src: GltfSubnodeOverride): GltfSubnodeOverride {
   return {
+    ...(src.name !== undefined ? { name: src.name } : {}),
     ...(src.visible !== undefined ? { visible: src.visible } : {}),
     ...(src.transform ? { transform: { ...src.transform } } : {}),
     ...(src.meshRenderState ? { meshRenderState: { ...src.meshRenderState } } : {}),

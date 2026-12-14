@@ -333,6 +333,7 @@ export interface PBRMaterialSnapshot {
   specularTextureId: string | null;
   specularColorTextureId: string | null;
   anisotropyTextureId: string | null;
+  materialName?: string;
   customShader?: CustomShaderSnapshot;
 }
 
@@ -558,12 +559,14 @@ export function clonePBRMaterialSnapshot(
     }
   }
   const resolvedMaterialType = normalizeMaterialType(src.materialType);
+  const trimmedMaterialName =
+    typeof src.materialName === 'string' ? src.materialName.trim() : '';
   const clonedCustomShader = src.customShader
     ? cloneCustomShaderSnapshot(src.customShader)
     : resolvedMaterialType === MATERIAL_TYPE.SHADER
       ? createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE, true)
       : undefined;
-  return {
+  const base: PBRMaterialSnapshot = {
     ...createDefaultPBRMaterialSnapshot(src.baseColorHex, resolvedMaterialType),
     ...src,
     materialType: resolvedMaterialType,
@@ -574,6 +577,12 @@ export function clonePBRMaterialSnapshot(
     ...(clonedOverrides ? { samplerOverrides: clonedOverrides } : { samplerOverrides: undefined }),
     ...(clonedCustomShader ? { customShader: clonedCustomShader } : {}),
   };
+  if (trimmedMaterialName) {
+    base.materialName = trimmedMaterialName;
+  } else {
+    delete base.materialName;
+  }
+  return base;
 }
 
 export function countActivePbrExtensions(pbr: PBRMaterialSnapshot): number {

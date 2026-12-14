@@ -385,9 +385,11 @@ export class MaterialAssetController {
   getMaterialName(nodeId: string): string | null {
     const node = this.#ctx.idMap.getObject<RedGPU.Display.Mesh>(nodeId);
     if (!node) return null;
+    const meta = this.#ctx.viewport.getNodeMetadata(node);
+    const pbrMatName = meta?.pbrState?.materialName?.trim();
+    if (pbrMatName) return pbrMatName;
     const matName = getNodeMaterialName(node);
     if (matName) return matName;
-    const meta = this.#ctx.viewport.getNodeMetadata(node);
     const gltfMatName = meta?.gltfMaterialName?.trim();
     return gltfMatName || null;
   }

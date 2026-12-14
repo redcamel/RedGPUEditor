@@ -89,6 +89,7 @@ export class ViewportGltfManager {
   #loaderMap: WeakMap<object, RedGPU.GLTFLoader> = new WeakMap();
   #subnodeMap: WeakMap<object, Map<string, RedGPU.Display.Mesh>> = new WeakMap();
   #initialTransforms: WeakMap<object, TransformSnapshot> = new WeakMap();
+  #initialNames: WeakMap<object, string> = new WeakMap();
   #initialRenderStates: WeakMap<object, MeshRenderStateSnapshot> = new WeakMap();
   #initialPbrStates: WeakMap<object, PBRMaterialSnapshot> = new WeakMap();
   #embeddedTextures: WeakMap<object, EmbeddedPbrTextures> = new WeakMap();
@@ -113,6 +114,7 @@ export class ViewportGltfManager {
     this.#loaderMap.delete(node);
     this.#subnodeMap.delete(node);
     this.#initialTransforms.delete(node);
+    this.#initialNames.delete(node);
     this.#initialRenderStates.delete(node);
     this.#initialPbrStates.delete(node);
     this.#embeddedTextures.delete(node);
@@ -228,6 +230,8 @@ export class ViewportGltfManager {
       const currentRenderState = this.#deps.getMeshRenderState(subnode) ?? undefined;
       const initialPbr = this.#initialPbrStates.get(subnode);
       const currentPbr = this.#deps.getPBRMaterialState(subnode) ?? undefined;
+      const initialName = this.#initialNames.get(subnode);
+      const currentName = subnode.name ?? '';
       const diff = computeGltfSubnodeOverride(
         initial,
         current,
@@ -236,7 +240,9 @@ export class ViewportGltfManager {
         initialRenderState,
         currentRenderState,
         initialPbr,
-        currentPbr
+        currentPbr,
+        initialName,
+        currentName
       );
       if (diff) {
         overrides[nodePath] = diff;
@@ -260,6 +266,9 @@ export class ViewportGltfManager {
       const subnode = subnodeMap.get(nodePath);
       if (!subnode) continue;
       const ov = overrides[nodePath];
+      if (typeof ov.name === 'string' && ov.name.trim()) {
+        subnode.name = ov.name.trim();
+      }
       if (typeof ov.visible === 'boolean') {
         this.#deps.nodeMeta.setVisible(subnode, ov.visible);
       }
@@ -321,6 +330,7 @@ export class ViewportGltfManager {
     this.#loaderMap = new WeakMap();
     this.#subnodeMap = new WeakMap();
     this.#initialTransforms = new WeakMap();
+    this.#initialNames = new WeakMap();
     this.#initialRenderStates = new WeakMap();
     this.#initialPbrStates = new WeakMap();
     this.#embeddedTextures = new WeakMap();
@@ -385,6 +395,7 @@ export class ViewportGltfManager {
         subnode,
         captureTransform(asTransformTarget(subnode))
       );
+      this.#initialNames.set(subnode, subnode.name ?? '');
       this.#initialRenderStates.set(
         subnode,
         captureLiveMeshRenderState(

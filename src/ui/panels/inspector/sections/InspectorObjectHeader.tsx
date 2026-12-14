@@ -26,7 +26,6 @@ interface InspectorObjectHeaderProps {
   isLocked: boolean;
   isVisible: boolean;
   isVisibleMixed?: boolean;
-  isGltfSubnode: boolean;
   gltfSubnodeInfo: GltfSubnodeInspectionInfo | null;
   onRename: (name: string) => void;
   onToggleVisibility: (visible: boolean) => void;
@@ -43,7 +42,6 @@ export function InspectorObjectHeader({
   isLocked,
   isVisible,
   isVisibleMixed = false,
-  isGltfSubnode,
   gltfSubnodeInfo,
   onRename,
   onToggleVisibility,
@@ -106,7 +104,7 @@ export function InspectorObjectHeader({
             <input
               type="text"
               className={styles.nameInput}
-              disabled={isLocked || isGltfSubnode}
+              disabled={isLocked}
               aria-label="Object Name"
               value={nameDraft}
               onFocus={() => setIsEditingName(true)}

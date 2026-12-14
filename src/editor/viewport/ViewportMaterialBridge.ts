@@ -664,6 +664,10 @@ export function applyMaterialStateToRedGPUMaterial(
   forceTransparent: boolean = false,
   prevState?: PBRMaterialSnapshot | null
 ): void {
+  const customMatName = state.materialName?.trim();
+  if (customMatName) {
+    material.name = customMatName;
+  }
   if (material instanceof RedGPU.Material.ShaderMaterial) {
     const shader = state.customShader;
     if (shader) {

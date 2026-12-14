@@ -1,23 +1,20 @@
-import { Columns2 } from 'lucide-react';
-import {
-  Suspense,
-  lazy,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { AppWindow, Columns2 } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { MATERIAL_TYPE } from '../../../editor/core/LookDevTypes';
+import {
+  getPresetRevision,
+  shaderPresetsStore,
+  subscribePresetStore,
+} from '../../../editor/core/PresetStore';
 import {
   SHADER_PRESETS,
   SHADER_PRESET_ID,
   cloneCustomShaderSnapshot,
   createDefaultCustomShaderSnapshot,
   type CustomShaderSnapshot,
-  type ShaderPresetId,
+  type ShaderPresetDefinition,
   type ShaderUniformEntry,
 } from '../../../editor/core/ShaderTypes';
 import {
@@ -39,28 +36,18 @@ import {
 import { ShaderBuiltinsReference } from './ShaderBuiltinsReference';
 import { ShaderPreviewCanvas } from './ShaderPreviewCanvas';
 import { ShaderUniformList } from './ShaderUniformList';
+import { useShaderPanelLayout } from './useShaderPanelLayout';
 import styles from './ShaderEditorPanel.module.css';
 
 const LazyWgslCodeEditor = lazy(() => import('./WgslCodeEditor'));
 
-const DEFAULT_SIDE_WIDTH = 252;
-const MIN_SIDE_WIDTH = 220;
-const MAX_SIDE_WIDTH = 460;
-const DEFAULT_BOTTOM_HEIGHT = 210;
-const MIN_BOTTOM_HEIGHT = 110;
-const MAX_BOTTOM_HEIGHT = 420;
-
-const SHADER_PRESET_OPTIONS: SelectOption<ShaderPresetId>[] = [
-  { value: SHADER_PRESET_ID.PLASMA_WAVE, label: 'Plasma Wave' },
-  { value: SHADER_PRESET_ID.FRESNEL_RIM, label: 'Fresnel Rim' },
-  { value: SHADER_PRESET_ID.GRID_HOLOGRAM, label: 'Grid Hologram' },
-];
+const FALLBACK_SHADER_PRESETS: ShaderPresetDefinition[] = Object.values(SHADER_PRESETS);
 
 function resolveMatchingPresetId(
-  snapshot: CustomShaderSnapshot | null | undefined
-): ShaderPresetId {
-  if (!snapshot) return SHADER_PRESET_ID.PLASMA_WAVE;
-  const presets = Object.values(SHADER_PRESETS);
+  snapshot: CustomShaderSnapshot | null | undefined,
+  presets: ShaderPresetDefinition[]
+): string {
+  if (!snapshot) return presets[0]?.id ?? SHADER_PRESET_ID.PLASMA_WAVE;
   for (let i = 0; i < presets.length; i += 1) {
     if (
       presets[i].label === snapshot.label ||
@@ -69,7 +56,7 @@ function resolveMatchingPresetId(
       return presets[i].id;
     }
   }
-  return SHADER_PRESET_ID.PLASMA_WAVE;
+  return presets[0]?.id ?? SHADER_PRESET_ID.PLASMA_WAVE;
 }
 
 interface ResolvedShaderTarget {
@@ -84,19 +71,39 @@ export function ShaderEditorPanel() {
   const selectedIds = useSelectedIds();
   const selectedAssetId = useSelectedAssetId();
   const assetsRevision = useAssetsRevision();
+  const presetRevision = useSyncExternalStore(subscribePresetStore, getPresetRevision);
+
+  const availablePresets = useMemo<ShaderPresetDefinition[]>(() => {
+    void presetRevision;
+    return shaderPresetsStore.length > 0 ? shaderPresetsStore : FALLBACK_SHADER_PRESETS;
+  }, [presetRevision]);
+
+  const presetOptions = useMemo<SelectOption<string>[]>(
+    () => availablePresets.map((p) => ({ value: p.id, label: p.label })),
+    [availablePresets]
+  );
 
   const [explicitTarget, setExplicitTarget] = useState<{
     assetId: string | null;
     nodeId: string | null;
   }>(() => app.getActiveShaderEditorTarget());
 
+  const [isSplitLayout, setIsSplitLayout] = useState(false);
+
   useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.SHADER_EDITOR_OPEN_REQUESTED, (payload) => {
+    const offOpen = app.eventBus.on(EDITOR_EVENT.SHADER_EDITOR_OPEN_REQUESTED, (payload) => {
       setExplicitTarget({
         assetId: payload.assetId ?? null,
         nodeId: payload.nodeId ?? null,
       });
     });
+    const offLayout = app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId }) => {
+      setIsSplitLayout(presetId === WORKSPACE_LAYOUT_PRESET.SHADER);
+    });
+    return () => {
+      offOpen();
+      offLayout();
+    };
   }, [app]);
 
   const textureAssets = useMemo(() => {
@@ -171,64 +178,25 @@ export function ShaderEditorPanel() {
       ? cloneCustomShaderSnapshot(resolved.shader)
       : createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE, true)
   );
-  const [selectedPreset, setSelectedPreset] = useState<ShaderPresetId>(() =>
-    resolveMatchingPresetId(resolved?.shader)
+  const [selectedPreset, setSelectedPreset] = useState<string>(() =>
+    resolveMatchingPresetId(resolved?.shader, availablePresets)
   );
   const [insertRequest, setInsertRequest] = useState<{ seq: number; text: string } | null>(null);
-  const [showWrapper, setShowWrapper] = useState(true);
-  const [builtinsPlacement, setBuiltinsPlacement] = useState<'side' | 'bottom'>('side');
-  const [sideWidth, setSideWidth] = useState(DEFAULT_SIDE_WIDTH);
-  const [bottomHeight, setBottomHeight] = useState(DEFAULT_BOTTOM_HEIGHT);
-
-  const dragStateRef = useRef<{
-    axis: 'side' | 'bottom' | null;
-    startCoord: number;
-    startSize: number;
-  }>({ axis: null, startCoord: 0, startSize: 0 });
-
-  const handleSideResizeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStateRef.current.axis = 'side';
-    dragStateRef.current.startCoord = e.clientX;
-    dragStateRef.current.startSize = sideWidth;
-  };
-
-  const handleSideResizeMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragStateRef.current.axis !== 'side') return;
-    const dx = dragStateRef.current.startCoord - e.clientX;
-    const next = Math.max(
-      MIN_SIDE_WIDTH,
-      Math.min(MAX_SIDE_WIDTH, Math.round(dragStateRef.current.startSize + dx))
-    );
-    setSideWidth(next);
-  };
-
-  const handleBottomResizeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStateRef.current.axis = 'bottom';
-    dragStateRef.current.startCoord = e.clientY;
-    dragStateRef.current.startSize = bottomHeight;
-  };
-
-  const handleBottomResizeMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragStateRef.current.axis !== 'bottom') return;
-    const dy = dragStateRef.current.startCoord - e.clientY;
-    const next = Math.max(
-      MIN_BOTTOM_HEIGHT,
-      Math.min(MAX_BOTTOM_HEIGHT, Math.round(dragStateRef.current.startSize + dy))
-    );
-    setBottomHeight(next);
-  };
-
-  const handleResizeEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragStateRef.current.axis === null) return;
-    dragStateRef.current.axis = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-  };
+  const {
+    showWrapper,
+    setShowWrapper,
+    builtinsPlacement,
+    setBuiltinsPlacement,
+    sideWidth,
+    bottomHeight,
+    handleSideResizeStart,
+    handleSideResizeMove,
+    handleBottomResizeStart,
+    handleBottomResizeMove,
+    handleResizeEnd,
+    resetSideWidth,
+    resetBottomHeight,
+  } = useShaderPanelLayout();
 
   const readonlyHeaderCode = useMemo(
     () => buildReadonlyShaderHeaderPreview(draft.uniforms, draft.fragmentBody, draft.helpers),
@@ -238,9 +206,9 @@ export function ShaderEditorPanel() {
   useEffect(() => {
     if (resolved) {
       setDraft(cloneCustomShaderSnapshot(resolved.shader));
-      setSelectedPreset(resolveMatchingPresetId(resolved.shader));
+      setSelectedPreset(resolveMatchingPresetId(resolved.shader, availablePresets));
     }
-  }, [targetId, propRevision]);
+  }, [targetId, propRevision, availablePresets]);
 
   if (!resolved || !targetId) {
     return (
@@ -273,9 +241,10 @@ export function ShaderEditorPanel() {
     void app.compileCustomShader(targetId, candidate);
   };
 
-  const applyPreset = (presetId: ShaderPresetId) => {
+  const applyPreset = (presetId: string) => {
     setSelectedPreset(presetId);
-    const preset = SHADER_PRESETS[presetId];
+    const preset = availablePresets.find((p) => p.id === presetId) ?? availablePresets[0];
+    if (!preset) return;
     const next: CustomShaderSnapshot = {
       enabled: resolved.mode === 'sharedAsset' ? true : draft.enabled,
       label: preset.label,
@@ -378,10 +347,10 @@ export function ShaderEditorPanel() {
 
         <SelectInput
           variant="compact"
-          menuMinWidth={148}
+          menuMinWidth={158}
           ariaLabel="Shader Preset"
           value={selectedPreset}
-          options={SHADER_PRESET_OPTIONS}
+          options={presetOptions}
           onChange={applyPreset}
         />
 
@@ -406,20 +375,36 @@ export function ShaderEditorPanel() {
         />
 
         <div className={styles.toolbarRight}>
-          <EditorTooltip content="Split Side-by-Side with 3D Viewport">
+          <EditorTooltip
+            content={
+              isSplitLayout
+                ? 'Switch to Tabbed Mode (next to 3D Viewport)'
+                : 'Split Side-by-Side with 3D Viewport'
+            }
+          >
             <button
               type="button"
-              className={styles.splitBtn}
-              data-testid="shader-split-layout-btn"
-              aria-label="Split with 3D Viewport"
-              onClick={() =>
-                app.eventBus.emit(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, {
-                  presetId: WORKSPACE_LAYOUT_PRESET.SHADER,
-                })
+              className={
+                isSplitLayout ? `${styles.splitBtn} ${styles.splitBtnActive}` : styles.splitBtn
               }
+              data-testid="shader-split-layout-btn"
+              aria-label="Toggle Split with 3D Viewport"
+              aria-pressed={isSplitLayout}
+              onClick={() => {
+                if (isSplitLayout) {
+                  app.eventBus.emit(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, {
+                    presetId: WORKSPACE_LAYOUT_PRESET.DEFAULT,
+                    openViewId: 'shader',
+                  });
+                } else {
+                  app.eventBus.emit(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, {
+                    presetId: WORKSPACE_LAYOUT_PRESET.SHADER,
+                  });
+                }
+              }}
             >
-              <Columns2 size={13} />
-              <span>Split</span>
+              {isSplitLayout ? <AppWindow size={13} /> : <Columns2 size={13} />}
+              <span>{isSplitLayout ? 'Tab' : 'Split'}</span>
             </button>
           </EditorTooltip>
 
@@ -470,7 +455,7 @@ export function ShaderEditorPanel() {
           onPointerMove={handleSideResizeMove}
           onPointerUp={handleResizeEnd}
           onPointerCancel={handleResizeEnd}
-          onDoubleClick={() => setSideWidth(DEFAULT_SIDE_WIDTH)}
+          onDoubleClick={resetSideWidth}
         />
 
         <div className={styles.sideCol} style={{ width: sideWidth }}>
@@ -506,7 +491,7 @@ export function ShaderEditorPanel() {
           onStartResizeBottom={handleBottomResizeStart}
           onMoveResizeBottom={handleBottomResizeMove}
           onEndResizeBottom={handleResizeEnd}
-          onResetBottomHeight={() => setBottomHeight(DEFAULT_BOTTOM_HEIGHT)}
+          onResetBottomHeight={resetBottomHeight}
           onTogglePlacement={() => setBuiltinsPlacement('side')}
           onInsertSnippet={(expr) =>
             setInsertRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, text: expr }))

@@ -31,7 +31,7 @@ export const SHADER_PRESET_ID = Object.freeze({
 export type ShaderPresetId = (typeof SHADER_PRESET_ID)[keyof typeof SHADER_PRESET_ID];
 
 export interface ShaderPresetDefinition {
-  id: ShaderPresetId;
+  id: string;
   label: string;
   fragmentBody: string;
   helpers: string;

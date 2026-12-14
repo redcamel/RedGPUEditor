@@ -1,3 +1,4 @@
+import type { ShaderPresetDefinition } from './ShaderTypes';
 import type {
   BuiltInEffectModePreset,
   EnvironmentPresetDefinition,
@@ -54,6 +55,11 @@ export interface TextFieldsPresetFile {
   presets: TextFieldPresetDefinition[];
 }
 
+export interface ShadersPresetFile {
+  schemaVersion: number;
+  presets: ShaderPresetDefinition[];
+}
+
 export interface PresetHydrationPayload {
   materials?: MaterialsPresetFile | null;
   environments?: EnvironmentsPresetFile | null;
@@ -61,6 +67,7 @@ export interface PresetHydrationPayload {
   lights?: LightsPresetFile | null;
   particles?: ParticlesPresetFile | null;
   textFields?: TextFieldsPresetFile | null;
+  shaders?: ShadersPresetFile | null;
 }
 
 export const standardMaterialPresetsStore: StandardMaterialPresetDefinition[] = [];
@@ -77,6 +84,7 @@ export const spotLightPresetsStore: SpotLightPresetDefinition[] = [];
 export const particlePresetsStore: ParticlePresetDefinition[] = [];
 export const particleGradientPresetsStore: ParticleGradientPresetDefinition[] = [];
 export const textFieldPresetsStore: TextFieldPresetDefinition[] = [];
+export const shaderPresetsStore: ShaderPresetDefinition[] = [];
 
 let revision = 0;
 const listeners = new Set<() => void>();
@@ -207,6 +215,14 @@ export function hydratePresetStore(payload: PresetHydrationPayload): void {
     changed = true;
   }
 
+  if (payload.shaders && isValidSchemaVersion(payload.shaders)) {
+    replaceArrayContents(
+      shaderPresetsStore,
+      filterValidEntries<ShaderPresetDefinition>(payload.shaders.presets)
+    );
+    changed = true;
+  }
+
   if (changed) {
     notifyPresetListeners();
   }
@@ -242,6 +258,7 @@ export async function loadAllPresets(baseUrl: string = '/'): Promise<void> {
     lightsResult,
     particlesResult,
     textFieldsResult,
+    shadersResult,
   ] = await Promise.allSettled([
     fetchPresetJson<MaterialsPresetFile>(`${prefix}materials.json`),
     fetchPresetJson<EnvironmentsPresetFile>(`${prefix}environments.json`),
@@ -249,6 +266,7 @@ export async function loadAllPresets(baseUrl: string = '/'): Promise<void> {
     fetchPresetJson<LightsPresetFile>(`${prefix}lights.json`),
     fetchPresetJson<ParticlesPresetFile>(`${prefix}particles.json`),
     fetchPresetJson<TextFieldsPresetFile>(`${prefix}textFields.json`),
+    fetchPresetJson<ShadersPresetFile>(`${prefix}shaders.json`),
   ]);
 
   hydratePresetStore({
@@ -258,5 +276,6 @@ export async function loadAllPresets(baseUrl: string = '/'): Promise<void> {
     lights: lightsResult.status === 'fulfilled' ? lightsResult.value : null,
     particles: particlesResult.status === 'fulfilled' ? particlesResult.value : null,
     textFields: textFieldsResult.status === 'fulfilled' ? textFieldsResult.value : null,
+    shaders: shadersResult.status === 'fulfilled' ? shadersResult.value : null,
   });
 }

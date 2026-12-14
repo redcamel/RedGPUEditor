@@ -295,18 +295,33 @@
   height: 28px;
   margin-top: 6px;
   padding: 0 10px;
-  border: 1px solid var(--ed-accent-primary);
+  border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-sm);
-  background-color: color-mix(in srgb, var(--ed-accent-primary) 16%, var(--ed-bg-2));
+  background: linear-gradient(180deg, var(--ed-bg-3) 0%, var(--ed-bg-2) 100%);
   color: var(--ed-text-primary);
   font-family: var(--ed-font-sans);
   font-size: var(--ed-text-xs);
   font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.shaderEditBtn svg {
+  color: var(--ed-accent-secondary);
 }
 
 .shaderEditBtn:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--ed-accent-primary) 26%, var(--ed-bg-2));
+  border-color: var(--ed-accent-secondary);
+  background: color-mix(in srgb, var(--ed-accent-secondary) 14%, var(--ed-bg-3));
+}
+
+.shaderEditBtn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 22%, var(--ed-bg-2));
 }
 
 .shaderEditBtn:disabled {

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "presets": [
+    {
+      "id": "plasmaWave",
+      "label": "Plasma Wave",
+      "helpers": "",
+      "fragmentBody": "let uv = inputData.uv;\nlet wave = sin(uv.x * 14.0 + uniforms.uTime * uniforms.uSpeed) * cos(uv.y * 14.0 - uniforms.uTime * uniforms.uSpeed);\nlet glow = 0.5 + 0.5 * wave;\nreturn vec4<f32>(uniforms.uColor.rgb * (0.35 + glow * 0.9), 1.0);",
+      "uniforms": [
+        { "name": "uTime", "kind": "float", "value": 0 },
+        { "name": "uSpeed", "kind": "float", "value": 2.5 },
+        { "name": "uColor", "kind": "color", "value": [0.22, 0.74, 0.97, 1.0] }
+      ],
+      "transparent": false
+    },
+    {
+      "id": "fresnelRim",
+      "label": "Fresnel Rim",
+      "helpers": "",
+      "fragmentBody": "let n = normalize(inputData.vertexNormal);\nlet fresnel = pow(1.0 - abs(n.z), max(0.5, uniforms.uPower));\nlet pulse = 0.75 + 0.25 * sin(uniforms.uTime * 3.0);\nreturn vec4<f32>(uniforms.uColor.rgb * fresnel * pulse + vec3<f32>(0.08, 0.1, 0.14), 1.0);",
+      "uniforms": [
+        { "name": "uTime", "kind": "float", "value": 0 },
+        { "name": "uPower", "kind": "float", "value": 2.2 },
+        { "name": "uColor", "kind": "color", "value": [0.96, 0.35, 0.52, 1.0] }
+      ],
+      "transparent": false
+    },
+    {
+      "id": "gridHologram",
+      "label": "Grid Hologram",
+      "helpers": "",
+      "fragmentBody": "let scaled = inputData.uv * uniforms.uScale;\nlet gx = abs(fract(scaled.x - 0.5) - 0.5) / max(fwidth(scaled.x), 0.001);\nlet gy = abs(fract(scaled.y - 0.5) - 0.5) / max(fwidth(scaled.y), 0.001);\nlet lineMask = 1.0 - min(min(gx, gy), 1.0);\nlet scan = 0.65 + 0.35 * sin(inputData.uv.y * 24.0 - uniforms.uTime * 5.0);\nlet alpha = clamp(lineMask * 0.85 + 0.18, 0.18, 0.95);\nreturn vec4<f32>(uniforms.uColor.rgb * scan * (0.4 + lineMask), alpha);",
+      "uniforms": [
+        { "name": "uTime", "kind": "float", "value": 0 },
+        { "name": "uScale", "kind": "float", "value": 10.0 },
+        { "name": "uColor", "kind": "color", "value": [0.15, 0.95, 0.78, 1.0] }
+      ],
+      "transparent": true
+    },
+    {
+      "id": "dissolveBurn",
+      "label": "Dissolve Burn",
+      "helpers": "",
+      "fragmentBody": "let p = inputData.uv * 8.0;\nlet noise = 0.5 + 0.5 * sin(p.x * 2.7 + sin(p.y * 3.1)) * cos(p.y * 2.3 + cos(p.x * 1.9));\nlet cutoff = clamp(uniforms.uThreshold + 0.25 * sin(uniforms.uTime * 1.4), 0.05, 0.92);\nif (noise < cutoff) {\n  discard;\n}\nlet edge = 1.0 - smoothstep(cutoff, cutoff + max(0.02, uniforms.uEdgeWidth), noise);\nlet col = mix(uniforms.uBaseColor.rgb, uniforms.uEdgeColor.rgb * 1.8, edge);\nreturn vec4<f32>(col, 1.0);",
+      "uniforms": [
+        { "name": "uTime", "kind": "float", "value": 0 },
+        { "name": "uThreshold", "kind": "float", "value": 0.42 },
+        { "name": "uEdgeWidth", "kind": "float", "value": 0.12 },
+        { "name": "uBaseColor", "kind": "color", "value": [0.22, 0.28, 0.38, 1.0] },
+        { "name": "uEdgeColor", "kind": "color", "value": [1.0, 0.42, 0.08, 1.0] }
+      ],
+      "transparent": false
+    },
+    {
+      "id": "toonCelRim",
+      "label": "Toon Cel Rim",
+      "helpers": "",
+      "fragmentBody": "let n = normalize(inputData.vertexNormal);\nlet lightDir = normalize(vec3<f32>(0.5, 0.8, 0.6));\nlet ndl = max(dot(n, lightDir), 0.0);\nlet steps = max(2.0, floor(uniforms.uSteps));\nlet band = floor(ndl * steps) / steps;\nlet viewDir = normalize(systemUniforms.camera.cameraPosition - inputData.vertexPosition);\nlet rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);\nlet lit = uniforms.uBaseColor.rgb * (0.28 + band * 0.72) + uniforms.uRimColor.rgb * rim * 0.65;\nreturn vec4<f32>(lit, 1.0);",
+      "uniforms": [
+        { "name": "uSteps", "kind": "float", "value": 3.0 },
+        { "name": "uBaseColor", "kind": "color", "value": [0.32, 0.56, 0.96, 1.0] },
+        { "name": "uRimColor", "kind": "color", "value": [0.95, 0.85, 0.45, 1.0] }
+      ],
+      "transparent": false
+    },
+    {
+      "id": "uvFlowStripe",
+      "label": "UV Flow Stripe",
+      "helpers": "",
+      "fragmentBody": "let uv = inputData.uv;\nlet diag = (uv.x + uv.y) * uniforms.uDensity - uniforms.uTime * uniforms.uSpeed;\nlet stripe = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(diag * 6.28318));\nlet col = mix(uniforms.uColorA.rgb, uniforms.uColorB.rgb, stripe);\nreturn vec4<f32>(col, 1.0);",
+      "uniforms": [
+        { "name": "uTime", "kind": "float", "value": 0 },
+        { "name": "uSpeed", "kind": "float", "value": 0.9 },
+        { "name": "uDensity", "kind": "float", "value": 4.0 },
+        { "name": "uColorA", "kind": "color", "value": [0.1, 0.14, 0.24, 1.0] },
+        { "name": "uColorB", "kind": "color", "value": [0.48, 0.36, 0.98, 1.0] }
+      ],
+      "transparent": false
+    }
+  ]
+}

@@ -55,6 +55,12 @@
   color: var(--ed-text-primary);
 }
 
+.splitBtnActive {
+  border-color: var(--ed-accent-secondary);
+  background: color-mix(in srgb, var(--ed-accent-secondary) 20%, var(--ed-bg-2));
+  color: var(--ed-text-primary);
+}
+
 .compileBtn {
   height: var(--ed-control-height);
   padding: 0 var(--ed-space-2);

@@ -247,28 +247,6 @@
   display: block;
 }
 
-.cardPlaceholder {
-  width: 56%;
-  height: 56%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.25), rgba(148, 163, 184, 0.08));
-}
-
-.fallbackPreview {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.fallbackIcon {
-  position: relative;
-  z-index: 1;
-  filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.65));
-}
-
 .groupBadge {
   position: absolute;
   right: 4px;

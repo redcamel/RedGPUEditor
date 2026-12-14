@@ -266,10 +266,32 @@ export function WorkspaceShell() {
   }, [app]);
 
   useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId }) => {
-      dokiaControllerRef.current?.setLayout(
-        buildWorkspaceLayoutPreset(presetId as WorkspaceLayoutPresetId, topBar, statusBar)
+    return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId, openViewId }) => {
+      const controller = dokiaControllerRef.current;
+      if (!controller) return;
+      const nextLayout = buildWorkspaceLayoutPreset(
+        presetId as WorkspaceLayoutPresetId,
+        topBar,
+        statusBar
       );
+      if (openViewId === 'shader' && presetId === WORKSPACE_LAYOUT_PRESET.DEFAULT) {
+        if (nextLayout.leftTopEdgeBar && !Array.isArray(nextLayout.leftTopEdgeBar)) {
+          nextLayout.leftTopEdgeBar.minSize = 160;
+          nextLayout.leftTopEdgeBar.size = 180;
+        }
+        if (nextLayout.rightTopEdgeBar && !Array.isArray(nextLayout.rightTopEdgeBar)) {
+          nextLayout.rightTopEdgeBar.minSize = RIGHT_PANEL_MIN_WIDTH;
+          nextLayout.rightTopEdgeBar.size = RIGHT_PANEL_MIN_WIDTH;
+        }
+        if (nextLayout.bottomLeftEdgeBar && !Array.isArray(nextLayout.bottomLeftEdgeBar)) {
+          nextLayout.bottomLeftEdgeBar.minSize = 120;
+          nextLayout.bottomLeftEdgeBar.size = 150;
+        }
+      }
+      controller.setLayout(nextLayout);
+      if (openViewId) {
+        controller.openView(openViewId);
+      }
     });
   }, [app, topBar, statusBar]);
 

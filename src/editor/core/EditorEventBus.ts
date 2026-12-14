@@ -76,7 +76,7 @@ export interface EditorEventMap {
   sceneChanged: { sceneId: string };
   renameRequested: { targetId: string };
   panelFocusRequested: { panelId: string };
-  layoutPresetRequested: { presetId: string };
+  layoutPresetRequested: { presetId: string; openViewId?: string };
   autosaveChanged: { savedAt: number | null };
   dirtyChanged: { isDirty: boolean };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };

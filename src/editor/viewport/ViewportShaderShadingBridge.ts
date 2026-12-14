@@ -211,106 +211,40 @@ export class ViewportShaderShadingBridge {
       return { ok: true, error: null };
     }
 
-    let candidate: RedGPU.Material.ShaderMaterial | null = null;
-    let uniformMap: Record<string, number | number[]> = {};
-    let uniformNames: string[] = [];
-    try {
-      uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
-      uniformNames = Object.keys(uniformMap);
-      candidate = new RedGPU.Material.ShaderMaterial(ctx, {
-        label: normalized.label || 'CustomShader',
-        fragmentBody: normalized.fragmentBody,
-        ...(normalized.helpers.trim() ? { helpers: normalized.helpers.trim() } : {}),
-        uniforms: uniformMap,
-        transparent: normalized.transparent,
-      });
-
-      const shaderMod = getShaderFragmentModule(candidate);
-
-      if (shaderMod && typeof shaderMod.getCompilationInfo === 'function') {
-        const compInfo = await shaderMod.getCompilationInfo();
-        const preprocessedSource =
-          getPreprocessedFragmentSource(candidate) ?? candidate.shaderSource ?? '';
-        const lineOffset = computeFragmentBodyLineOffset(
-          preprocessedSource,
-          normalized.fragmentBody
-        );
-        const bodyLineCount = normalized.fragmentBody.split(/\r?\n/).length;
-        const errText = formatWgslCompilationMessages(
-          compInfo.messages,
-          lineOffset,
-          bodyLineCount
-        );
-        if (errText) {
-          const diagnostics = extractWgslDiagnostics(compInfo.messages, lineOffset, bodyLineCount);
-          candidate.destroy();
-          console.error(`[WGSL] ${errText}`);
-          this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-            targetId: nodeId,
-            ok: false,
-            error: errText,
-            diagnostics,
-          });
-          return { ok: false, error: errText };
-        }
-      }
-
-      if (
-        mesh.material instanceof RedGPU.Material.PBRMaterial &&
-        !this.#savedPbrBeforeShader.has(mesh)
-      ) {
-        this.#savedPbrBeforeShader.set(mesh, mesh.material);
-      }
-      const prevShader =
-        mesh.material instanceof RedGPU.Material.ShaderMaterial ? mesh.material : null;
-      mesh.material = candidate;
-      this.#savedLitMaterials.delete(mesh);
-      this.#activeShaderMeshes.add(mesh);
-      if (prevShader && prevShader !== candidate) {
-        prevShader.destroy();
-      }
-
-      meta.customShaderState = normalized;
-      this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-        targetId: nodeId,
-        ok: true,
-        error: null,
-        diagnostics: [],
-      });
-      return { ok: true, error: null };
-    } catch (err) {
-      if (candidate) {
-        try {
-          candidate.destroy();
-        } catch {
-          // Ignore partial destruction failure.
-        }
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      const measuredHeaderLines = this.#measureWrapperHeaderLines(
-        ctx,
-        uniformMap,
-        {},
-        false,
-        normalized.helpers
-      );
-      const parsed = parseWgslExceptionDiagnostics(
-        message,
-        uniformNames,
-        0,
-        normalized.helpers,
-        normalized.fragmentBody,
-        measuredHeaderLines
-      );
-      console.error(`[WGSL] ${parsed.displayError}`);
-      this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-        targetId: nodeId,
-        ok: false,
-        error: parsed.displayError,
-        diagnostics: parsed.diagnostics,
-      });
-      return { ok: false, error: parsed.displayError };
+    const compiled = await this.#compileAndValidateCandidate(
+      ctx,
+      nodeId,
+      normalized,
+      normalized.label || 'CustomShader'
+    );
+    if (!compiled.ok || !compiled.candidate) {
+      return { ok: false, error: compiled.error };
     }
+
+    const candidate = compiled.candidate;
+    if (
+      mesh.material instanceof RedGPU.Material.PBRMaterial &&
+      !this.#savedPbrBeforeShader.has(mesh)
+    ) {
+      this.#savedPbrBeforeShader.set(mesh, mesh.material);
+    }
+    const prevShader =
+      mesh.material instanceof RedGPU.Material.ShaderMaterial ? mesh.material : null;
+    mesh.material = candidate;
+    this.#savedLitMaterials.delete(mesh);
+    this.#activeShaderMeshes.add(mesh);
+    if (prevShader && prevShader !== candidate) {
+      prevShader.destroy();
+    }
+
+    meta.customShaderState = normalized;
+    this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+      targetId: nodeId,
+      ok: true,
+      error: null,
+      diagnostics: [],
+    });
+    return { ok: true, error: null };
   }
 
   updateCustomShaderUniform(
@@ -338,12 +272,48 @@ export class ViewportShaderShadingBridge {
     if (!ctx) return { ok: false, error: 'RedGPUContext is not initialized.' };
 
     const normalized = cloneCustomShaderSnapshot(nextState);
+    const compiled = await this.#compileAndValidateCandidate(
+      ctx,
+      targetId,
+      normalized,
+      normalized.label || 'CustomShaderValidation'
+    );
+    if (compiled.candidate) {
+      try {
+        compiled.candidate.destroy();
+      } catch {
+        // Ignore teardown failure on validation candidate.
+      }
+    }
+    if (!compiled.ok) {
+      return { ok: false, error: compiled.error };
+    }
+    this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+      targetId,
+      ok: true,
+      error: null,
+      diagnostics: [],
+    });
+    return { ok: true, error: null };
+  }
+
+  async #compileAndValidateCandidate(
+    ctx: RedGPU.Context.RedGPUContext,
+    targetId: string,
+    normalized: CustomShaderSnapshot,
+    label: string
+  ): Promise<{
+    ok: boolean;
+    error: string | null;
+    candidate: RedGPU.Material.ShaderMaterial | null;
+  }> {
     let candidate: RedGPU.Material.ShaderMaterial | null = null;
     let uniformMap: Record<string, number | number[]> = {};
     let uniformNames: string[] = [];
     const textureMap: Record<string, RedGPU.Resource.BitmapTexture> = {};
     let hasTextures = false;
     let textureCount = 0;
+
     try {
       uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
       uniformNames = Object.keys(uniformMap);
@@ -355,8 +325,9 @@ export class ViewportShaderShadingBridge {
           textureCount += 1;
         }
       }
+
       candidate = new RedGPU.Material.ShaderMaterial(ctx, {
-        label: normalized.label || 'CustomShaderValidation',
+        label,
         fragmentBody: normalized.fragmentBody,
         ...(normalized.helpers.trim() ? { helpers: normalized.helpers.trim() } : {}),
         uniforms: uniformMap,
@@ -381,24 +352,28 @@ export class ViewportShaderShadingBridge {
         );
         if (errText) {
           const diagnostics = extractWgslDiagnostics(compInfo.messages, lineOffset, bodyLineCount);
+          candidate.destroy();
+          candidate = null;
+          console.error(`[WGSL] ${errText}`);
           this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
             targetId,
             ok: false,
             error: errText,
             diagnostics,
           });
-          return { ok: false, error: errText };
+          return { ok: false, error: errText, candidate: null };
         }
       }
 
-      this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
-        targetId,
-        ok: true,
-        error: null,
-        diagnostics: [],
-      });
-      return { ok: true, error: null };
+      return { ok: true, error: null, candidate };
     } catch (err) {
+      if (candidate) {
+        try {
+          candidate.destroy();
+        } catch {
+          // Ignore partial destruction failure.
+        }
+      }
       const message = err instanceof Error ? err.message : String(err);
       const measuredHeaderLines = this.#measureWrapperHeaderLines(
         ctx,
@@ -415,21 +390,14 @@ export class ViewportShaderShadingBridge {
         normalized.fragmentBody,
         measuredHeaderLines
       );
+      console.error(`[WGSL] ${parsed.displayError}`);
       this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
         targetId,
         ok: false,
         error: parsed.displayError,
         diagnostics: parsed.diagnostics,
       });
-      return { ok: false, error: parsed.displayError };
-    } finally {
-      if (candidate) {
-        try {
-          candidate.destroy();
-        } catch {
-          // Ignore teardown failure on validation candidate.
-        }
-      }
+      return { ok: false, error: parsed.displayError, candidate: null };
     }
   }
 

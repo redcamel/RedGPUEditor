@@ -202,7 +202,7 @@ export function computeFragmentBodyLineOffset(
 }
 
 export function computeShaderWrapperHeaderLineCount(
-  uniformNames: ReadonlyArray<string>,
+  uniformNames: string[],
   textureCount: number,
   helpers: string
 ): number {
@@ -215,7 +215,7 @@ export function computeShaderWrapperHeaderLineCount(
 
 export function parseWgslExceptionDiagnostics(
   rawErrorMessage: string,
-  uniformNames: ReadonlyArray<string>,
+  uniformNames: string[],
   textureCount: number,
   helpers: string,
   fragmentBody: string,
@@ -289,7 +289,7 @@ export function parseWgslExceptionDiagnostics(
 }
 
 export function extractWgslDiagnostics(
-  messages: ReadonlyArray<WgslCompilationMessageLike>,
+  messages: ArrayLike<WgslCompilationMessageLike>,
   bodyLineOffset: number,
   bodyLineCount: number
 ): WgslDiagnostic[] {
@@ -313,7 +313,7 @@ export function extractWgslDiagnostics(
 }
 
 export function formatWgslCompilationMessages(
-  messages: ReadonlyArray<WgslCompilationMessageLike>,
+  messages: ArrayLike<WgslCompilationMessageLike>,
   bodyLineOffset: number = 0,
   bodyLineCount?: number
 ): string | null {

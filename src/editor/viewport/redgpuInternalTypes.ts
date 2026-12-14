@@ -156,6 +156,23 @@ export function getShaderFragmentModule(candidate: object): GPUShaderModule | un
   ).gpuRenderInfo?.fragmentShaderModule;
 }
 
+export function getPreprocessedFragmentSource(candidate: object): string | null {
+  const variant = (
+    candidate as unknown as {
+      gpuRenderInfo?: {
+        fragmentShaderSourceVariant?: { getVariant?: (key: string) => string };
+      };
+    }
+  ).gpuRenderInfo?.fragmentShaderSourceVariant;
+  if (!variant || typeof variant.getVariant !== 'function') return null;
+  try {
+    const src = variant.getVariant('none');
+    return typeof src === 'string' && src.length > 0 ? src : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface RedGPUMeshGeometryCountsLike {
   indexBuffer?: { indexCount?: number };
   vertexBuffer?: { vertexCount?: number };

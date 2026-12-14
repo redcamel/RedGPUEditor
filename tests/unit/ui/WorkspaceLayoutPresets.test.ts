@@ -5,15 +5,19 @@ import {
   buildWorkspaceLayoutPreset,
 } from '../../../src/ui/layoutPresets';
 
-const EXPECTED_VIEW_IDS = [
+const EXPECTED_CORE_VIEW_IDS = [
   'assets',
   'environment',
   'hierarchy',
   'inspector',
   'rendering',
-  'shader',
   'viewport',
 ];
+
+const EXPECTED_SHADER_PRESET_VIEW_IDS = [
+  ...EXPECTED_CORE_VIEW_IDS,
+  'shader',
+].sort();
 
 function collectZoneViewIds(
   node: RedDokiaLayoutNodeSchema | RedDokiaLayoutNodeSchema[] | string[] | undefined
@@ -53,18 +57,23 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
   const dummyTopBar = { logoText: 'REDGPU', title: 'Editor v0.0.10' };
   const dummyStatusBar = { left: () => null, right: () => null };
 
-  it('registers all 7 core views without duplicates across every layout preset', () => {
+  it('registers core views without duplicates and reserves shader tab for Shader preset or on-demand open', () => {
     const presetIds = Object.values(WORKSPACE_LAYOUT_PRESET);
     for (let i = 0; i < presetIds.length; i += 1) {
-      const layout = buildWorkspaceLayoutPreset(presetIds[i], dummyTopBar, dummyStatusBar);
+      const presetId = presetIds[i];
+      const layout = buildWorkspaceLayoutPreset(presetId, dummyTopBar, dummyStatusBar);
       const ids = collectAllLayoutViewIds(layout);
-      expect([...ids].sort()).toEqual(EXPECTED_VIEW_IDS);
+      const expected =
+        presetId === WORKSPACE_LAYOUT_PRESET.SHADER
+          ? EXPECTED_SHADER_PRESET_VIEW_IDS
+          : EXPECTED_CORE_VIEW_IDS;
+      expect([...ids].sort()).toEqual(expected);
       expect(layout.topBar).toBe(dummyTopBar);
       expect(layout.statusBar).toBe(dummyStatusBar);
     }
   });
 
-  it('configures Default Studio layout with full-width bottom Asset Browser', () => {
+  it('configures Default Studio layout with full-width bottom Asset Browser and viewport-only center', () => {
     const layout = buildWorkspaceLayoutPreset(
       WORKSPACE_LAYOUT_PRESET.DEFAULT,
       dummyTopBar,
@@ -73,7 +82,7 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
 
     expect(layout.leftTopEdgeBar).toMatchObject({ children: ['hierarchy'] });
     expect(layout.contents).toMatchObject({
-      children: ['viewport', 'shader'],
+      children: ['viewport'],
       activeViewId: 'viewport',
     });
     expect(layout.rightTopEdgeBar).toMatchObject({
@@ -93,11 +102,12 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
     expect(shaderLayout.contents).toMatchObject({
       type: 'row',
       children: [
-        { children: ['viewport'], size: 55 },
-        { children: ['shader'], size: 45 },
+        { children: ['viewport'], size: 50 },
+        { children: ['shader'], size: 50 },
       ],
     });
     expect(shaderLayout.leftTopEdgeBar).toMatchObject({ collapsed: true });
+    expect(shaderLayout.rightTopEdgeBar).toMatchObject({ collapsed: true });
     expect(shaderLayout.bottomLeftEdgeBar).toMatchObject({ collapsed: true });
 
     const lookDevLayout = buildWorkspaceLayoutPreset(

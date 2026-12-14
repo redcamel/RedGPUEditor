@@ -1,3 +1,10 @@
+import {
+  SHADER_PRESET_ID,
+  cloneCustomShaderSnapshot,
+  createDefaultCustomShaderSnapshot,
+  type CustomShaderSnapshot,
+} from './ShaderTypes';
+
 export interface TransformSnapshot {
   x: number;
   y: number;
@@ -234,6 +241,7 @@ export const MATERIAL_TYPE = Object.freeze({
   PHONG: 'phong',
   COLOR: 'color',
   BITMAP: 'bitmap',
+  SHADER: 'shader',
 } as const);
 
 export type MaterialType = (typeof MATERIAL_TYPE)[keyof typeof MATERIAL_TYPE];
@@ -242,7 +250,8 @@ export function normalizeMaterialType(value: unknown): MaterialType {
   if (
     value === MATERIAL_TYPE.PHONG ||
     value === MATERIAL_TYPE.COLOR ||
-    value === MATERIAL_TYPE.BITMAP
+    value === MATERIAL_TYPE.BITMAP ||
+    value === MATERIAL_TYPE.SHADER
   ) {
     return value;
   }
@@ -324,6 +333,7 @@ export interface PBRMaterialSnapshot {
   specularTextureId: string | null;
   specularColorTextureId: string | null;
   anisotropyTextureId: string | null;
+  customShader?: CustomShaderSnapshot;
 }
 
 export type LightKind = 'directionalLight' | 'pointLight' | 'spotLight';
@@ -547,15 +557,22 @@ export function clonePBRMaterialSnapshot(
       clonedOverrides = next;
     }
   }
+  const resolvedMaterialType = normalizeMaterialType(src.materialType);
+  const clonedCustomShader = src.customShader
+    ? cloneCustomShaderSnapshot(src.customShader)
+    : resolvedMaterialType === MATERIAL_TYPE.SHADER
+      ? createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE, true)
+      : undefined;
   return {
-    ...createDefaultPBRMaterialSnapshot(src.baseColorHex, src.materialType),
+    ...createDefaultPBRMaterialSnapshot(src.baseColorHex, resolvedMaterialType),
     ...src,
-    materialType: normalizeMaterialType(src.materialType),
+    materialType: resolvedMaterialType,
     shininess:
       typeof src.shininess === 'number' && Number.isFinite(src.shininess)
         ? Math.max(1, Math.min(256, src.shininess))
         : 32,
     ...(clonedOverrides ? { samplerOverrides: clonedOverrides } : { samplerOverrides: undefined }),
+    ...(clonedCustomShader ? { customShader: clonedCustomShader } : {}),
   };
 }
 

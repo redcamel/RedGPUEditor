@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { markEditorInternal } from '../../../src/editor/core/EditorInternalTag';
 import { EditorObjectIdMap } from '../../../src/editor/core/EditorObjectIdMap';
 import {
+  MATERIAL_TYPE,
   TONE_MAPPING_MODES,
+  clonePBRMaterialSnapshot,
   createDefaultEnvironmentSnapshot,
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
@@ -1564,5 +1566,86 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       ['HUD_Root', 'HUD_AnimIcon'],
       ['HUD_Root', 'HUD_Score'],
     ]);
+  });
+
+  it('round-trips shared MATERIAL_TYPE.SHADER materials with custom WGSL and texture uniforms', () => {
+    const idMap = new EditorObjectIdMap();
+    const metaMap = new WeakMap<object, EditorNodeMetadata>();
+    const meshA = createMockNode('ShaderSphereA', { x: -1.5 });
+    const meshB = createMockNode('ShaderSphereB', { x: 1.5 });
+    idMap.register(meshA, 'mesh-a');
+    idMap.register(meshB, 'mesh-b');
+
+    const sharedShaderPbr = clonePBRMaterialSnapshot({
+      materialType: MATERIAL_TYPE.SHADER,
+      baseColorHex: '#38bdf8',
+      customShader: {
+        ...createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.GRID_HOLOGRAM, true),
+        uniforms: [
+          { name: 'uTime', kind: 'float', value: 0 },
+          { name: 'uScale', kind: 'float', value: 14 },
+          { name: 'uNoiseTex', kind: 'texture', value: 'tex-noise-1' },
+        ],
+      },
+    });
+
+    metaMap.set(meshA, {
+      nodeKind: NODE_KIND.SPHERE,
+      primitiveKind: PRIMITIVE_KIND.SPHERE,
+      geometryAssetId: 'geo-sphere',
+      materialAssetId: 'mat-inline-a',
+      sharedMaterialId: 'shared-shader-1',
+      pbrState: sharedShaderPbr,
+    });
+    metaMap.set(meshB, {
+      nodeKind: NODE_KIND.SPHERE,
+      primitiveKind: PRIMITIVE_KIND.SPHERE,
+      geometryAssetId: 'geo-sphere',
+      materialAssetId: 'mat-inline-b',
+      sharedMaterialId: 'shared-shader-1',
+      pbrState: sharedShaderPbr,
+    });
+
+    const firstJson = serializeScene([meshA, meshB], {
+      sceneId: 'shader-asset-roundtrip',
+      getNodeId: (node) => idMap.register(node),
+      getNodeMetadata: (node) => metaMap.get(node) ?? null,
+      getSharedMaterial: (id) =>
+        id === 'shared-shader-1'
+          ? { id, name: 'HoloGridShader', pbr: sharedShaderPbr, previewBackdrop: 'black' }
+          : null,
+      getAssetInfo: (id) =>
+        id === 'tex-noise-1' ? { name: 'noise.png', mimeType: 'image/png' } : null,
+    });
+
+    expect(firstJson.sharedMaterials?.['shared-shader-1']?.pbr.materialType).toBe(
+      MATERIAL_TYPE.SHADER
+    );
+    expect(firstJson.sharedMaterials?.['shared-shader-1']?.pbr.customShader?.enabled).toBe(true);
+    expect(firstJson.assets.textures?.['tex-noise-1']?.name).toBe('noise.png');
+
+    const restoredShared: Record<string, { name: string; pbr: ReturnType<typeof clonePBRMaterialSnapshot> }> = {};
+    const restoredNodeIds: string[] = [];
+
+    deserializeScene<MockNode>(JSON.stringify(firstJson), {
+      restoreSharedMaterial: (mat) => {
+        restoredShared[mat.id] = { name: mat.name, pbr: clonePBRMaterialSnapshot(mat.pbr) };
+      },
+      createNode: ({ id, name, transform, pbr }) => {
+        restoredNodeIds.push(id);
+        expect(pbr?.materialType).toBe(MATERIAL_TYPE.SHADER);
+        expect(pbr?.customShader?.uniforms).toHaveLength(3);
+        return createMockNode(name, transform);
+      },
+      attachChild: () => undefined,
+    });
+
+    expect(restoredNodeIds).toEqual(['mesh-a', 'mesh-b']);
+    expect(restoredShared['shared-shader-1']?.pbr.materialType).toBe(MATERIAL_TYPE.SHADER);
+    expect(restoredShared['shared-shader-1']?.pbr.customShader?.uniforms[2]).toEqual({
+      name: 'uNoiseTex',
+      kind: 'texture',
+      value: 'tex-noise-1',
+    });
   });
 });

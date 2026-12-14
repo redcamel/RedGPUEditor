@@ -34,6 +34,7 @@ const MATERIAL_TYPE_OPTIONS: SelectOption[] = [
   { value: MATERIAL_TYPE.PHONG, label: 'Phong (Classic Lighting)' },
   { value: MATERIAL_TYPE.COLOR, label: 'Color (Unlit Solid)' },
   { value: MATERIAL_TYPE.BITMAP, label: 'Bitmap (Unlit Texture)' },
+  { value: MATERIAL_TYPE.SHADER, label: 'Shader (Custom WGSL)' },
 ];
 
 const MATERIAL_TAB = {
@@ -90,6 +91,7 @@ interface InspectorMaterialSectionProps {
   previewBackdrop?: PreviewBackdrop;
   onChangePreviewBackdrop?: (mode: PreviewBackdrop) => void;
   previewRevision?: string | number;
+  onOpenShaderEditor?: () => void;
 }
 
 export const InspectorMaterialSection = memo(function InspectorMaterialSection({
@@ -116,6 +118,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   previewBackdrop = PREVIEW_BACKDROP.CHECKER,
   onChangePreviewBackdrop,
   previewRevision = 0,
+  onOpenShaderEditor,
 }: InspectorMaterialSectionProps) {
   const [activeTab, setActiveTabState] = useState<MaterialTab>(() => loadSavedMaterialTab());
   const setActiveTab = useCallback((nextTab: MaterialTab) => {
@@ -251,6 +254,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
           textureAssets={textureAssets}
           isLocked={isLocked}
           onUpdatePbr={onUpdatePbr}
+          onOpenShaderEditor={onOpenShaderEditor}
         />
       ) : (
         <>

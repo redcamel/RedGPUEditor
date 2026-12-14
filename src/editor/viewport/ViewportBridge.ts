@@ -211,6 +211,7 @@ export class ViewportBridge {
       applyLightBindingState: (mesh, binding, lState) =>
         this.#envSim.applyLightBindingState(mesh, binding, lState),
       detachLightsForSubtree: (node) => this.#envSim.detachLightsForSubtree(node),
+      setMeshShaderActive: (mesh, active) => this.#shaderShading.setMeshShaderActive(mesh, active),
       releaseMeshShaderResources: (mesh) => this.#shaderShading.releaseMeshShaderResources(mesh),
       syncNodeFlags: (node) => this.syncNodeFlags(node),
       bindPickingHandler: (targetMesh, lockTarget, resolveSelectId) =>
@@ -1084,6 +1085,13 @@ export class ViewportBridge {
     nextState: CustomShaderSnapshot
   ): Promise<{ ok: boolean; error: string | null }> {
     return this.#shaderShading.applyCustomShaderStateAsync(mesh, nextState);
+  }
+
+  async validateCustomShaderAsync(
+    targetId: string,
+    nextState: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    return this.#shaderShading.validateCustomShaderAsync(targetId, nextState);
   }
 
   updateCustomShaderUniform(

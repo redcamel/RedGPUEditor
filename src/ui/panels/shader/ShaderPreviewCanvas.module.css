@@ -1,0 +1,108 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--ed-border);
+  background: var(--ed-bg-0);
+  flex-shrink: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px var(--ed-space-2);
+  border-bottom: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-2);
+}
+
+.titleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
+  color: var(--ed-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.titleBtn:hover {
+  color: var(--ed-text-primary);
+}
+
+.shapeGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.shapeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-secondary);
+  cursor: pointer;
+}
+
+.shapeBtn:hover {
+  background: var(--ed-bg-1);
+  color: var(--ed-text-primary);
+}
+
+.shapeBtnActive {
+  border-color: var(--ed-border-strong);
+  background: var(--ed-bg-1);
+  color: var(--ed-accent-secondary);
+}
+
+.canvasBox {
+  position: relative;
+  width: 100%;
+  height: 176px;
+  background: var(--ed-bg-0);
+  cursor: grab;
+  overflow: hidden;
+  user-select: none;
+}
+
+.canvasBox:active {
+  cursor: grabbing;
+}
+
+.canvasBoxError {
+  box-shadow: inset 0 0 0 1px var(--ed-status-err);
+}
+
+.canvasBoxHidden {
+  display: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.errorBadge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: var(--ed-radius-sm);
+  background: color-mix(in srgb, var(--ed-status-err) 85%, var(--ed-bg-0));
+  color: var(--ed-text-on-accent);
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
+  pointer-events: none;
+}

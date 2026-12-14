@@ -200,6 +200,17 @@ function serializeNode(
         registerTextureAsset(channelTexId, ctx, assets);
       }
     }
+    const shaderUniforms = meta.pbrState.customShader?.uniforms;
+    if (shaderUniforms) {
+      for (let u = 0; u < shaderUniforms.length; u += 1) {
+        const entry = shaderUniforms[u];
+        if (entry.kind === 'texture' && typeof entry.value === 'string') {
+          if (isExternalTextureAssetId(entry.value)) {
+            registerTextureAsset(entry.value, ctx, assets);
+          }
+        }
+      }
+    }
   }
   if (meta?.lightState) {
     result.light = cloneLightSnapshot(meta.lightState);
@@ -335,6 +346,15 @@ export function serializeScene(
         for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
           const texId = clonedPbr[PBR_TEXTURE_CHANNELS[c]];
           if (isExternalTextureAssetId(texId)) registerTextureAsset(texId, ctx, assets);
+        }
+        const shaderUniforms = clonedPbr.customShader?.uniforms;
+        if (shaderUniforms) {
+          for (let u = 0; u < shaderUniforms.length; u += 1) {
+            const entry = shaderUniforms[u];
+            if (entry.kind === 'texture' && typeof entry.value === 'string') {
+              if (isExternalTextureAssetId(entry.value)) registerTextureAsset(entry.value, ctx, assets);
+            }
+          }
         }
       }
     }

@@ -49,6 +49,17 @@
         "materialType": "bitmap",
         "baseColorHex": "#ffffff"
       }
+    },
+    {
+      "id": "default-shader",
+      "label": "Shader Material",
+      "materialType": "shader",
+      "metaTag": "WGSL",
+      "previewBackdrop": "black",
+      "values": {
+        "materialType": "shader",
+        "baseColorHex": "#38bdf8"
+      }
     }
   ],
   "pbr": [

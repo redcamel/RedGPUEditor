@@ -8,6 +8,7 @@ import {
 import { CoalescingPreviewQueue } from './CoalescingPreviewQueue';
 import {
   applyMaterialStateToRedGPUMaterial,
+  createShaderMaterialFromSnapshot,
   getDefaultBitmapTexture,
   isMatchingRedGPUMaterialType,
   type EditableRedGPUMaterial,
@@ -63,6 +64,8 @@ interface PreviewRenderJob {
   backdrop: PreviewBackdrop;
 }
 
+type StaticPreviewMaterialType = Exclude<MaterialType, typeof MATERIAL_TYPE.SHADER>;
+
 export class OffscreenPreviewRenderer {
   #getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   #getRenderer: () => RedGPU.Renderer | null;
@@ -71,7 +74,7 @@ export class OffscreenPreviewRenderer {
   #scene: RedGPU.Display.Scene | null = null;
   #view: RedGPU.Display.View3D | null = null;
   #sphereGeometry: RedGPU.Primitive.Sphere | null = null;
-  #materials: Record<MaterialType, EditableRedGPUMaterial> | null = null;
+  #materials: Record<StaticPreviewMaterialType, EditableRedGPUMaterial> | null = null;
   #studioIbl: RedGPU.Resource.IBL | null = null;
   #backdropTexture: RedGPU.Resource.BitmapTexture | null = null;
   #backdropMaterials: Record<PreviewBackdrop, RedGPU.Material.PBRMaterial> | null = null;
@@ -399,11 +402,11 @@ export class OffscreenPreviewRenderer {
 
   #createPreviewMaterials(ctx: RedGPU.Context.RedGPUContext): {
     geometry: RedGPU.Primitive.Sphere;
-    materials: Record<MaterialType, EditableRedGPUMaterial>;
+    materials: Record<StaticPreviewMaterialType, EditableRedGPUMaterial>;
   } {
     const geometry = new RedGPU.Primitive.Sphere(ctx, 0.86, 64, 48);
     const defaultBitmapTex = getDefaultBitmapTexture(ctx);
-    const materials: Record<MaterialType, EditableRedGPUMaterial> = {
+    const materials: Record<StaticPreviewMaterialType, EditableRedGPUMaterial> = {
       [MATERIAL_TYPE.PBR]: new RedGPU.Material.PBRMaterial(ctx),
       [MATERIAL_TYPE.PHONG]: new RedGPU.Material.PhongMaterial(ctx),
       [MATERIAL_TYPE.COLOR]: new RedGPU.Material.ColorMaterial(ctx),
@@ -508,16 +511,26 @@ export class OffscreenPreviewRenderer {
     this.#syncBackdropMaterial(job.backdrop);
 
     const liveMat =
+      job.state.materialType !== MATERIAL_TYPE.SHADER &&
       job.liveMaterial &&
       !(job.liveMaterial as { destroyed?: boolean }).destroyed &&
       isMatchingRedGPUMaterialType(job.liveMaterial, job.state.materialType)
         ? job.liveMaterial
         : null;
     let activeMaterial: EditableRedGPUMaterial;
+    let tempShaderMaterial: RedGPU.Material.ShaderMaterial | null = null;
     if (liveMat) {
       activeMaterial = liveMat;
+    } else if (job.state.materialType === MATERIAL_TYPE.SHADER) {
+      tempShaderMaterial = createShaderMaterialFromSnapshot(
+        ctx,
+        job.state.customShader,
+        job.acquireBitmapTexture
+      );
+      activeMaterial = tempShaderMaterial;
     } else {
-      const fallbackMaterial = materials[job.state.materialType] ?? materials[MATERIAL_TYPE.PBR];
+      const staticType = job.state.materialType as StaticPreviewMaterialType;
+      const fallbackMaterial = materials[staticType] ?? materials[MATERIAL_TYPE.PBR];
       applyMaterialStateToRedGPUMaterial(fallbackMaterial, job.state, job.acquireBitmapTexture);
       activeMaterial = fallbackMaterial;
     }
@@ -541,6 +554,13 @@ export class OffscreenPreviewRenderer {
       scene.removeChild(previewMesh);
       clearMeshGeometryAndMaterial(previewMesh);
       previewMesh.destroy();
+      if (tempShaderMaterial) {
+        try {
+          tempShaderMaterial.destroy();
+        } catch {
+          // ignore teardown errors
+        }
+      }
       if (wasLiveMaterialDirty) {
         activeMaterial.dirtyPipeline = true;
       }

@@ -7,6 +7,12 @@ import {
   type PBRMaterialSnapshot,
   type TintSnapshot,
 } from '../core/LookDevTypes';
+import {
+  SHADER_PRESET_ID,
+  createDefaultCustomShaderSnapshot,
+  type CustomShaderSnapshot,
+} from '../core/ShaderTypes';
+import { buildRedGpuUniformMap } from '../shader/ShaderUniformUtils';
 import type { MeshRenderStateSnapshot } from '../core/PrimitiveTypes';
 import { SHADING_MODE, type ShadingMode } from '../core/RenderDiagnosticsTypes';
 import {
@@ -513,7 +519,8 @@ export type EditableRedGPUMaterial =
   | RedGPU.Material.PBRMaterial
   | RedGPU.Material.PhongMaterial
   | RedGPU.Material.ColorMaterial
-  | RedGPU.Material.BitmapMaterial;
+  | RedGPU.Material.BitmapMaterial
+  | RedGPU.Material.ShaderMaterial;
 
 export function isMatchingRedGPUMaterialType(
   material: unknown,
@@ -526,15 +533,57 @@ export function isMatchingRedGPUMaterialType(
       return material instanceof RedGPU.Material.ColorMaterial;
     case MATERIAL_TYPE.BITMAP:
       return material instanceof RedGPU.Material.BitmapMaterial;
+    case MATERIAL_TYPE.SHADER:
+      return material instanceof RedGPU.Material.ShaderMaterial;
     default:
       return material instanceof RedGPU.Material.PBRMaterial;
+  }
+}
+
+export function createShaderMaterialFromSnapshot(
+  ctx: RedGPU.Context.RedGPUContext,
+  shaderSnapshot?: CustomShaderSnapshot | null,
+  acquireBitmapTexture?: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null
+): RedGPU.Material.ShaderMaterial {
+  const effective =
+    shaderSnapshot ?? createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE, true);
+  const buildFrom = (snap: CustomShaderSnapshot): RedGPU.Material.ShaderMaterial => {
+    const uniforms = buildRedGpuUniformMap(snap.uniforms, snap.fragmentBody);
+    const textures: Record<string, RedGPU.Resource.BitmapTexture | null> = {};
+    let hasTextures = false;
+    for (let i = 0; i < snap.uniforms.length; i += 1) {
+      const entry = snap.uniforms[i];
+      if (entry.kind !== 'texture') continue;
+      const cleanName = entry.name.trim();
+      if (!cleanName) continue;
+      const texAssetId = typeof entry.value === 'string' ? entry.value : null;
+      textures[cleanName] = acquireBitmapTexture
+        ? acquireBitmapTexture(texAssetId) ?? getDefaultBitmapTexture(ctx)
+        : getDefaultBitmapTexture(ctx);
+      hasTextures = true;
+    }
+    return new RedGPU.Material.ShaderMaterial(ctx, {
+      label: snap.label || 'CustomShader',
+      fragmentBody: snap.fragmentBody,
+      ...(snap.helpers.trim() ? { helpers: snap.helpers.trim() } : {}),
+      uniforms,
+      ...(hasTextures ? { textures } : {}),
+      transparent: snap.transparent,
+    });
+  };
+  try {
+    return buildFrom(effective);
+  } catch {
+    return buildFrom(createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE, true));
   }
 }
 
 export function createRedGPUMaterialForType(
   ctx: RedGPU.Context.RedGPUContext,
   materialType: MaterialType,
-  initialColorHex: string = '#5b8def'
+  initialColorHex: string = '#5b8def',
+  customShader?: CustomShaderSnapshot | null,
+  acquireBitmapTexture?: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null
 ): EditableRedGPUMaterial {
   switch (materialType) {
     case MATERIAL_TYPE.PHONG:
@@ -549,6 +598,8 @@ export function createRedGPUMaterialForType(
       );
     case MATERIAL_TYPE.BITMAP:
       return new RedGPU.Material.BitmapMaterial(ctx);
+    case MATERIAL_TYPE.SHADER:
+      return createShaderMaterialFromSnapshot(ctx, customShader, acquireBitmapTexture);
     default:
       return new RedGPU.Material.PBRMaterial(ctx);
   }
@@ -613,6 +664,30 @@ export function applyMaterialStateToRedGPUMaterial(
   forceTransparent: boolean = false,
   prevState?: PBRMaterialSnapshot | null
 ): void {
+  if (material instanceof RedGPU.Material.ShaderMaterial) {
+    const shader = state.customShader;
+    if (shader) {
+      for (let i = 0; i < shader.uniforms.length; i += 1) {
+        const entry = shader.uniforms[i];
+        const cleanName = entry.name.trim();
+        if (!cleanName || cleanName === 'opacity') continue;
+        if (entry.kind === 'texture') {
+          const texAssetId = typeof entry.value === 'string' ? entry.value : null;
+          const tex =
+            acquireBitmapTexture(texAssetId) ?? getDefaultBitmapTexture(material.redGPUContext);
+          material.setTexture(cleanName, tex);
+        } else if (typeof entry.value === 'number' || Array.isArray(entry.value)) {
+          material.setUniform(cleanName, entry.value);
+        }
+      }
+      const nextTransparent = forceTransparent || Boolean(shader.transparent);
+      if (material.transparent !== nextTransparent) {
+        material.transparent = nextTransparent;
+      }
+    }
+    return;
+  }
+
   if (material instanceof RedGPU.Material.PBRMaterial) {
     applyPBRStateToMaterial(
       material,

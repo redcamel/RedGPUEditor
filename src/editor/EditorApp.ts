@@ -18,11 +18,12 @@ import { EditorObjectIdMap } from './core/EditorObjectIdMap';
 import { EditorState } from './core/EditorState';
 import { HistoryManager } from './core/HistoryManager';
 import { KeymapManager } from './core/KeymapManager';
-import type {
-  EmbeddedPbrTextureLabels,
-  EnvironmentSnapshot,
-  LightSnapshot,
-  PBRMaterialSnapshot,
+import {
+  MATERIAL_TYPE,
+  type EmbeddedPbrTextureLabels,
+  type EnvironmentSnapshot,
+  type LightSnapshot,
+  type PBRMaterialSnapshot,
 } from './core/LookDevTypes';
 import type {
   GeneralPostEffectDropPosition,
@@ -110,6 +111,10 @@ export class EditorApp {
   #renderingGltfThumbIds: Set<string> = new Set();
   #activeGltfInstantiateCount: number = 0;
   #gltfThumbTimer: ReturnType<typeof setTimeout> | null = null;
+  #activeShaderEditorTarget: { assetId: string | null; nodeId: string | null } = {
+    assetId: null,
+    nodeId: null,
+  };
   #eventUnsubscribers: Array<() => void> = [];
 
   constructor() {
@@ -1128,6 +1133,45 @@ export class EditorApp {
 
   setCustomShaderUniform(nodeId: string, name: string, value: number | number[]): boolean {
     return this.#lookDev.setCustomShaderUniform(nodeId, name, value);
+  }
+
+  getActiveShaderEditorTarget(): { assetId: string | null; nodeId: string | null } {
+    return {
+      assetId: this.#activeShaderEditorTarget.assetId,
+      nodeId: this.#activeShaderEditorTarget.nodeId,
+    };
+  }
+
+  openShaderEditor(target: { assetId?: string | null; nodeId?: string | null }): void {
+    const next = {
+      assetId: target.assetId ?? null,
+      nodeId: target.nodeId ?? null,
+    };
+    this.#activeShaderEditorTarget = next;
+    this.#eventBus.emit(EDITOR_EVENT.SHADER_EDITOR_OPEN_REQUESTED, next);
+  }
+
+  async compileSharedShaderMaterial(
+    assetId: string,
+    nextShader: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    const existing = this.#materials.getSharedMaterialPbrState(assetId);
+    if (!existing) {
+      return { ok: false, error: 'Shared shader material asset not found.' };
+    }
+    const normalized: CustomShaderSnapshot = {
+      ...nextShader,
+      enabled: true,
+    };
+    const result = await this.#viewport.validateCustomShaderAsync(assetId, normalized);
+    if (!result.ok) {
+      return result;
+    }
+    this.#materials.setSharedMaterialPbrState(assetId, {
+      materialType: MATERIAL_TYPE.SHADER,
+      customShader: normalized,
+    });
+    return { ok: true, error: null };
   }
 
   // --- GLTF Inspection & Asset Maintenance ---

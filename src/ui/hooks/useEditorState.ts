@@ -5,6 +5,7 @@ import {
   type GizmoMode,
   type TransformSpace,
 } from '../../editor/core/EditorEventBus';
+import type { WgslDiagnostic } from '../../editor/core/ShaderTypes';
 import {
   type PerformanceMetricsSnapshot,
   type ShadingMode,
@@ -283,18 +284,28 @@ export function useViewportConfig(): ViewportConfigState {
   return config;
 }
 
+export interface ShaderCompileStatus {
+  ok: boolean;
+  error: string | null;
+  diagnostics: WgslDiagnostic[];
+}
+
 export function useShaderCompileStatus(
   targetId: string | null
-): { ok: boolean; error: string | null } | null {
+): ShaderCompileStatus | null {
   const app = useEditorApp();
-  const [status, setStatus] = useState<{ ok: boolean; error: string | null } | null>(null);
+  const [status, setStatus] = useState<ShaderCompileStatus | null>(null);
 
   useEffect(() => {
     setStatus(null);
     if (!targetId) return;
     return app.eventBus.on(EDITOR_EVENT.SHADER_COMPILED, (payload) => {
       if (payload.targetId === targetId) {
-        setStatus({ ok: payload.ok, error: payload.error });
+        setStatus({
+          ok: payload.ok,
+          error: payload.error,
+          diagnostics: payload.diagnostics ?? [],
+        });
       }
     });
   }, [app, targetId]);

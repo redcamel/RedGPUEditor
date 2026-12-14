@@ -277,3 +277,39 @@
   opacity: 0.45;
   cursor: default;
 }
+
+.shaderReadonlyValue {
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shaderEditBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--ed-accent-primary);
+  border-radius: var(--ed-radius-sm);
+  background-color: color-mix(in srgb, var(--ed-accent-primary) 16%, var(--ed-bg-2));
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-sans);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shaderEditBtn:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--ed-accent-primary) 26%, var(--ed-bg-2));
+}
+
+.shaderEditBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

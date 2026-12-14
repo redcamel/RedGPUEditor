@@ -16,11 +16,16 @@ import {
   createDefaultCustomShaderSnapshot,
   type CustomShaderSnapshot,
 } from '../core/RuntimeSimulationTypes';
-import { getShaderFragmentModule } from './redgpuInternalTypes';
+import { getPreprocessedFragmentSource, getShaderFragmentModule } from './redgpuInternalTypes';
 import {
   buildRedGpuUniformMap,
+  computeFragmentBodyLineOffset,
+  computeUserFragmentHeaderLineCount,
+  extractWgslDiagnostics,
   formatWgslCompilationMessages,
+  parseWgslExceptionDiagnostics,
 } from '../shader/ShaderUniformUtils';
+import { getDefaultBitmapTexture } from './ViewportMaterialBridge';
 
 export interface ViewportShaderShadingDeps {
   eventBus: EditorEventBus;
@@ -207,8 +212,11 @@ export class ViewportShaderShadingBridge {
     }
 
     let candidate: RedGPU.Material.ShaderMaterial | null = null;
+    let uniformMap: Record<string, number | number[]> = {};
+    let uniformNames: string[] = [];
     try {
-      const uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
+      uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
+      uniformNames = Object.keys(uniformMap);
       candidate = new RedGPU.Material.ShaderMaterial(ctx, {
         label: normalized.label || 'CustomShader',
         fragmentBody: normalized.fragmentBody,
@@ -221,14 +229,27 @@ export class ViewportShaderShadingBridge {
 
       if (shaderMod && typeof shaderMod.getCompilationInfo === 'function') {
         const compInfo = await shaderMod.getCompilationInfo();
-        const errText = formatWgslCompilationMessages(compInfo.messages);
+        const preprocessedSource =
+          getPreprocessedFragmentSource(candidate) ?? candidate.shaderSource ?? '';
+        const lineOffset = computeFragmentBodyLineOffset(
+          preprocessedSource,
+          normalized.fragmentBody
+        );
+        const bodyLineCount = normalized.fragmentBody.split(/\r?\n/).length;
+        const errText = formatWgslCompilationMessages(
+          compInfo.messages,
+          lineOffset,
+          bodyLineCount
+        );
         if (errText) {
+          const diagnostics = extractWgslDiagnostics(compInfo.messages, lineOffset, bodyLineCount);
           candidate.destroy();
           console.error(`[WGSL] ${errText}`);
           this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
             targetId: nodeId,
             ok: false,
             error: errText,
+            diagnostics,
           });
           return { ok: false, error: errText };
         }
@@ -254,6 +275,7 @@ export class ViewportShaderShadingBridge {
         targetId: nodeId,
         ok: true,
         error: null,
+        diagnostics: [],
       });
       return { ok: true, error: null };
     } catch (err) {
@@ -265,13 +287,29 @@ export class ViewportShaderShadingBridge {
         }
       }
       const message = err instanceof Error ? err.message : String(err);
-      console.error(`[WGSL] ${message}`);
+      const measuredHeaderLines = this.#measureWrapperHeaderLines(
+        ctx,
+        uniformMap,
+        {},
+        false,
+        normalized.helpers
+      );
+      const parsed = parseWgslExceptionDiagnostics(
+        message,
+        uniformNames,
+        0,
+        normalized.helpers,
+        normalized.fragmentBody,
+        measuredHeaderLines
+      );
+      console.error(`[WGSL] ${parsed.displayError}`);
       this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
         targetId: nodeId,
         ok: false,
-        error: message,
+        error: parsed.displayError,
+        diagnostics: parsed.diagnostics,
       });
-      return { ok: false, error: message };
+      return { ok: false, error: parsed.displayError };
     }
   }
 
@@ -290,6 +328,148 @@ export class ViewportShaderShadingBridge {
       existing.value = Array.isArray(value) ? [...value] : value;
     }
     return true;
+  }
+
+  async validateCustomShaderAsync(
+    targetId: string,
+    nextState: CustomShaderSnapshot
+  ): Promise<{ ok: boolean; error: string | null }> {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!ctx) return { ok: false, error: 'RedGPUContext is not initialized.' };
+
+    const normalized = cloneCustomShaderSnapshot(nextState);
+    let candidate: RedGPU.Material.ShaderMaterial | null = null;
+    let uniformMap: Record<string, number | number[]> = {};
+    let uniformNames: string[] = [];
+    const textureMap: Record<string, RedGPU.Resource.BitmapTexture> = {};
+    let hasTextures = false;
+    let textureCount = 0;
+    try {
+      uniformMap = buildRedGpuUniformMap(normalized.uniforms, normalized.fragmentBody);
+      uniformNames = Object.keys(uniformMap);
+      for (let i = 0; i < normalized.uniforms.length; i += 1) {
+        const entry = normalized.uniforms[i];
+        if (entry.kind === 'texture' && entry.name.trim()) {
+          textureMap[entry.name.trim()] = getDefaultBitmapTexture(ctx);
+          hasTextures = true;
+          textureCount += 1;
+        }
+      }
+      candidate = new RedGPU.Material.ShaderMaterial(ctx, {
+        label: normalized.label || 'CustomShaderValidation',
+        fragmentBody: normalized.fragmentBody,
+        ...(normalized.helpers.trim() ? { helpers: normalized.helpers.trim() } : {}),
+        uniforms: uniformMap,
+        ...(hasTextures ? { textures: textureMap } : {}),
+        transparent: normalized.transparent,
+      });
+
+      const shaderMod = getShaderFragmentModule(candidate);
+      if (shaderMod && typeof shaderMod.getCompilationInfo === 'function') {
+        const compInfo = await shaderMod.getCompilationInfo();
+        const preprocessedSource =
+          getPreprocessedFragmentSource(candidate) ?? candidate.shaderSource ?? '';
+        const lineOffset = computeFragmentBodyLineOffset(
+          preprocessedSource,
+          normalized.fragmentBody
+        );
+        const bodyLineCount = normalized.fragmentBody.split(/\r?\n/).length;
+        const errText = formatWgslCompilationMessages(
+          compInfo.messages,
+          lineOffset,
+          bodyLineCount
+        );
+        if (errText) {
+          const diagnostics = extractWgslDiagnostics(compInfo.messages, lineOffset, bodyLineCount);
+          this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+            targetId,
+            ok: false,
+            error: errText,
+            diagnostics,
+          });
+          return { ok: false, error: errText };
+        }
+      }
+
+      this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+        targetId,
+        ok: true,
+        error: null,
+        diagnostics: [],
+      });
+      return { ok: true, error: null };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const measuredHeaderLines = this.#measureWrapperHeaderLines(
+        ctx,
+        uniformMap,
+        textureMap,
+        hasTextures,
+        normalized.helpers
+      );
+      const parsed = parseWgslExceptionDiagnostics(
+        message,
+        uniformNames,
+        textureCount,
+        normalized.helpers,
+        normalized.fragmentBody,
+        measuredHeaderLines
+      );
+      this.#deps.eventBus.emit(EDITOR_EVENT.SHADER_COMPILED, {
+        targetId,
+        ok: false,
+        error: parsed.displayError,
+        diagnostics: parsed.diagnostics,
+      });
+      return { ok: false, error: parsed.displayError };
+    } finally {
+      if (candidate) {
+        try {
+          candidate.destroy();
+        } catch {
+          // Ignore teardown failure on validation candidate.
+        }
+      }
+    }
+  }
+
+  #measureWrapperHeaderLines(
+    ctx: RedGPU.Context.RedGPUContext,
+    uniformMap: Record<string, number | number[]>,
+    textureMap: Record<string, RedGPU.Resource.BitmapTexture>,
+    hasTextures: boolean,
+    helpers: string
+  ): number | null {
+    let probe: RedGPU.Material.ShaderMaterial | null = null;
+    try {
+      probe = new RedGPU.Material.ShaderMaterial(ctx, {
+        label: 'ShaderLineOffsetProbe',
+        fragmentBody: 'return vec4<f32>(0.0, 0.0, 0.0, 1.0);',
+        ...(helpers.trim() ? { helpers: helpers.trim() } : {}),
+        uniforms: uniformMap,
+        ...(hasTextures ? { textures: textureMap } : {}),
+      });
+      const preprocessed = getPreprocessedFragmentSource(probe);
+      return preprocessed ? computeUserFragmentHeaderLineCount(preprocessed) : null;
+    } catch {
+      return null;
+    } finally {
+      if (probe) {
+        try {
+          probe.destroy();
+        } catch {
+          // Ignore probe teardown error.
+        }
+      }
+    }
+  }
+
+  setMeshShaderActive(mesh: RedGPU.Display.Mesh, active: boolean): void {
+    if (active) {
+      this.#activeShaderMeshes.add(mesh);
+    } else {
+      this.#activeShaderMeshes.delete(mesh);
+    }
   }
 
   advanceActiveShaderTime(dtSec: number): void {

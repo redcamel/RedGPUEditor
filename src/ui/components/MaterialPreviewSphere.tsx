@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PBRMaterialSnapshot } from '../../editor/core/LookDevTypes';
+import type { CustomShaderSnapshot } from '../../editor/core/ShaderTypes';
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
@@ -26,6 +27,38 @@ function getBackdropSwatchClass(mode: PreviewBackdrop): string {
   return styles.backdropSwatchChecker;
 }
 
+function areCustomShadersEqual(
+  a: CustomShaderSnapshot | undefined,
+  b: CustomShaderSnapshot | undefined
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (
+    a.enabled !== b.enabled ||
+    a.label !== b.label ||
+    a.fragmentBody !== b.fragmentBody ||
+    a.helpers !== b.helpers ||
+    a.transparent !== b.transparent ||
+    a.uniforms.length !== b.uniforms.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.uniforms.length; i += 1) {
+    const ua = a.uniforms[i];
+    const ub = b.uniforms[i];
+    if (ua.name !== ub.name || ua.kind !== ub.kind) return false;
+    if (Array.isArray(ua.value) && Array.isArray(ub.value)) {
+      if (ua.value.length !== ub.value.length) return false;
+      for (let j = 0; j < ua.value.length; j += 1) {
+        if (ua.value[j] !== ub.value[j]) return false;
+      }
+    } else if (ua.value !== ub.value) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function arePbrSnapshotsEqual(
   a: PBRMaterialSnapshot | null,
   b: PBRMaterialSnapshot
@@ -33,9 +66,18 @@ function arePbrSnapshotsEqual(
   if (a === b) return true;
   if (!a) return false;
   for (const key in b) {
-    if (
-      a[key as keyof PBRMaterialSnapshot] !== b[key as keyof PBRMaterialSnapshot]
-    ) {
+    const k = key as keyof PBRMaterialSnapshot;
+    if (k === 'customShader') {
+      if (!areCustomShadersEqual(a.customShader, b.customShader)) return false;
+      continue;
+    }
+    if (k === 'samplerOverrides') {
+      if (JSON.stringify(a.samplerOverrides) !== JSON.stringify(b.samplerOverrides)) {
+        return false;
+      }
+      continue;
+    }
+    if (a[k] !== b[k]) {
       return false;
     }
   }

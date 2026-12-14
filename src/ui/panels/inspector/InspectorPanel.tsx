@@ -521,6 +521,11 @@ export function InspectorPanel() {
           previewBackdrop={objectMaterialBackdrop}
           onChangePreviewBackdrop={handleChangeObjectMaterialBackdrop}
           previewRevision={`${envRevision}:${objectMaterialBackdrop}`}
+          onOpenShaderEditor={() =>
+            app.openShaderEditor(
+              sharedMaterialId ? { assetId: sharedMaterialId } : { nodeId: targetId }
+            )
+          }
         />
       ) : null}
     </div>

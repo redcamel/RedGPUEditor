@@ -90,6 +90,7 @@ export function InspectorStandaloneMaterialView({
         previewBackdrop={standaloneBackdrop}
         onChangePreviewBackdrop={handleChangeBackdrop}
         previewRevision={`${envRevision}:${standaloneBackdrop}`}
+        onOpenShaderEditor={() => app.openShaderEditor({ assetId: selectedAssetId })}
       />
     </div>
   );

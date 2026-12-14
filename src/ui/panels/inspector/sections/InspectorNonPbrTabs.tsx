@@ -1,8 +1,13 @@
+import { Code2 } from 'lucide-react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
   MATERIAL_TYPE,
   type PBRMaterialSnapshot,
 } from '../../../../editor/core/LookDevTypes';
+import {
+  SHADER_PRESET_ID,
+  createDefaultCustomShaderSnapshot,
+} from '../../../../editor/core/ShaderTypes';
 import { AssetSlot } from '../../../components/AssetSlot';
 import { ColorInput } from '../../../components/ColorInput';
 import { NumberScrubber } from '../../../components/NumberScrubber';
@@ -12,6 +17,7 @@ import { PropertyRow } from '../../../components/PropertyRow';
 import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
 import { SelectInput, type SelectOption } from '../../../components/SelectInput';
 import { SliderInput } from '../../../components/SliderInput';
+import { ToggleInput } from '../../../components/ToggleInput';
 import { InspectorTintCard } from './InspectorTintCard';
 import styles from './InspectorMaterial.module.css';
 
@@ -27,6 +33,7 @@ export interface InspectorNonPbrTabsProps {
   textureAssets: AssetEntry[];
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
+  onOpenShaderEditor?: () => void;
 }
 
 export function InspectorNonPbrTabs({
@@ -35,6 +42,7 @@ export function InspectorNonPbrTabs({
   textureAssets,
   isLocked,
   onUpdatePbr,
+  onOpenShaderEditor,
 }: InspectorNonPbrTabsProps) {
   const matType = pbrState.materialType;
 
@@ -131,6 +139,51 @@ export function InspectorNonPbrTabs({
       </PropertyRow>
     </>
   );
+
+  if (matType === MATERIAL_TYPE.SHADER) {
+    const shader =
+      pbrState.customShader ?? createDefaultCustomShaderSnapshot(SHADER_PRESET_ID.PLASMA_WAVE, true);
+    return (
+      <div className={styles.materialTabPanel} role="tabpanel">
+        <PanelCard title="Custom WGSL Shader" storageKey="inspector-mat-shader">
+          <PropertyRow label="Shader Label">
+            <span className={styles.shaderReadonlyValue}>{shader.label || 'Custom WGSL'}</span>
+          </PropertyRow>
+          <PropertyRow label="Uniforms">
+            <span className={styles.shaderReadonlyValue}>{shader.uniforms.length} bound</span>
+          </PropertyRow>
+          <PropertyRow label="Transparent">
+            <ToggleInput
+              checked={shader.transparent}
+              disabled={isLocked}
+              ariaLabel="Shader Material Transparent"
+              onChange={(transparent) =>
+                onUpdatePbr({
+                  customShader: {
+                    ...shader,
+                    enabled: true,
+                    transparent,
+                  },
+                })
+              }
+            />
+          </PropertyRow>
+          {onOpenShaderEditor ? (
+            <button
+              type="button"
+              className={styles.shaderEditBtn}
+              data-testid="inspector-edit-shader-btn"
+              disabled={isLocked}
+              onClick={onOpenShaderEditor}
+            >
+              <Code2 size={14} />
+              <span>Edit in Shader Studio</span>
+            </button>
+          ) : null}
+        </PanelCard>
+      </div>
+    );
+  }
 
   if (matType === MATERIAL_TYPE.COLOR) {
     return (

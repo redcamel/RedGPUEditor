@@ -154,13 +154,14 @@ describe('PbrPresets', () => {
     }
   });
 
-  it('defines all 4 standard material types (PBR, Phong, Color, Bitmap) and normalizes snapshots', () => {
+  it('defines all 5 standard material types (PBR, Phong, Color, Bitmap, Shader) and normalizes snapshots', () => {
     const types = STANDARD_MATERIAL_PRESETS.map((item) => item.materialType);
     expect(types).toEqual([
       MATERIAL_TYPE.PBR,
       MATERIAL_TYPE.PHONG,
       MATERIAL_TYPE.COLOR,
       MATERIAL_TYPE.BITMAP,
+      MATERIAL_TYPE.SHADER,
     ]);
 
     expect(normalizeMaterialType('phong')).toBe(MATERIAL_TYPE.PHONG);

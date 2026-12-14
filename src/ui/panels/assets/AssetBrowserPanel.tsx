@@ -5,6 +5,7 @@ import {
   type AssetImportSource,
 } from '../../../editor/assets/AssetImporter';
 import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
+import { MATERIAL_TYPE } from '../../../editor/core/LookDevTypes';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useEditorApp } from '../../EditorAppContext';
 import {
@@ -190,6 +191,9 @@ export function AssetBrowserPanel() {
       void app.instantiateGltfAsset(entry.id);
     } else if (entry.kind === ASSET_KIND.MATERIAL) {
       app.inspectMaterialAsset(entry.id);
+      if (entry.metadata?.materialType === MATERIAL_TYPE.SHADER) {
+        app.openShaderEditor({ assetId: entry.id });
+      }
     } else if (entry.kind === ASSET_KIND.HDR) {
       app.applyEnvironmentAsset(entry.id);
     }

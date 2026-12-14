@@ -31,6 +31,7 @@ import {
   RIGHT_PANEL_MIN_WIDTH,
   WORKSPACE_LAYOUT_PRESET,
   buildWorkspaceLayoutPreset,
+  type WorkspaceLayoutPresetId,
 } from './layoutPresets';
 import { buildWorkspaceTopBarSchema } from './workspaceMenuBuilder';
 import { AssetBrowserPanel } from './panels/assets/AssetBrowserPanel';
@@ -161,9 +162,16 @@ export function WorkspaceShell() {
   }, [app]);
 
   useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, ({ panelId }) => {
+    const unsubPanel = app.eventBus.on(EDITOR_EVENT.PANEL_FOCUS_REQUESTED, ({ panelId }) => {
       dokiaControllerRef.current?.openView(panelId);
     });
+    const unsubShader = app.eventBus.on(EDITOR_EVENT.SHADER_EDITOR_OPEN_REQUESTED, () => {
+      dokiaControllerRef.current?.openView('shader');
+    });
+    return () => {
+      unsubPanel();
+      unsubShader();
+    };
   }, [app]);
 
   const views = useMemo<RedDokiaViewSchema[]>(
@@ -221,22 +229,22 @@ export function WorkspaceShell() {
         title: 'Shader Studio',
         icon: PANEL_ICON_SVG.shader,
         component: ShaderEditorPanel,
-        closable: false,
+        closable: true,
       },
     ],
     []
   );
 
-  const layout = useMemo<RedDokiaLayoutSchema>(() => {
-    const statusBar = {
+  const { layout, topBar, statusBar } = useMemo(() => {
+    const nextStatusBar = {
       left: StatusBarLeft,
       right: StatusBarRight,
     };
 
-    const topBar = buildWorkspaceTopBarSchema({
+    const nextTopBar = buildWorkspaceTopBarSchema({
       app,
       version: EDITOR_VERSION,
-      statusBar,
+      statusBar: nextStatusBar,
       onRequestImportAssets: () => assetInputRef.current?.click(),
       onRequestOpenSceneJson: () => fileInputRef.current?.click(),
       onDownloadSceneJson: (filename, content) => {
@@ -246,8 +254,24 @@ export function WorkspaceShell() {
       onChangeTheme: setThemeId,
     });
 
-    return buildWorkspaceLayoutPreset(WORKSPACE_LAYOUT_PRESET.DEFAULT, topBar, statusBar);
+    return {
+      topBar: nextTopBar,
+      statusBar: nextStatusBar,
+      layout: buildWorkspaceLayoutPreset(
+        WORKSPACE_LAYOUT_PRESET.DEFAULT,
+        nextTopBar,
+        nextStatusBar
+      ) as RedDokiaLayoutSchema,
+    };
   }, [app]);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId }) => {
+      dokiaControllerRef.current?.setLayout(
+        buildWorkspaceLayoutPreset(presetId as WorkspaceLayoutPresetId, topBar, statusBar)
+      );
+    });
+  }, [app, topBar, statusBar]);
 
   return (
     <div className={styles.shellRoot}>

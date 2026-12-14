@@ -3,6 +3,7 @@ import type {
   ShadingMode,
   ViewportLayout,
 } from './RenderDiagnosticsTypes';
+import type { WgslDiagnostic } from './ShaderTypes';
 
 export const EDITOR_EVENT = Object.freeze({
   SELECTION_CHANGED: 'selectionChanged',
@@ -14,9 +15,11 @@ export const EDITOR_EVENT = Object.freeze({
   TRANSFORM_SPACE_CHANGED: 'transformSpaceChanged',
   SNAP_CHANGED: 'snapChanged',
   SHADER_COMPILED: 'shaderCompiled',
+  SHADER_EDITOR_OPEN_REQUESTED: 'shaderEditorOpenRequested',
   SCENE_CHANGED: 'sceneChanged',
   RENAME_REQUESTED: 'renameRequested',
   PANEL_FOCUS_REQUESTED: 'panelFocusRequested',
+  LAYOUT_PRESET_REQUESTED: 'layoutPresetRequested',
   AUTOSAVE_CHANGED: 'autosaveChanged',
   DIRTY_CHANGED: 'dirtyChanged',
   ASSETS_CHANGED: 'assetsChanged',
@@ -63,10 +66,17 @@ export interface EditorEventMap {
   gizmoModeChanged: { mode: GizmoMode };
   transformSpaceChanged: { space: TransformSpace };
   snapChanged: { enabled: boolean };
-  shaderCompiled: { targetId: string; ok: boolean; error: string | null };
+  shaderCompiled: {
+    targetId: string;
+    ok: boolean;
+    error: string | null;
+    diagnostics?: WgslDiagnostic[];
+  };
+  shaderEditorOpenRequested: { assetId: string | null; nodeId: string | null };
   sceneChanged: { sceneId: string };
   renameRequested: { targetId: string };
   panelFocusRequested: { panelId: string };
+  layoutPresetRequested: { presetId: string };
   autosaveChanged: { savedAt: number | null };
   dirtyChanged: { isDirty: boolean };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };

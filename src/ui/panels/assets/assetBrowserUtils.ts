@@ -117,6 +117,7 @@ export function getAssetKindBadgeLabel(entry: AssetEntry): string {
     if (matType === 'phong') return 'PHONG';
     if (matType === 'color') return 'COLOR';
     if (matType === 'bitmap') return 'BMP';
+    if (matType === 'shader') return 'WGSL';
     return 'PBR';
   }
   return entry.kind.toUpperCase();

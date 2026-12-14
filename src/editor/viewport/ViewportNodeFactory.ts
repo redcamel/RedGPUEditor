@@ -3,6 +3,7 @@ import { ASSET_KIND, type AssetRegistry } from '../core/AssetRegistry';
 import { asNamedChildrenHost, asRedGPUMesh, getNodeMaterialRaw } from './redgpuInternalTypes';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import {
+  MATERIAL_TYPE,
   PBR_TEXTURE_CHANNELS,
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
@@ -42,6 +43,7 @@ import {
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneTextField3DSnapshot,
+  isShaderPipelineChanged,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
@@ -121,6 +123,7 @@ export interface ViewportNodeFactoryDeps {
     state: LightSnapshot
   ) => void;
   detachLightsForSubtree: (node: object) => void;
+  setMeshShaderActive: (mesh: RedGPU.Display.Mesh, active: boolean) => void;
   releaseMeshShaderResources: (mesh: RedGPU.Display.Mesh) => void;
   syncNodeFlags: (node: object) => void;
   bindPickingHandler: (
@@ -441,11 +444,20 @@ export class ViewportNodeFactory {
       : Object.freeze(clonePBRMaterialSnapshot(nextState));
     let material: EditableRedGPUMaterial;
     let replacedMaterial = false;
-    if (isMatchingRedGPUMaterialType(mesh.material, normalized.materialType)) {
+    const needsShaderRebuild =
+      normalized.materialType === MATERIAL_TYPE.SHADER &&
+      isShaderPipelineChanged(prevPbr?.customShader, normalized.customShader);
+    if (!needsShaderRebuild && isMatchingRedGPUMaterialType(mesh.material, normalized.materialType)) {
       material = mesh.material;
     } else {
       const prevMaterial = getNodeMaterialRaw(mesh);
-      material = createRedGPUMaterialForType(ctx, normalized.materialType, normalized.baseColorHex);
+      material = createRedGPUMaterialForType(
+        ctx,
+        normalized.materialType,
+        normalized.baseColorHex,
+        normalized.customShader,
+        (assetId) => this.#textureCache.acquire(assetId)
+      );
       mesh.material = material;
       replacedMaterial = true;
       if (
@@ -456,6 +468,7 @@ export class ViewportNodeFactory {
         prevMaterial.destroy?.();
       }
     }
+    this.#deps.setMeshShaderActive(mesh, normalized.materialType === MATERIAL_TYPE.SHADER);
 
     const embeddedFallback = this.#gltf.getEmbeddedTextures(mesh);
     applyMaterialStateToRedGPUMaterial(
@@ -754,6 +767,15 @@ export class ViewportNodeFactory {
         const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
         if (isExternalTextureAssetId(texId)) onRef(texId);
       }
+      const shaderUniforms = meta.pbrState.customShader?.uniforms;
+      if (shaderUniforms) {
+        for (let u = 0; u < shaderUniforms.length; u += 1) {
+          const entry = shaderUniforms[u];
+          if (entry.kind === 'texture' && typeof entry.value === 'string') {
+            if (isExternalTextureAssetId(entry.value)) onRef(entry.value);
+          }
+        }
+      }
     }
     const spriteTexId = meta.spriteState?.textureAssetId ?? null;
     if (isExternalTextureAssetId(spriteTexId)) onRef(spriteTexId);
@@ -931,7 +953,13 @@ export class ViewportNodeFactory {
       ? clonePBRMaterialSnapshot(options.pbrState)
       : createDefaultPBRMaterialSnapshot(options?.colorHex ?? defaultColor);
     const colorHex = pbrState.baseColorHex;
-    const material = createRedGPUMaterialForType(ctx, pbrState.materialType, colorHex);
+    const material = createRedGPUMaterialForType(
+      ctx,
+      pbrState.materialType,
+      colorHex,
+      pbrState.customShader,
+      (assetId) => this.#textureCache.acquire(assetId)
+    );
     applyMaterialStateToRedGPUMaterial(material, pbrState, (assetId) =>
       this.#textureCache.acquire(assetId)
     );
@@ -953,6 +981,9 @@ export class ViewportNodeFactory {
     };
     const mesh = new RedGPU.Display.Mesh(ctx, geometry, material);
     mesh.name = options?.name ?? `${defaultName}_${this.#deps.idMap.size + 1}`;
+    if (pbrState.materialType === MATERIAL_TYPE.SHADER) {
+      this.#deps.setMeshShaderActive(mesh, true);
+    }
     const id = this.#deps.idMap.register(mesh, options?.id);
 
     const metadata: EditorNodeMetadata = {

@@ -32,7 +32,7 @@ export function buildWorkspaceLayoutPreset(
         minSize: 200,
       },
       contents: {
-        children: ['viewport', 'shader'],
+        children: ['viewport'],
         activeViewId: 'viewport',
       },
       rightTopEdgeBar: {
@@ -67,12 +67,12 @@ export function buildWorkspaceLayoutPreset(
           {
             id: 'contents-viewport-pane',
             children: ['viewport'],
-            size: 55,
+            size: 50,
           },
           {
             id: 'contents-shader-pane',
             children: ['shader'],
-            size: 45,
+            size: 50,
           },
         ],
       },
@@ -82,6 +82,7 @@ export function buildWorkspaceLayoutPreset(
         size: 300,
         minSize: RIGHT_PANEL_MIN_WIDTH,
         maxSize: RIGHT_PANEL_MAX_WIDTH,
+        collapsed: true,
       },
       bottomLeftEdgeBar: {
         children: ['assets'],
@@ -102,7 +103,7 @@ export function buildWorkspaceLayoutPreset(
         minSize: 200,
       },
       contents: {
-        children: ['viewport', 'shader'],
+        children: ['viewport'],
         activeViewId: 'viewport',
       },
       rightTopEdgeBar: {
@@ -132,7 +133,7 @@ export function buildWorkspaceLayoutPreset(
         collapsed: true,
       },
       contents: {
-        children: ['viewport', 'shader'],
+        children: ['viewport'],
         activeViewId: 'viewport',
       },
       rightTopEdgeBar: {
@@ -161,7 +162,7 @@ export function buildWorkspaceLayoutPreset(
       minSize: 200,
     },
     contents: {
-      children: ['viewport', 'shader'],
+      children: ['viewport'],
       activeViewId: 'viewport',
     },
     rightTopEdgeBar: {

@@ -35,7 +35,7 @@ describe('External JSON Presets (public/presets/*.json)', () => {
     expect(particlesJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
     expect(textFieldsJson.schemaVersion).toBe(PRESET_SCHEMA_VERSION);
 
-    expect(STANDARD_MATERIAL_PRESETS.length).toBe(4);
+    expect(STANDARD_MATERIAL_PRESETS.length).toBe(5);
     expect(PBR_PRESETS.length).toBeGreaterThanOrEqual(10);
     expect(ENVIRONMENT_PRESETS.length).toBeGreaterThanOrEqual(10);
     expect(RENDERING_PRESETS.length).toBeGreaterThanOrEqual(8);

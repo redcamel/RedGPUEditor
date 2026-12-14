@@ -64,6 +64,8 @@ export interface ViewportCameraManagerDeps {
   emitViewportConfig: () => void;
   onSyncPipEnvironment?: (pipView: RedGPU.Display.View3D, isOrthographic: boolean) => void;
   onDetachPipEnvironment?: (pipView: RedGPU.Display.View3D) => void;
+  onSyncOrthoViewsEnvironment?: (auxViews: RedGPU.Display.View3D[]) => void;
+  onDetachOrthoViewsEnvironment?: (auxViews: RedGPU.Display.View3D[]) => void;
 }
 
 export class ViewportCameraManager {
@@ -152,6 +154,10 @@ export class ViewportCameraManager {
       view: this.#pipView,
       isOrthographic: this.#pipView.camera === this.#pipOrthoCamera,
     };
+  }
+
+  getOrthoAuxViews(): RedGPU.Display.View3D[] {
+    return this.#viewportLayout === VIEWPORT_LAYOUT.QUAD ? this.#quadAuxViews : [];
   }
 
   get showGrid(): boolean {
@@ -369,6 +375,7 @@ export class ViewportCameraManager {
         }
       }
       this.#applyQuadViewGeometry();
+      this.#deps.onSyncOrthoViewsEnvironment?.(this.#quadAuxViews);
 
       // Keep PIP overlay above aux views when active
       if (this.#pipCameraNodeId && this.#pipView && ctx.viewList.includes(this.#pipView)) {
@@ -857,6 +864,7 @@ export class ViewportCameraManager {
     for (let i = 0; i < this.#quadOrthoControllers.length; i += 1) {
       this.#quadOrthoControllers[i].detach();
     }
+    this.#deps.onDetachOrthoViewsEnvironment?.(this.#quadAuxViews);
     const ctx = this.#deps.getRedGPUContext();
     if (!ctx) return;
     for (let i = 0; i < this.#quadAuxViews.length; i += 1) {

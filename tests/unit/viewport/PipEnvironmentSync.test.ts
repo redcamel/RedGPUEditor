@@ -164,4 +164,52 @@ describe('ViewportEnvSimBridge PiP environment synchronization', () => {
     expect(mockIblInstances[0].destroy).not.toHaveBeenCalled();
     expect(mainView.skybox).toBe(mockSkyBoxInstances[0]);
   });
+
+  it('syncs shared HDRI IBL and ToneMapping to 4-View ortho aux views without skybox or skyAtmosphere', () => {
+    mockSkyBoxInstances.length = 0;
+    mockSkyAtmInstances.length = 0;
+    mockIblInstances.length = 0;
+
+    const mainView = createMockView();
+    const orthoViews = [createMockView(), createMockView(), createMockView()];
+
+    const scene = {
+      lightManager: { ambientLight: null },
+      shadowManager: { directionalShadowManager: null },
+      windManager: { enabled: false, directionAngle: 0, speed: 0, strength: 0 },
+    } as unknown as RedGPU.Display.Scene;
+
+    const bridge = new ViewportEnvSimBridge({
+      nodeMetaMap: new WeakMap(),
+      getRedGPUContext: () => ({}) as unknown as RedGPU.Context.RedGPUContext,
+      getScene: () => scene,
+      getView: () => mainView,
+      getOrthoAuxViews: () => orthoViews,
+      syncNodeFlags: vi.fn(),
+      syncLibraryAssetRefCounts: () => true,
+      applyBackgroundColorOverride: vi.fn(),
+    });
+
+    const env = createDefaultEnvironmentSnapshot();
+    env.skyMode = SKY_MODE.SKYBOX;
+    env.showSkybox = true;
+    env.toneMappingBrightness = 1.15;
+    bridge.applyEnvironmentState(env);
+    bridge.applyEnvironmentAsset({ assetId: 'hdr-ortho', source: 'studio.hdr' });
+
+    for (let i = 0; i < orthoViews.length; i += 1) {
+      expect(orthoViews[i].ibl).toBe(mockIblInstances[0]);
+      expect(orthoViews[i].toneMappingManager.brightness).toBe(1.15);
+      expect(orthoViews[i].skybox).toBeNull();
+      expect(orthoViews[i].skyAtmosphere).toBeNull();
+    }
+
+    // Detach ortho views -> clears ibl refs without destroying shared IBL
+    for (let i = 0; i < orthoViews.length; i += 1) {
+      bridge.detachOrthoViewEnvironment(orthoViews[i]);
+      expect(orthoViews[i].ibl).toBeNull();
+    }
+    expect(mockIblInstances[0].destroy).not.toHaveBeenCalled();
+    expect(mainView.ibl).toBe(mockIblInstances[0]);
+  });
 });

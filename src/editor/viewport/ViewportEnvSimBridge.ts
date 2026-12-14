@@ -53,6 +53,7 @@ export interface ViewportEnvSimDeps {
   getScene: () => RedGPU.Display.Scene | null;
   getView: () => RedGPU.Display.View3D | null;
   getPipViewState?: () => PipViewSyncState | null;
+  getOrthoAuxViews?: () => RedGPU.Display.View3D[];
   syncNodeFlags: (node: object) => void;
   syncLibraryAssetRefCounts: () => boolean;
   applyBackgroundColorOverride: (hex: string | null) => void;
@@ -370,6 +371,12 @@ export class ViewportEnvSimBridge {
     if (pipState) {
       this.syncPipViewEnvironment(pipState.view, pipState.isOrthographic);
     }
+    const orthoViews = this.#deps.getOrthoAuxViews?.();
+    if (orthoViews) {
+      for (let i = 0; i < orthoViews.length; i += 1) {
+        this.syncOrthoViewEnvironment(orthoViews[i]);
+      }
+    }
 
     return true;
   }
@@ -467,6 +474,24 @@ export class ViewportEnvSimBridge {
     }
   }
 
+  syncOrthoViewEnvironment(auxView: RedGPU.Display.View3D): void {
+    const state = this.#environmentState;
+    auxView.toneMappingManager.mode = state.toneMappingMode;
+    auxView.toneMappingManager.contrast = state.toneMappingContrast;
+    auxView.toneMappingManager.brightness = state.toneMappingBrightness;
+    if (this.#activeIbl) {
+      auxView.ibl = this.#activeIbl;
+    } else if (auxView.ibl) {
+      clearViewIbl(auxView);
+    }
+  }
+
+  detachOrthoViewEnvironment(auxView: RedGPU.Display.View3D): void {
+    if (auxView.ibl) {
+      clearViewIbl(auxView);
+    }
+  }
+
   applyEnvironmentAsset(
     hdrAsset: {
       assetId: string;
@@ -488,6 +513,12 @@ export class ViewportEnvSimBridge {
       const pipState = this.#deps.getPipViewState?.() ?? null;
       if (pipState) {
         this.syncPipViewEnvironment(pipState.view, pipState.isOrthographic);
+      }
+      const orthoViews = this.#deps.getOrthoAuxViews?.();
+      if (orthoViews) {
+        for (let i = 0; i < orthoViews.length; i += 1) {
+          this.syncOrthoViewEnvironment(orthoViews[i]);
+        }
       }
       this.#deps.syncLibraryAssetRefCounts();
       return true;
@@ -518,6 +549,12 @@ export class ViewportEnvSimBridge {
     const pipState = this.#deps.getPipViewState?.() ?? null;
     if (pipState) {
       this.syncPipViewEnvironment(pipState.view, pipState.isOrthographic);
+    }
+    const orthoViews = this.#deps.getOrthoAuxViews?.();
+    if (orthoViews) {
+      for (let i = 0; i < orthoViews.length; i += 1) {
+        this.syncOrthoViewEnvironment(orthoViews[i]);
+      }
     }
     this.#deps.syncLibraryAssetRefCounts();
     return true;
@@ -580,6 +617,12 @@ export class ViewportEnvSimBridge {
     } else if (this.#pipSkyAtmosphere) {
       this.#pipSkyAtmosphere.destroy();
       this.#pipSkyAtmosphere = null;
+    }
+    const orthoViews = this.#deps.getOrthoAuxViews?.();
+    if (orthoViews) {
+      for (let i = 0; i < orthoViews.length; i += 1) {
+        this.detachOrthoViewEnvironment(orthoViews[i]);
+      }
     }
     const view = this.#deps.getView();
     if (view) {

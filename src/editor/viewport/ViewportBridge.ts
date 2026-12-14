@@ -163,6 +163,16 @@ export class ViewportBridge {
       onDetachPipEnvironment: (pipView) => {
         this.#envSim?.detachPipViewEnvironment(pipView);
       },
+      onSyncOrthoViewsEnvironment: (auxViews) => {
+        for (let i = 0; i < auxViews.length; i += 1) {
+          this.#envSim?.syncOrthoViewEnvironment(auxViews[i]);
+        }
+      },
+      onDetachOrthoViewsEnvironment: (auxViews) => {
+        for (let i = 0; i < auxViews.length; i += 1) {
+          this.#envSim?.detachOrthoViewEnvironment(auxViews[i]);
+        }
+      },
     });
 
     this.#shaderShading = new ViewportShaderShadingBridge({
@@ -184,6 +194,7 @@ export class ViewportBridge {
       getScene: () => this.#scene,
       getView: () => this.#view,
       getPipViewState: () => this.#cameraManager.getPipViewState(),
+      getOrthoAuxViews: () => this.#cameraManager.getOrthoAuxViews(),
       syncNodeFlags: (node) => this.syncNodeFlags(node),
       syncLibraryAssetRefCounts: () => this.syncLibraryAssetRefCounts(),
       applyBackgroundColorOverride: (hex) => this.#applyBackgroundColorOverride(hex),

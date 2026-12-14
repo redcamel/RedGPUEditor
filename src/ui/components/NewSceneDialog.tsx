@@ -2,7 +2,7 @@ import { AlertTriangle, Box, Grid2x2, Sparkles, Sun, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ENVIRONMENT_PRESETS } from '../../editor/core/EnvironmentPresets';
-import { SKY_MODE, type SkyMode } from '../../editor/core/LookDevTypes';
+import { formatSkyModeBadge } from '../../editor/core/LookDevTypes';
 import { RENDERING_PRESETS } from '../../editor/core/RenderingPresets';
 import {
   DEFAULT_SCENE_NAME,
@@ -23,12 +23,6 @@ export interface NewSceneDialogProps {
   isDirty: boolean;
   onCreate: (options: NewSceneOptions) => void;
   onCancel: () => void;
-}
-
-function formatSkyModeBadge(mode: SkyMode | undefined): string {
-  if (mode === SKY_MODE.ATMOSPHERE) return 'Atmosphere';
-  if (mode === SKY_MODE.SKYBOX) return 'SkyBox';
-  return 'Solid';
 }
 
 function renderTemplateIcon(templateId: SceneTemplateId): ReactNode {

@@ -359,6 +359,12 @@ export const SKY_MODE = Object.freeze({
 
 export type SkyMode = (typeof SKY_MODE)[keyof typeof SKY_MODE];
 
+export function formatSkyModeBadge(mode: SkyMode | undefined): string {
+  if (mode === SKY_MODE.ATMOSPHERE) return 'Atmosphere';
+  if (mode === SKY_MODE.SKYBOX) return 'SkyBox';
+  return 'Solid';
+}
+
 export const SHADOW_MAP_SIZES = Object.freeze([512, 1024, 2048, 4096] as const);
 
 export type ShadowMapSize = (typeof SHADOW_MAP_SIZES)[number];

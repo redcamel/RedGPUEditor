@@ -2,11 +2,10 @@ import { useCallback, useMemo } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
 import { ENVIRONMENT_PRESETS } from '../../../editor/core/EnvironmentPresets';
 import {
-  SKY_MODE,
   createDefaultEnvironmentSnapshot,
+  formatSkyModeBadge,
   type EnvironmentSnapshot,
   type LightSnapshot,
-  type SkyMode,
 } from '../../../editor/core/LookDevTypes';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import type { WindSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
@@ -24,12 +23,6 @@ import { usePresetRevision } from '../../hooks/usePresetRevision';
 import { EnvironmentLightingSection } from './EnvironmentLightingSection';
 import { EnvironmentSkySection } from './EnvironmentSkySection';
 import { EnvironmentWindSection } from './EnvironmentWindSection';
-
-function formatSkyModeBadge(mode: SkyMode | undefined): string {
-  if (mode === SKY_MODE.ATMOSPHERE) return 'Atmosphere';
-  if (mode === SKY_MODE.SKYBOX) return 'SkyBox';
-  return 'Solid';
-}
 
 export function EnvironmentPanel() {
   const app = useEditorApp();

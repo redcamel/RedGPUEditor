@@ -11,7 +11,7 @@ import {
   createDefaultPBRMaterialSnapshot,
   type EnvironmentSnapshot,
 } from '../../../src/editor/core/LookDevTypes';
-import { collectReferencedAssetIdsFromSceneJson } from '../../../src/editor/controllers/ScenePersistenceController';
+import { collectReferencedAssetIdsFromSceneJson } from '../../../src/editor/serialization/SceneAssetRefCollector';
 import {
   DEFAULT_MESH_RENDER_STATE,
   MESH_CULL_MODE,

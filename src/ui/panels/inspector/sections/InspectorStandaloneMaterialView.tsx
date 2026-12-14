@@ -81,7 +81,6 @@ export function InspectorStandaloneMaterialView({
         sharedMaterials={sharedMaterials}
         sharedMaterialId={selectedAssetId}
         sharedMaterialUserCount={assetEntry.refCount}
-        allowSharedMaterial={false}
         isStandaloneAsset
         isLocked={false}
         onUpdatePbr={handleUpdateStandaloneMaterial}

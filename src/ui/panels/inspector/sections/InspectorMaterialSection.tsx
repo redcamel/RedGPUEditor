@@ -76,8 +76,8 @@ interface InspectorMaterialSectionProps {
   sharedMaterialMixed?: boolean;
   canClearSharedMaterial?: boolean;
   sharedMaterialUserCount?: number;
-  allowSharedMaterial?: boolean;
   isStandaloneAsset?: boolean;
+  clearEmbeddedOnPreset?: boolean;
   embeddedTextures?: EmbeddedPbrTextureLabels;
   isLocked: boolean;
   onUpdatePbr: (patch: Partial<PBRMaterialSnapshot>, mergeKey?: string) => void;
@@ -107,8 +107,8 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   sharedMaterialMixed = false,
   canClearSharedMaterial = Boolean(sharedMaterialId),
   sharedMaterialUserCount = 0,
-  allowSharedMaterial = true,
   isStandaloneAsset = false,
+  clearEmbeddedOnPreset = false,
   embeddedTextures,
   isLocked,
   onUpdatePbr,
@@ -140,8 +140,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
   const { thumbnails: presetThumbnails, ensureLoaded: ensurePresetThumbnails } =
     usePresetThumbnails(onRenderPresetPreview);
 
-  const isShared =
-    (allowSharedMaterial || isStandaloneAsset) && Boolean(sharedMaterialId) && !sharedMaterialMixed;
+  const isShared = Boolean(sharedMaterialId) && !sharedMaterialMixed;
   const sharedMaterialName = isShared
     ? sharedMaterials.find((entry) => entry.id === sharedMaterialId)?.name
     : undefined;
@@ -186,8 +185,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
     </span>
   ) : undefined;
 
-  const sharedAction =
-    !allowSharedMaterial || isStandaloneAsset ? undefined : isShared ? (
+  const sharedAction = isStandaloneAsset ? undefined : isShared ? (
       <button
         type="button"
         className={panelStyles.sectionActionButton}
@@ -230,7 +228,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
         />
 
         <div className={styles.materialSummaryRows}>
-          {allowSharedMaterial && !isStandaloneAsset && onAssignSharedMaterial ? (
+          {!isStandaloneAsset && onAssignSharedMaterial ? (
             <PropertyRow label="Shared Asset">
               <AssetSlot
                 acceptKind={ASSET_KIND.MATERIAL}
@@ -267,7 +265,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
                 onSelectPreset={(presetId) => {
                   const patch = buildPbrPresetPatch(presetId, {
                     embeddedTextures: effectiveEmbeddedTextures,
-                    clearAllEmbedded: targetId === 'multi' && !allowSharedMaterial,
+                    clearAllEmbedded: clearEmbeddedOnPreset,
                   });
                   if (patch) {
                     onUpdatePbr(patch);

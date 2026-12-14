@@ -227,6 +227,7 @@ export function InspectorPanel() {
     sharedMaterialId,
     sharedMaterialMixed,
     anySharedMaterial,
+    anyGltfSubnode,
     anyJointSelected,
     embeddedTextures,
   } = selection;
@@ -508,7 +509,7 @@ export function InspectorPanel() {
           sharedMaterialMixed={sharedMaterialMixed}
           canClearSharedMaterial={anySharedMaterial}
           sharedMaterialUserCount={sharedMaterialUserCount}
-          allowSharedMaterial
+          clearEmbeddedOnPreset={isMultiSelect && anyGltfSubnode}
           embeddedTextures={embeddedTextures}
           isLocked={isLocked}
           onUpdatePbr={updatePbr}

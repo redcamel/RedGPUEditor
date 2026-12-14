@@ -1,27 +1,22 @@
 import * as RedGPU from 'redgpu';
 import { ASSET_KIND, type AssetRegistry } from '../core/AssetRegistry';
-import { asNamedChildrenHost, asRedGPUMesh, getNodeMaterialRaw } from './redgpuInternalTypes';
+import { asRedGPUMesh } from './redgpuInternalTypes';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import {
   MATERIAL_TYPE,
-  PBR_TEXTURE_CHANNELS,
   cloneLightSnapshot,
   clonePBRMaterialSnapshot,
   createDefaultLightSnapshot,
   createDefaultPBRMaterialSnapshot,
-  isExternalTextureAssetId,
   type EmbeddedPbrTextureLabels,
   type LightSnapshot,
   type PBRMaterialSnapshot,
 } from '../core/LookDevTypes';
 import {
   DEFAULT_MESH_RENDER_STATE,
-  GLTF_SUBNODE_ROLE,
   NODE_KIND,
   PRIMITIVE_KIND,
   cloneMeshRenderState,
-  isGltfSubnodeMetadata,
-  isTextureTargetMetadata,
   type EditorNodeMetadata,
   type MeshRenderStateSnapshot,
   type NodeKind,
@@ -43,7 +38,6 @@ import {
   cloneSprite3DSnapshot,
   cloneSpriteSheet3DSnapshot,
   cloneTextField3DSnapshot,
-  isShaderPipelineChanged,
   type CustomShaderSnapshot,
   type GltfInspectionInfo,
   type GltfSubnodeInspectionInfo,
@@ -62,15 +56,10 @@ import {
 } from './ViewportGltfManager';
 import {
   applyMaterialStateToRedGPUMaterial,
-  applyRenderStateToSingleMesh,
   buildEmbeddedPbrTextureLabels,
-  captureLiveMeshRenderState,
-  captureLivePBRMaterialState,
   createRedGPUMaterialForType,
-  isMatchingRedGPUMaterialType,
-  normalizeCullMode,
-  type EditableRedGPUMaterial,
 } from './ViewportMaterialBridge';
+import { ViewportMaterialRuntime } from './ViewportMaterialRuntime';
 import { ViewportBillboardNodeHelper } from './ViewportBillboardNodeHelper';
 import {
   GIZMO_ICON_KIND,
@@ -142,6 +131,7 @@ export class ViewportNodeFactory {
   #billboard: ViewportBillboardNodeHelper;
   #gizmoIcons: ViewportGizmoIconManager;
   #particle: ViewportParticleNodeHelper;
+  #materialRuntime: ViewportMaterialRuntime;
 
   constructor(deps: ViewportNodeFactoryDeps) {
     this.#deps = deps;
@@ -202,6 +192,22 @@ export class ViewportNodeFactory {
       bindPickingHandler: deps.bindPickingHandler,
       isAltPointerDown: deps.isAltPointerDown,
       isGltfRootOrSubnodeSelected: deps.isGltfRootOrSubnodeSelected,
+    });
+    this.#materialRuntime = new ViewportMaterialRuntime({
+      idMap: deps.idMap,
+      assetRegistry: deps.assetRegistry,
+      nodeMetaMap: deps.nodeMetaMap,
+      textureCache: this.#textureCache,
+      getRedGPUContext: deps.getRedGPUContext,
+      getScene: deps.getScene,
+      getShadingMode: deps.getShadingMode,
+      getSavedWireCastShadowMap: deps.getSavedWireCastShadowMap,
+      getUserSceneChildren: deps.getUserSceneChildren,
+      getEnvironmentAssetId: deps.getEnvironmentAssetId,
+      setMeshShaderActive: deps.setMeshShaderActive,
+      isGltfOriginalMaterial: (material) => this.#gltf.isOriginalMaterial(material),
+      getGltfEmbeddedTextures: (node) => this.#gltf.getEmbeddedTextures(node),
+      getGltfSubnodeMap: (rootNode) => this.#gltf.getSubnodeMap(rootNode),
     });
   }
 
@@ -429,126 +435,15 @@ export class ViewportNodeFactory {
   }
 
   getPBRMaterialState(mesh: RedGPU.Display.Mesh): PBRMaterialSnapshot | null {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!this.#isPbrEditableMesh(mesh, meta)) return null;
-    if (meta?.pbrState) {
-      return clonePBRMaterialSnapshot(meta.pbrState);
-    }
-    if (mesh.material instanceof RedGPU.Material.PBRMaterial) {
-      return captureLivePBRMaterialState(mesh.material);
-    }
-    return createDefaultPBRMaterialSnapshot(meta?.colorHex ?? '#5b8def');
+    return this.#materialRuntime.getPBRMaterialState(mesh);
   }
 
-  applyPBRMaterialState(
-    mesh: RedGPU.Display.Mesh,
-    nextState: PBRMaterialSnapshot
-  ): boolean {
-    const ctx = this.#deps.getRedGPUContext();
-    if (!ctx) return false;
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || !this.#isPbrEditableMesh(mesh, meta)) return false;
-
-    const prevPbr = meta.pbrState ?? null;
-    const normalized = Object.isFrozen(nextState)
-      ? nextState
-      : Object.freeze(clonePBRMaterialSnapshot(nextState));
-    let material: EditableRedGPUMaterial;
-    let replacedMaterial = false;
-    const needsShaderRebuild =
-      normalized.materialType === MATERIAL_TYPE.SHADER &&
-      isShaderPipelineChanged(prevPbr?.customShader, normalized.customShader);
-    const requiresUniqueClone =
-      this.#gltf.isOriginalMaterial(mesh.material) ||
-      this.#isMaterialReferencedInScene(mesh.material, mesh);
-    if (
-      !needsShaderRebuild &&
-      !requiresUniqueClone &&
-      isMatchingRedGPUMaterialType(mesh.material, normalized.materialType)
-    ) {
-      material = mesh.material;
-    } else {
-      const prevMaterial = getNodeMaterialRaw(mesh);
-      material = createRedGPUMaterialForType(
-        ctx,
-        normalized.materialType,
-        normalized.baseColorHex,
-        normalized.customShader,
-        (assetId) => this.#textureCache.acquire(assetId)
-      );
-      mesh.material = material;
-      replacedMaterial = true;
-      if (
-        prevMaterial &&
-        prevMaterial !== (material as unknown) &&
-        !this.#deps.assetRegistry.getIdByResource(prevMaterial) &&
-        !this.#gltf.isOriginalMaterial(prevMaterial) &&
-        !this.#isMaterialReferencedInScene(prevMaterial, mesh)
-      ) {
-        prevMaterial.destroy?.();
-      }
-    }
-    this.#deps.setMeshShaderActive(mesh, normalized.materialType === MATERIAL_TYPE.SHADER);
-
-    const embeddedFallback = meta.sharedMaterialId
-      ? undefined
-      : this.#gltf.getEmbeddedTextures(mesh);
-    applyMaterialStateToRedGPUMaterial(
-      material,
-      normalized,
-      (assetId) => this.#textureCache.acquire(assetId),
-      embeddedFallback,
-      Boolean(meta.meshRenderState?.transparent),
-      replacedMaterial ? null : prevPbr
-    );
-    if (material.dirtyPipeline) {
-      mesh.dirtyPipeline = true;
-    }
-
-    meta.pbrState = normalized;
-    meta.colorHex = normalized.baseColorHex;
-
-    let textureChanged = replacedMaterial || !prevPbr;
-    if (!textureChanged && prevPbr) {
-      for (let i = 0; i < PBR_TEXTURE_CHANNELS.length; i += 1) {
-        const channel = PBR_TEXTURE_CHANNELS[i];
-        if (prevPbr[channel] !== normalized[channel]) {
-          textureChanged = true;
-          break;
-        }
-      }
-    }
-    if (textureChanged) {
-      this.syncLibraryAssetRefCounts();
-    }
-    return true;
-  }
-
-  #isMaterialReferencedInScene(
-    material: unknown,
-    excludeMesh: RedGPU.Display.Mesh
-  ): boolean {
-    const scene = this.#deps.getScene();
-    if (!scene) return false;
-
-    const walk = (container: { children?: RedGPU.Display.Mesh[] }): boolean => {
-      const children = container.children;
-      if (!Array.isArray(children)) return false;
-      for (let i = 0; i < children.length; i += 1) {
-        const node = children[i];
-        if (node !== excludeMesh && getNodeMaterialRaw(node) === material) {
-          return true;
-        }
-        if (walk(node)) return true;
-      }
-      return false;
-    };
-
-    return walk(asNamedChildrenHost(scene));
+  applyPBRMaterialState(mesh: RedGPU.Display.Mesh, nextState: PBRMaterialSnapshot): boolean {
+    return this.#materialRuntime.applyPBRMaterialState(mesh, nextState);
   }
 
   getSharedMaterialId(mesh: RedGPU.Display.Mesh): string | null {
-    return this.#deps.nodeMetaMap.get(mesh)?.sharedMaterialId ?? null;
+    return this.#materialRuntime.getSharedMaterialId(mesh);
   }
 
   setSharedMaterialBinding(
@@ -556,131 +451,30 @@ export class ViewportNodeFactory {
     sharedMaterialId: string | null,
     pbrState: PBRMaterialSnapshot
   ): boolean {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || !this.#isPbrEditableMesh(mesh, meta)) return false;
-    if (sharedMaterialId) {
-      const entry = this.#deps.assetRegistry.get(sharedMaterialId);
-      const isValidShared =
-        Boolean(entry) && entry?.kind === ASSET_KIND.MATERIAL && entry.metadata?.shared === true;
-      meta.sharedMaterialId = isValidShared ? sharedMaterialId : undefined;
-    } else {
-      meta.sharedMaterialId = undefined;
-    }
-    return this.applyPBRMaterialState(mesh, pbrState);
+    return this.#materialRuntime.setSharedMaterialBinding(mesh, sharedMaterialId, pbrState);
   }
 
   syncSharedMaterialToScene(
     sharedMaterialId: string,
     nextPbrState: PBRMaterialSnapshot
   ): string[] {
-    const scene = this.#deps.getScene();
-    if (!scene) return [];
-    const affectedIds: string[] = [];
-
-    const walk = (container: { children?: RedGPU.Display.Mesh[] }) => {
-      const children = container.children;
-      if (!Array.isArray(children)) return;
-      for (let i = 0; i < children.length; i += 1) {
-        const node = children[i];
-        const meta = this.#deps.nodeMetaMap.get(node);
-        if (meta?.sharedMaterialId === sharedMaterialId) {
-          this.applyPBRMaterialState(node, nextPbrState);
-          const id = this.#deps.idMap.getId(node);
-          if (id) affectedIds.push(id);
-        }
-        walk(node);
-      }
-    };
-
-    walk(asNamedChildrenHost(scene));
-    return affectedIds;
+    return this.#materialRuntime.syncSharedMaterialToScene(sharedMaterialId, nextPbrState);
   }
 
   isMeshRenderTarget(mesh: RedGPU.Display.Mesh): boolean {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta) return false;
-    if (isGltfSubnodeMetadata(meta)) {
-      return meta.gltfSubnodeRole === GLTF_SUBNODE_ROLE.MESH;
-    }
-    return isTextureTargetMetadata(meta) || meta.nodeKind === NODE_KIND.GLTF_MODEL;
+    return this.#materialRuntime.isMeshRenderTarget(mesh);
   }
 
   hasMeshMaterial(mesh: RedGPU.Display.Mesh): boolean {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta) return false;
-    if (getNodeMaterialRaw(mesh)) return true;
-    if (meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta)) {
-      const subnodes = this.#gltf.getSubnodeMap(mesh);
-      if (subnodes) {
-        for (const sub of subnodes.values()) {
-          if (getNodeMaterialRaw(sub)) return true;
-        }
-      }
-    }
-    return false;
+    return this.#materialRuntime.hasMeshMaterial(mesh);
   }
 
   getMeshRenderState(mesh: RedGPU.Display.Mesh): MeshRenderStateSnapshot | null {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || !this.isMeshRenderTarget(mesh)) return null;
-    if (meta.meshRenderState) {
-      return cloneMeshRenderState(meta.meshRenderState);
-    }
-    return captureLiveMeshRenderState(
-      mesh,
-      meta,
-      this.#gltf.getSubnodeMap(mesh),
-      this.#deps.getSavedWireCastShadowMap()
-    );
+    return this.#materialRuntime.getMeshRenderState(mesh);
   }
 
-  applyMeshRenderState(
-    mesh: RedGPU.Display.Mesh,
-    state: MeshRenderStateSnapshot
-  ): boolean {
-    const meta = this.#deps.nodeMetaMap.get(mesh);
-    if (!meta || !this.isMeshRenderTarget(mesh)) return false;
-
-    const normalized: MeshRenderStateSnapshot = {
-      transparent: Boolean(state.transparent),
-      castShadow: Boolean(state.castShadow),
-      receiveShadow: Boolean(state.receiveShadow),
-      cullMode: normalizeCullMode(state.cullMode),
-      ignoreFrustumCulling: Boolean(state.ignoreFrustumCulling),
-    };
-
-    meta.meshRenderState = cloneMeshRenderState(normalized);
-
-    const shadingMode = this.#deps.getShadingMode();
-    const wireShadowMap = this.#deps.getSavedWireCastShadowMap();
-    const isGltfRoot = meta.nodeKind === NODE_KIND.GLTF_MODEL && !isGltfSubnodeMetadata(meta);
-    if (isGltfRoot) {
-      applyRenderStateToSingleMesh(mesh, normalized, shadingMode, wireShadowMap);
-      const subnodes = this.#gltf.getSubnodeMap(mesh);
-      if (subnodes) {
-        for (const sub of subnodes.values()) {
-          applyRenderStateToSingleMesh(sub, normalized, shadingMode, wireShadowMap);
-          const subMeta = this.#deps.nodeMetaMap.get(sub);
-          if (subMeta) {
-            const prevSub =
-              subMeta.meshRenderState ??
-              captureLiveMeshRenderState(sub, subMeta, undefined, wireShadowMap);
-            subMeta.meshRenderState = {
-              ...prevSub,
-              transparent: normalized.transparent,
-              castShadow: normalized.castShadow,
-              receiveShadow: normalized.receiveShadow,
-              cullMode: normalized.cullMode,
-              ignoreFrustumCulling: normalized.ignoreFrustumCulling,
-            };
-          }
-        }
-      }
-      return true;
-    }
-
-    applyRenderStateToSingleMesh(mesh, normalized, shadingMode, wireShadowMap);
-    return true;
+  applyMeshRenderState(mesh: RedGPU.Display.Mesh, state: MeshRenderStateSnapshot): boolean {
+    return this.#materialRuntime.applyMeshRenderState(mesh, state);
   }
 
   getGltfInspection(mesh: RedGPU.Display.Mesh): GltfInspectionInfo | null {
@@ -795,149 +589,12 @@ export class ViewportNodeFactory {
     this.#gizmoIcons.syncScales(camX, camY, camZ, fovDeg, viewportHeightPx);
   }
 
-  #visitNodeAssetRefs(node: object, is2D: boolean, onRef: (assetId: string) => void): void {
-    const meta = this.#deps.nodeMetaMap.get(node);
-    if (!meta) return;
-    if (is2D) {
-      const s2dTex = meta.sprite2DState?.textureAssetId ?? null;
-      if (isExternalTextureAssetId(s2dTex)) onRef(s2dTex);
-      const ss2dTex = meta.spriteSheet2DState?.textureAssetId ?? null;
-      if (isExternalTextureAssetId(ss2dTex)) onRef(ss2dTex);
-      return;
-    }
-    if (meta.modelAssetId) onRef(meta.modelAssetId);
-    if (meta.sharedMaterialId) onRef(meta.sharedMaterialId);
-    if (meta.pbrState) {
-      for (let c = 0; c < PBR_TEXTURE_CHANNELS.length; c += 1) {
-        const texId = meta.pbrState[PBR_TEXTURE_CHANNELS[c]];
-        if (isExternalTextureAssetId(texId)) onRef(texId);
-      }
-      const shaderUniforms = meta.pbrState.customShader?.uniforms;
-      if (shaderUniforms) {
-        for (let u = 0; u < shaderUniforms.length; u += 1) {
-          const entry = shaderUniforms[u];
-          if (entry.kind === 'texture' && typeof entry.value === 'string') {
-            if (isExternalTextureAssetId(entry.value)) onRef(entry.value);
-          }
-        }
-      }
-    }
-    const spriteTexId = meta.spriteState?.textureAssetId ?? null;
-    if (isExternalTextureAssetId(spriteTexId)) onRef(spriteTexId);
-    const sheetTexId = meta.spriteSheetState?.textureAssetId ?? null;
-    if (isExternalTextureAssetId(sheetTexId)) onRef(sheetTexId);
-    const particleTexId = meta.particleState?.textureAssetId ?? null;
-    if (isExternalTextureAssetId(particleTexId)) onRef(particleTexId);
-  }
-
   findAssetReferenceNodeIds(assetId: string, extra2DRoots?: object[]): string[] {
-    if (!assetId) return [];
-    const matchedIds: string[] = [];
-    const seen = new Set<string>();
-
-    const checkNode = (node: object, is2D: boolean) => {
-      let matched = false;
-      this.#visitNodeAssetRefs(node, is2D, (refId) => {
-        if (refId === assetId) matched = true;
-      });
-      if (matched) {
-        const nodeId = this.#deps.idMap.getId(node);
-        if (nodeId && !seen.has(nodeId)) {
-          seen.add(nodeId);
-          matchedIds.push(nodeId);
-        }
-      }
-    };
-
-    const walk3D = (container?: { children: RedGPU.Display.Mesh[] }) => {
-      const nodes = this.#deps.getUserSceneChildren(container);
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        checkNode(node, false);
-        const gltfSubnodes = this.#gltf.getSubnodeMap(node);
-        if (gltfSubnodes) {
-          for (const subnode of gltfSubnodes.values()) {
-            checkNode(subnode, false);
-          }
-        }
-        walk3D(node);
-      }
-    };
-
-    const walk2D = (list: object[]) => {
-      for (let i = 0; i < list.length; i += 1) {
-        const node = list[i];
-        checkNode(node, true);
-        const children = (node as { children?: object[] }).children;
-        if (Array.isArray(children) && children.length > 0) {
-          walk2D(children);
-        }
-      }
-    };
-
-    if (this.#deps.getScene()) {
-      walk3D();
-    }
-    if (extra2DRoots && extra2DRoots.length > 0) {
-      walk2D(extra2DRoots);
-    }
-    return matchedIds;
+    return this.#materialRuntime.findAssetReferenceNodeIds(assetId, extra2DRoots);
   }
 
   syncLibraryAssetRefCounts(extra2DRoots?: object[]): boolean {
-    const counts = new Map<string, number>();
-    const bump = (id: string) => {
-      counts.set(id, (counts.get(id) ?? 0) + 1);
-    };
-
-    const walk2D = (list: object[]) => {
-      for (let i = 0; i < list.length; i += 1) {
-        const node = list[i];
-        this.#visitNodeAssetRefs(node, true, bump);
-        const children = (node as { children?: object[] }).children;
-        if (Array.isArray(children) && children.length > 0) {
-          walk2D(children);
-        }
-      }
-    };
-
-    const walk = (container?: { children: RedGPU.Display.Mesh[] }) => {
-      const nodes = this.#deps.getUserSceneChildren(container);
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        this.#visitNodeAssetRefs(node, false, bump);
-        const gltfSubnodes = this.#gltf.getSubnodeMap(node);
-        if (gltfSubnodes) {
-          for (const subnode of gltfSubnodes.values()) {
-            this.#visitNodeAssetRefs(subnode, false, bump);
-          }
-        }
-        walk(node);
-      }
-    };
-
-    if (this.#deps.getScene()) {
-      walk();
-    }
-    if (extra2DRoots && extra2DRoots.length > 0) {
-      walk2D(extra2DRoots);
-    }
-    const envAssetId = this.#deps.getEnvironmentAssetId();
-    if (envAssetId) {
-      bump(envAssetId);
-    }
-
-    let changed = false;
-    const allEntries = this.#deps.assetRegistry.listByKind();
-    for (let i = 0; i < allEntries.length; i += 1) {
-      const entry = allEntries[i];
-      if (!entry.keepAliveWhenUnused) continue;
-      const nextCount = counts.get(entry.id) ?? 0;
-      if (this.#deps.assetRegistry.setRefCount(entry.id, nextCount)) {
-        changed = true;
-      }
-    }
-    return changed;
+    return this.#materialRuntime.syncLibraryAssetRefCounts(extra2DRoots);
   }
 
   releaseMeshAssets(mesh: object): void {
@@ -1065,19 +722,6 @@ export class ViewportNodeFactory {
     }
 
     return { mesh, id, metadata };
-  }
-
-  #isPbrEditableMesh(mesh: RedGPU.Display.Mesh, meta?: EditorNodeMetadata): boolean {
-    if (!meta) return false;
-    if (isTextureTargetMetadata(meta)) return true;
-    return (
-      isGltfSubnodeMetadata(meta) &&
-      (mesh.material instanceof RedGPU.Material.PBRMaterial ||
-        mesh.material instanceof RedGPU.Material.ShaderMaterial ||
-        mesh.material instanceof RedGPU.Material.ColorMaterial ||
-        mesh.material instanceof RedGPU.Material.PhongMaterial ||
-        mesh.material instanceof RedGPU.Material.BitmapMaterial)
-    );
   }
 
   #attachClickPicking(mesh: RedGPU.Display.Mesh, id: string): void {

@@ -157,6 +157,12 @@ export class ViewportBridge {
       getSelectedTargets: () => this.getSelectedTargets(),
       isGizmoDragging: () => Boolean(this.#transformGizmo?.isDragging),
       emitViewportConfig: () => this.#emitViewportConfig(),
+      onSyncPipEnvironment: (pipView, isOrthographic) => {
+        this.#envSim?.syncPipViewEnvironment(pipView, isOrthographic);
+      },
+      onDetachPipEnvironment: (pipView) => {
+        this.#envSim?.detachPipViewEnvironment(pipView);
+      },
     });
 
     this.#shaderShading = new ViewportShaderShadingBridge({
@@ -177,6 +183,7 @@ export class ViewportBridge {
       getRedGPUContext: () => this.#redGPUContext,
       getScene: () => this.#scene,
       getView: () => this.#view,
+      getPipViewState: () => this.#cameraManager.getPipViewState(),
       syncNodeFlags: (node) => this.syncNodeFlags(node),
       syncLibraryAssetRefCounts: () => this.syncLibraryAssetRefCounts(),
       applyBackgroundColorOverride: (hex) => this.#applyBackgroundColorOverride(hex),

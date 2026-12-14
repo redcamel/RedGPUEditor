@@ -42,11 +42,17 @@ export interface LightBinding {
   light: DynamicLightInstance;
 }
 
+export interface PipViewSyncState {
+  view: RedGPU.Display.View3D;
+  isOrthographic: boolean;
+}
+
 export interface ViewportEnvSimDeps {
   nodeMetaMap: WeakMap<object, EditorNodeMetadata>;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   getScene: () => RedGPU.Display.Scene | null;
   getView: () => RedGPU.Display.View3D | null;
+  getPipViewState?: () => PipViewSyncState | null;
   syncNodeFlags: (node: object) => void;
   syncLibraryAssetRefCounts: () => boolean;
   applyBackgroundColorOverride: (hex: string | null) => void;
@@ -57,10 +63,18 @@ export class ViewportEnvSimBridge {
   #nodeLightMap: WeakMap<object, LightBinding> = new WeakMap();
   #trackedLightNodes: Set<RedGPU.Display.Mesh> = new Set();
 
-  #iblCache: Map<string, { ibl: RedGPU.Resource.IBL; skybox: RedGPU.Display.SkyBox }> = new Map();
+  #iblCache: Map<
+    string,
+    {
+      ibl: RedGPU.Resource.IBL;
+      skybox: RedGPU.Display.SkyBox;
+      pipSkybox?: RedGPU.Display.SkyBox;
+    }
+  > = new Map();
   #environmentAssetId: string | null = null;
   #activeIbl: RedGPU.Resource.IBL | null = null;
   #skyAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
+  #pipSkyAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
   #environmentState: EnvironmentSnapshot = createDefaultEnvironmentSnapshot();
 
   #postEffectState: PostEffectSnapshot = createDefaultPostEffectSnapshot();
@@ -334,10 +348,7 @@ export class ViewportEnvSimBridge {
       : null;
 
     if (normalized.skyMode === SKY_MODE.SKYBOX && activeCached && normalized.showSkybox) {
-      activeCached.skybox.luminance = normalized.skyboxLuminance;
-      activeCached.skybox.blur = normalized.skyboxBlur;
-      activeCached.skybox.opacity = normalized.skyboxOpacity;
-      activeCached.skybox.intensityMultiplier = normalized.skyboxIntensity;
+      this.#applySkyboxParams(activeCached.skybox, normalized);
       view.skybox = activeCached.skybox;
     } else if (view.skybox) {
       clearViewSkybox(view);
@@ -348,24 +359,112 @@ export class ViewportEnvSimBridge {
         this.#skyAtmosphere = new RedGPU.Display.SkyAtmosphere(ctx);
         view.skyAtmosphere = this.#skyAtmosphere;
       }
-      this.#skyAtmosphere.cloudCoverage = normalized.cloudCoverage;
-      this.#skyAtmosphere.cloudDensity = normalized.cloudDensity;
-      this.#skyAtmosphere.cloudHeight = normalized.cloudHeight;
-      this.#skyAtmosphere.cloudTimeMultiplier = normalized.cloudTimeMultiplier;
-      this.#skyAtmosphere.sunSize = normalized.sunSize;
-      this.#skyAtmosphere.sunLimbDarkening = normalized.sunLimbDarkening;
-      this.#skyAtmosphere.mieAnisotropy = normalized.mieAnisotropy;
-      this.#skyAtmosphere.multiScatteringFactor = normalized.multiScatteringFactor;
-      this.#skyAtmosphere.aerialPerspectiveDistanceScale =
-        normalized.aerialPerspectiveDistanceScale;
-      this.#skyAtmosphere.aerialPerspectiveStartDepth = normalized.aerialPerspectiveStartDepth;
+      this.#applySkyAtmosphereParams(this.#skyAtmosphere, normalized);
     } else if (this.#skyAtmosphere) {
       clearViewSkyAtmosphere(view);
       this.#skyAtmosphere.destroy();
       this.#skyAtmosphere = null;
     }
 
+    const pipState = this.#deps.getPipViewState?.() ?? null;
+    if (pipState) {
+      this.syncPipViewEnvironment(pipState.view, pipState.isOrthographic);
+    }
+
     return true;
+  }
+
+  #applySkyboxParams(skybox: RedGPU.Display.SkyBox, state: EnvironmentSnapshot): void {
+    skybox.luminance = state.skyboxLuminance;
+    skybox.blur = state.skyboxBlur;
+    skybox.opacity = state.skyboxOpacity;
+    skybox.intensityMultiplier = state.skyboxIntensity;
+  }
+
+  #applySkyAtmosphereParams(
+    atmosphere: RedGPU.Display.SkyAtmosphere,
+    state: EnvironmentSnapshot
+  ): void {
+    atmosphere.cloudCoverage = state.cloudCoverage;
+    atmosphere.cloudDensity = state.cloudDensity;
+    atmosphere.cloudHeight = state.cloudHeight;
+    atmosphere.cloudTimeMultiplier = state.cloudTimeMultiplier;
+    atmosphere.sunSize = state.sunSize;
+    atmosphere.sunLimbDarkening = state.sunLimbDarkening;
+    atmosphere.mieAnisotropy = state.mieAnisotropy;
+    atmosphere.multiScatteringFactor = state.multiScatteringFactor;
+    atmosphere.aerialPerspectiveDistanceScale = state.aerialPerspectiveDistanceScale;
+    atmosphere.aerialPerspectiveStartDepth = state.aerialPerspectiveStartDepth;
+  }
+
+  syncPipViewEnvironment(pipView: RedGPU.Display.View3D, isOrthographic: boolean): void {
+    const ctx = this.#deps.getRedGPUContext();
+    if (!ctx) return;
+
+    const state = this.#environmentState;
+    pipView.toneMappingManager.mode = state.toneMappingMode;
+    pipView.toneMappingManager.contrast = state.toneMappingContrast;
+    pipView.toneMappingManager.brightness = state.toneMappingBrightness;
+
+    if (this.#activeIbl) {
+      pipView.ibl = this.#activeIbl;
+    } else if (pipView.ibl) {
+      clearViewIbl(pipView);
+    }
+
+    const activeCached = this.#environmentAssetId
+      ? this.#iblCache.get(this.#environmentAssetId) ?? null
+      : null;
+
+    if (
+      !isOrthographic &&
+      state.skyMode === SKY_MODE.SKYBOX &&
+      activeCached &&
+      state.showSkybox
+    ) {
+      if (!activeCached.pipSkybox) {
+        activeCached.pipSkybox = new RedGPU.Display.SkyBox(
+          ctx,
+          activeCached.ibl.environmentTexture
+        );
+      }
+      this.#applySkyboxParams(activeCached.pipSkybox, state);
+      pipView.skybox = activeCached.pipSkybox;
+    } else if (pipView.skybox) {
+      clearViewSkybox(pipView);
+    }
+
+    if (!isOrthographic && state.skyMode === SKY_MODE.ATMOSPHERE) {
+      if (!this.#pipSkyAtmosphere) {
+        this.#pipSkyAtmosphere = new RedGPU.Display.SkyAtmosphere(ctx);
+      }
+      this.#applySkyAtmosphereParams(this.#pipSkyAtmosphere, state);
+      pipView.skyAtmosphere = this.#pipSkyAtmosphere;
+    } else {
+      if (pipView.skyAtmosphere) {
+        clearViewSkyAtmosphere(pipView);
+      }
+      if (this.#pipSkyAtmosphere) {
+        this.#pipSkyAtmosphere.destroy();
+        this.#pipSkyAtmosphere = null;
+      }
+    }
+  }
+
+  detachPipViewEnvironment(pipView: RedGPU.Display.View3D): void {
+    if (pipView.skybox) {
+      clearViewSkybox(pipView);
+    }
+    if (pipView.ibl) {
+      clearViewIbl(pipView);
+    }
+    if (pipView.skyAtmosphere) {
+      clearViewSkyAtmosphere(pipView);
+    }
+    if (this.#pipSkyAtmosphere) {
+      this.#pipSkyAtmosphere.destroy();
+      this.#pipSkyAtmosphere = null;
+    }
   }
 
   applyEnvironmentAsset(
@@ -386,6 +485,10 @@ export class ViewportEnvSimBridge {
     }
 
     if (hdrAsset === null) {
+      const pipState = this.#deps.getPipViewState?.() ?? null;
+      if (pipState) {
+        this.syncPipViewEnvironment(pipState.view, pipState.isOrthographic);
+      }
       this.#deps.syncLibraryAssetRefCounts();
       return true;
     }
@@ -400,10 +503,7 @@ export class ViewportEnvSimBridge {
 
     cached.ibl.luminance = this.#environmentState.iblLuminance;
     cached.ibl.intensityMultiplier = this.#environmentState.iblIntensity;
-    cached.skybox.luminance = this.#environmentState.skyboxLuminance;
-    cached.skybox.blur = this.#environmentState.skyboxBlur;
-    cached.skybox.opacity = this.#environmentState.skyboxOpacity;
-    cached.skybox.intensityMultiplier = this.#environmentState.skyboxIntensity;
+    this.#applySkyboxParams(cached.skybox, this.#environmentState);
     view.ibl = cached.ibl;
     if (
       this.#environmentState.skyMode === SKY_MODE.SKYBOX &&
@@ -415,6 +515,10 @@ export class ViewportEnvSimBridge {
     }
     this.#activeIbl = cached.ibl;
     this.#environmentAssetId = hdrAsset.assetId;
+    const pipState = this.#deps.getPipViewState?.() ?? null;
+    if (pipState) {
+      this.syncPipViewEnvironment(pipState.view, pipState.isOrthographic);
+    }
     this.#deps.syncLibraryAssetRefCounts();
     return true;
   }
@@ -470,6 +574,13 @@ export class ViewportEnvSimBridge {
   }
 
   resetOnUnmount(): void {
+    const pipState = this.#deps.getPipViewState?.() ?? null;
+    if (pipState) {
+      this.detachPipViewEnvironment(pipState.view);
+    } else if (this.#pipSkyAtmosphere) {
+      this.#pipSkyAtmosphere.destroy();
+      this.#pipSkyAtmosphere = null;
+    }
     const view = this.#deps.getView();
     if (view) {
       clearViewSkybox(view);

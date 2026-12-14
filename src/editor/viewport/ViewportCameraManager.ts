@@ -62,6 +62,8 @@ export interface ViewportCameraManagerDeps {
   getSelectedTargets: () => GizmoTargetEntry[];
   isGizmoDragging?: () => boolean;
   emitViewportConfig: () => void;
+  onSyncPipEnvironment?: (pipView: RedGPU.Display.View3D, isOrthographic: boolean) => void;
+  onDetachPipEnvironment?: (pipView: RedGPU.Display.View3D) => void;
 }
 
 export class ViewportCameraManager {
@@ -142,6 +144,14 @@ export class ViewportCameraManager {
 
   get pipCameraNodeId(): string | null {
     return this.#pipCameraNodeId;
+  }
+
+  getPipViewState(): { view: RedGPU.Display.View3D; isOrthographic: boolean } | null {
+    if (!this.#pipView || !this.#pipCameraNodeId) return null;
+    return {
+      view: this.#pipView,
+      isOrthographic: this.#pipView.camera === this.#pipOrthoCamera,
+    };
   }
 
   get showGrid(): boolean {
@@ -238,6 +248,7 @@ export class ViewportCameraManager {
       const cam = wantsOrtho ? this.#pipOrthoCamera : this.#pipPerspCamera;
       if (cam && this.#pipView.camera !== cam) {
         this.#pipView.camera = cam;
+        this.#deps.onSyncPipEnvironment?.(this.#pipView, wantsOrtho);
       }
       this.#syncPipCameraProperties(normalized);
       this.syncPipCameraFromProxy();
@@ -554,6 +565,7 @@ export class ViewportCameraManager {
 
     this.#syncPipCameraProperties(state);
     this.syncPipCameraFromProxy();
+    this.#deps.onSyncPipEnvironment?.(this.#pipView, state.projection === 'orthographic');
     this.#deps.emitViewportConfig();
   }
 
@@ -857,8 +869,9 @@ export class ViewportCameraManager {
 
   #detachPipView(): void {
     const ctx = this.#deps.getRedGPUContext();
-    if (!this.#pipView || !ctx) return;
-    if (ctx.viewList.includes(this.#pipView)) {
+    if (!this.#pipView) return;
+    this.#deps.onDetachPipEnvironment?.(this.#pipView);
+    if (ctx && ctx.viewList.includes(this.#pipView)) {
       ctx.removeView(this.#pipView);
     }
   }

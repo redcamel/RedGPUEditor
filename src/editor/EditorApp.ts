@@ -63,11 +63,12 @@ import type {
   TextField3DSnapshot,
   WindSnapshot,
 } from './core/RuntimeSimulationTypes';
-import type { NewSceneOptions } from './core/SceneTemplateCatalog';
+import { normalizeSceneName, type NewSceneOptions } from './core/SceneTemplateCatalog';
 import { SceneNodeMeta } from './core/SceneNodeMeta';
 import type { BatchTransformItem } from './core/commands/BatchTransformCommand';
 import type { LayerOrder2DAction } from './core/commands/Reorder2DLayerCommand';
 import type { DropPlacement } from './core/commands/ReparentCommand';
+import { SetSceneNameCommand } from './core/commands/SetSceneNameCommand';
 import type { TransformSnapshot } from './core/commands/SetTransformCommand';
 import { AssetLibraryController } from './controllers/AssetLibraryController';
 import type { EditorControllerContext } from './controllers/EditorControllerContext';
@@ -83,6 +84,7 @@ import {
 } from './controllers/ScenePersistenceController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
+import type { RecentFileRecord } from './serialization/AutoSaveStore';
 import type { LocalFileHandleLike } from './serialization/LocalSceneFileBridge';
 import {
   loadViewportPrefs,
@@ -287,6 +289,9 @@ export class EditorApp {
       onFocusSelected: () => {
         this.focusSelectedObjects();
       },
+      onToggleVisibility: () => {
+        this.toggleSelectedVisibility();
+      },
       onNudge2D: (dx, dy) => this.#ui2d.nudgeSelectedNodes(dx, dy),
       onReorder2D: (action) => this.#ui2d.reorderNodes(action),
     });
@@ -489,6 +494,20 @@ export class EditorApp {
 
   setBatchNodeVisibility(nodeIds: string[], visible: boolean): boolean {
     return this.#sceneGraph.setBatchNodeVisibility(nodeIds, visible);
+  }
+
+  toggleSelectedVisibility(): boolean {
+    const ids = this.#state.selectedIds;
+    if (ids.length === 0) return false;
+    let anyVisible = false;
+    for (let i = 0; i < ids.length; i += 1) {
+      const obj = this.#idMap.getObject(ids[i]);
+      if (obj && this.#nodeMeta.getFlags(obj).visible) {
+        anyVisible = true;
+        break;
+      }
+    }
+    return this.setBatchNodeVisibility(ids, !anyVisible);
   }
 
   setNodeLocked(nodeId: string, locked: boolean): boolean {
@@ -1353,7 +1372,10 @@ export class EditorApp {
   }
 
   setSceneName(name: string): void {
-    this.#state.setSceneName(name);
+    const nextName = normalizeSceneName(name);
+    const prevName = this.#state.sceneName;
+    if (nextName === prevName) return;
+    this.#history.execute(new SetSceneNameCommand(this.#state, prevName, nextName));
   }
 
   get currentFileName(): string | null {
@@ -1392,6 +1414,18 @@ export class EditorApp {
 
   async clearLocalFileHandle(): Promise<void> {
     return this.#persistence.clearLocalFileHandle();
+  }
+
+  async listRecentFiles(): Promise<RecentFileRecord[]> {
+    return this.#persistence.listRecentFiles();
+  }
+
+  async removeRecentFile(name: string): Promise<RecentFileRecord[]> {
+    return this.#persistence.removeRecentFile(name);
+  }
+
+  async clearRecentFiles(): Promise<void> {
+    return this.#persistence.clearRecentFiles();
   }
 
   async saveAutoSnapshot(): Promise<number | null> {

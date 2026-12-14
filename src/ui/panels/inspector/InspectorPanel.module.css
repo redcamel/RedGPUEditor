@@ -330,6 +330,12 @@
   cursor: default;
 }
 
+.pinButtonActive {
+  border-color: var(--ed-accent-secondary);
+  background-color: var(--ed-drop-bg-subtle);
+  color: var(--ed-accent-secondary);
+}
+
 .breadcrumbBar {
   display: flex;
   align-items: center;

@@ -17,6 +17,7 @@ import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
   useEnvironmentRevision,
+  useHierarchyRevision,
   usePropertyRevision,
   useSelectedAssetId,
   useSelectedIds,
@@ -70,7 +71,18 @@ export function InspectorPanel() {
       }
     }
   }, []);
-  const selectedIds = useSelectedIds();
+  const rawSelectedIds = useSelectedIds();
+  const hierarchyRevision = useHierarchyRevision();
+  const [pinnedTargetId, setPinnedTargetId] = useState<string | null>(null);
+  useEffect(() => {
+    if (pinnedTargetId && !app.idMap.getObject(pinnedTargetId)) {
+      setPinnedTargetId(null);
+    }
+  }, [app, pinnedTargetId, hierarchyRevision]);
+  const selectedIds = useMemo(
+    () => (pinnedTargetId ? [pinnedTargetId] : rawSelectedIds),
+    [pinnedTargetId, rawSelectedIds]
+  );
   const selectedAssetId = useSelectedAssetId();
   const targetId = selectedIds.length > 0 ? selectedIds[0] : null;
   const revision = useSelectedPropertiesRevision(selectedIds);
@@ -406,10 +418,12 @@ export function InspectorPanel() {
         revision={revision}
         nodeKind={nodeMeta?.nodeKind}
         isLocked={isLocked}
+        isPinned={pinnedTargetId === targetId}
         isVisible={isVisible}
         isVisibleMixed={isVisibleMixed}
         gltfSubnodeInfo={gltfSubnodeInfo}
         onRename={(name) => app.renameObject(targetId, name)}
+        onTogglePin={() => setPinnedTargetId((prev) => (prev === targetId ? null : targetId))}
         onToggleVisibility={updateVisibility}
         onSelectBreadcrumb={(nodeId) => app.state.setSelection([nodeId])}
         onSelectGltfRoot={() => app.selectGltfRoot(targetId)}

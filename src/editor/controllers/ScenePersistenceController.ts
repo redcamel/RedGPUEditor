@@ -13,7 +13,7 @@ import {
 import { createDefaultPostEffectSnapshot } from '../core/RenderDiagnosticsTypes';
 import { createDefaultWindSnapshot } from '../core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
-import { AutoSaveStore } from '../serialization/AutoSaveStore';
+import { AutoSaveStore, type RecentFileRecord } from '../serialization/AutoSaveStore';
 import {
   isFileSystemAccessSupported,
   isLocalFileHandleLike,
@@ -513,6 +513,7 @@ export class ScenePersistenceController {
       this.#isFileDirty = false;
       this.#setLocalFileHandle(result.handle);
       await this.#autoSaveStore.saveFileHandle(result.handle);
+      await this.#autoSaveStore.saveRecentFile(result.handle.name, result.handle);
       await this.saveAutoSnapshot();
       return { status: 'saved-file', fileName: result.name };
     }
@@ -559,6 +560,15 @@ export class ScenePersistenceController {
       return { status: 'error', message: 'Scene is not initialized.' };
     }
     try {
+      if (typeof handle.queryPermission === 'function') {
+        const state = await handle.queryPermission({ mode: 'read' });
+        if (state !== 'granted' && typeof handle.requestPermission === 'function') {
+          const requested = await handle.requestPermission({ mode: 'read' });
+          if (requested !== 'granted') {
+            return { status: 'cancelled' };
+          }
+        }
+      }
       const content = await readLocalSceneFileHandle(handle);
       return await this.#loadAndAttachLocalFile(handle, content);
     } catch (err) {
@@ -567,6 +577,18 @@ export class ScenePersistenceController {
         message: err instanceof Error ? err.message : String(err),
       };
     }
+  }
+
+  async listRecentFiles(): Promise<RecentFileRecord[]> {
+    return this.#autoSaveStore.loadRecentFiles();
+  }
+
+  async removeRecentFile(name: string): Promise<RecentFileRecord[]> {
+    return this.#autoSaveStore.removeRecentFile(name);
+  }
+
+  async clearRecentFiles(): Promise<void> {
+    await this.#autoSaveStore.clearRecentFiles();
   }
 
   async #loadAndAttachLocalFile(
@@ -585,6 +607,7 @@ export class ScenePersistenceController {
       this.#isFileDirty = false;
       this.#setLocalFileHandle(handle);
       await this.#autoSaveStore.saveFileHandle(handle);
+      await this.#autoSaveStore.saveRecentFile(handle.name, handle);
       return { status: 'opened', fileName: handle.name };
     } catch (err) {
       return {

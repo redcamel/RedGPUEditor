@@ -74,6 +74,13 @@ export function buildWorkspaceTopBarSchema(
             action: onRequestOpenScene,
           },
           {
+            id: 'recent-files',
+            label: 'Recent Files...',
+            action: () => {
+              app.eventBus.emit(EDITOR_EVENT.RECENT_FILES_DIALOG_REQUESTED, {});
+            },
+          },
+          {
             id: 'save-scene',
             label: 'Save',
             shortcut: 'Ctrl+S',
@@ -257,6 +264,20 @@ export function buildWorkspaceTopBarSchema(
                 },
               },
             ],
+          },
+        ],
+      },
+      {
+        id: 'help',
+        label: 'Help',
+        items: [
+          {
+            id: 'keyboard-shortcuts',
+            label: 'Keyboard Shortcuts',
+            shortcut: '?',
+            action: () => {
+              app.eventBus.emit(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, {});
+            },
           },
         ],
       },

@@ -26,6 +26,9 @@ export const EDITOR_EVENT = Object.freeze({
   DIRTY_CHANGED: 'dirtyChanged',
   LOCAL_FILE_CHANGED: 'localFileChanged',
   LOCAL_FILE_ACTION_REQUESTED: 'localFileActionRequested',
+  SCENE_FILE_DROP_REQUESTED: 'sceneFileDropRequested',
+  SHORTCUTS_DIALOG_REQUESTED: 'shortcutsDialogRequested',
+  RECENT_FILES_DIALOG_REQUESTED: 'recentFilesDialogRequested',
   ASSETS_CHANGED: 'assetsChanged',
   PERFORMANCE_UPDATED: 'performanceUpdated',
   VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
@@ -87,6 +90,9 @@ export interface EditorEventMap {
   dirtyChanged: { isDirty: boolean };
   localFileChanged: { fileName: string | null; hasHandle: boolean };
   localFileActionRequested: { action: LocalFileAction };
+  sceneFileDropRequested: { file: File; handle?: unknown | null };
+  shortcutsDialogRequested: Record<string, never>;
+  recentFilesDialogRequested: Record<string, never>;
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
   performanceUpdated: PerformanceMetricsSnapshot;
   viewportConfigChanged: {

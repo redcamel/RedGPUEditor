@@ -19,7 +19,9 @@ import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
 import { isZipMagicBytes } from '../editor/assets/ZipArchivePacker';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import {
+  isLocalFileHandleLike,
   stripSceneFileExtension,
+  type LocalFileHandleLike,
   type LocalFileWritableData,
 } from '../editor/serialization/LocalSceneFileBridge';
 import { attachPwaLaunchQueue } from '../editor/serialization/PwaLaunchQueueBridge';
@@ -52,7 +54,10 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { NewSceneDialog } from './components/NewSceneDialog';
+import { RecentFilesDialog } from './components/RecentFilesDialog';
+import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { ToastContainer } from './components/ToastContainer';
 import { StatusBarLeft, StatusBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
 import packageJson from '../../package.json';
@@ -102,6 +107,11 @@ function hasLayoutViewId(node: RedDokiaLayoutNode, targetViewId: string): boolea
   return false;
 }
 
+type PendingOpenIntent =
+  | { kind: 'picker' }
+  | { kind: 'handle'; handle: LocalFileHandleLike }
+  | { kind: 'file'; file: File };
+
 export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -111,21 +121,84 @@ export function WorkspaceShell() {
   const closingShaderGuardRef = useRef(false);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
   const [newSceneOpen, setNewSceneOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [recentFilesOpen, setRecentFilesOpen] = useState(false);
+  const [pendingOpenIntent, setPendingOpenIntent] = useState<PendingOpenIntent | null>(null);
   const isDirty = useIsDirty();
   const sceneName = useSceneName();
   const localFile = useLocalFileState();
 
-  const handleOpenScene = useCallback(() => {
-    void app.openLocalSceneFile().then((result) => {
-      if (result.status === 'opened') {
-        app.notify('success', `Opened "${result.fileName}"`, 'File');
-      } else if (result.status === 'unsupported') {
-        fileInputRef.current?.click();
-      } else if (result.status === 'error') {
-        app.notify('error', `Failed to open scene: ${result.message}`, 'File');
+  const openRawSceneFile = useCallback(
+    (file: File) => {
+      void file.arrayBuffer().then((buffer) => {
+        void app.clearLocalFileHandle();
+        const loadPromise = isZipMagicBytes(buffer)
+          ? app.importProjectPackageAsync(buffer, file.name)
+          : app.importSceneJsonAsync(new TextDecoder('utf-8').decode(buffer), {
+              fallbackSceneName: stripSceneFileExtension(file.name),
+              saveSnapshotAfterRestore: true,
+            });
+        void loadPromise
+          .then(() => {
+            app.notify('success', `Opened "${file.name}"`, 'File');
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            app.notify('error', `Failed to load "${file.name}": ${msg}`, 'File');
+          });
+      });
+    },
+    [app]
+  );
+
+  const executeOpenIntent = useCallback(
+    (intent: PendingOpenIntent) => {
+      if (intent.kind === 'picker') {
+        void app.openLocalSceneFile().then((result) => {
+          if (result.status === 'opened') {
+            app.notify('success', `Opened "${result.fileName}"`, 'File');
+          } else if (result.status === 'unsupported') {
+            fileInputRef.current?.click();
+          } else if (result.status === 'error') {
+            app.notify('error', `Failed to open scene: ${result.message}`, 'File');
+          }
+        });
+        return;
       }
-    });
-  }, [app]);
+      if (intent.kind === 'handle') {
+        void app.enqueueLaunchFileHandle(intent.handle).then((result) => {
+          if (!result) return;
+          if (result.status === 'opened') {
+            app.notify('success', `Opened "${result.fileName}"`, 'File');
+          } else if (result.status === 'error') {
+            app.notify(
+              'error',
+              `Failed to open "${intent.handle.name}": ${result.message}`,
+              'File'
+            );
+          }
+        });
+        return;
+      }
+      openRawSceneFile(intent.file);
+    },
+    [app, openRawSceneFile]
+  );
+
+  const requestOpenIntent = useCallback(
+    (intent: PendingOpenIntent) => {
+      if (!app.isDirty) {
+        executeOpenIntent(intent);
+        return;
+      }
+      setPendingOpenIntent(intent);
+    },
+    [app, executeOpenIntent]
+  );
+
+  const handleOpenScene = useCallback(() => {
+    requestOpenIntent({ kind: 'picker' });
+  }, [requestOpenIntent]);
 
   const handleSaveScene = useCallback(() => {
     void app.saveScene().then((result) => {
@@ -179,16 +252,37 @@ export function WorkspaceShell() {
 
   useEffect(() => {
     attachPwaLaunchQueue((handle) => {
-      void app.enqueueLaunchFileHandle(handle).then((result) => {
-        if (!result) return;
-        if (result.status === 'opened') {
-          app.notify('success', `Opened "${result.fileName}"`, 'File');
-        } else if (result.status === 'error') {
-          app.notify('error', `Failed to open "${handle.name}": ${result.message}`, 'File');
-        }
-      });
+      if (app.viewport.isReady && app.isDirty) {
+        setPendingOpenIntent({ kind: 'handle', handle });
+        return;
+      }
+      executeOpenIntent({ kind: 'handle', handle });
     });
-  }, [app]);
+  }, [app, executeOpenIntent]);
+
+  useEffect(() => {
+    const unsubDrop = app.eventBus.on(
+      EDITOR_EVENT.SCENE_FILE_DROP_REQUESTED,
+      ({ file, handle }) => {
+        if (isLocalFileHandleLike(handle)) {
+          requestOpenIntent({ kind: 'handle', handle });
+        } else {
+          requestOpenIntent({ kind: 'file', file });
+        }
+      }
+    );
+    const unsubShortcuts = app.eventBus.on(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, () => {
+      setShortcutsOpen((prev) => !prev);
+    });
+    const unsubRecent = app.eventBus.on(EDITOR_EVENT.RECENT_FILES_DIALOG_REQUESTED, () => {
+      setRecentFilesOpen(true);
+    });
+    return () => {
+      unsubDrop();
+      unsubShortcuts();
+      unsubRecent();
+    };
+  }, [app, requestOpenIntent]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -366,23 +460,7 @@ export function WorkspaceShell() {
           const file = event.target.files?.[0];
           event.target.value = '';
           if (!file) return;
-          void file.arrayBuffer().then((buffer) => {
-            void app.clearLocalFileHandle();
-            const loadPromise = isZipMagicBytes(buffer)
-              ? app.importProjectPackageAsync(buffer, file.name)
-              : app.importSceneJsonAsync(new TextDecoder('utf-8').decode(buffer), {
-                  fallbackSceneName: stripSceneFileExtension(file.name),
-                  saveSnapshotAfterRestore: true,
-                });
-            void loadPromise
-              .then(() => {
-                app.notify('success', `Opened "${file.name}"`, 'File');
-              })
-              .catch((err) => {
-                const msg = err instanceof Error ? err.message : String(err);
-                app.notify('error', `Failed to load "${file.name}": ${msg}`, 'File');
-              });
-          });
+          openRawSceneFile(file);
         }}
       />
       <input
@@ -467,6 +545,39 @@ export function WorkspaceShell() {
             app.notify('success', `Created "${options.sceneName}"`, 'Scene');
           });
         }}
+      />
+      <UnsavedChangesDialog
+        open={pendingOpenIntent !== null}
+        targetLabel={
+          pendingOpenIntent?.kind === 'handle'
+            ? pendingOpenIntent.handle.name
+            : pendingOpenIntent?.kind === 'file'
+              ? pendingOpenIntent.file.name
+              : null
+        }
+        onCancel={() => setPendingOpenIntent(null)}
+        onSaveCurrent={() => {
+          setPendingOpenIntent(null);
+          handleSaveScene();
+        }}
+        onDiscardAndContinue={() => {
+          const intent = pendingOpenIntent;
+          setPendingOpenIntent(null);
+          if (intent) {
+            executeOpenIntent(intent);
+          }
+        }}
+      />
+      <KeyboardShortcutsDialog
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
+      <RecentFilesDialog
+        open={recentFilesOpen}
+        onSelectHandle={(handle) => {
+          requestOpenIntent({ kind: 'handle', handle });
+        }}
+        onClose={() => setRecentFilesOpen(false)}
       />
       <ToastContainer />
     </div>

@@ -3,15 +3,24 @@ export interface AutoSaveRecord {
   sceneJson: string;
 }
 
+export interface RecentFileRecord {
+  name: string;
+  openedAt: number;
+  handle: unknown;
+}
+
 const DB_NAME = 'redgpu-editor-db';
 const DB_VERSION = 1;
 const STORE_NAME = 'autosave';
 const RECORD_KEY = 'latest-scene';
 const HANDLE_KEY = 'latest-file-handle';
+const RECENT_HANDLES_KEY = 'recent-file-handles';
+const MAX_RECENT_FILES = 8;
 
 export class AutoSaveStore {
   #memoryRecord: AutoSaveRecord | null = null;
   #memoryFileHandle: unknown | null = null;
+  #memoryRecentFiles: RecentFileRecord[] = [];
 
   async save(sceneJson: string): Promise<AutoSaveRecord> {
     const record: AutoSaveRecord = {
@@ -162,6 +171,112 @@ export class AutoSaveStore {
       }
     } catch {
       // Ignore clear failure on restricted storage.
+    }
+  }
+
+  async loadRecentFiles(): Promise<RecentFileRecord[]> {
+    if (typeof indexedDB === 'undefined') {
+      return this.#memoryRecentFiles.map((entry) => ({ ...entry }));
+    }
+
+    try {
+      const db = await this.#openDatabase();
+      try {
+        return await new Promise<RecentFileRecord[]>((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const request = store.get(RECENT_HANDLES_KEY);
+          request.onsuccess = () => {
+            const raw = request.result;
+            if (!Array.isArray(raw)) {
+              resolve([]);
+              return;
+            }
+            const valid: RecentFileRecord[] = [];
+            for (let i = 0; i < raw.length; i += 1) {
+              const item = raw[i] as Partial<RecentFileRecord> | null;
+              if (
+                item &&
+                typeof item.name === 'string' &&
+                item.name.length > 0 &&
+                typeof item.openedAt === 'number' &&
+                item.handle != null
+              ) {
+                valid.push({
+                  name: item.name,
+                  openedAt: item.openedAt,
+                  handle: item.handle,
+                });
+              }
+            }
+            resolve(valid);
+          };
+          request.onerror = () =>
+            reject(request.error ?? new Error('Failed to read recent file handles.'));
+        });
+      } finally {
+        db.close();
+      }
+    } catch {
+      return [];
+    }
+  }
+
+  async saveRecentFile(name: string, handle: unknown): Promise<RecentFileRecord[]> {
+    const trimmed = name.trim();
+    if (!trimmed || handle == null) {
+      return this.loadRecentFiles();
+    }
+    const current = await this.loadRecentFiles();
+    const next: RecentFileRecord[] = [{ name: trimmed, openedAt: Date.now(), handle }];
+    for (let i = 0; i < current.length; i += 1) {
+      if (current[i].name === trimmed) continue;
+      next.push(current[i]);
+      if (next.length >= MAX_RECENT_FILES) break;
+    }
+    await this.#writeRecentFiles(next);
+    return next;
+  }
+
+  async removeRecentFile(name: string): Promise<RecentFileRecord[]> {
+    const current = await this.loadRecentFiles();
+    const next = current.filter((entry) => entry.name !== name);
+    await this.#writeRecentFiles(next);
+    return next;
+  }
+
+  async clearRecentFiles(): Promise<void> {
+    await this.#writeRecentFiles([]);
+  }
+
+  async #writeRecentFiles(records: RecentFileRecord[]): Promise<void> {
+    if (typeof indexedDB === 'undefined') {
+      this.#memoryRecentFiles = records.map((entry) => ({ ...entry }));
+      return;
+    }
+
+    try {
+      const db = await this.#openDatabase();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          if (records.length === 0) {
+            store.delete(RECENT_HANDLES_KEY);
+          } else {
+            store.put(records, RECENT_HANDLES_KEY);
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () =>
+            reject(tx.error ?? new Error('Failed to write recent file handles.'));
+          tx.onabort = () =>
+            reject(tx.error ?? new Error('Recent file handles write aborted.'));
+        });
+      } finally {
+        db.close();
+      }
+    } catch {
+      // Ignore non-clonable handle or restricted storage.
     }
   }
 

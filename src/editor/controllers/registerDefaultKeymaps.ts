@@ -1,6 +1,6 @@
 import { EDITOR_EVENT, type EditorEventBus } from '../core/EditorEventBus';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
-import { GIZMO_MODE, type EditorState } from '../core/EditorState';
+import { GIZMO_MODE, TRANSFORM_SPACE, type EditorState } from '../core/EditorState';
 import type { HistoryManager } from '../core/HistoryManager';
 import type { KeymapManager } from '../core/KeymapManager';
 import {
@@ -24,6 +24,7 @@ export interface DefaultKeymapDeps {
   onSaveSceneAs: () => void;
   onRemoveSelected: () => void;
   onFocusSelected: () => void;
+  onToggleVisibility?: () => void;
   onNudge2D?: (dx: number, dy: number) => boolean;
   onReorder2D?: (action: LayerOrder2DAction) => boolean;
 }
@@ -42,6 +43,15 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     key: 'z',
     ctrlOrMeta: true,
     shift: true,
+    handler: () => {
+      deps.history.redo();
+    },
+  });
+  deps.keymap.register({
+    id: 'redo-ctrl-y',
+    key: 'y',
+    ctrlOrMeta: true,
+    shift: false,
     handler: () => {
       deps.history.redo();
     },
@@ -117,6 +127,23 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     },
   });
   deps.keymap.register({
+    id: 'delete-selected-backspace',
+    key: 'Backspace',
+    handler: () => {
+      deps.onRemoveSelected();
+    },
+  });
+  deps.keymap.register({
+    id: 'clear-selection-escape',
+    key: 'Escape',
+    preventDefault: false,
+    handler: () => {
+      if (deps.state.selectedIds.length > 0) {
+        deps.state.clearSelection();
+      }
+    },
+  });
+  deps.keymap.register({
     id: 'gizmo-select',
     key: 'q',
     handler: () => {
@@ -154,6 +181,42 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     handler: () => {
       if (deps.viewport.controller?.isFlying) return;
       deps.onFocusSelected();
+    },
+  });
+  deps.keymap.register({
+    id: 'toggle-transform-space',
+    key: 'x',
+    handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
+      deps.state.setTransformSpace(
+        deps.state.transformSpace === TRANSFORM_SPACE.WORLD
+          ? TRANSFORM_SPACE.LOCAL
+          : TRANSFORM_SPACE.WORLD
+      );
+    },
+  });
+  deps.keymap.register({
+    id: 'toggle-snap',
+    key: 'g',
+    handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
+      deps.state.setSnapEnabled(!deps.state.snapEnabled);
+    },
+  });
+  deps.keymap.register({
+    id: 'toggle-visibility',
+    key: 'h',
+    handler: () => {
+      if (deps.viewport.controller?.isFlying) return;
+      deps.onToggleVisibility?.();
+    },
+  });
+  deps.keymap.register({
+    id: 'open-shortcuts-dialog',
+    key: '?',
+    shift: true,
+    handler: () => {
+      deps.eventBus.emit(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, {});
     },
   });
 

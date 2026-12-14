@@ -1,3 +1,4 @@
+import { Pin, PinOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { NodeKind } from '../../../../editor/core/PrimitiveTypes';
 import type { GltfSubnodeInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
@@ -24,10 +25,12 @@ interface InspectorObjectHeaderProps {
   revision: number;
   nodeKind: NodeKind | undefined;
   isLocked: boolean;
+  isPinned: boolean;
   isVisible: boolean;
   isVisibleMixed?: boolean;
   gltfSubnodeInfo: GltfSubnodeInspectionInfo | null;
   onRename: (name: string) => void;
+  onTogglePin: () => void;
   onToggleVisibility: (visible: boolean) => void;
   onSelectBreadcrumb: (nodeId: string) => void;
   onSelectGltfRoot: () => void;
@@ -40,10 +43,12 @@ export function InspectorObjectHeader({
   revision,
   nodeKind,
   isLocked,
+  isPinned,
   isVisible,
   isVisibleMixed = false,
   gltfSubnodeInfo,
   onRename,
+  onTogglePin,
   onToggleVisibility,
   onSelectBreadcrumb,
   onSelectGltfRoot,
@@ -141,6 +146,24 @@ export function InspectorObjectHeader({
           </EditorTooltip>
         )}
         <div className={styles.objectMetaActions}>
+          {!isMultiSelect ? (
+            <EditorTooltip content={isPinned ? 'Unpin Inspector' : 'Pin Inspector to this object'}>
+              <button
+                type="button"
+                className={
+                  isPinned
+                    ? `${styles.sectionActionButton} ${styles.pinButtonActive}`
+                    : styles.sectionActionButton
+                }
+                data-testid="inspector-pin-btn"
+                aria-pressed={isPinned}
+                aria-label={isPinned ? 'Unpin Inspector' : 'Pin Inspector'}
+                onClick={onTogglePin}
+              >
+                {isPinned ? <PinOff size={12} /> : <Pin size={12} />}
+              </button>
+            </EditorTooltip>
+          ) : null}
           {!isMultiSelect && gltfSubnodeInfo ? (
             <button
               type="button"

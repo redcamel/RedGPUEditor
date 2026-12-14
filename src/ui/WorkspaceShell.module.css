@@ -26,12 +26,24 @@
   text-overflow: ellipsis;
 }
 
-.statusDirty {
+.statusDirtyBtn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-xs);
+  background: transparent;
   color: var(--ed-status-warn);
+  font-family: inherit;
+  font-size: inherit;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.statusDirtyBtn:hover {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 .statusDirtyDot {

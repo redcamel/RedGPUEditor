@@ -4,6 +4,7 @@ import {
   isFileSystemAccessSupported,
   isLocalFileHandleLike,
   isRedgpuPackageFilename,
+  isSceneProjectFilename,
   openLocalSceneFilePicker,
   saveLocalSceneFilePicker,
   stripSceneFileExtension,
@@ -74,6 +75,11 @@ describe('LocalSceneFileBridge', () => {
     expect(isRedgpuPackageFilename('Showroom.redgpu')).toBe(true);
     expect(isRedgpuPackageFilename('Showroom.redgpu.zip')).toBe(true);
     expect(isRedgpuPackageFilename('Showroom.redgpu.json')).toBe(false);
+    expect(isSceneProjectFilename('Showroom.redgpu')).toBe(true);
+    expect(isSceneProjectFilename('Showroom.redgpu.zip')).toBe(true);
+    expect(isSceneProjectFilename('Showroom.redgpu.json')).toBe(true);
+    expect(isSceneProjectFilename('data.json')).toBe(false);
+    expect(isSceneProjectFilename('model.glb')).toBe(false);
   });
 
   it('validates file handle duck-typing safely', () => {

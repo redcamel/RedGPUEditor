@@ -126,6 +126,11 @@ export function isRedgpuPackageFilename(fileName: string): boolean {
   return lower.endsWith('.redgpu') || lower.endsWith('.redgpu.zip') || lower.endsWith('.zip');
 }
 
+export function isSceneProjectFilename(fileName: string): boolean {
+  const lower = fileName.trim().toLowerCase();
+  return lower.endsWith('.redgpu') || lower.endsWith('.redgpu.zip') || lower.endsWith('.redgpu.json');
+}
+
 export function stripSceneFileExtension(fileName: string): string {
   const trimmed = fileName.trim();
   const withoutExt = trimmed.replace(/(\.redgpu\.json|\.redgpu\.zip|\.redgpu|\.json|\.zip)$/i, '').trim();

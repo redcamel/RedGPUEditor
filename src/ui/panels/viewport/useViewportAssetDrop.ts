@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, type DragEvent, type RefObject } from 'react';
 import type { EditorApp } from '../../../editor/EditorApp';
 import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
+import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
+import { isSceneProjectFilename } from '../../../editor/serialization/LocalSceneFileBridge';
 import {
   clearActiveDraggedAsset,
   getActiveDraggedAsset,
@@ -326,6 +328,56 @@ export function useViewportAssetDrop({ app, canvasStageRef }: UseViewportAssetDr
       const droppedHitNodeId = app.viewport.pickNodeAtScreenPoint(event.clientX, event.clientY);
 
       if (hasExternalFiles) {
+        const items = event.dataTransfer.items;
+        let projectFile: File | null = null;
+        let projectHandlePromise: Promise<unknown> | null = null;
+
+        if (items && items.length > 0) {
+          for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            if (item.kind !== 'file') continue;
+            const file = item.getAsFile();
+            if (file && isSceneProjectFilename(file.name)) {
+              projectFile = file;
+              const handleGetter = (
+                item as DataTransferItem & {
+                  getAsFileSystemHandle?: () => Promise<unknown>;
+                }
+              ).getAsFileSystemHandle;
+              if (typeof handleGetter === 'function') {
+                projectHandlePromise = handleGetter.call(item).catch(() => null);
+              }
+              break;
+            }
+          }
+        } else if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+          for (let i = 0; i < event.dataTransfer.files.length; i += 1) {
+            const file = event.dataTransfer.files[i];
+            if (isSceneProjectFilename(file.name)) {
+              projectFile = file;
+              break;
+            }
+          }
+        }
+
+        if (projectFile) {
+          const targetFile = projectFile;
+          if (projectHandlePromise) {
+            void projectHandlePromise.then((handle) => {
+              app.eventBus.emit(EDITOR_EVENT.SCENE_FILE_DROP_REQUESTED, {
+                file: targetFile,
+                handle: handle ?? null,
+              });
+            });
+          } else {
+            app.eventBus.emit(EDITOR_EVENT.SCENE_FILE_DROP_REQUESTED, {
+              file: targetFile,
+              handle: null,
+            });
+          }
+          return;
+        }
+
         const readTaskId = app.beginBackgroundTask({
           category: 'asset',
           label: 'Reading dropped files',

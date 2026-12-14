@@ -1,4 +1,4 @@
-import { GLTF_SUBNODE_ROLE } from '../../../editor/core/PrimitiveTypes';
+import { GLTF_SUBNODE_ROLE, NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import { NODE_KIND_FILTER_CATEGORY, NODE_KIND_UI_META } from '../../nodeKindMeta';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 
@@ -7,6 +7,8 @@ export const HIERARCHY_FILTER = Object.freeze({
   MESH: 'mesh',
   LIGHT: 'light',
   CAMERA: 'camera',
+  SPRITE: 'sprite',
+  PARTICLE: 'particle',
 } as const);
 
 export type HierarchyFilter = (typeof HIERARCHY_FILTER)[keyof typeof HIERARCHY_FILTER];
@@ -33,6 +35,16 @@ function matchesHierarchyTypeFilter(
   if (filter === HIERARCHY_FILTER.MESH) return category === NODE_KIND_FILTER_CATEGORY.MESH;
   if (filter === HIERARCHY_FILTER.LIGHT) return category === NODE_KIND_FILTER_CATEGORY.LIGHT;
   if (filter === HIERARCHY_FILTER.CAMERA) return category === NODE_KIND_FILTER_CATEGORY.CAMERA;
+  if (filter === HIERARCHY_FILTER.SPRITE) {
+    return (
+      entry.nodeKind === NODE_KIND.SPRITE_3D ||
+      entry.nodeKind === NODE_KIND.SPRITE_SHEET_3D ||
+      entry.nodeKind === NODE_KIND.TEXT_FIELD_3D
+    );
+  }
+  if (filter === HIERARCHY_FILTER.PARTICLE) {
+    return entry.nodeKind === NODE_KIND.PARTICLE_EMITTER;
+  }
   return true;
 }
 

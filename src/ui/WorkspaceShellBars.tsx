@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import packageJson from '../../package.json';
+import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
 import { DEFAULT_SCENE_NAME, normalizeSceneName } from '../editor/core/SceneTemplateCatalog';
 import { useEditorApp } from './EditorAppContext';
@@ -97,6 +98,7 @@ export function ViewportSceneTitle() {
 }
 
 export function StatusBarLeft() {
+  const app = useEditorApp();
   const sceneName = useSceneName();
   const localFile = useLocalFileState();
   const selectedIds = useSelectedIds();
@@ -105,6 +107,9 @@ export function StatusBarLeft() {
   const isDirty = useIsDirty();
   const displayName = localFile.fileName ?? sceneName;
   const titleText = localFile.fileName ? `${sceneName} (${localFile.fileName})` : sceneName;
+  const savedLabel = savedAt
+    ? `${localFile.hasHandle ? 'Saved (Local)' : 'Saved (Browser)'} ${formatSavedTime(savedAt)}`
+    : 'Unsaved';
   return (
     <div className={styles.statusSegment}>
       <span
@@ -119,14 +124,20 @@ export function StatusBarLeft() {
         Undo: {history.undoCount} / Redo: {history.redoCount}
       </span>
       {isDirty ? (
-        <span className={styles.statusDirty} data-testid="status-dirty">
+        <button
+          type="button"
+          className={styles.statusDirtyBtn}
+          data-testid="status-dirty"
+          title="Click to save now (Ctrl+S)"
+          onClick={() => {
+            app.eventBus.emit(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, { action: 'save' });
+          }}
+        >
           <span className={styles.statusDirtyDot} aria-hidden="true" />
           Unsaved changes
-        </span>
+        </button>
       ) : (
-        <span data-testid="status-saved">
-          {savedAt ? `Saved ${formatSavedTime(savedAt)}` : 'Unsaved'}
-        </span>
+        <span data-testid="status-saved">{savedLabel}</span>
       )}
       <StatusBarTaskProgress />
     </div>

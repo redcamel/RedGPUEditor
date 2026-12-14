@@ -423,6 +423,10 @@ export function HierarchyPanel() {
                         setEditingId(entry.id);
                         setEditingText(entry.name);
                       }}
+                      onFocusNode={() => {
+                        app.state.setSelection([entry.id]);
+                        app.focusSelectedObjects();
+                      }}
                       onToggleCollapse={() => toggleCollapse(entry.id)}
                       onEditingTextChange={setEditingText}
                       onCommitRename={commitRename}

@@ -18,6 +18,8 @@ const HIERARCHY_FILTER_CHIPS: Array<{ id: HierarchyFilter; label: string }> = [
   { id: HIERARCHY_FILTER.MESH, label: 'Mesh' },
   { id: HIERARCHY_FILTER.LIGHT, label: 'Light' },
   { id: HIERARCHY_FILTER.CAMERA, label: 'Camera' },
+  { id: HIERARCHY_FILTER.SPRITE, label: 'Sprite' },
+  { id: HIERARCHY_FILTER.PARTICLE, label: 'FX' },
 ];
 
 export interface HierarchyFilterBarProps {

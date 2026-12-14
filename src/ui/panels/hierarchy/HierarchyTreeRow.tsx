@@ -35,6 +35,7 @@ export interface HierarchyTreeRowProps {
   onDrop: (event: DragEvent<HTMLDivElement>) => void;
   onClick: (event: MouseEvent<HTMLDivElement>) => void;
   onDoubleClick: (event: MouseEvent<HTMLDivElement>) => void;
+  onFocusNode: () => void;
   onToggleCollapse: () => void;
   onEditingTextChange: (text: string) => void;
   onCommitRename: () => void;
@@ -68,6 +69,7 @@ export function HierarchyTreeRow({
   onDrop,
   onClick,
   onDoubleClick,
+  onFocusNode,
   onToggleCollapse,
   onEditingTextChange,
   onCommitRename,
@@ -150,7 +152,16 @@ export function HierarchyTreeRow({
           ) : null}
         </span>
 
-        {renderHierarchyNodeIcon(entry)}
+        <span
+          className={styles.iconFocusWrap}
+          title="Double-click icon to focus in Viewport"
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+            onFocusNode();
+          }}
+        >
+          {renderHierarchyNodeIcon(entry)}
+        </span>
 
         {isEditing ? (
           <input

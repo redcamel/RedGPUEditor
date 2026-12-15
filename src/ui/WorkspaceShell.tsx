@@ -18,7 +18,6 @@ import {
 } from 'reddokia/react';
 import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
 import { isZipMagicBytes } from '../editor/assets/ZipArchivePacker';
-import type { OfficialDemoScene } from '../editor/core/DemoSceneCatalog';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import type { RecentFileRecord } from '../editor/serialization/AutoSaveStore';
 import {
@@ -115,8 +114,7 @@ function hasLayoutViewId(node: RedDokiaLayoutNode, targetViewId: string): boolea
 type PendingOpenIntent =
   | { kind: 'picker' }
   | { kind: 'handle'; handle: LocalFileHandleLike }
-  | { kind: 'file'; file: File }
-  | { kind: 'demo'; demo: OfficialDemoScene };
+  | { kind: 'file'; file: File };
 
 export function WorkspaceShell() {
   const app = useEditorApp();
@@ -185,22 +183,6 @@ export function WorkspaceShell() {
             );
           }
         });
-        return;
-      }
-      if (intent.kind === 'demo') {
-        void fetch(intent.demo.url)
-          .then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.text();
-          })
-          .then((jsonText) => {
-            app.importSceneJson(jsonText, { fallbackSceneName: intent.demo.label });
-            app.notify('success', `Loaded demo "${intent.demo.label}"`, 'Demo');
-          })
-          .catch((err: unknown) => {
-            const msg = err instanceof Error ? err.message : String(err);
-            app.notify('error', `Failed to load demo: ${msg}`, 'Demo');
-          });
         return;
       }
       openRawSceneFile(intent.file);
@@ -437,7 +419,6 @@ export function WorkspaceShell() {
       onRequestClearRecentFiles: () => {
         void app.clearRecentFiles().then(() => setRecentFiles([]));
       },
-      onRequestOpenDemoScene: (demo) => requestOpenIntent({ kind: 'demo', demo }),
       onRequestSaveScene: handleSaveScene,
       onRequestSaveSceneAs: handleSaveSceneAs,
       onRequestExportWebProject: () => setExportDialogOpen(true),
@@ -594,9 +575,7 @@ export function WorkspaceShell() {
             ? pendingOpenIntent.handle.name
             : pendingOpenIntent?.kind === 'file'
               ? pendingOpenIntent.file.name
-              : pendingOpenIntent?.kind === 'demo'
-                ? pendingOpenIntent.demo.label
-                : null
+              : null
         }
         onCancel={() => setPendingOpenIntent(null)}
         onSaveCurrent={() => {

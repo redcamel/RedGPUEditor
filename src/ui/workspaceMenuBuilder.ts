@@ -22,7 +22,6 @@ import {
   RotateCcw,
   Save,
   SaveAll,
-  Sparkles,
   Sun,
   Trash2,
   Undo2,
@@ -40,10 +39,6 @@ import {
   isRedgpuPackageFilename,
   type LocalFileHandleLike,
 } from '../editor/serialization/LocalSceneFileBridge';
-import {
-  OFFICIAL_DEMO_SCENES,
-  type OfficialDemoScene,
-} from '../editor/core/DemoSceneCatalog';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import {
   VIEW_GIZMO_STYLE,
@@ -64,7 +59,6 @@ const MENU_ICON_SVG = renderLucideIconsToSvgMap({
   recentFiles: Clock,
   recentPkg: FileArchive,
   recentJson: FileJson,
-  demoScene: Sparkles,
   save: Save,
   saveAs: SaveAll,
   exportWeb: Package,
@@ -99,7 +93,6 @@ export interface WorkspaceMenuBuilderDeps {
   onRequestOpenScene: () => void;
   onRequestOpenRecentFile: (handle: LocalFileHandleLike) => void;
   onRequestClearRecentFiles: () => void;
-  onRequestOpenDemoScene: (demo: OfficialDemoScene) => void;
   onRequestSaveScene: () => void;
   onRequestSaveSceneAs: () => void;
   onRequestExportWebProject: () => void;
@@ -119,7 +112,6 @@ export function buildWorkspaceTopBarSchema(
     onRequestOpenScene,
     onRequestOpenRecentFile,
     onRequestClearRecentFiles,
-    onRequestOpenDemoScene,
     onRequestSaveScene,
     onRequestSaveSceneAs,
     onRequestExportWebProject,
@@ -195,17 +187,6 @@ export function buildWorkspaceTopBarSchema(
                       action: () => {},
                     },
                   ],
-          },
-          {
-            id: 'open-demo-scene',
-            label: 'Open Demo Scene',
-            icon: MENU_ICON_SVG.demoScene,
-            items: OFFICIAL_DEMO_SCENES.map((demo) => ({
-              id: demo.id,
-              label: demo.label,
-              icon: MENU_ICON_SVG.demoScene,
-              action: () => onRequestOpenDemoScene(demo),
-            })),
           },
           {
             id: 'save-scene',

@@ -1,4 +1,5 @@
 import type * as RedGPU from 'redgpu';
+import type { AnimationClip } from '../core/AnimationTypes';
 import { ASSET_KIND } from '../core/AssetRegistry';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
 import { createDefaultEnvironmentSnapshot } from '../core/LookDevTypes';
@@ -50,6 +51,9 @@ export interface ScenePersistenceDeps {
   applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
   getSharedMaterialInfo: (id: string) => SerializedSharedMaterial | null;
   restoreSharedMaterial: (material: SerializedSharedMaterial) => void;
+  exportAnimations?: () => { animations: AnimationClip[]; activeAnimationId: string };
+  restoreAnimations?: (animations: AnimationClip[], activeAnimationId?: string) => void;
+  resetAnimations?: () => void;
 }
 
 export interface ImportSceneJsonOptions {
@@ -163,6 +167,7 @@ export class ScenePersistenceController {
 
   exportSceneJson(): string {
     const children = asSerializableNodeList(this.#ctx.viewport.getUserSceneChildren());
+    const exportedAnim = this.#deps.exportAnimations?.();
     const serialized = serializeScene(children, {
       sceneId: this.#ctx.state.sceneId,
       sceneName: this.#ctx.state.sceneName,
@@ -170,6 +175,8 @@ export class ScenePersistenceController {
       environment: this.#ctx.viewport.getEnvironmentState(),
       postEffect: this.#ctx.viewport.getPostEffectState(),
       wind: this.#ctx.viewport.getWindState(),
+      animations: exportedAnim?.animations ?? null,
+      activeAnimationId: exportedAnim?.activeAnimationId ?? null,
       getNodeId: (node) => this.#ctx.idMap.register(node),
       getNodeMetadata: (node) => this.#ctx.viewport.getNodeMetadata(node),
       getNodeFlags: (node) => this.#ctx.nodeMeta.getFlags(node),
@@ -267,6 +274,9 @@ export class ScenePersistenceController {
         applyWindState: (wind) => {
           this.#ctx.viewport.applyWindState(wind);
         },
+        applyAnimations: (animations, activeAnimationId) => {
+          this.#deps.restoreAnimations?.(animations, activeAnimationId);
+        },
       });
 
       const resolvedSceneName =
@@ -352,6 +362,7 @@ export class ScenePersistenceController {
     try {
       await this.#autoSaveStore.clear();
       await this.clearLocalFileHandle();
+      this.#deps.resetAnimations?.();
       this.#clearUserScene();
       this.#lastSavedAt = null;
       this.#isAutoSaveDirty = false;

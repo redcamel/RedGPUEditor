@@ -12,7 +12,6 @@ export const WORKSPACE_LAYOUT_PRESET = Object.freeze({
   LOOK_DEV: 'lookdev',
   SHADER: 'shader',
   QUAD_VIEW: '4view',
-  MINIMAL: 'minimal',
 } as const);
 
 export type WorkspaceLayoutPresetId =
@@ -43,7 +42,8 @@ export function buildWorkspaceLayoutPreset(
         maxSize: RIGHT_PANEL_MAX_WIDTH,
       },
       bottomLeftEdgeBar: {
-        children: ['assets'],
+        children: ['assets', 'timeline'],
+        activeViewId: 'assets',
         size: 210,
         minSize: 150,
       },
@@ -85,7 +85,8 @@ export function buildWorkspaceLayoutPreset(
         collapsed: true,
       },
       bottomLeftEdgeBar: {
-        children: ['assets'],
+        children: ['assets', 'timeline'],
+        activeViewId: 'assets',
         size: 200,
         minSize: 150,
         collapsed: true,
@@ -114,38 +115,8 @@ export function buildWorkspaceLayoutPreset(
         maxSize: RIGHT_PANEL_MAX_WIDTH,
       },
       bottomLeftEdgeBar: {
-        children: ['assets'],
-        size: 200,
-        minSize: 150,
-        collapsed: true,
-      },
-      statusBar,
-    };
-  }
-
-  if (presetId === WORKSPACE_LAYOUT_PRESET.MINIMAL) {
-    return {
-      topBar,
-      leftTopEdgeBar: {
-        children: ['hierarchy'],
-        size: 240,
-        minSize: 200,
-        collapsed: true,
-      },
-      contents: {
-        children: ['viewport'],
-        activeViewId: 'viewport',
-      },
-      rightTopEdgeBar: {
-        children: ['inspector', 'environment', 'rendering'],
-        activeViewId: 'inspector',
-        size: 300,
-        minSize: RIGHT_PANEL_MIN_WIDTH,
-        maxSize: RIGHT_PANEL_MAX_WIDTH,
-        collapsed: true,
-      },
-      bottomLeftEdgeBar: {
-        children: ['assets'],
+        children: ['assets', 'timeline'],
+        activeViewId: 'assets',
         size: 200,
         minSize: 150,
         collapsed: true,
@@ -173,7 +144,8 @@ export function buildWorkspaceLayoutPreset(
       maxSize: RIGHT_PANEL_MAX_WIDTH,
     },
     bottomLeftEdgeBar: {
-      children: ['assets'],
+      children: ['assets', 'timeline'],
+      activeViewId: 'assets',
       size: 220,
       minSize: 150,
     },

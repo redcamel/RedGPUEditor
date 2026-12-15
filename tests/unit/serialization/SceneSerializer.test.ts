@@ -646,8 +646,8 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
     expect(secondJson).toEqual(firstJson);
   });
 
-  it('migrates v1.2.0 to v1.3.0 with default wind and preserves full v1.3.0 Round-Trip', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe('1.3.0');
+  it('migrates v1.2.0 to current schema with default wind and preserves full Round-Trip', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe('1.4.0');
 
     const legacyV120 = JSON.stringify({
       schemaVersion: '1.2.0',
@@ -666,7 +666,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       },
     });
 
-    expect(migrated.schemaVersion).toBe('1.3.0');
+    expect(migrated.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
     expect(migrated.wind).toEqual(createDefaultWindSnapshot());
     expect(migratedWind).toEqual(createDefaultWindSnapshot());
 
@@ -704,7 +704,7 @@ describe('SceneSerializer & SceneDeserializer v1.0.0', () => {
       getNodeMetadata: (node) => metaMap.get(node) ?? null,
     });
 
-    expect(firstJson.schemaVersion).toBe('1.3.0');
+    expect(firstJson.schemaVersion).toBe(SCENE_SCHEMA_VERSION);
     expect(firstJson.wind).toEqual(windState);
     expect(firstJson.nodes[0]?.customShader?.enabled).toBe(true);
 

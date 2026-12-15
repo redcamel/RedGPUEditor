@@ -1,3 +1,4 @@
+import type { AnimationClip } from '../core/AnimationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import {
   cloneEnvironmentSnapshot,
@@ -99,6 +100,7 @@ export interface DeserializedNodeFactory<TNode = unknown> {
   applyEnvironmentState?: (environment: EnvironmentSnapshot) => void;
   applyPostEffectState?: (postEffect: PostEffectSnapshot) => void;
   applyWindState?: (wind: WindSnapshot) => void;
+  applyAnimations?: (animations: AnimationClip[], activeAnimationId?: string) => void;
 }
 
 const VALID_NODE_KINDS: Set<string> = new Set(Object.values(NODE_KIND));
@@ -223,6 +225,7 @@ export function deserializeScene<TNode>(
   if (migrated.wind) {
     factory.applyWindState?.(cloneWindSnapshot(migrated.wind));
   }
+  factory.applyAnimations?.(migrated.animations ?? [], migrated.activeAnimationId);
 
   return migrated;
 }

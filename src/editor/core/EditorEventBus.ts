@@ -29,6 +29,8 @@ export const EDITOR_EVENT = Object.freeze({
   SCENE_FILE_DROP_REQUESTED: 'sceneFileDropRequested',
   SHORTCUTS_DIALOG_REQUESTED: 'shortcutsDialogRequested',
   RECENT_FILES_DIALOG_REQUESTED: 'recentFilesDialogRequested',
+  TIMELINE_CHANGED: 'timelineChanged',
+  TIMELINE_PLAYBACK_CHANGED: 'timelinePlaybackChanged',
   ASSETS_CHANGED: 'assetsChanged',
   PERFORMANCE_UPDATED: 'performanceUpdated',
   VIEWPORT_CONFIG_CHANGED: 'viewportConfigChanged',
@@ -93,6 +95,8 @@ export interface EditorEventMap {
   sceneFileDropRequested: { file: File; handle?: unknown | null };
   shortcutsDialogRequested: Record<string, never>;
   recentFilesDialogRequested: Record<string, never>;
+  timelineChanged: { activeClipId: string };
+  timelinePlaybackChanged: { isPlaying: boolean; currentTime: number };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };
   performanceUpdated: PerformanceMetricsSnapshot;
   viewportConfigChanged: {

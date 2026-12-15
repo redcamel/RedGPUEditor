@@ -1,0 +1,524 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-sans);
+  overflow: hidden;
+  user-select: none;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ed-border);
+  background: var(--ed-bg-1);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbarGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--ed-border);
+  margin: 0 2px;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  border-color: var(--ed-border);
+  background: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+}
+
+.iconBtnActive {
+  border-color: var(--ed-accent-secondary);
+  background: var(--ed-drop-bg-subtle);
+  color: var(--ed-accent-secondary);
+}
+
+.autoKeyActive {
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.timeReadout {
+  min-width: 76px;
+  padding: 2px 6px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.numInput {
+  width: 52px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-xs);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.numInput:focus {
+  border-color: var(--ed-accent-secondary);
+}
+
+.selectCompact {
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  outline: none;
+}
+
+.smallLabel {
+  font-size: var(--ed-text-2xs);
+  color: var(--ed-text-muted);
+}
+
+.keyInspectorBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-1);
+  font-size: var(--ed-text-xs);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 230px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--ed-border);
+  background: var(--ed-bg-1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ed-border);
+  font-size: var(--ed-text-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ed-text-muted);
+  flex-shrink: 0;
+}
+
+.trackList {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.nodeGroupRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 26px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-2);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  color: var(--ed-text-primary);
+}
+
+.nodeGroupBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+
+.nodeGroupName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missingTag {
+  font-size: 10px;
+  color: var(--ed-status-warn);
+  font-weight: 500;
+}
+
+.trackRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px 0 18px;
+  border-bottom: 1px solid var(--ed-border-subtle);
+  font-size: var(--ed-text-xs);
+  color: var(--ed-text-secondary);
+  cursor: pointer;
+}
+
+.trackRow:hover {
+  background: var(--ed-bg-2);
+}
+
+.trackRowSelected {
+  background: var(--ed-drop-bg-subtle);
+  color: var(--ed-text-primary);
+}
+
+.trackRowMuted {
+  opacity: 0.45;
+}
+
+.trackLabelWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.channelDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.trackName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.miniBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ed-radius-xs);
+  background: transparent;
+  color: var(--ed-text-muted);
+  cursor: pointer;
+}
+
+.miniBtn:hover {
+  background: var(--ed-bg-3);
+  color: var(--ed-text-primary);
+}
+
+.canvasArea {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ed-bg-0);
+}
+
+.ruler {
+  position: relative;
+  height: 24px;
+  border-bottom: 1px solid var(--ed-border);
+  background: var(--ed-bg-1);
+  overflow: hidden;
+  cursor: ew-resize;
+  flex-shrink: 0;
+}
+
+.rulerTick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--ed-border);
+  pointer-events: none;
+}
+
+.rulerTickMinor {
+  position: absolute;
+  bottom: 0;
+  height: 6px;
+  border-left: 1px solid var(--ed-border-subtle);
+  pointer-events: none;
+}
+
+.rulerLabel {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: var(--ed-font-mono);
+  font-size: 10px;
+  color: var(--ed-text-muted);
+  white-space: nowrap;
+}
+
+.dopeSheet {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.durationShade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.25);
+  border-left: 1px dashed var(--ed-border-strong);
+  pointer-events: none;
+}
+
+.sheetGroupRow {
+  position: relative;
+  height: 26px;
+  border-bottom: 1px solid var(--ed-border-subtle);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.sheetTrackRow {
+  position: relative;
+  height: 24px;
+  border-bottom: 1px solid var(--ed-border-subtle);
+}
+
+.sheetTrackRowSelected {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.keyDiamond {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  margin-top: -4.5px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(0, 0, 0, 0.65);
+  border-radius: 1px;
+  cursor: pointer;
+}
+
+.keyDiamond:hover {
+  transform: rotate(45deg) scale(1.22);
+}
+
+.keyDiamondSelected {
+  box-shadow: 0 0 0 2px #ffffff;
+  z-index: 3;
+}
+
+.summaryDiamond {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  transform: rotate(45deg);
+  background: var(--ed-text-secondary);
+  border: 1px solid var(--ed-bg-0);
+  border-radius: 1px;
+  cursor: ew-resize;
+}
+
+.summaryDiamond:hover {
+  background: var(--ed-accent-secondary);
+}
+
+.playheadLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1.5px;
+  background: var(--ed-accent-primary, #e03e52);
+  pointer-events: none;
+  z-index: 8;
+  will-change: transform;
+}
+
+.playheadHead {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 11px;
+  height: 12px;
+  background: var(--ed-accent-primary, #e03e52);
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+}
+
+.marqueeBox {
+  position: absolute;
+  border: 1px solid var(--ed-accent-secondary);
+  background: rgba(59, 130, 246, 0.16);
+  pointer-events: none;
+  z-index: 9;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 16px;
+  color: var(--ed-text-muted);
+  font-size: var(--ed-text-xs);
+  text-align: center;
+}
+
+.addTrackPopover {
+  z-index: var(--ed-z-popover);
+  min-width: 190px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-md);
+  background: var(--ed-bg-1);
+  box-shadow: var(--ed-shadow-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.addTrackItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--ed-radius-sm);
+  background: transparent;
+  color: var(--ed-text-primary);
+  font-size: var(--ed-text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.addTrackItem:hover {
+  background: var(--ed-bg-2);
+}
+
+.addTrackGroupLabel {
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--ed-text-muted);
+}
+
+.curveSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.curveToolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-1);
+  flex-shrink: 0;
+}
+
+.presetChip {
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.presetChip:hover {
+  border-color: var(--ed-accent-secondary);
+  color: var(--ed-text-primary);
+}

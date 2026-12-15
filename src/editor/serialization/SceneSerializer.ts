@@ -1,3 +1,4 @@
+import { cloneAnimationClip, type AnimationClip } from '../core/AnimationTypes';
 import { isEditorInternal } from '../core/EditorInternalTag';
 import {
   PBR_TEXTURE_CHANNELS,
@@ -61,6 +62,8 @@ export interface SerializeSceneContext {
   environment?: EnvironmentSnapshot | null;
   postEffect?: PostEffectSnapshot | null;
   wind?: WindSnapshot | null;
+  animations?: AnimationClip[] | null;
+  activeAnimationId?: string | null;
   getNodeId: (node: object) => string;
   getNodeMetadata?: (node: object) => EditorNodeMetadata | null;
   getNodeFlags?: (node: object) => NodeEditorFlags;
@@ -420,6 +423,16 @@ export function serializeScene(
 
   if (ctx.wind) {
     sceneResult.wind = cloneWindSnapshot(ctx.wind);
+  }
+
+  if (Array.isArray(ctx.animations) && ctx.animations.length > 0) {
+    const hasTracks = ctx.animations.some((clip) => clip.tracks.length > 0);
+    if (hasTracks || ctx.animations.length > 1) {
+      sceneResult.animations = ctx.animations.map(cloneAnimationClip);
+      if (ctx.activeAnimationId) {
+        sceneResult.activeAnimationId = ctx.activeAnimationId;
+      }
+    }
   }
 
   return sceneResult;

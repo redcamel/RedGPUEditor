@@ -64,6 +64,14 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { label: 'Bring to Front / Back', keys: ['Ctrl', 'Shift', '] / ['] },
     ],
   },
+  {
+    title: 'Timeline & Animation',
+    items: [
+      { label: 'Play / Pause', keys: ['Space'] },
+      { label: 'Previous / Next Keyframe', keys: [', / .'] },
+      { label: 'Delete Selected Keyframes', keys: ['Del'] },
+    ],
+  },
 ];
 
 export interface KeyboardShortcutsDialogProps {

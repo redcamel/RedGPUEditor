@@ -149,3 +149,18 @@ body,
   --rd-font-size-tab: var(--ed-text-sm);
   --rd-font-size-badge: var(--ed-text-2xs);
 }
+
+.reddokia-root .rd-context-svg-icon {
+  color: var(--rd-text-muted);
+  transition: color 0.12s ease;
+}
+
+.reddokia-root .rd-context-item:hover:not(:disabled) .rd-context-svg-icon,
+.reddokia-root .rd-context-item:focus-visible:not(:disabled) .rd-context-svg-icon {
+  color: var(--rd-text-main);
+}
+
+.reddokia-root .rd-context-item.danger .rd-context-svg-icon,
+.reddokia-root .rd-context-item.danger:hover:not(:disabled) .rd-context-svg-icon {
+  color: var(--rd-danger);
+}

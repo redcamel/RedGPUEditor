@@ -1,3 +1,4 @@
+import { normalizeAnimationClip, type AnimationClip } from '../core/AnimationTypes';
 import {
   cloneEnvironmentSnapshot,
   clonePBRMaterialSnapshot,
@@ -26,7 +27,7 @@ import {
   type SerializedScene,
 } from './SceneSchema';
 
-const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0', '1.2.0', '1.3.0']);
+const SUPPORTED_VERSIONS = new Set(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0']);
 
 interface LegacySerializedNodeInput extends SerializedNode {
   castShadow?: boolean;
@@ -200,6 +201,20 @@ export function migrateSchema(raw: unknown): SerializedScene {
 
   if (Array.isArray(candidate.ui2d) && candidate.ui2d.length > 0) {
     result.ui2d = candidate.ui2d.map((node) => normalizeNode2DRecursive(node));
+  }
+
+  if (Array.isArray(candidate.animations) && candidate.animations.length > 0) {
+    const normalizedClips: AnimationClip[] = [];
+    for (let i = 0; i < candidate.animations.length; i += 1) {
+      const clip = normalizeAnimationClip(candidate.animations[i]);
+      if (clip) normalizedClips.push(clip);
+    }
+    if (normalizedClips.length > 0) {
+      result.animations = normalizedClips;
+      if (typeof candidate.activeAnimationId === 'string' && candidate.activeAnimationId.trim()) {
+        result.activeAnimationId = candidate.activeAnimationId.trim();
+      }
+    }
   }
 
   return result;

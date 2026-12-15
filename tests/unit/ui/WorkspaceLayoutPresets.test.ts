@@ -11,6 +11,7 @@ const EXPECTED_CORE_VIEW_IDS = [
   'hierarchy',
   'inspector',
   'rendering',
+  'timeline',
   'viewport',
 ];
 
@@ -89,11 +90,14 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
       children: ['inspector', 'environment', 'rendering'],
       activeViewId: 'inspector',
     });
-    expect(layout.bottomLeftEdgeBar).toMatchObject({ children: ['assets'] });
+    expect(layout.bottomLeftEdgeBar).toMatchObject({
+      children: ['assets', 'timeline'],
+      activeViewId: 'assets',
+    });
     expect(layout.bottomRightEdgeBar).toBeUndefined();
   });
 
-  it('configures Shader Coding as horizontal side-by-side split and Look-Dev/Minimal edgeBar states', () => {
+  it('configures Shader Coding as horizontal side-by-side split and Look-Dev edgeBar states', () => {
     const shaderLayout = buildWorkspaceLayoutPreset(
       WORKSPACE_LAYOUT_PRESET.SHADER,
       dummyTopBar,
@@ -116,15 +120,9 @@ describe('WorkspaceLayoutPresets (6-Zone Unity/UE5 Architecture)', () => {
       dummyStatusBar
     );
     expect(lookDevLayout.rightTopEdgeBar).toMatchObject({ activeViewId: 'environment' });
-    expect(lookDevLayout.bottomLeftEdgeBar).toMatchObject({ children: ['assets'] });
-
-    const minimalLayout = buildWorkspaceLayoutPreset(
-      WORKSPACE_LAYOUT_PRESET.MINIMAL,
-      dummyTopBar,
-      dummyStatusBar
-    );
-    expect(minimalLayout.leftTopEdgeBar).toMatchObject({ collapsed: true });
-    expect(minimalLayout.rightTopEdgeBar).toMatchObject({ collapsed: true });
-    expect(minimalLayout.bottomLeftEdgeBar).toMatchObject({ collapsed: true });
+    expect(lookDevLayout.bottomLeftEdgeBar).toMatchObject({
+      children: ['assets', 'timeline'],
+      activeViewId: 'assets',
+    });
   });
 });

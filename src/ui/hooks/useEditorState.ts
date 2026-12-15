@@ -348,3 +348,36 @@ export function useShaderCompileStatus(
 
   return status;
 }
+
+export function useTimelineRevision(): number {
+  const app = useEditorApp();
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.TIMELINE_CHANGED, () => {
+      setRevision((prev) => prev + 1);
+    });
+  }, [app]);
+
+  return revision;
+}
+
+export function useTimelinePlayback(): { isPlaying: boolean; currentTime: number } {
+  const app = useEditorApp();
+  const [state, setState] = useState(() => ({
+    isPlaying: app.timeline.isPlaying,
+    currentTime: app.timeline.currentTime,
+  }));
+
+  useEffect(() => {
+    setState({
+      isPlaying: app.timeline.isPlaying,
+      currentTime: app.timeline.currentTime,
+    });
+    return app.eventBus.on(EDITOR_EVENT.TIMELINE_PLAYBACK_CHANGED, (payload) => {
+      setState(payload);
+    });
+  }, [app]);
+
+  return state;
+}

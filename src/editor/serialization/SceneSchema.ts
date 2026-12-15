@@ -1,3 +1,4 @@
+import type { AnimationClip } from '../core/AnimationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type {
   EnvironmentSnapshot,
@@ -29,7 +30,7 @@ import type {
   WindSnapshot,
 } from '../core/RuntimeSimulationTypes';
 
-export const SCENE_SCHEMA_VERSION = '1.3.0';
+export const SCENE_SCHEMA_VERSION = '1.4.0';
 
 export interface SerializedGeometryAsset {
   id: string;
@@ -117,4 +118,6 @@ export interface SerializedScene {
   assets: SerializedAssetTable;
   nodes: SerializedNode[];
   ui2d?: SerializedNode2D[];
+  animations?: AnimationClip[];
+  activeAnimationId?: string;
 }

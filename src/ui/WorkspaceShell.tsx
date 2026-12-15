@@ -1,6 +1,7 @@
 import {
   Box,
   Code2,
+  Film,
   Folder,
   ListTree,
   SlidersHorizontal,
@@ -46,6 +47,7 @@ import { HierarchyPanel } from './panels/hierarchy/HierarchyPanel';
 import { InspectorPanel } from './panels/inspector/InspectorPanel';
 import { RenderingPanel } from './panels/rendering/RenderingPanel';
 import { ShaderEditorPanel } from './panels/shader/ShaderEditorPanel';
+import { TimelinePanel } from './panels/timeline/TimelinePanel';
 import { ViewportPanel } from './panels/viewport/ViewportPanel';
 import {
   EDITOR_VIEWPORT_BG,
@@ -73,6 +75,7 @@ const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   environment: Sun,
   rendering: Sparkles,
   assets: Folder,
+  timeline: Film,
   shader: Code2,
 });
 
@@ -376,6 +379,13 @@ export function WorkspaceShell() {
         closable: false,
       },
       {
+        id: 'timeline',
+        title: 'Timeline',
+        icon: PANEL_ICON_SVG.timeline,
+        component: TimelinePanel,
+        closable: false,
+      },
+      {
         id: 'shader',
         title: 'Shader Studio',
         icon: PANEL_ICON_SVG.shader,
@@ -497,7 +507,7 @@ export function WorkspaceShell() {
         layout={layout}
         themes={REDDOKIA_EDITOR_THEMES}
         theme={themeId}
-        storageKey="redgpu-editor-layout-v3"
+        storageKey="redgpu-editor-layout-v4"
         onReady={(controller) => {
           dokiaControllerRef.current = controller;
         }}

@@ -82,6 +82,7 @@ import {
   type SaveSceneAsResult,
   type SaveSceneResult,
 } from './controllers/ScenePersistenceController';
+import { TimelineController } from './controllers/TimelineController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
 import type { RecentFileRecord } from './serialization/AutoSaveStore';
@@ -116,6 +117,7 @@ export class EditorApp {
   #materials: MaterialAssetController;
   #assetLibrary: AssetLibraryController;
   #persistence: ScenePersistenceController;
+  #timeline: TimelineController;
 
   #viewportPrefs: ViewportPrefsSnapshot;
   #applyingViewportPrefs: boolean = false;
@@ -223,9 +225,23 @@ export class EditorApp {
           material.previewBackdrop
         );
       },
+      exportAnimations: () => this.#timeline.exportClips(),
+      restoreAnimations: (animations, activeAnimationId) => {
+        this.#timeline.restoreClips(animations, activeAnimationId);
+      },
+      resetAnimations: () => {
+        this.#timeline.reset();
+      },
+    });
+    this.#timeline = new TimelineController(controllerCtx);
+    this.#viewport.setOnBeforeRender((dtSec) => {
+      this.#timeline.tick(dtSec);
     });
 
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
+      if (this.#timeline.isPlaying) {
+        this.#timeline.pause();
+      }
       this.applyBatchTransform(items, mergeKey, 'gizmo');
     });
     this.#viewport.setGizmoDuplicateHandler(() => this.#sceneGraph.handleGizmoDuplicateForDrag());
@@ -292,6 +308,12 @@ export class EditorApp {
       onToggleVisibility: () => {
         this.toggleSelectedVisibility();
       },
+      onToggleTimelinePlay: () => {
+        if (!this.#timeline.hasAnyKeyframes() && !this.#timeline.isPlaying) return false;
+        this.#timeline.togglePlayPause();
+        return true;
+      },
+      onJumpTimelineKey: (direction) => this.#timeline.jumpToAdjacentKeyframe(direction),
       onNudge2D: (dx, dy) => this.#ui2d.nudgeSelectedNodes(dx, dy),
       onReorder2D: (action) => this.#ui2d.reorderNodes(action),
     });
@@ -416,6 +438,10 @@ export class EditorApp {
 
   get viewport(): ViewportBridge {
     return this.#viewport;
+  }
+
+  get timeline(): TimelineController {
+    return this.#timeline;
   }
 
   notify(
@@ -1441,6 +1467,7 @@ export class EditorApp {
       clearTimeout(this.#gltfThumbTimer);
       this.#gltfThumbTimer = null;
     }
+    this.#timeline.stop();
     this.#persistence.dispose();
     this.#materials.dispose();
     for (let i = 0; i < this.#eventUnsubscribers.length; i += 1) {
@@ -1604,9 +1631,12 @@ export class EditorApp {
           this.#materials.refreshAllSharedMaterialThumbnails();
         }
       }),
-      this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ property }) => {
+      this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ targetId, property, source }) => {
         if (property === 'environment' || property === 'environmentAsset') {
           scheduleEnvThumbRefresh();
+        }
+        if (this.#timeline.autoKeyEnabled) {
+          this.#timeline.recordAutoKeyFromPropertyChange(targetId, property, source);
         }
       }),
       this.#eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, ({ mode }) => {

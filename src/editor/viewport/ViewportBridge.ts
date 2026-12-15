@@ -58,6 +58,12 @@ import {
   type CameraPoseChangeListener,
 } from './ViewportCameraManager';
 import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
+import type { AnimationPropertyPath } from '../core/AnimationTypes';
+import {
+  applyAnimatedPropertyDirect,
+  readAnimatedPropertyDirect,
+  type AnimatedPropertyContext,
+} from './ViewportAnimationApplier';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
 import { ViewportInteractionController } from './ViewportInteractionController';
 import { ViewportMarqueeController } from './ViewportMarqueeController';
@@ -115,6 +121,8 @@ export class ViewportBridge {
       ) => void)
     | null = null;
   #onDuplicate2DForDrag: (() => boolean) | null = null;
+  #onBeforeRender: ((dtSec: number) => void) | null = null;
+  #animatedPropertyCtx: AnimatedPropertyContext | null = null;
   #lastFrameTimeMs: number = 0;
   #renderRafId: number = 0;
   #lastRenderErrorAt: number = 0;
@@ -323,6 +331,40 @@ export class ViewportBridge {
 
   setOnDuplicate2DForDrag(handler: (() => boolean) | null): void {
     this.#onDuplicate2DForDrag = handler;
+  }
+
+  setOnBeforeRender(handler: ((dtSec: number) => void) | null): void {
+    this.#onBeforeRender = handler;
+  }
+
+  #getAnimatedPropertyContext(): AnimatedPropertyContext {
+    if (!this.#animatedPropertyCtx) {
+      this.#animatedPropertyCtx = {
+        getNode: (nodeId) => this.#idMap.getObject<RedGPU.Display.Mesh>(nodeId) ?? null,
+        getNodeMetadata: (node) => this.#nodeMetaMap.get(node) ?? null,
+        getLightBinding: (node) => this.#envSim.getLightBinding(node),
+        cameraManager: this.#cameraManager,
+        ui2d: this.#ui2d,
+      };
+    }
+    return this.#animatedPropertyCtx;
+  }
+
+  readAnimatedPropertyDirect(nodeId: string, property: AnimationPropertyPath): number | null {
+    return readAnimatedPropertyDirect(this.#getAnimatedPropertyContext(), nodeId, property);
+  }
+
+  applyAnimatedPropertyDirect(
+    nodeId: string,
+    property: AnimationPropertyPath,
+    value: number
+  ): boolean {
+    return applyAnimatedPropertyDirect(
+      this.#getAnimatedPropertyContext(),
+      nodeId,
+      property,
+      value
+    );
   }
 
   get redGPUContext(): RedGPU.Context.RedGPUContext | null {
@@ -1325,6 +1367,7 @@ export class ViewportBridge {
         const dtMs = Math.max(0, timeMs - this.#lastFrameTimeMs);
         const dt = dtMs * 0.001;
         this.#lastFrameTimeMs = timeMs;
+        this.#onBeforeRender?.(dt > 0.1 ? 0.1 : dt);
         controller.update(dt);
         this.#envSim.syncLightsFromProxies();
         this.#cameraManager.syncPipCameraFromProxy();

@@ -25,6 +25,8 @@ export interface DefaultKeymapDeps {
   onRemoveSelected: () => void;
   onFocusSelected: () => void;
   onToggleVisibility?: () => void;
+  onToggleTimelinePlay?: () => boolean;
+  onJumpTimelineKey?: (direction: -1 | 1) => boolean;
   onNudge2D?: (dx: number, dy: number) => boolean;
   onReorder2D?: (action: LayerOrder2DAction) => boolean;
 }
@@ -217,6 +219,37 @@ export function registerDefaultKeymaps(deps: DefaultKeymapDeps): void {
     shift: true,
     handler: () => {
       deps.eventBus.emit(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, {});
+    },
+  });
+  deps.keymap.register({
+    id: 'timeline-play-pause',
+    key: ' ',
+    preventDefault: false,
+    handler: (event) => {
+      if (deps.viewport.controller?.isFlying) return;
+      const target = event.target as { tagName?: string; getAttribute?: (k: string) => string | null } | null;
+      const tag = target?.tagName?.toUpperCase() ?? '';
+      const role = target?.getAttribute?.('role') ?? '';
+      if (tag === 'BUTTON' || role === 'button' || role === 'tab' || role === 'switch') {
+        return;
+      }
+      if (deps.onToggleTimelinePlay?.()) {
+        event.preventDefault?.();
+      }
+    },
+  });
+  deps.keymap.register({
+    id: 'timeline-prev-key',
+    key: ',',
+    handler: () => {
+      deps.onJumpTimelineKey?.(-1);
+    },
+  });
+  deps.keymap.register({
+    id: 'timeline-next-key',
+    key: '.',
+    handler: () => {
+      deps.onJumpTimelineKey?.(1);
     },
   });
 

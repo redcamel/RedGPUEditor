@@ -245,12 +245,14 @@ export function TimelineDopeSheet({
       if (w < 4 && h < 4) return;
       setMarquee({ x, y, w, h });
 
-      // Compute intersecting keyframes by row geometry (26px node group + 24px subGroup + 24px track)
+      // Compute intersecting keyframes by row geometry (30px node group + 28px subGroup + 28px track)
+      const NODE_ROW_H = 30;
+      const TRACK_ROW_H = 28;
       const nextSelected = new Set<string>(moveEvent.ctrlKey || moveEvent.shiftKey ? selectedKeyKeys : []);
       let rowY = 0;
       for (let g = 0; g < groups.length; g += 1) {
         const group = groups[g];
-        const nodeCenterY = rowY + 13;
+        const nodeCenterY = rowY + NODE_ROW_H * 0.5;
         if (nodeCenterY >= y && nodeCenterY <= y + h) {
           for (let t = 0; t < group.tracks.length; t += 1) {
             const track = group.tracks[t];
@@ -263,11 +265,11 @@ export function TimelineDopeSheet({
             }
           }
         }
-        rowY += 26;
+        rowY += NODE_ROW_H;
         if (group.collapsed) continue;
         for (let s = 0; s < group.subGroups.length; s += 1) {
           const sub = group.subGroups[s];
-          const subCenterY = rowY + 12;
+          const subCenterY = rowY + TRACK_ROW_H * 0.5;
           if (subCenterY >= y && subCenterY <= y + h) {
             for (let t = 0; t < sub.tracks.length; t += 1) {
               const track = sub.tracks[t];
@@ -280,11 +282,11 @@ export function TimelineDopeSheet({
               }
             }
           }
-          rowY += 24;
+          rowY += TRACK_ROW_H;
           if (sub.collapsed) continue;
           for (let t = 0; t < sub.tracks.length; t += 1) {
             const track = sub.tracks[t];
-            const rowCenterY = rowY + 12;
+            const rowCenterY = rowY + TRACK_ROW_H * 0.5;
             if (rowCenterY >= y && rowCenterY <= y + h) {
               for (let k = 0; k < track.keyframes.length; k += 1) {
                 const kf = track.keyframes[k];
@@ -294,7 +296,7 @@ export function TimelineDopeSheet({
                 }
               }
             }
-            rowY += 24;
+            rowY += TRACK_ROW_H;
           }
         }
       }

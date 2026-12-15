@@ -193,7 +193,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 24px;
+  height: 28px;
   padding: 0 8px;
   border-bottom: 1px solid var(--ed-border);
   font-size: var(--ed-text-2xs);
@@ -214,7 +214,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  height: 26px;
+  height: 30px;
   padding: 0 6px;
   border-bottom: 1px solid var(--ed-border-subtle);
   background: var(--ed-bg-2);
@@ -266,7 +266,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  height: 24px;
+  height: 28px;
   padding: 0 6px 0 14px;
   border-bottom: 1px solid var(--ed-border-subtle);
   background: color-mix(in srgb, var(--ed-bg-2) 55%, var(--ed-bg-1));
@@ -285,7 +285,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  height: 24px;
+  height: 28px;
   padding: 0 6px 0 28px;
   border-bottom: 1px solid var(--ed-border-subtle);
   font-size: var(--ed-text-xs);
@@ -399,7 +399,7 @@
 
 .ruler {
   position: relative;
-  height: 24px;
+  height: 28px;
   border-bottom: 1px solid var(--ed-border);
   background: var(--ed-bg-1);
   overflow: hidden;
@@ -451,21 +451,21 @@
 
 .sheetGroupRow {
   position: relative;
-  height: 26px;
+  height: 30px;
   border-bottom: 1px solid var(--ed-border-subtle);
   background: rgba(255, 255, 255, 0.02);
 }
 
 .sheetSubGroupRow {
   position: relative;
-  height: 24px;
+  height: 28px;
   border-bottom: 1px solid var(--ed-border-subtle);
   background: rgba(255, 255, 255, 0.01);
 }
 
 .sheetTrackRow {
   position: relative;
-  height: 24px;
+  height: 28px;
   border-bottom: 1px solid var(--ed-border-subtle);
 }
 

@@ -106,6 +106,20 @@ export interface SerializedNode2D {
   children: SerializedNode2D[];
 }
 
+export interface RuntimeCameraConfig {
+  centerX: number;
+  centerY: number;
+  centerZ: number;
+  distance: number;
+  pan: number;
+  tilt: number;
+  minDistance?: number;
+  maxDistance?: number;
+  minTilt?: number;
+  maxTilt?: number;
+  lockControls?: boolean;
+}
+
 export interface SerializedScene {
   schemaVersion: string;
   sceneId: string;
@@ -114,6 +128,7 @@ export interface SerializedScene {
   environment?: EnvironmentSnapshot;
   postEffect?: PostEffectSnapshot;
   wind?: WindSnapshot;
+  runtimeCamera?: RuntimeCameraConfig;
   sharedMaterials?: Record<string, SerializedSharedMaterial>;
   assets: SerializedAssetTable;
   nodes: SerializedNode[];

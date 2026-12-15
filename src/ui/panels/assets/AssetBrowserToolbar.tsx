@@ -9,7 +9,7 @@ import {
   List,
   PanelLeft,
 } from 'lucide-react';
-import { DropdownMenu } from 'radix-ui';
+import { DropdownMenu, Slider } from 'radix-ui';
 import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
 import type { PreviewBackdrop } from '../../../editor/viewport/OffscreenPreviewRenderer';
 import { FilterChip } from '../../components/FilterChip';
@@ -345,31 +345,49 @@ export function AssetBrowserToolbar({
         </button>
 
         {prefs.viewMode === ASSET_VIEW_MODE.GRID ? (
-          <input
-            type="range"
-            className={styles.zoomSlider}
+          <Slider.Root
+            className={styles.zoomSliderRoot}
             min={ASSET_CARD_SIZE_MIN}
             max={ASSET_CARD_SIZE_MAX}
             step={8}
-            value={prefs.cardSize}
+            value={[prefs.cardSize]}
             title={`Thumbnail size: ${prefs.cardSize}px (Ctrl+Wheel)`}
             aria-label="Thumbnail size"
             data-testid="asset-zoom-slider"
-            onChange={(event) => onUpdatePrefs({ cardSize: Number(event.target.value) })}
-          />
+            onValueChange={(vals) => {
+              const next = vals[0];
+              if (typeof next === 'number' && Number.isFinite(next)) {
+                onUpdatePrefs({ cardSize: next });
+              }
+            }}
+          >
+            <Slider.Track className={styles.zoomSliderTrack}>
+              <Slider.Range className={styles.zoomSliderRange} />
+            </Slider.Track>
+            <Slider.Thumb className={styles.zoomSliderThumb} aria-label="Thumbnail size" />
+          </Slider.Root>
         ) : (
-          <input
-            type="range"
-            className={styles.zoomSlider}
+          <Slider.Root
+            className={styles.zoomSliderRoot}
             min={ASSET_LIST_ROW_HEIGHT_MIN}
             max={ASSET_LIST_ROW_HEIGHT_MAX}
             step={ASSET_LIST_ROW_HEIGHT_STEP}
-            value={prefs.listRowHeight}
+            value={[prefs.listRowHeight]}
             title={`List row size: ${prefs.listRowHeight}px (Ctrl+Wheel)`}
             aria-label="List row size"
             data-testid="asset-zoom-slider"
-            onChange={(event) => onUpdatePrefs({ listRowHeight: Number(event.target.value) })}
-          />
+            onValueChange={(vals) => {
+              const next = vals[0];
+              if (typeof next === 'number' && Number.isFinite(next)) {
+                onUpdatePrefs({ listRowHeight: next });
+              }
+            }}
+          >
+            <Slider.Track className={styles.zoomSliderTrack}>
+              <Slider.Range className={styles.zoomSliderRange} />
+            </Slider.Track>
+            <Slider.Thumb className={styles.zoomSliderThumb} aria-label="List row size" />
+          </Slider.Root>
         )}
 
         <button

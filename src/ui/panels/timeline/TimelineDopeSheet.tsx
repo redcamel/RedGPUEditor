@@ -3,7 +3,6 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
-  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import {
   ANIMATION_PROPERTY_META,
@@ -83,7 +82,6 @@ export interface TimelineDopeSheetProps {
   onCommitKeyDrag: (refs: KeyframeRef[], mergeKey: string) => void;
   onDuplicateKeys: (refs: KeyframeRef[], timeOffset: number, mergeKey?: string) => KeyframeRef[];
   onPanScrollTime: (nextScrollTime: number) => void;
-  onZoomWheel: (event: ReactWheelEvent<HTMLDivElement>) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   onVerticalScroll?: (scrollTop: number) => void;
 }
@@ -119,7 +117,6 @@ export function TimelineDopeSheet({
   onCommitKeyDrag,
   onDuplicateKeys,
   onPanScrollTime,
-  onZoomWheel,
   scrollContainerRef,
   onVerticalScroll,
 }: TimelineDopeSheetProps) {
@@ -378,7 +375,6 @@ export function TimelineDopeSheet({
       className={styles.dopeSheet}
       data-testid="timeline-dopesheet"
       onPointerDown={handleBackgroundPointerDown}
-      onWheel={onZoomWheel}
       onScroll={(event) => onVerticalScroll?.(event.currentTarget.scrollTop)}
     >
       <div

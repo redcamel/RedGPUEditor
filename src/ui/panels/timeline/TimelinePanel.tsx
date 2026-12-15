@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
-  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import {
   ANIMATION_PROPERTY,
@@ -67,6 +66,7 @@ export function TimelinePanel() {
   const [staticTime, setStaticTime] = useState(() => app.timeline.currentTime);
 
   const dragDepthRef = useRef(0);
+  const panelRootRef = useRef<HTMLDivElement | null>(null);
   const canvasAreaRef = useRef<HTMLDivElement | null>(null);
   const trackListRef = useRef<HTMLDivElement | null>(null);
   const dopeSheetScrollRef = useRef<HTMLDivElement | null>(null);
@@ -383,22 +383,30 @@ export function TimelinePanel() {
     addDefaultTracksForNode(nodeId);
   };
 
-  const handleZoomWheel = useCallback(
-    (event: ReactWheelEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    const rootEl = panelRootRef.current;
+    if (!rootEl) return;
+    const handleNativeWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      const el = canvasAreaRef.current;
-      const rect = el?.getBoundingClientRect();
+      event.stopPropagation();
+      const canvasEl = canvasAreaRef.current;
+      const rect = canvasEl?.getBoundingClientRect();
+      const curPps = ppsRef.current;
+      const curScroll = scrollTimeRef.current;
       const cursorX = rect ? Math.max(0, event.clientX - rect.left) : 0;
-      const anchorTime = scrollTime + cursorX / pixelsPerSecond;
+      const anchorTime = curScroll + cursorX / curPps;
       const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
-      const nextPps = Math.max(24, Math.min(800, pixelsPerSecond * factor));
+      const nextPps = Math.max(24, Math.min(600, curPps * factor));
       const nextScroll = Math.max(0, anchorTime - cursorX / nextPps);
       setPixelsPerSecond(nextPps);
       setScrollTime(nextScroll);
-    },
-    [pixelsPerSecond, scrollTime]
-  );
+    };
+    rootEl.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      rootEl.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, []);
 
   const handleFrameAll = useCallback(() => {
     const safeWidth = Math.max(240, canvasWidthPx - 24);
@@ -420,6 +428,7 @@ export function TimelinePanel() {
 
   return (
     <div
+      ref={panelRootRef}
       className={styles.root}
       data-testid="timeline-panel"
       tabIndex={-1}
@@ -544,7 +553,6 @@ export function TimelinePanel() {
             scrollTime={scrollTime}
             widthPx={canvasWidthPx}
             onSeek={(t, scrubbing) => app.timeline.seek(t, { scrubbing })}
-            onZoomWheel={handleZoomWheel}
           />
 
           <div ref={playheadRef} className={styles.playheadLine}>
@@ -572,7 +580,6 @@ export function TimelinePanel() {
                 app.timeline.duplicateKeyframes(refs, offset, mergeKey)
               }
               onPanScrollTime={setScrollTime}
-              onZoomWheel={handleZoomWheel}
               scrollContainerRef={dopeSheetScrollRef}
               onVerticalScroll={handleDopeSheetScroll}
             />
@@ -599,7 +606,6 @@ export function TimelinePanel() {
               onApplyEasingPreset={(refs, preset) => app.timeline.applyEasingPreset(refs, preset)}
               onLivePreviewSeek={() => app.timeline.evaluateAt(app.timeline.currentTime)}
               onPanScrollTime={setScrollTime}
-              onZoomWheel={handleZoomWheel}
             />
           )}
         </div>

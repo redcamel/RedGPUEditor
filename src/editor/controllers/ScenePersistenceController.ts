@@ -39,6 +39,7 @@ import {
   buildStandaloneHtmlBlob,
   buildStaticWebBundleZipBlob,
 } from '../serialization/WebProjectExporter';
+import type { RuntimeCameraConfig, SerializedScene } from '../serialization/SceneSchema';
 import {
   packRedgpuProjectPackage,
   unpackRedgpuProjectPackage,
@@ -69,6 +70,15 @@ export interface ScenePersistenceDeps {
   exportAnimations?: () => { animations: AnimationClip[]; activeAnimationId: string };
   restoreAnimations?: (animations: AnimationClip[], activeAnimationId?: string) => void;
   resetAnimations?: () => void;
+}
+
+export interface PublishWebOptions {
+  autoPlayAnimation?: boolean;
+  useCurrentCameraView?: boolean;
+  preventUnderFloor?: boolean;
+  lockCameraControls?: boolean;
+  minDistance?: number;
+  maxDistance?: number;
 }
 
 export interface ImportSceneJsonOptions {
@@ -463,14 +473,15 @@ export class ScenePersistenceController {
     }
   }
 
-  async #collectWebExportPayload(): Promise<{
+  async #collectWebExportPayload(options?: PublishWebOptions): Promise<{
     sceneName: string;
     sceneJson: string;
     packedAssets: PackableProjectAsset[];
     standaloneBundleSource: string;
     logoBuffer: ArrayBuffer | null;
   }> {
-    const sceneJson = this.exportSceneJson();
+    const rawSceneJson = this.exportSceneJson();
+    const sceneJson = this.#injectRuntimeCameraConfig(rawSceneJson, options);
     const assetIds = collectReferencedAssetIdsFromSceneJson(sceneJson);
     const packedAssets: PackableProjectAsset[] = [];
 
@@ -507,10 +518,50 @@ export class ScenePersistenceController {
     };
   }
 
-  async exportStandaloneHtmlBlob(options?: {
-    autoPlayAnimation?: boolean;
-  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    const payload = await this.#collectWebExportPayload();
+  #injectRuntimeCameraConfig(rawSceneJson: string, options?: PublishWebOptions): string {
+    const useCurrentView = options?.useCurrentCameraView ?? true;
+    const pose = useCurrentView ? this.#ctx.viewport.getCameraPose() : null;
+    const minDistance =
+      typeof options?.minDistance === 'number' && Number.isFinite(options.minDistance)
+        ? Math.max(0.1, options.minDistance)
+        : 0.5;
+    const maxDistance =
+      typeof options?.maxDistance === 'number' && Number.isFinite(options.maxDistance)
+        ? Math.max(minDistance, options.maxDistance)
+        : 500;
+    const preventUnderFloor = options?.preventUnderFloor ?? true;
+    const minTilt = -89;
+    const maxTilt = preventUnderFloor ? -2 : 89;
+
+    const rawDistance = pose ? pose.distance : 12;
+    const rawTilt = pose ? pose.tilt : -28;
+    const runtimeCamera: RuntimeCameraConfig = {
+      centerX: pose ? pose.centerX : 0,
+      centerY: pose ? pose.centerY : 0,
+      centerZ: pose ? pose.centerZ : 0,
+      distance: Math.max(minDistance, Math.min(maxDistance, rawDistance)),
+      pan: pose ? pose.pan : 35,
+      tilt: Math.max(minTilt, Math.min(maxTilt, rawTilt)),
+      minDistance,
+      maxDistance,
+      minTilt,
+      maxTilt,
+      ...(options?.lockCameraControls ? { lockControls: true } : {}),
+    };
+
+    try {
+      const parsed = JSON.parse(rawSceneJson) as SerializedScene;
+      parsed.runtimeCamera = runtimeCamera;
+      return JSON.stringify(parsed);
+    } catch {
+      return rawSceneJson;
+    }
+  }
+
+  async exportStandaloneHtmlBlob(
+    options?: PublishWebOptions
+  ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    const payload = await this.#collectWebExportPayload(options);
     const logoDataUrl = payload.logoBuffer
       ? `data:image/webp;base64,${arrayBufferToBase64(payload.logoBuffer)}`
       : undefined;
@@ -527,10 +578,10 @@ export class ScenePersistenceController {
     return { blob, filename, assetCount: payload.packedAssets.length };
   }
 
-  async exportStaticWebBundleZipBlob(options?: {
-    autoPlayAnimation?: boolean;
-  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    const payload = await this.#collectWebExportPayload();
+  async exportStaticWebBundleZipBlob(
+    options?: PublishWebOptions
+  ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    const payload = await this.#collectWebExportPayload(options);
     const blob = await buildStaticWebBundleZipBlob({
       sceneName: payload.sceneName,
       sceneJson: payload.sceneJson,

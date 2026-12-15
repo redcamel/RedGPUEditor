@@ -199,6 +199,49 @@
   gap: 12px;
 }
 
+.rowDivider {
+  height: 1px;
+  background: var(--ed-border-subtle);
+}
+
+.rowDisabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.zoomInputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.zoomField {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--ed-text-3xs);
+  color: var(--ed-text-muted);
+}
+
+.zoomInput {
+  width: 64px;
+  height: var(--ed-control-height);
+  padding: 0 7px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-0);
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-2xs);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.zoomInput:focus {
+  border-color: var(--ed-accent-secondary);
+}
+
 .labelCol {
   display: flex;
   flex-direction: column;

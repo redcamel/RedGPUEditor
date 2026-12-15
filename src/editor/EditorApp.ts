@@ -81,6 +81,7 @@ import {
   ScenePersistenceController,
   type ImportSceneJsonOptions,
   type OpenLocalSceneResult,
+  type PublishWebOptions,
   type SaveSceneAsResult,
   type SaveSceneResult,
 } from './controllers/ScenePersistenceController';
@@ -1404,15 +1405,15 @@ export class EditorApp {
     return this.#persistence.exportProjectPackageBlob();
   }
 
-  async exportStandaloneHtmlBlob(options?: {
-    autoPlayAnimation?: boolean;
-  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+  async exportStandaloneHtmlBlob(
+    options?: PublishWebOptions
+  ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
     return this.#persistence.exportStandaloneHtmlBlob(options);
   }
 
-  async exportStaticWebBundleZipBlob(options?: {
-    autoPlayAnimation?: boolean;
-  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+  async exportStaticWebBundleZipBlob(
+    options?: PublishWebOptions
+  ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
     return this.#persistence.exportStaticWebBundleZipBlob(options);
   }
 

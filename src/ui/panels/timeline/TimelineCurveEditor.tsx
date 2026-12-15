@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import {
   ANIMATION_INTERPOLATION,
@@ -53,7 +52,6 @@ export interface TimelineCurveEditorProps {
   onApplyEasingPreset: (refs: KeyframeRef[], preset: EasingPreset) => void;
   onLivePreviewSeek: () => void;
   onPanScrollTime: (nextScrollTime: number) => void;
-  onZoomWheel: (event: ReactWheelEvent<HTMLDivElement>) => void;
 }
 
 const PRESET_BUTTONS: Array<{ id: EasingPreset; label: string }> = [
@@ -80,7 +78,6 @@ export function TimelineCurveEditor({
   onApplyEasingPreset,
   onLivePreviewSeek,
   onPanScrollTime,
-  onZoomWheel,
 }: TimelineCurveEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 600, height: 180 });
@@ -321,7 +318,6 @@ export function TimelineCurveEditor({
         ref={containerRef}
         style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}
         data-testid="timeline-curve-editor"
-        onWheel={onZoomWheel}
         onPointerDown={(event) => {
           if (event.button === 0 && !event.ctrlKey && !event.shiftKey) {
             onSelectKeys(new Set());

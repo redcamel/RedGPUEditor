@@ -1,4 +1,4 @@
-import { Rocket } from 'lucide-react';
+import { Play, Rocket } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import packageJson from '../../package.json';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
@@ -150,6 +150,18 @@ export function TopBarRight() {
   const app = useEditorApp();
   return (
     <div className={styles.topBarRight}>
+      <button
+        type="button"
+        className={styles.topBarPreviewBtn}
+        data-testid="topbar-preview-btn"
+        title="Preview published runtime in a new browser tab"
+        onClick={() => {
+          app.eventBus.emit(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, { action: 'preview' });
+        }}
+      >
+        <Play size={ICON_SIZE.XS} />
+        <span>Preview</span>
+      </button>
       <button
         type="button"
         className={styles.topBarPublishBtn}

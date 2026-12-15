@@ -60,6 +60,7 @@ import {
 import { ExportProjectDialog } from './components/ExportProjectDialog';
 import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { NewSceneDialog } from './components/NewSceneDialog';
+import { RuntimePreviewOverlay } from './components/RuntimePreviewOverlay';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { ToastContainer } from './components/ToastContainer';
 import { StatusBarLeft, StatusBarRight, TopBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
@@ -120,6 +121,13 @@ export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const assetInputRef = useRef<HTMLInputElement | null>(null);
+  const previewingRef = useRef(false);
+  const previewBlobRef = useRef<Blob | null>(null);
+  const overlayPreviewUrlRef = useRef<string | null>(null);
+  const detachedPreviewUrlRef = useRef<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewBuilding, setPreviewBuilding] = useState(false);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const dokiaControllerRef = useRef<RedDokiaController | null>(null);
   const preSplitLayoutJsonRef = useRef<string | null>(null);
   const closingShaderGuardRef = useRef(false);
@@ -244,6 +252,83 @@ export function WorkspaceShell() {
   }, [isDirty, localFile.fileName, sceneName]);
 
   useEffect(() => {
+    return () => {
+      if (overlayPreviewUrlRef.current) {
+        URL.revokeObjectURL(overlayPreviewUrlRef.current);
+        overlayPreviewUrlRef.current = null;
+      }
+      if (detachedPreviewUrlRef.current) {
+        URL.revokeObjectURL(detachedPreviewUrlRef.current);
+        detachedPreviewUrlRef.current = null;
+      }
+      previewBlobRef.current = null;
+    };
+  }, []);
+
+  const handleClosePreview = useCallback(() => {
+    setPreviewOpen(false);
+    setPreviewBuilding(false);
+    setPreviewBlobUrl(null);
+    if (overlayPreviewUrlRef.current) {
+      URL.revokeObjectURL(overlayPreviewUrlRef.current);
+      overlayPreviewUrlRef.current = null;
+    }
+  }, []);
+
+  const handleOpenPreviewInNewTab = useCallback(() => {
+    const blob = previewBlobRef.current;
+    if (!blob) return;
+    if (detachedPreviewUrlRef.current) {
+      URL.revokeObjectURL(detachedPreviewUrlRef.current);
+    }
+    const nextUrl = URL.createObjectURL(blob);
+    detachedPreviewUrlRef.current = nextUrl;
+    const opened = window.open(nextUrl, '_blank');
+    if (!opened) {
+      app.notify(
+        'warn',
+        'Popup blocked. Allow popups for this site to open in a new tab.',
+        'Preview'
+      );
+    }
+  }, [app]);
+
+  const handlePreviewScene = useCallback(() => {
+    if (previewingRef.current) return;
+    previewingRef.current = true;
+    setPreviewOpen(true);
+    setPreviewBuilding(true);
+    if (overlayPreviewUrlRef.current) {
+      URL.revokeObjectURL(overlayPreviewUrlRef.current);
+      overlayPreviewUrlRef.current = null;
+    }
+    setPreviewBlobUrl(null);
+
+    void app
+      .exportStandaloneHtmlBlob({
+        autoPlayAnimation: true,
+        useCurrentCameraView: true,
+        preventUnderFloor: true,
+      })
+      .then(({ blob }) => {
+        previewBlobRef.current = blob;
+        const blobUrl = URL.createObjectURL(blob);
+        overlayPreviewUrlRef.current = blobUrl;
+        setPreviewBlobUrl(blobUrl);
+        setPreviewBuilding(false);
+      })
+      .catch((err) => {
+        setPreviewOpen(false);
+        setPreviewBuilding(false);
+        const msg = err instanceof Error ? err.message : String(err);
+        app.notify('error', `Preview failed: ${msg}`, 'Preview');
+      })
+      .finally(() => {
+        previewingRef.current = false;
+      });
+  }, [app]);
+
+  useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, ({ action }) => {
       if (action === 'open') {
         handleOpenScene();
@@ -253,9 +338,11 @@ export function WorkspaceShell() {
         handleSaveSceneAs();
       } else if (action === 'publish') {
         setExportDialogOpen(true);
+      } else if (action === 'preview') {
+        handlePreviewScene();
       }
     });
-  }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs]);
+  }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs, handlePreviewScene]);
 
   useEffect(() => {
     attachPwaLaunchQueue((handle) => {
@@ -600,6 +687,14 @@ export function WorkspaceShell() {
       <ExportProjectDialog
         open={exportDialogOpen}
         onClose={() => setExportDialogOpen(false)}
+      />
+      <RuntimePreviewOverlay
+        open={previewOpen}
+        sceneName={sceneName}
+        building={previewBuilding}
+        blobUrl={previewBlobUrl}
+        onClose={handleClosePreview}
+        onOpenInNewTab={handleOpenPreviewInNewTab}
       />
       <ToastContainer />
     </div>

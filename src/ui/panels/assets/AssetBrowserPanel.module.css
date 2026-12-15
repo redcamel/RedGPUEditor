@@ -352,11 +352,47 @@
   background: var(--ed-border);
 }
 
-.zoomSlider {
-  width: 64px;
-  height: 16px;
-  accent-color: var(--ed-accent);
+.zoomSliderRoot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 72px;
+  height: 20px;
+  touch-action: none;
+  user-select: none;
   cursor: pointer;
+}
+
+.zoomSliderTrack {
+  position: relative;
+  flex-grow: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ed-border);
+}
+
+.zoomSliderRange {
+  position: absolute;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ed-accent-secondary);
+}
+
+.zoomSliderThumb {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ed-bg-0);
+  background: var(--ed-accent-secondary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  outline: none;
+  cursor: pointer;
+}
+
+.zoomSliderThumb:hover,
+.zoomSliderThumb:focus-visible {
+  transform: scale(1.15);
 }
 
 .card {

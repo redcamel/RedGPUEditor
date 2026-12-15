@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const createdOrbitControllers: Array<Record<string, unknown>> = [];
+
 vi.mock('redgpu', () => ({
   Color: {
     ColorRGBA: class {
@@ -12,6 +14,61 @@ vi.mock('redgpu', () => ({
         this.g = g;
         this.b = b;
         this.a = a;
+      }
+    },
+  },
+  Camera: {
+    OrbitController: class {
+      centerX = 0;
+      centerY = 0;
+      centerZ = 0;
+      distance = 15;
+      pan = 0;
+      tilt = -35;
+      minDistance = 0.1;
+      maxDistance = Infinity;
+      minTilt = -90;
+      maxTilt = 90;
+      speedRotation = 3;
+      speedDistance = 1.5;
+      constructor() {
+        createdOrbitControllers.push(this as unknown as Record<string, unknown>);
+      }
+    },
+  },
+  Display: {
+    Scene: class {
+      backgroundColor = { setColorByHEX: () => undefined };
+      useBackgroundColor = false;
+      lightManager = {
+        ambientLight: null,
+        addDirectionalLight: () => undefined,
+        addPointLight: () => undefined,
+        addSpotLight: () => undefined,
+      };
+      shadowManager = { directionalShadowManager: null };
+      addChild = () => undefined;
+    },
+    View3D: class {
+      scene: unknown;
+      rawCamera = { fieldOfView: 60, nearClipping: 0.02, farClipping: 2500 };
+      toneMappingManager = { mode: 'neutral', exposure: 1 };
+      postEffectManager = {
+        removeAllEffect: () => undefined,
+        addEffect: () => undefined,
+        useSSR: false,
+        useSSAO: false,
+        useBloom: false,
+        useDOF: false,
+        useFog: false,
+        useAutoExposure: false,
+      };
+      antialiasingManager = { useMSAA: true, useFXAA: false, useTAA: false, useFSR: false };
+      ibl = null;
+      skybox = null;
+      skyAtmosphere = null;
+      constructor(_ctx: unknown, scene: unknown) {
+        this.scene = scene;
       }
     },
   },
@@ -146,5 +203,47 @@ describe('loadRedGPUScene Streaming Progress & AbortSignal', () => {
         signal: controller.signal,
       })
     ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('applies serialized runtimeCamera pose, orbit limits, and lockControls to OrbitController', async () => {
+    createdOrbitControllers.length = 0;
+    const { ctx } = createMinimalRedGPUContextStub();
+
+    const handle = await loadRedGPUScene(ctx, {
+      schemaVersion: SCENE_SCHEMA_VERSION,
+      sceneId: 'cam-cfg-1',
+      sceneName: 'Camera Config Test',
+      runtimeCamera: {
+        centerX: 1.5,
+        centerY: 2.0,
+        centerZ: -3.5,
+        distance: 18,
+        pan: 120,
+        tilt: -15,
+        minDistance: 2,
+        maxDistance: 80,
+        minTilt: -85,
+        maxTilt: -2,
+        lockControls: true,
+      },
+      nodes: [],
+      assets: { geometries: {}, materials: {} },
+    });
+
+    expect(createdOrbitControllers.length).toBe(1);
+    const orbit = createdOrbitControllers[0];
+    expect(orbit.centerX).toBe(1.5);
+    expect(orbit.centerY).toBe(2.0);
+    expect(orbit.centerZ).toBe(-3.5);
+    expect(orbit.distance).toBe(18);
+    expect(orbit.pan).toBe(120);
+    expect(orbit.tilt).toBe(-15);
+    expect(orbit.minDistance).toBe(2);
+    expect(orbit.maxDistance).toBe(80);
+    expect(orbit.minTilt).toBe(-85);
+    expect(orbit.maxTilt).toBe(-2);
+    expect(orbit.speedRotation).toBe(0);
+    expect(orbit.speedDistance).toBe(0);
+    handle.dispose();
   });
 });

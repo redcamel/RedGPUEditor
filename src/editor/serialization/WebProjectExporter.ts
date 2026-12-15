@@ -246,7 +246,7 @@ ${loaderMarkup}
     <script type="module">
 ${LOADER_CONTROLLER_SCRIPT}
 
-if (location.protocol === 'file:') {
+if (location.protocol === 'file:' || location.protocol === 'blob:') {
   const __blobStore = new Map();
   const __origCreateObjectURL = URL.createObjectURL.bind(URL);
   const __origRevokeObjectURL = URL.revokeObjectURL.bind(URL);

@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import styles from './TimelinePanel.module.css';
 
 export interface TimelineRulerProps {
@@ -7,7 +7,6 @@ export interface TimelineRulerProps {
   scrollTime: number;
   widthPx: number;
   onSeek: (time: number, scrubbing: boolean) => void;
-  onZoomWheel: (event: ReactWheelEvent<HTMLDivElement>) => void;
 }
 
 function chooseMajorStep(pixelsPerSecond: number): number {
@@ -26,7 +25,6 @@ export function TimelineRuler({
   scrollTime,
   widthPx,
   onSeek,
-  onZoomWheel,
 }: TimelineRulerProps) {
   const majorStep = chooseMajorStep(pixelsPerSecond);
   const minorStep = majorStep / 5;
@@ -81,7 +79,6 @@ export function TimelineRuler({
       className={styles.ruler}
       data-testid="timeline-ruler"
       onPointerDown={handlePointerDown}
-      onWheel={onZoomWheel}
     >
       {minorTicks.map((t, idx) => {
         const left = (t - scrollTime) * pixelsPerSecond;

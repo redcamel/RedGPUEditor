@@ -47,7 +47,8 @@ function applyRootRenderStateToSubtree(
     const cur = stack.pop();
     if (!cur || typeof cur !== 'object') continue;
     if (cur instanceof RedGPU.Display.Mesh) {
-      applyMeshRenderStateRuntime(cur, renderState);
+      // Preserve GLTF loader's per-submesh cullMode (e.g. doubleSided='none' or negative-scale='front' like CesiumMilkTruck wheels)
+      applyMeshRenderStateRuntime(cur, renderState, undefined, true);
     }
     const host = cur as GltfMeshCandidate;
     if (Array.isArray(host.children)) {
@@ -81,17 +82,28 @@ export function applyRuntimeGltfPostLoad(
     const ov = overrides?.[entry.nodePath];
     if (!ov) continue;
 
-    const target = entry.node as GltfMeshCandidate;
+    const target = entry.node as GltfMeshCandidate & {
+      parent?: { removeChild?: (child: object) => void };
+    };
+    if (ov.deleted === true) {
+      if (target.parent && typeof target.parent.removeChild === 'function') {
+        target.parent.removeChild(entry.node);
+      } else {
+        target.visible = false;
+      }
+      continue;
+    }
     if (ov.transform) {
-      target.x = ov.transform.x;
-      target.y = ov.transform.y;
-      target.z = ov.transform.z;
-      target.rotationX = ov.transform.rotationX;
-      target.rotationY = ov.transform.rotationY;
-      target.rotationZ = ov.transform.rotationZ;
-      target.scaleX = ov.transform.scaleX;
-      target.scaleY = ov.transform.scaleY;
-      target.scaleZ = ov.transform.scaleZ;
+      const tf = ov.transform;
+      if (typeof tf.x === 'number') target.x = tf.x;
+      if (typeof tf.y === 'number') target.y = tf.y;
+      if (typeof tf.z === 'number') target.z = tf.z;
+      if (typeof tf.rotationX === 'number') target.rotationX = tf.rotationX;
+      if (typeof tf.rotationY === 'number') target.rotationY = tf.rotationY;
+      if (typeof tf.rotationZ === 'number') target.rotationZ = tf.rotationZ;
+      if (typeof tf.scaleX === 'number') target.scaleX = tf.scaleX;
+      if (typeof tf.scaleY === 'number') target.scaleY = tf.scaleY;
+      if (typeof tf.scaleZ === 'number') target.scaleZ = tf.scaleZ;
     }
     if (typeof ov.visible === 'boolean') {
       target.visible = ov.visible;
@@ -136,7 +148,7 @@ export function applyRuntimeGltfPostLoad(
         }
       }
       if (ov.meshRenderState) {
-        applyMeshRenderStateRuntime(entry.node, ov.meshRenderState, ov.visible);
+        applyMeshRenderStateRuntime(entry.node, ov.meshRenderState, ov.visible, true);
       }
     }
   }

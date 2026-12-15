@@ -45546,10 +45546,10 @@ function buildRuntimeMaterial(g, b, S) {
 	}, R = normalizeMaterialType(k.materialType), acquireTex = (g) => b.acquire(g) || (R === jd.BITMAP || R === jd.SHADER ? b.getFallbackTexture() : null), W = createRedGPUMaterialForType(g, R, k.baseColorHex, k.customShader, acquireTex);
 	return applyMaterialStateToRedGPUMaterial(W, k, acquireTex, S.embeddedFallback, !!S.forceTransparent, null), W;
 }
-function applyMeshRenderStateRuntime(g, b, S) {
+function applyMeshRenderStateRuntime(g, b, S, E = !1) {
 	typeof S == "boolean" && (g.visible = S);
-	let E = asMeshRenderStateHost(g), O = b?.castShadow ?? xd.castShadow, k = b?.receiveShadow ?? xd.receiveShadow, R = b?.ignoreFrustumCulling ?? xd.ignoreFrustumCulling, W = b?.cullMode ?? xd.cullMode;
-	E.castShadow = O, E.receiveShadow = k, E.ignoreFrustumCulling = R, E.material && typeof b?.transparent == "boolean" && (E.material.transparent = b.transparent), E.primitiveState && (E.primitiveState.cullMode = W);
+	let O = asMeshRenderStateHost(g), k = b?.castShadow ?? xd.castShadow, R = b?.receiveShadow ?? xd.receiveShadow, W = b?.ignoreFrustumCulling ?? xd.ignoreFrustumCulling;
+	O.castShadow = k, O.receiveShadow = R, O.ignoreFrustumCulling = W, O.material && typeof b?.transparent == "boolean" && (O.material.transparent = b.transparent), O.primitiveState && (typeof b?.cullMode == "string" ? O.primitiveState.cullMode = b.cullMode : E || (O.primitiveState.cullMode = xd.cullMode));
 }
 // src/runtime/RuntimeGltfOverrideApplier.ts
 function applyRootRenderStateToSubtree(g, b) {
@@ -45557,7 +45557,7 @@ function applyRootRenderStateToSubtree(g, b) {
 	for (; S.length > 0;) {
 		let g = S.pop();
 		if (!g || typeof g != "object") continue;
-		g instanceof Il.Mesh && applyMeshRenderStateRuntime(g, b);
+		g instanceof Il.Mesh && applyMeshRenderStateRuntime(g, b, void 0, !0);
 		let E = g;
 		if (Array.isArray(E.children)) for (let g = 0; g < E.children.length; g += 1) {
 			let b = E.children[g];
@@ -45574,25 +45574,32 @@ function applyRuntimeGltfPostLoad(g, b, S, E, O, k, R, W, q) {
 		let Je = W?.[R.nodePath];
 		if (!Je) continue;
 		let Ye = R.node;
-		if (Je.transform && (Ye.x = Je.transform.x, Ye.y = Je.transform.y, Ye.z = Je.transform.z, Ye.rotationX = Je.transform.rotationX, Ye.rotationY = Je.transform.rotationY, Ye.rotationZ = Je.transform.rotationZ, Ye.scaleX = Je.transform.scaleX, Ye.scaleY = Je.transform.scaleY, Ye.scaleZ = Je.transform.scaleZ), typeof Je.visible == "boolean" && (Ye.visible = Je.visible), R.node instanceof Il.Mesh) {
-			let b = Je.sharedMaterialId ? O[Je.sharedMaterialId] : void 0;
-			if (b || Je.pbr) {
-				let S = R.node.material, O = S instanceof Ul.PBRMaterial, k = O ? captureEmbeddedPbrTextures(S) : void 0, W = O ? captureLivePBRMaterialState(S) : createDefaultPBRMaterialSnapshot(), ve = b ? { ...b.pbr } : {
-					...W,
-					...Je.pbr
-				}, Ke = normalizeMaterialType(ve.materialType);
-				if (!b && O && Ke === jd.PBR) applyMaterialStateToRedGPUMaterial(S, ve, (g) => E.acquire(g), k, !!Je.meshRenderState?.transparent, null);
-				else {
-					let S = buildRuntimeMaterial(g, E, {
-						pbr: ve,
-						shared: b,
-						forceTransparent: Je.meshRenderState?.transparent,
-						embeddedFallback: b ? void 0 : k
-					});
-					q && S instanceof Ul.ShaderMaterial && q.push(S), R.node.material = S;
-				}
+		if (Je.deleted === !0) Ye.parent && typeof Ye.parent.removeChild == "function" ? Ye.parent.removeChild(R.node) : Ye.visible = !1;
+		else {
+			if (Je.transform) {
+				let g = Je.transform;
+				typeof g.x == "number" && (Ye.x = g.x), typeof g.y == "number" && (Ye.y = g.y), typeof g.z == "number" && (Ye.z = g.z), typeof g.rotationX == "number" && (Ye.rotationX = g.rotationX), typeof g.rotationY == "number" && (Ye.rotationY = g.rotationY), typeof g.rotationZ == "number" && (Ye.rotationZ = g.rotationZ), typeof g.scaleX == "number" && (Ye.scaleX = g.scaleX), typeof g.scaleY == "number" && (Ye.scaleY = g.scaleY), typeof g.scaleZ == "number" && (Ye.scaleZ = g.scaleZ);
 			}
-			Je.meshRenderState && applyMeshRenderStateRuntime(R.node, Je.meshRenderState, Je.visible);
+			if (typeof Je.visible == "boolean" && (Ye.visible = Je.visible), R.node instanceof Il.Mesh) {
+				let b = Je.sharedMaterialId ? O[Je.sharedMaterialId] : void 0;
+				if (b || Je.pbr) {
+					let S = R.node.material, O = S instanceof Ul.PBRMaterial, k = O ? captureEmbeddedPbrTextures(S) : void 0, W = O ? captureLivePBRMaterialState(S) : createDefaultPBRMaterialSnapshot(), ve = b ? { ...b.pbr } : {
+						...W,
+						...Je.pbr
+					}, Ke = normalizeMaterialType(ve.materialType);
+					if (!b && O && Ke === jd.PBR) applyMaterialStateToRedGPUMaterial(S, ve, (g) => E.acquire(g), k, !!Je.meshRenderState?.transparent, null);
+					else {
+						let S = buildRuntimeMaterial(g, E, {
+							pbr: ve,
+							shared: b,
+							forceTransparent: Je.meshRenderState?.transparent,
+							embeddedFallback: b ? void 0 : k
+						});
+						q && S instanceof Ul.ShaderMaterial && q.push(S), R.node.material = S;
+					}
+				}
+				Je.meshRenderState && applyMeshRenderStateRuntime(R.node, Je.meshRenderState, Je.visible, !0);
+			}
 		}
 	}
 }
@@ -46643,10 +46650,10 @@ async function loadRedGPUScene(g, b, S) {
 	}
 	let Ke = S?.view?.scene ?? new Il.Scene(), Je = S?.view;
 	if (!Je) {
-		let b = new Fc.OrbitController(g);
-		b.distance = 12, b.tilt = -28, b.pan = 35, Je = new Il.View3D(g, Ke, b);
-		let S = Je.rawCamera;
-		S && (S.fieldOfView = 60, S.nearClipping = .02, S.farClipping = 2500), g.addView(Je);
+		let b = new Fc.OrbitController(g), S = R.runtimeCamera;
+		S ? (Number.isFinite(S.centerX) && (b.centerX = S.centerX), Number.isFinite(S.centerY) && (b.centerY = S.centerY), Number.isFinite(S.centerZ) && (b.centerZ = S.centerZ), typeof S.minDistance == "number" && Number.isFinite(S.minDistance) && S.minDistance >= .1 && (b.minDistance = S.minDistance), typeof S.maxDistance == "number" && Number.isFinite(S.maxDistance) && S.maxDistance >= b.minDistance && (b.maxDistance = S.maxDistance), typeof S.minTilt == "number" && Number.isFinite(S.minTilt) && (b.minTilt = Math.max(-90, Math.min(90, S.minTilt))), typeof S.maxTilt == "number" && Number.isFinite(S.maxTilt) && (b.maxTilt = Math.max(b.minTilt, Math.min(90, S.maxTilt))), b.distance = Number.isFinite(S.distance) ? S.distance : 12, b.tilt = Number.isFinite(S.tilt) ? S.tilt : -28, b.pan = Number.isFinite(S.pan) ? S.pan : 35, S.lockControls && (b.speedRotation = 0, b.speedDistance = 0)) : (b.distance = 12, b.tilt = -28, b.pan = 35), Je = new Il.View3D(g, Ke, b);
+		let E = Je.rawCamera;
+		E && (E.fieldOfView = 60, E.nearClipping = .02, E.farClipping = 2500), g.addView(Je);
 	}
 	let Ye = new RuntimeTextureResolver(g, W), Ze = /* @__PURE__ */ new Map(), Qe = /* @__PURE__ */ new Map(), et = null, tt = !1;
 	reportProgress(40, "Building scene objects...", kf.NODES);

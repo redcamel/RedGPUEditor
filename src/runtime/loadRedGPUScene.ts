@@ -404,9 +404,35 @@ export async function loadRedGPUScene(
   let view = options?.view;
   if (!view) {
     const controller = new RedGPU.Camera.OrbitController(redGPUContext);
-    controller.distance = 12;
-    controller.tilt = -28;
-    controller.pan = 35;
+    const camCfg = sceneData.runtimeCamera;
+    if (camCfg) {
+      if (Number.isFinite(camCfg.centerX)) controller.centerX = camCfg.centerX;
+      if (Number.isFinite(camCfg.centerY)) controller.centerY = camCfg.centerY;
+      if (Number.isFinite(camCfg.centerZ)) controller.centerZ = camCfg.centerZ;
+      if (typeof camCfg.minDistance === 'number' && Number.isFinite(camCfg.minDistance) && camCfg.minDistance >= 0.1) {
+        controller.minDistance = camCfg.minDistance;
+      }
+      if (typeof camCfg.maxDistance === 'number' && Number.isFinite(camCfg.maxDistance) && camCfg.maxDistance >= controller.minDistance) {
+        controller.maxDistance = camCfg.maxDistance;
+      }
+      if (typeof camCfg.minTilt === 'number' && Number.isFinite(camCfg.minTilt)) {
+        controller.minTilt = Math.max(-90, Math.min(90, camCfg.minTilt));
+      }
+      if (typeof camCfg.maxTilt === 'number' && Number.isFinite(camCfg.maxTilt)) {
+        controller.maxTilt = Math.max(controller.minTilt, Math.min(90, camCfg.maxTilt));
+      }
+      controller.distance = Number.isFinite(camCfg.distance) ? camCfg.distance : 12;
+      controller.tilt = Number.isFinite(camCfg.tilt) ? camCfg.tilt : -28;
+      controller.pan = Number.isFinite(camCfg.pan) ? camCfg.pan : 35;
+      if (camCfg.lockControls) {
+        controller.speedRotation = 0;
+        controller.speedDistance = 0;
+      }
+    } else {
+      controller.distance = 12;
+      controller.tilt = -28;
+      controller.pan = 35;
+    }
     view = new RedGPU.Display.View3D(redGPUContext, scene, controller);
     const rawCam = view.rawCamera as {
       fieldOfView?: number;

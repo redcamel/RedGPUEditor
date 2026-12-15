@@ -36,6 +36,11 @@ export function ExportProjectDialog({ open, onClose }: ExportProjectDialogProps)
   const sceneName = useSceneName();
   const [mode, setMode] = useState<ExportMode>(EXPORT_MODE.WEB_BUNDLE);
   const [autoPlayAnimation, setAutoPlayAnimation] = useState(true);
+  const [useCurrentCameraView, setUseCurrentCameraView] = useState(true);
+  const [preventUnderFloor, setPreventUnderFloor] = useState(true);
+  const [lockCameraControls, setLockCameraControls] = useState(false);
+  const [minDistance, setMinDistance] = useState(0.5);
+  const [maxDistance, setMaxDistance] = useState(200);
   const [exporting, setExporting] = useState(false);
 
   const safeSlug = sanitizeSceneFilename(sceneName);
@@ -46,9 +51,17 @@ export function ExportProjectDialog({ open, onClose }: ExportProjectDialogProps)
     if (exporting) return;
     setExporting(true);
     try {
+      const publishOptions = {
+        autoPlayAnimation,
+        useCurrentCameraView,
+        preventUnderFloor,
+        lockCameraControls,
+        minDistance,
+        maxDistance,
+      };
       const result = isWebBundle
-        ? await app.exportStaticWebBundleZipBlob({ autoPlayAnimation })
-        : await app.exportStandaloneHtmlBlob({ autoPlayAnimation });
+        ? await app.exportStaticWebBundleZipBlob(publishOptions)
+        : await app.exportStandaloneHtmlBlob(publishOptions);
       triggerBlobDownload(result.blob, result.filename);
       app.notify(
         'info',
@@ -198,6 +211,91 @@ export function ExportProjectDialog({ open, onClose }: ExportProjectDialogProps)
               onChange={setAutoPlayAnimation}
               ariaLabel="Auto-play timeline animation"
             />
+          </div>
+
+          <div className={styles.rowDivider} />
+
+          <div className={styles.row}>
+            <div className={styles.labelCol}>
+              <span className={styles.label}>Start From Current Viewport</span>
+              <span className={styles.hint}>
+                Capture current editor camera angle & framing as initial view
+              </span>
+            </div>
+            <ToggleInput
+              checked={useCurrentCameraView}
+              onChange={setUseCurrentCameraView}
+              ariaLabel="Start from current viewport camera"
+            />
+          </div>
+
+          <div className={styles.row}>
+            <div className={styles.labelCol}>
+              <span className={styles.label}>Lock Camera Controls</span>
+              <span className={styles.hint}>
+                Disable user orbit & zoom for fixed showcase or cinematic playback
+              </span>
+            </div>
+            <ToggleInput
+              checked={lockCameraControls}
+              onChange={setLockCameraControls}
+              ariaLabel="Lock camera controls"
+            />
+          </div>
+
+          <div className={`${styles.row} ${lockCameraControls ? styles.rowDisabled : ''}`}>
+            <div className={styles.labelCol}>
+              <span className={styles.label}>Prevent Under-Floor Orbit</span>
+              <span className={styles.hint}>Clamp vertical tilt above ground plane</span>
+            </div>
+            <ToggleInput
+              checked={preventUnderFloor}
+              onChange={setPreventUnderFloor}
+              ariaLabel="Prevent under-floor orbit"
+            />
+          </div>
+
+          <div className={`${styles.row} ${lockCameraControls ? styles.rowDisabled : ''}`}>
+            <div className={styles.labelCol}>
+              <span className={styles.label}>Zoom Distance Limits</span>
+              <span className={styles.hint}>Minimum and maximum camera orbit distance</span>
+            </div>
+            <div className={styles.zoomInputs}>
+              <label className={styles.zoomField}>
+                <span>Min</span>
+                <input
+                  type="number"
+                  className={styles.zoomInput}
+                  min={0.1}
+                  step={0.5}
+                  value={minDistance}
+                  disabled={lockCameraControls}
+                  onChange={(e) => {
+                    const next = Number.parseFloat(e.target.value);
+                    if (Number.isFinite(next) && next >= 0.1) {
+                      setMinDistance(next);
+                    }
+                  }}
+                />
+              </label>
+              <label className={styles.zoomField}>
+                <span>Max</span>
+                <input
+                  type="number"
+                  className={styles.zoomInput}
+                  min={0.1}
+                  step={5}
+                  value={maxDistance}
+                  disabled={lockCameraControls}
+                  onChange={(e) => {
+                    const next = Number.parseFloat(e.target.value);
+                    if (Number.isFinite(next) && next >= 0.1) {
+                      setMaxDistance(next);
+                    }
+                  }}
+                />
+              </label>
+            </div>
           </div>
         </div>
 

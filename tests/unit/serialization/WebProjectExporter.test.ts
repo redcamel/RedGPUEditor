@@ -54,7 +54,7 @@ describe('Standalone HTML Exporter & Runtime Asset URL Utils', () => {
     expect(html).not.toContain('export { t as RedGPU, Q as loadRedGPUScene }');
     expect(html).toContain('"sceneName":"Instant Preview"');
     expect(html).toContain('data:image/png;base64,iVBORw==');
-    expect(html).toContain("if (location.protocol === 'file:')");
+    expect(html).toContain("if (location.protocol === 'file:' || location.protocol === 'blob:')");
     expect(html).toContain("rawUrl.lastIndexOf('blob:')");
     expect(html).toContain('id="redgpu-loader" class="is-downloading"');
     expect(html).toContain('@keyframes redgpu-shimmer');

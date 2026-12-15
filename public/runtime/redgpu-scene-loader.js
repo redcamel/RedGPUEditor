@@ -2423,10 +2423,10 @@ function Qt(e, t, n) {
 	}, o = oe(a.materialType), s = (e) => t.acquire(e) || (o === P.BITMAP || o === P.SHADER ? t.getFallbackTexture() : null), c = qt(e, o, a.baseColorHex, a.customShader, s);
 	return Xt(c, a, s, n.embeddedFallback, !!n.forceTransparent, null), c;
 }
-function $t(e, t, n) {
+function $t(e, t, n, r = !1) {
 	typeof n == "boolean" && (e.visible = n);
-	let r = vt(e), i = t?.castShadow ?? D.castShadow, a = t?.receiveShadow ?? D.receiveShadow, o = t?.ignoreFrustumCulling ?? D.ignoreFrustumCulling, s = t?.cullMode ?? D.cullMode;
-	r.castShadow = i, r.receiveShadow = a, r.ignoreFrustumCulling = o, r.material && typeof t?.transparent == "boolean" && (r.material.transparent = t.transparent), r.primitiveState && (r.primitiveState.cullMode = s);
+	let i = vt(e), a = t?.castShadow ?? D.castShadow, o = t?.receiveShadow ?? D.receiveShadow, s = t?.ignoreFrustumCulling ?? D.ignoreFrustumCulling;
+	i.castShadow = a, i.receiveShadow = o, i.ignoreFrustumCulling = s, i.material && typeof t?.transparent == "boolean" && (i.material.transparent = t.transparent), i.primitiveState && (typeof t?.cullMode == "string" ? i.primitiveState.cullMode = t.cullMode : r || (i.primitiveState.cullMode = D.cullMode));
 }
 // src/runtime/RuntimeGltfOverrideApplier.ts
 function en(t, n) {
@@ -2434,7 +2434,7 @@ function en(t, n) {
 	for (; r.length > 0;) {
 		let t = r.pop();
 		if (!t || typeof t != "object") continue;
-		t instanceof e.Display.Mesh && $t(t, n);
+		t instanceof e.Display.Mesh && $t(t, n, void 0, !0);
 		let i = t;
 		if (Array.isArray(i.children)) for (let e = 0; e < i.children.length; e += 1) {
 			let t = i.children[e];
@@ -2451,25 +2451,32 @@ function tn(t, n, r, i, a, o, s, c, l) {
 		let f = c?.[s.nodePath];
 		if (!f) continue;
 		let p = s.node;
-		if (f.transform && (p.x = f.transform.x, p.y = f.transform.y, p.z = f.transform.z, p.rotationX = f.transform.rotationX, p.rotationY = f.transform.rotationY, p.rotationZ = f.transform.rotationZ, p.scaleX = f.transform.scaleX, p.scaleY = f.transform.scaleY, p.scaleZ = f.transform.scaleZ), typeof f.visible == "boolean" && (p.visible = f.visible), s.node instanceof e.Display.Mesh) {
-			let n = f.sharedMaterialId ? a[f.sharedMaterialId] : void 0;
-			if (n || f.pbr) {
-				let r = s.node.material, a = r instanceof e.Material.PBRMaterial, o = a ? jt(r) : void 0, c = a ? Ft(r) : de(), u = n ? { ...n.pbr } : {
-					...c,
-					...f.pbr
-				}, d = oe(u.materialType);
-				if (!n && a && d === P.PBR) Xt(r, u, (e) => i.acquire(e), o, !!f.meshRenderState?.transparent, null);
-				else {
-					let r = Qt(t, i, {
-						pbr: u,
-						shared: n,
-						forceTransparent: f.meshRenderState?.transparent,
-						embeddedFallback: n ? void 0 : o
-					});
-					l && r instanceof e.Material.ShaderMaterial && l.push(r), s.node.material = r;
-				}
+		if (f.deleted === !0) p.parent && typeof p.parent.removeChild == "function" ? p.parent.removeChild(s.node) : p.visible = !1;
+		else {
+			if (f.transform) {
+				let e = f.transform;
+				typeof e.x == "number" && (p.x = e.x), typeof e.y == "number" && (p.y = e.y), typeof e.z == "number" && (p.z = e.z), typeof e.rotationX == "number" && (p.rotationX = e.rotationX), typeof e.rotationY == "number" && (p.rotationY = e.rotationY), typeof e.rotationZ == "number" && (p.rotationZ = e.rotationZ), typeof e.scaleX == "number" && (p.scaleX = e.scaleX), typeof e.scaleY == "number" && (p.scaleY = e.scaleY), typeof e.scaleZ == "number" && (p.scaleZ = e.scaleZ);
 			}
-			f.meshRenderState && $t(s.node, f.meshRenderState, f.visible);
+			if (typeof f.visible == "boolean" && (p.visible = f.visible), s.node instanceof e.Display.Mesh) {
+				let n = f.sharedMaterialId ? a[f.sharedMaterialId] : void 0;
+				if (n || f.pbr) {
+					let r = s.node.material, a = r instanceof e.Material.PBRMaterial, o = a ? jt(r) : void 0, c = a ? Ft(r) : de(), u = n ? { ...n.pbr } : {
+						...c,
+						...f.pbr
+					}, d = oe(u.materialType);
+					if (!n && a && d === P.PBR) Xt(r, u, (e) => i.acquire(e), o, !!f.meshRenderState?.transparent, null);
+					else {
+						let r = Qt(t, i, {
+							pbr: u,
+							shared: n,
+							forceTransparent: f.meshRenderState?.transparent,
+							embeddedFallback: n ? void 0 : o
+						});
+						l && r instanceof e.Material.ShaderMaterial && l.push(r), s.node.material = r;
+					}
+				}
+				f.meshRenderState && $t(s.node, f.meshRenderState, f.visible, !0);
+			}
 		}
 	}
 }
@@ -3520,10 +3527,10 @@ async function Pr(t, n, r) {
 	}
 	let f = r?.view?.scene ?? new e.Display.Scene(), p = r?.view;
 	if (!p) {
-		let n = new e.Camera.OrbitController(t);
-		n.distance = 12, n.tilt = -28, n.pan = 35, p = new e.Display.View3D(t, f, n);
-		let r = p.rawCamera;
-		r && (r.fieldOfView = 60, r.nearClipping = .02, r.farClipping = 2500), t.addView(p);
+		let n = new e.Camera.OrbitController(t), r = c.runtimeCamera;
+		r ? (Number.isFinite(r.centerX) && (n.centerX = r.centerX), Number.isFinite(r.centerY) && (n.centerY = r.centerY), Number.isFinite(r.centerZ) && (n.centerZ = r.centerZ), typeof r.minDistance == "number" && Number.isFinite(r.minDistance) && r.minDistance >= .1 && (n.minDistance = r.minDistance), typeof r.maxDistance == "number" && Number.isFinite(r.maxDistance) && r.maxDistance >= n.minDistance && (n.maxDistance = r.maxDistance), typeof r.minTilt == "number" && Number.isFinite(r.minTilt) && (n.minTilt = Math.max(-90, Math.min(90, r.minTilt))), typeof r.maxTilt == "number" && Number.isFinite(r.maxTilt) && (n.maxTilt = Math.max(n.minTilt, Math.min(90, r.maxTilt))), n.distance = Number.isFinite(r.distance) ? r.distance : 12, n.tilt = Number.isFinite(r.tilt) ? r.tilt : -28, n.pan = Number.isFinite(r.pan) ? r.pan : 35, r.lockControls && (n.speedRotation = 0, n.speedDistance = 0)) : (n.distance = 12, n.tilt = -28, n.pan = 35), p = new e.Display.View3D(t, f, n);
+		let i = p.rawCamera;
+		i && (i.fieldOfView = 60, i.nearClipping = .02, i.farClipping = 2500), t.addView(p);
 	}
 	let m = new sr(t, l), h = /* @__PURE__ */ new Map(), g = /* @__PURE__ */ new Map(), _ = null, v = !1;
 	s(40, "Building scene objects...", $.NODES);

@@ -81,7 +81,8 @@ export function buildRuntimeMaterial(
 export function applyMeshRenderStateRuntime(
   mesh: RedGPU.Display.Mesh,
   renderState?: Partial<MeshRenderStateSnapshot>,
-  visible?: boolean
+  visible?: boolean,
+  preserveOriginalCullMode: boolean = false
 ): void {
   if (typeof visible === 'boolean') {
     mesh.visible = visible;
@@ -91,7 +92,6 @@ export function applyMeshRenderStateRuntime(
   const receiveShadow = renderState?.receiveShadow ?? DEFAULT_MESH_RENDER_STATE.receiveShadow;
   const ignoreFrustumCulling =
     renderState?.ignoreFrustumCulling ?? DEFAULT_MESH_RENDER_STATE.ignoreFrustumCulling;
-  const cullMode = renderState?.cullMode ?? DEFAULT_MESH_RENDER_STATE.cullMode;
 
   raw.castShadow = castShadow;
   raw.receiveShadow = receiveShadow;
@@ -100,6 +100,10 @@ export function applyMeshRenderStateRuntime(
     raw.material.transparent = renderState.transparent;
   }
   if (raw.primitiveState) {
-    raw.primitiveState.cullMode = cullMode;
+    if (typeof renderState?.cullMode === 'string') {
+      raw.primitiveState.cullMode = renderState.cullMode;
+    } else if (!preserveOriginalCullMode) {
+      raw.primitiveState.cullMode = DEFAULT_MESH_RENDER_STATE.cullMode;
+    }
   }
 }

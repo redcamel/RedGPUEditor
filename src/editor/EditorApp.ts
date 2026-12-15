@@ -1410,6 +1410,12 @@ export class EditorApp {
     return this.#persistence.exportStandaloneHtmlBlob(options);
   }
 
+  async exportStaticWebBundleZipBlob(options?: {
+    autoPlayAnimation?: boolean;
+  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    return this.#persistence.exportStaticWebBundleZipBlob(options);
+  }
+
   async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {
     await this.#persistence.importProjectPackageAsync(buffer, packageName);
   }

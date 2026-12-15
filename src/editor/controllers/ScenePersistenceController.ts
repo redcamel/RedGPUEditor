@@ -34,7 +34,11 @@ import {
   type LocalFileWritableData,
   type LocalSceneFileContent,
 } from '../serialization/LocalSceneFileBridge';
-import { buildStandaloneHtmlBlob } from '../serialization/WebProjectExporter';
+import {
+  arrayBufferToBase64,
+  buildStandaloneHtmlBlob,
+  buildStaticWebBundleZipBlob,
+} from '../serialization/WebProjectExporter';
 import {
   packRedgpuProjectPackage,
   unpackRedgpuProjectPackage,
@@ -459,9 +463,13 @@ export class ScenePersistenceController {
     }
   }
 
-  async exportStandaloneHtmlBlob(options?: {
-    autoPlayAnimation?: boolean;
-  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+  async #collectWebExportPayload(): Promise<{
+    sceneName: string;
+    sceneJson: string;
+    packedAssets: PackableProjectAsset[];
+    standaloneBundleSource: string;
+    logoBuffer: ArrayBuffer | null;
+  }> {
     const sceneJson = this.exportSceneJson();
     const assetIds = collectReferencedAssetIdsFromSceneJson(sceneJson);
     const packedAssets: PackableProjectAsset[] = [];
@@ -472,25 +480,67 @@ export class ScenePersistenceController {
     }
 
     let standaloneBundleSource = '';
-    try {
-      const res = await fetch('/runtime/redgpu-standalone-bundle.js', { cache: 'no-store' });
-      if (res.ok) {
-        standaloneBundleSource = await res.text();
-      }
-    } catch {
-      standaloneBundleSource = '// Build standalone runtime via `npm run build:runtime`\n';
-    }
+    let logoBuffer: ArrayBuffer | null = null;
+    await Promise.all([
+      fetch('/runtime/redgpu-standalone-bundle.js', { cache: 'no-store' })
+        .then(async (res) => {
+          if (res.ok) standaloneBundleSource = await res.text();
+        })
+        .catch(() => {
+          standaloneBundleSource = '// Build standalone runtime via `npm run build:runtime`\n';
+        }),
+      fetch('/icons/logo-512.webp')
+        .then(async (res) => {
+          if (!res.ok) return;
+          const buf = await res.arrayBuffer();
+          if (buf.byteLength > 0) logoBuffer = buf;
+        })
+        .catch(() => undefined),
+    ]);
 
-    const sceneName = this.#ctx.state.sceneName;
-    const blob = buildStandaloneHtmlBlob({
-      sceneName,
+    return {
+      sceneName: this.#ctx.state.sceneName,
       sceneJson,
-      assets: packedAssets,
+      packedAssets,
       standaloneBundleSource,
+      logoBuffer,
+    };
+  }
+
+  async exportStandaloneHtmlBlob(options?: {
+    autoPlayAnimation?: boolean;
+  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    const payload = await this.#collectWebExportPayload();
+    const logoDataUrl = payload.logoBuffer
+      ? `data:image/webp;base64,${arrayBufferToBase64(payload.logoBuffer)}`
+      : undefined;
+
+    const blob = buildStandaloneHtmlBlob({
+      sceneName: payload.sceneName,
+      sceneJson: payload.sceneJson,
+      assets: payload.packedAssets,
+      standaloneBundleSource: payload.standaloneBundleSource,
       autoPlayAnimation: options?.autoPlayAnimation,
+      logoDataUrl,
     });
-    const filename = `${sanitizeSceneFilename(sceneName)}.html`;
-    return { blob, filename, assetCount: packedAssets.length };
+    const filename = `${sanitizeSceneFilename(payload.sceneName)}.html`;
+    return { blob, filename, assetCount: payload.packedAssets.length };
+  }
+
+  async exportStaticWebBundleZipBlob(options?: {
+    autoPlayAnimation?: boolean;
+  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    const payload = await this.#collectWebExportPayload();
+    const blob = await buildStaticWebBundleZipBlob({
+      sceneName: payload.sceneName,
+      sceneJson: payload.sceneJson,
+      assets: payload.packedAssets,
+      standaloneBundleSource: payload.standaloneBundleSource,
+      autoPlayAnimation: options?.autoPlayAnimation,
+      logoBuffer: payload.logoBuffer,
+    });
+    const filename = `${sanitizeSceneFilename(payload.sceneName)}-web.zip`;
+    return { blob, filename, assetCount: payload.packedAssets.length };
   }
 
   async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {

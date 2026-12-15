@@ -110,3 +110,35 @@
   background: var(--ed-status-warn);
   flex-shrink: 0;
 }
+
+.topBarRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topBarPublishBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--ed-accent) 70%, transparent);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-accent);
+  color: var(--ed-text-on-accent);
+  font-family: var(--ed-font-sans);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.topBarPublishBtn:hover {
+  background: var(--ed-accent-hover);
+  border-color: var(--ed-accent-hover);
+}

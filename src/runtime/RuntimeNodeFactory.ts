@@ -93,6 +93,21 @@ export interface HydrateRuntimeNodesResult {
   cameraNodeIds: string[];
   shaderMaterials: RedGPU.Material.ShaderMaterial[];
   disposables: Array<{ destroy(): void }>;
+  pendingPromises: Promise<void>[];
+}
+
+function countGltfNodes(nodes: SerializedNode[], assetUrlMap: Map<string, string>): number {
+  let count = 0;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (node.modelAssetId && assetUrlMap.has(node.modelAssetId)) {
+      count += 1;
+    }
+    if (Array.isArray(node.children) && node.children.length > 0) {
+      count += countGltfNodes(node.children, assetUrlMap);
+    }
+  }
+  return count;
 }
 
 interface LegacyNodeFields {
@@ -108,13 +123,17 @@ export function hydrateRuntimeNodes(
   nodesById: Map<string, object>,
   assetUrlMap: Map<string, string>,
   textureResolver: RuntimeTextureResolver,
-  onGltfLoaded?: () => void
+  onGltfLoaded?: () => void,
+  onGltfProgress?: (completed: number, total: number, modelName: string) => void
 ): HydrateRuntimeNodesResult {
   const sharedMats = serialized.sharedMaterials ?? {};
   let firstCamera: HydrateRuntimeNodesResult['firstCamera'] = null;
   const cameraNodeIds: string[] = [];
   const shaderMaterials: RedGPU.Material.ShaderMaterial[] = [];
   const disposables: Array<{ destroy(): void }> = [];
+  const pendingPromises: Promise<void>[] = [];
+  const totalGltfCount = countGltfNodes(serialized.nodes, assetUrlMap);
+  let settledGltfCount = 0;
 
   const attachNode = (
     node: SerializedNode,
@@ -217,31 +236,49 @@ export function hydrateRuntimeNodes(
         if (rawGltfUrl && node.modelAssetId) {
           const modelMeta = serialized.assets?.gltfModels?.[node.modelAssetId];
           const gltfUrl = ensureGltfExtensionUrl(rawGltfUrl, modelMeta?.name);
-          new RedGPU.GLTFLoader(
-            ctx,
-            gltfUrl,
-            (loader) => {
-              if (loader.resultMesh) {
-                group.addChild(loader.resultMesh);
-                applyRuntimeGltfPostLoad(
-                  ctx,
-                  node.id,
-                  loader.resultMesh,
-                  textureResolver,
-                  sharedMats,
-                  nodesById,
-                  effectiveRenderState,
-                  node.gltfSubnodeOverrides,
-                  shaderMaterials
-                );
-                onGltfLoaded?.();
-              }
-            },
-            undefined,
-            (error) => {
-              console.error(`[RedGPU Runtime] Failed to load GLTF model "${node.name}":`, error);
+          const loadPromise = new Promise<void>((resolve) => {
+            let done = false;
+            const finish = (): void => {
+              if (done) return;
+              done = true;
+              settledGltfCount += 1;
+              onGltfProgress?.(settledGltfCount, totalGltfCount, node.name);
+              resolve();
+            };
+            try {
+              new RedGPU.GLTFLoader(
+                ctx,
+                gltfUrl,
+                (loader) => {
+                  if (loader.resultMesh) {
+                    group.addChild(loader.resultMesh);
+                    applyRuntimeGltfPostLoad(
+                      ctx,
+                      node.id,
+                      loader.resultMesh,
+                      textureResolver,
+                      sharedMats,
+                      nodesById,
+                      effectiveRenderState,
+                      node.gltfSubnodeOverrides,
+                      shaderMaterials
+                    );
+                    onGltfLoaded?.();
+                  }
+                  finish();
+                },
+                undefined,
+                (error) => {
+                  console.error(`[RedGPU Runtime] Failed to load GLTF model "${node.name}":`, error);
+                  finish();
+                }
+              );
+            } catch (error) {
+              console.error(`[RedGPU Runtime] Failed to initialize GLTF loader "${node.name}":`, error);
+              finish();
             }
-          );
+          });
+          pendingPromises.push(loadPromise);
         }
         created = group;
         break;
@@ -376,5 +413,5 @@ export function hydrateRuntimeNodes(
     attachNode(serialized.nodes[i], scene, 0, 0, 0, 0, 0, 0);
   }
 
-  return { firstCamera, cameraNodeIds, shaderMaterials, disposables };
+  return { firstCamera, cameraNodeIds, shaderMaterials, disposables, pendingPromises };
 }

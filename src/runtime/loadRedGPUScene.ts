@@ -24,11 +24,32 @@ import { applyRuntimePostEffects } from './appliers/PostEffectApplier';
 import { RuntimeTextureResolver } from './RuntimeTextureResolver';
 import { hydrateRuntimeUI2D } from './RuntimeUI2DFactory';
 
+export const LOAD_SCENE_PHASE = {
+  DOWNLOAD: 'download',
+  DECODE: 'decode',
+  NODES: 'nodes',
+  MODELS: 'models',
+  ENVIRONMENT: 'environment',
+  FINALIZE: 'finalize',
+} as const;
+
+export type LoadRedGPUScenePhase = (typeof LOAD_SCENE_PHASE)[keyof typeof LOAD_SCENE_PHASE];
+
+export interface LoadRedGPUSceneProgress {
+  percent: number;
+  label: string;
+  phase: LoadRedGPUScenePhase;
+  loadedBytes?: number;
+  totalBytes?: number;
+}
+
 export interface LoadRedGPUSceneOptions {
   assetBaseUrl?: string;
   assetUrlOverrides?: Record<string, string>;
   autoPlayAnimation?: boolean;
   view?: RedGPU.Display.View3D;
+  signal?: AbortSignal;
+  onProgress?: (progress: LoadRedGPUSceneProgress) => void;
 }
 
 export interface LoadedRedGPUSceneHandle {
@@ -61,9 +82,75 @@ function isZipSignature(bytes: Uint8Array): boolean {
   );
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('RedGPU scene load aborted', 'AbortError');
+  }
+}
+
+function formatMegabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function fetchBufferWithProgress(
+  source: string | URL,
+  signal: AbortSignal | undefined,
+  onDownloadChunk?: (loadedBytes: number, totalBytes: number) => void
+): Promise<ArrayBuffer> {
+  const res = await fetch(source, signal ? { signal } : undefined);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch RedGPU scene (${res.status} ${res.statusText})`);
+  }
+  const lenHeader = res.headers?.get?.('content-length');
+  const parsedLen = lenHeader ? Number.parseInt(lenHeader, 10) : 0;
+  const totalBytes = Number.isFinite(parsedLen) && parsedLen > 0 ? parsedLen : 0;
+
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const buffer = await res.arrayBuffer();
+    onDownloadChunk?.(buffer.byteLength, totalBytes > 0 ? totalBytes : buffer.byteLength);
+    return buffer;
+  }
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loadedBytes = 0;
+  try {
+    while (true) {
+      throwIfAborted(signal);
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        loadedBytes += value.byteLength;
+        onDownloadChunk?.(loadedBytes, totalBytes);
+      }
+    }
+  } catch (err) {
+    try {
+      await reader.cancel();
+    } catch {
+      // ignore cancel errors
+    }
+    throw err;
+  }
+
+  if (chunks.length === 1 && chunks[0].byteOffset === 0 && chunks[0].byteLength === chunks[0].buffer.byteLength) {
+    return chunks[0].buffer as ArrayBuffer;
+  }
+  const merged = new Uint8Array(loadedBytes);
+  let offset = 0;
+  for (let i = 0; i < chunks.length; i += 1) {
+    merged.set(chunks[i], offset);
+    offset += chunks[i].byteLength;
+  }
+  return merged.buffer;
+}
+
 async function resolveSceneInput(
   source: string | URL | Blob | SerializedScene,
-  assetBaseUrl?: string
+  assetBaseUrl?: string,
+  signal?: AbortSignal,
+  onDownloadChunk?: (loadedBytes: number, totalBytes: number) => void
 ): Promise<{
   sceneData: SerializedScene;
   assetUrlMap: Map<string, string>;
@@ -83,12 +170,9 @@ async function resolveSceneInput(
   if (source instanceof Blob) {
     buffer = await source.arrayBuffer();
   } else {
-    const res = await fetch(source);
-    if (!res.ok) {
-      throw new Error(`Failed to fetch RedGPU scene (${res.status} ${res.statusText})`);
-    }
-    buffer = await res.arrayBuffer();
+    buffer = await fetchBufferWithProgress(source, signal, onDownloadChunk);
   }
+  throwIfAborted(signal);
 
   const bytes = new Uint8Array(buffer);
   if (isZipSignature(bytes)) {
@@ -231,12 +315,59 @@ export async function loadRedGPUScene(
   source: string | URL | Blob | SerializedScene,
   options?: LoadRedGPUSceneOptions
 ): Promise<LoadedRedGPUSceneHandle> {
+  const onProgress = options?.onProgress;
+  const signal = options?.signal;
+  throwIfAborted(signal);
+
+  let lastPercent = 0;
+  const reportProgress = (
+    percent: number,
+    label: string,
+    phase: LoadRedGPUScenePhase,
+    loadedBytes?: number,
+    totalBytes?: number
+  ): void => {
+    if (!onProgress) return;
+    const clamped = Math.max(lastPercent, Math.min(100, Math.round(percent)));
+    lastPercent = clamped;
+    onProgress({
+      percent: clamped,
+      label,
+      phase,
+      ...(typeof loadedBytes === 'number' ? { loadedBytes } : {}),
+      ...(typeof totalBytes === 'number' && totalBytes > 0 ? { totalBytes } : {}),
+    });
+  };
+
+  reportProgress(5, 'Reading scene data...', LOAD_SCENE_PHASE.DOWNLOAD);
   const { sceneData, assetUrlMap, assetBufferMap, objectUrls } = await resolveSceneInput(
     source,
-    options?.assetBaseUrl
+    options?.assetBaseUrl,
+    signal,
+    (loadedBytes, totalBytes) => {
+      const pct =
+        totalBytes > 0
+          ? 5 + (loadedBytes / totalBytes) * 30
+          : 5 + Math.min(25, Math.log10(1 + loadedBytes / 65536) * 18);
+      const label =
+        totalBytes > 0
+          ? `Downloading scene (${formatMegabytes(loadedBytes)} / ${formatMegabytes(totalBytes)})...`
+          : `Downloading scene (${formatMegabytes(loadedBytes)})...`;
+      reportProgress(pct, label, LOAD_SCENE_PHASE.DOWNLOAD, loadedBytes, totalBytes);
+    }
   );
+  throwIfAborted(signal);
+
   if (options?.assetUrlOverrides) {
-    for (const [id, rawOverride] of Object.entries(options.assetUrlOverrides)) {
+    const entries = Object.entries(options.assetUrlOverrides);
+    const totalAssets = entries.length;
+    if (totalAssets > 0) {
+      reportProgress(15, `Decoding embedded assets (0/${totalAssets})...`, LOAD_SCENE_PHASE.DECODE);
+    }
+    let lastYieldTime = typeof performance !== 'undefined' ? performance.now() : 0;
+    for (let i = 0; i < totalAssets; i += 1) {
+      throwIfAborted(signal);
+      const [id, rawOverride] = entries[i];
       const assetName = findSceneAssetName(sceneData, id);
       if (rawOverride.startsWith('data:') && typeof URL.createObjectURL === 'function') {
         const parsed = dataUrlToBlob(rawOverride);
@@ -248,11 +379,24 @@ export async function loadRedGPUScene(
             detectGltfBinaryExtension(parsed.bytes) ||
             extractFileExtension(assetName, parsed.mimeType);
           assetUrlMap.set(id, tagUrlWithExtension(blobUrl, ext));
-          continue;
         }
+      } else {
+        const ext = extractFileExtension(assetName);
+        assetUrlMap.set(
+          id,
+          rawOverride.startsWith('blob:') ? tagUrlWithExtension(rawOverride, ext) : rawOverride
+        );
       }
-      const ext = extractFileExtension(assetName);
-      assetUrlMap.set(id, rawOverride.startsWith('blob:') ? tagUrlWithExtension(rawOverride, ext) : rawOverride);
+      const doneCount = i + 1;
+      reportProgress(
+        15 + (doneCount / totalAssets) * 20,
+        `Decoding embedded assets (${doneCount}/${totalAssets})...`,
+        LOAD_SCENE_PHASE.DECODE
+      );
+      if (onProgress && typeof performance !== 'undefined' && performance.now() - lastYieldTime >= 16) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        lastYieldTime = performance.now();
+      }
     }
   }
 
@@ -283,22 +427,42 @@ export async function loadRedGPUScene(
   let animationRef: RuntimeAnimationPlayer | null = null;
   let disposed = false;
 
-  const { firstCamera, cameraNodeIds, shaderMaterials, disposables } = hydrateRuntimeNodes(
-    redGPUContext,
-    scene,
-    sceneData,
-    nodesById,
-    assetUrlMap,
-    textureResolver,
-    () => {
-      if (disposed) return;
-      for (const [id, obj] of nodesById.entries()) {
-        if (!animatedNodes.has(id)) {
-          animatedNodes.set(id, obj as RuntimeAnimatedTarget);
+  reportProgress(40, 'Building scene objects...', LOAD_SCENE_PHASE.NODES);
+  const { firstCamera, cameraNodeIds, shaderMaterials, disposables, pendingPromises } =
+    hydrateRuntimeNodes(
+      redGPUContext,
+      scene,
+      sceneData,
+      nodesById,
+      assetUrlMap,
+      textureResolver,
+      () => {
+        if (disposed) return;
+        for (const [id, obj] of nodesById.entries()) {
+          if (!animatedNodes.has(id)) {
+            animatedNodes.set(id, obj as RuntimeAnimatedTarget);
+          }
         }
+        animationRef?.rebindNodes();
+      },
+      (completed, total) => {
+        reportProgress(
+          40 + (completed / Math.max(1, total)) * 35,
+          `Loading models (${completed}/${total})...`,
+          LOAD_SCENE_PHASE.MODELS
+        );
       }
-      animationRef?.rebindNodes();
-    }
+    );
+
+  if (pendingPromises.length > 0) {
+    reportProgress(42, `Loading models (0/${pendingPromises.length})...`, LOAD_SCENE_PHASE.MODELS);
+    await Promise.allSettled(pendingPromises);
+  }
+  throwIfAborted(signal);
+  reportProgress(
+    75,
+    sceneData.environmentAssetId ? 'Building HDR environment...' : 'Applying environment...',
+    LOAD_SCENE_PHASE.ENVIRONMENT
   );
 
   // Sync first scene camera lens parameters (FOV / near / far) to default runtime camera if created internally.
@@ -326,6 +490,8 @@ export async function loadRedGPUScene(
   );
 
   // Apply PostEffect (AA, AutoExposure, Bloom, SSAO, SSR, DOF, Fog, General FX Stack) & Wind
+  throwIfAborted(signal);
+  reportProgress(90, 'Configuring post-effects & UI...', LOAD_SCENE_PHASE.FINALIZE);
   applyRuntimePostEffects(redGPUContext, view, sceneData.postEffect);
   applyWindParams(scene, sceneData.wind);
 
@@ -356,6 +522,8 @@ export async function loadRedGPUScene(
   if (shouldAutoPlay && animation.clips.length > 0) {
     animation.play();
   }
+
+  reportProgress(100, 'Ready', LOAD_SCENE_PHASE.FINALIZE);
 
   return {
     scene,

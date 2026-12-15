@@ -41,7 +41,7 @@ export type EditorEventName = (typeof EDITOR_EVENT)[keyof typeof EDITOR_EVENT];
 
 export type GizmoMode = 'select' | 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'world' | 'local';
-export type LocalFileAction = 'open' | 'save' | 'saveAs';
+export type LocalFileAction = 'open' | 'save' | 'saveAs' | 'publish';
 export type EditorNotificationLevel = 'info' | 'success' | 'warn' | 'error';
 
 export interface EditorNotificationPayload {

@@ -1,7 +1,20 @@
+import { copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   publicDir: false,
+  plugins: [
+    {
+      name: 'copy-runtime-loader-dts',
+      closeBundle() {
+        copyFileSync(
+          resolve(import.meta.dirname, 'src/runtime/redgpu-scene-loader.d.ts'),
+          resolve(import.meta.dirname, 'public/runtime/redgpu-scene-loader.d.ts')
+        );
+      },
+    },
+  ],
   build: {
     target: 'es2022',
     outDir: 'public/runtime',

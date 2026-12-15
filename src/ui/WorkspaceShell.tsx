@@ -62,7 +62,7 @@ import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { NewSceneDialog } from './components/NewSceneDialog';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { ToastContainer } from './components/ToastContainer';
-import { StatusBarLeft, StatusBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
+import { StatusBarLeft, StatusBarRight, TopBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
 import packageJson from '../../package.json';
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
@@ -251,6 +251,8 @@ export function WorkspaceShell() {
         handleSaveScene();
       } else if (action === 'saveAs') {
         handleSaveSceneAs();
+      } else if (action === 'publish') {
+        setExportDialogOpen(true);
       }
     });
   }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs]);
@@ -424,6 +426,7 @@ export function WorkspaceShell() {
       onRequestExportWebProject: () => setExportDialogOpen(true),
       onRequestImportAssets: () => assetInputRef.current?.click(),
       onChangeTheme: setThemeId,
+      topBarRight: TopBarRight,
     });
 
     return {

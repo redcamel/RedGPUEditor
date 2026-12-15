@@ -11,21 +11,21 @@ import {
   FolderOpen,
   FolderPlus,
   Grid2x2,
+  Import,
   Keyboard,
   LayoutGrid,
   Monitor,
   Moon,
-  Package,
   Palette,
   Pencil,
   Redo2,
+  Rocket,
   RotateCcw,
   Save,
   SaveAll,
   Sun,
   Trash2,
   Undo2,
-  Upload,
 } from 'lucide-react';
 import type {
   RedDokiaController,
@@ -61,8 +61,8 @@ const MENU_ICON_SVG = renderLucideIconsToSvgMap({
   recentJson: FileJson,
   save: Save,
   saveAs: SaveAll,
-  exportWeb: Package,
-  importAssets: Upload,
+  exportWeb: Rocket,
+  importAssets: Import,
   undo: Undo2,
   redo: Redo2,
   duplicate: Copy,
@@ -98,6 +98,7 @@ export interface WorkspaceMenuBuilderDeps {
   onRequestExportWebProject: () => void;
   onRequestImportAssets: () => void;
   onChangeTheme: (themeId: EditorThemeId) => void;
+  topBarRight?: unknown;
 }
 
 export function buildWorkspaceTopBarSchema(
@@ -117,6 +118,7 @@ export function buildWorkspaceTopBarSchema(
     onRequestExportWebProject,
     onRequestImportAssets,
     onChangeTheme,
+    topBarRight,
   } = deps;
 
   const applyPreset = (
@@ -132,6 +134,7 @@ export function buildWorkspaceTopBarSchema(
     logoText: 'RG',
     title: 'RedGPU Editor',
     badge: `v${version}`,
+    ...(topBarRight ? { right: topBarRight } : {}),
     menus: [
       {
         id: 'file',
@@ -205,7 +208,7 @@ export function buildWorkspaceTopBarSchema(
           },
           {
             id: 'export-web-project',
-            label: 'Export Standalone HTML...',
+            label: 'Publish...',
             icon: MENU_ICON_SVG.exportWeb,
             dividerBefore: true,
             action: onRequestExportWebProject,

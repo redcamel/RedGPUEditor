@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { extractZipBuffer } from '../../../src/editor/assets/ZipArchiveExtractor';
 import { collectReferencedAssetIdsFromSceneJson } from '../../../src/editor/serialization/SceneAssetRefCollector';
 import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
-import { buildStandaloneHtmlBlob } from '../../../src/editor/serialization/WebProjectExporter';
+import {
+  buildStandaloneHtmlBlob,
+  buildStaticWebBundleZipBlob,
+} from '../../../src/editor/serialization/WebProjectExporter';
 import {
   dataUrlToBlob,
   detectGltfBinaryExtension,
@@ -25,6 +29,7 @@ describe('Standalone HTML Exporter & Runtime Asset URL Utils', () => {
       sceneJson,
       standaloneBundleSource: 'const t={};function Q(){} export { t as RedGPU, Q as loadRedGPUScene };',
       autoPlayAnimation: true,
+      logoDataUrl: 'data:image/webp;base64,UklGRg==',
       assets: [
         {
           assetId: 'tex-inline',
@@ -51,6 +56,14 @@ describe('Standalone HTML Exporter & Runtime Asset URL Utils', () => {
     expect(html).toContain('data:image/png;base64,iVBORw==');
     expect(html).toContain("if (location.protocol === 'file:')");
     expect(html).toContain("rawUrl.lastIndexOf('blob:')");
+    expect(html).toContain('id="redgpu-loader" class="is-downloading"');
+    expect(html).toContain('@keyframes redgpu-shimmer');
+    expect(html).toContain('id="redgpu-loader-logo"');
+    expect(html).toContain('<link rel="icon" type="image/webp" href="data:image/webp;base64,UklGRg==" />');
+    expect(html).toContain('id="redgpu-loader-bar"');
+    expect(html).toContain('onProgress:');
+    expect(html).toContain('showLoaderError');
+    expect(html).toContain('requestAnimationFrame(hideLoader)');
   });
 
   it('appends #.glb or #.gltf fragment extension tags for extensionless blob/data URLs', () => {
@@ -117,5 +130,46 @@ describe('Standalone HTML Exporter & Runtime Asset URL Utils', () => {
     expect(ids).toContain('hdr-alt');
     expect(ids).toContain('tex-shader-01');
     expect(ids).toContain('tex-ui2d-01');
+  });
+
+  it('builds a zero-build static web hosting ZIP bundle with separate runtime.js, binary scene.redgpu, and logo.webp', async () => {
+    const sceneJson = JSON.stringify({
+      schemaVersion: SCENE_SCHEMA_VERSION,
+      sceneId: 'static-web-1',
+      sceneName: 'Hero Showcase',
+      nodes: [],
+      assets: { geometries: {}, materials: {} },
+    });
+    const dummyLogo = new Uint8Array([0x52, 0x49, 0x46, 0x46]);
+
+    const zipBlob = await buildStaticWebBundleZipBlob({
+      sceneName: 'Hero Showcase',
+      sceneJson,
+      assets: [],
+      standaloneBundleSource: 'export const RedGPU = {}; export function loadRedGPUScene() {}',
+      autoPlayAnimation: false,
+      logoBuffer: dummyLogo.buffer.slice(0),
+    });
+
+    const extracted = await extractZipBuffer('hero-showcase-web.zip', await zipBlob.arrayBuffer());
+    const paths = extracted.files.map((f) => f.relativePath ?? f.name);
+    expect(paths).toContain('index.html');
+    expect(paths).toContain('runtime.js');
+    expect(paths).toContain('scene.redgpu');
+    expect(paths).toContain('logo.webp');
+
+    const indexEntry = extracted.files.find((f) => (f.relativePath ?? f.name) === 'index.html');
+    const indexHtml = new TextDecoder().decode(indexEntry?.buffer);
+    expect(indexHtml).toContain("import { RedGPU, loadRedGPUScene } from './runtime.js';");
+    expect(indexHtml).toContain("loadRedGPUScene(redGPUContext, './scene.redgpu'");
+    expect(indexHtml).toContain('autoPlayAnimation: false');
+    expect(indexHtml).toContain('href="./logo.webp"');
+    expect(indexHtml).toContain('id="redgpu-loader" class="is-downloading"');
+    expect(indexHtml).toContain("if (location.protocol === 'file:')");
+    expect(indexHtml).toContain('HTTP/HTTPS server required.\\n\\n');
+    expect(indexHtml).toContain('white-space: pre-line;');
+    const classicScriptMatch = indexHtml.match(/<script>\s*([\s\S]*?)<\/script>/);
+    expect(classicScriptMatch).not.toBeNull();
+    expect(() => new Function(classicScriptMatch?.[1] ?? '')).not.toThrow();
   });
 });

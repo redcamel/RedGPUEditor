@@ -1,3 +1,4 @@
+import { Rocket } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import packageJson from '../../package.json';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
@@ -5,6 +6,7 @@ import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
 import { DEFAULT_SCENE_NAME, normalizeSceneName } from '../editor/core/SceneTemplateCatalog';
 import { useEditorApp } from './EditorAppContext';
 import { StatusBarTaskProgress } from './components/StatusBarTaskProgress';
+import { ICON_SIZE } from './iconSizes';
 import {
   useHistoryStatus,
   useIsDirty,
@@ -140,6 +142,26 @@ export function StatusBarLeft() {
         <span data-testid="status-saved">{savedLabel}</span>
       )}
       <StatusBarTaskProgress />
+    </div>
+  );
+}
+
+export function TopBarRight() {
+  const app = useEditorApp();
+  return (
+    <div className={styles.topBarRight}>
+      <button
+        type="button"
+        className={styles.topBarPublishBtn}
+        data-testid="topbar-publish-btn"
+        title="Publish scene for web hosting or standalone HTML"
+        onClick={() => {
+          app.eventBus.emit(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, { action: 'publish' });
+        }}
+      >
+        <Rocket size={ICON_SIZE.XS} />
+        <span>Publish</span>
+      </button>
     </div>
   );
 }

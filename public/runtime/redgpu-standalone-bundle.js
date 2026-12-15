@@ -15,18 +15,18 @@ __name(clampFinite$2, "clampFinite"), __name(clampFinite$1, "clampFinite"), __na
 var b = /* @__PURE__ */ __exportAll({
 	AnimState: () => AnimState,
 	AnimStateMachine: () => AnimStateMachine,
-	Antialiasing: () => Bu,
-	BaseObject: () => Cc,
-	Bound: () => Sc,
-	Camera: () => Pc,
-	Charactor: () => Fc,
+	Antialiasing: () => Vu,
+	BaseObject: () => wc,
+	Bound: () => Cc,
+	Camera: () => Fc,
+	Charactor: () => Ic,
 	ClipAnimState: () => ClipAnimState,
-	Color: () => Rc,
-	CommandEncoderManager: () => zc,
-	Context: () => Lc,
-	DefineGPUProperty: () => zu,
-	Display: () => Fl,
-	GLTFLoader: () => xc,
+	Color: () => zc,
+	CommandEncoderManager: () => Bc,
+	Context: () => Rc,
+	DefineGPUProperty: () => Bu,
+	Display: () => Il,
+	GLTFLoader: () => Sc,
 	GPU_ADDRESS_MODE: () => R,
 	GPU_BLEND_FACTOR: () => Zr,
 	GPU_BLEND_OPERATION: () => Qr,
@@ -40,25 +40,25 @@ var b = /* @__PURE__ */ __exportAll({
 	GPU_PRIMITIVE_TOPOLOGY: () => zi,
 	GPU_STORE_OP: () => Qe,
 	Geometry: () => Geometry,
-	Landscape: () => ed,
-	Light: () => Rl,
-	Material: () => Hl,
-	Math: () => zl,
-	Physics: () => Vu,
-	Picking: () => Fu,
-	PostEffect: () => Pu,
-	Primitive: () => Vl,
-	RenderState: () => Iu,
+	Landscape: () => td,
+	Light: () => zl,
+	Material: () => Ul,
+	Math: () => Bl,
+	Physics: () => Hu,
+	Picking: () => Iu,
+	PostEffect: () => Fu,
+	Primitive: () => Hl,
+	RenderState: () => Lu,
 	Renderer: () => Renderer,
-	Resource: () => iu,
-	RuntimeChecker: () => wu,
+	Resource: () => au,
+	RuntimeChecker: () => Tu,
 	ShaderLibrary: () => Ot,
-	Shadow: () => Ru,
+	Shadow: () => zu,
 	SystemUniformUpdater: () => SystemUniformUpdater,
-	ToneMapping: () => Lu,
-	Util: () => Bc,
-	Water: () => id,
-	Wind: () => ad,
+	ToneMapping: () => Ru,
+	Util: () => Vc,
+	Water: () => ad,
+	Wind: () => od,
 	init: () => init
 }), consoleAndThrowError = (...g) => {
 	let b = Array.prototype.slice.call(g).join(" ");
@@ -32244,9 +32244,9 @@ var Ms = {
 	if (typeof DOMException == "function") return new DOMException(g, "AbortError");
 	let b = Error(g);
 	return b.name = "AbortError", b;
-}, throwIfAborted = (g) => {
+}, Ps = /* @__PURE__ */ __name((g) => {
 	if (g?.aborted) throw createAbortError();
-}, nextFrame = (g) => g?.aborted ? Promise.reject(createAbortError()) : new Promise((b, S) => {
+}, "throwIfAborted"), nextFrame = (g) => g?.aborted ? Promise.reject(createAbortError()) : new Promise((b, S) => {
 	let E = null, O = typeof requestAnimationFrame == "function", cleanup = () => {
 		g && g.removeEventListener("abort", onAbort);
 	}, onAbort = () => {
@@ -32265,7 +32265,7 @@ var Ms = {
 	constructor(g, b, S) {
 		this.src = g, this.texture = null, this.loadEnd = !1, this.loadSuccess = !1, this.srcInfo = b, this.idx = S;
 	}
-}, Ps = /* @__PURE__ */ new WeakMap(), TextureLoader = class extends RedGPUObject {
+}, Fs = /* @__PURE__ */ new WeakMap(), TextureLoader = class extends RedGPUObject {
 	textures = [];
 	#e = 0;
 	#t = 0;
@@ -32279,11 +32279,11 @@ var Ms = {
 	#l;
 	constructor(g, b = [], S, E, O = 4) {
 		super(g), this.#s = b, this.#c = S, this.#l = E, this.#r = Math.max(1, Math.floor(O) || 4), this.#o = ((g) => {
-			let b = Ps.get(g);
+			let b = Fs.get(g);
 			return b || (b = {
 				activeCount: 0,
 				waiters: []
-			}, Ps.set(g, b)), b;
+			}, Fs.set(g, b)), b;
 		})(g), this.#s.length ? (this.textures = Array(this.#s.length), this.#p(), this.#d()) : this.#h();
 	}
 	getTextureByIndex(g) {
@@ -32357,7 +32357,7 @@ var Ms = {
 			this.redGPUContext?.destroyed || this.#c && this.#c.call(this, this);
 		});
 	}
-}, Fs = "https://www.gstatic.com/draco/versioned/decoders/1.5.9/", Is = `${Fs}draco_wasm_wrapper.js`, Ls = `${Fs}draco_decoder.wasm`, Rs = Object.freeze({
+}, Is = "https://www.gstatic.com/draco/versioned/decoders/1.5.9/", Ls = `${Is}draco_wasm_wrapper.js`, Rs = `${Is}draco_decoder.wasm`, zs = Object.freeze({
 	5120: {
 		dracoKey: "DT_INT8",
 		bytesPerElement: 1
@@ -32382,7 +32382,7 @@ var Ms = {
 		dracoKey: "DT_FLOAT32",
 		bytesPerElement: 4
 	}
-}), zs = Object.freeze({
+}), Bs = Object.freeze({
 	SCALAR: 1,
 	VEC2: 2,
 	VEC3: 3,
@@ -32390,7 +32390,7 @@ var Ms = {
 	MAT2: 4,
 	MAT3: 9,
 	MAT4: 16
-}), Bs = null, Vs = null, hasDracoCompression = (g) => {
+}), Vs = null, Hs = null, hasDracoCompression = (g) => {
 	let b = g.extensionsUsed;
 	if (b && b.includes("KHR_draco_mesh_compression")) return !0;
 	let S = g.meshes;
@@ -32469,7 +32469,7 @@ var Ms = {
 						if (!k) continue;
 						let q = W.GetAttributeByUniqueId(et, b);
 						if (!q || q.ptr === 0) continue;
-						let ve = zs[k.type] ?? q.num_components(), Ye = Rs[k.componentType] ?? Rs[5126], Ze = S[Ye.dracoKey], Qe = Ke * ve * Ye.bytesPerElement, tt = S._malloc(Qe);
+						let ve = Bs[k.type] ?? q.num_components(), Ye = zs[k.componentType] ?? zs[5126], Ze = S[Ye.dracoKey], Qe = Ke * ve * Ye.bytesPerElement, tt = S._malloc(Qe);
 						try {
 							if (!W.GetAttributeDataArrayForAllPoints(et, q, Ze, Qe, tt)) throw Error(`[RedGPU Draco] Failed to extract attribute '${g}' (uniqueId=${b}).`);
 							let O = new Uint8Array(S.HEAPU8.buffer, tt, Qe).slice();
@@ -32488,23 +32488,23 @@ var Ms = {
 		S.destroy(W);
 	}
 	return k;
-})(g, b, await (async () => Bs || (Vs ||= (async () => {
+})(g, b, await (async () => Vs || (Hs ||= (async () => {
 	let g = window.DracoDecoderModule;
 	if (typeof g != "function" && (await new Promise((g, b) => {
-		let S = document.querySelector(`script[src="${Is}"]`);
-		if (S) return S.dataset.loaded === "true" ? void g() : (S.addEventListener("load", () => g(), { once: !0 }), void S.addEventListener("error", () => b(/* @__PURE__ */ Error(`[RedGPU Draco] Failed to load Draco decoder script (Google Draco): ${Is}`)), { once: !0 }));
+		let S = document.querySelector(`script[src="${Ls}"]`);
+		if (S) return S.dataset.loaded === "true" ? void g() : (S.addEventListener("load", () => g(), { once: !0 }), void S.addEventListener("error", () => b(/* @__PURE__ */ Error(`[RedGPU Draco] Failed to load Draco decoder script (Google Draco): ${Ls}`)), { once: !0 }));
 		let E = document.createElement("script");
-		E.src = Is, E.async = !0, E.onload = () => {
+		E.src = Ls, E.async = !0, E.onload = () => {
 			E.dataset.loaded = "true", g();
 		}, E.onerror = () => {
-			E.remove(), b(/* @__PURE__ */ Error(`[RedGPU Draco] Failed to load Draco decoder script (Google Draco): ${Is}`));
+			E.remove(), b(/* @__PURE__ */ Error(`[RedGPU Draco] Failed to load Draco decoder script (Google Draco): ${Ls}`));
 		}, document.head.appendChild(E);
 	}), g = window.DracoDecoderModule), typeof g != "function") throw Error("[RedGPU Draco] DracoDecoderModule was not found after loading.");
-	let b = await g({ locateFile: (g) => g.endsWith(".wasm") ? Ls : g });
-	return Ua(`[RedGPU Draco] DracoDecoder initialized (Google Draco WASM: ${Ls})`), Bs = b, b;
+	let b = await g({ locateFile: (g) => g.endsWith(".wasm") ? Rs : g });
+	return Ua(`[RedGPU Draco] DracoDecoder initialized (Google Draco WASM: ${Rs})`), Vs = b, b;
 })().catch((g) => {
-	throw Vs = null, g;
-}), Vs))()) : 0, Hs = null, Us = null, hasMeshoptCompression = (g) => {
+	throw Hs = null, g;
+}), Hs))()) : 0, Us = null, Ws = null, hasMeshoptCompression = (g) => {
 	let b = g.extensionsUsed;
 	if (b && (b.includes("KHR_meshopt_compression") || b.includes("EXT_meshopt_compression"))) return !0;
 	let S = g.bufferViews;
@@ -32530,7 +32530,7 @@ var Ms = {
 		b[Ze] = new DataView(Je.buffer, Je.byteOffset, Je.byteLength), g.buffers[Ze] = { byteLength: Je.byteLength }, R.buffer = Ze, R.byteOffset = 0, R.byteLength = Je.byteLength, O++;
 	}
 	return O;
-})(g, b, await (async () => Hs || (Us ||= (async () => {
+})(g, b, await (async () => Us || (Ws ||= (async () => {
 	let g = "https://cdn.jsdelivr.net/npm/meshoptimizer/meshopt_decoder.module.js", b;
 	try {
 		b = await import(g);
@@ -32539,10 +32539,10 @@ var Ms = {
 	}
 	let S = b?.MeshoptDecoder;
 	if (!S || typeof S.decodeGltfBuffer != "function") throw Error("[RedGPU Meshopt] MeshoptDecoder export was not found in loaded module.");
-	return await S.ready, Ua(`[RedGPU Meshopt] MeshoptDecoder initialized (meshoptimizer WASM: ${g})`), Hs = S, S;
+	return await S.ready, Ua(`[RedGPU Meshopt] MeshoptDecoder initialized (meshoptimizer WASM: ${g})`), Us = S, S;
 })().catch((g) => {
-	throw Us = null, g;
-}), Us))()) : 0, checkProgress = (g, b, S) => {
+	throw Ws = null, g;
+}), Ws))()) : 0, checkProgress = (g, b, S) => {
 	let E = b.buffers.length;
 	g.loadingProgressInfo.buffers = {
 		loaded: S,
@@ -32604,7 +32604,7 @@ var Ms = {
 	clear() {
 		this.nodeObjectMap.clear(), this.nodeMeshesMap.clear(), this.materialCache.clear(), this.geometryCache.clear(), this.pendingSkins.length = 0, this.buffers.length = 0, this.textureRawList.clear(), this.materialsById.clear(), this.materialVariantEntries = [];
 	}
-}, Ws = /* @__PURE__ */ new WeakMap(), getActiveParseContext = (g) => Ws.get(g), AnimState = class {
+}, Gs = /* @__PURE__ */ new WeakMap(), getActiveParseContext = (g) => Gs.get(g), AnimState = class {
 	name;
 	startTime = 0;
 	constructor(g) {
@@ -32674,7 +32674,7 @@ var Ms = {
 		if (S >= 0 && !(3 & S)) return R.set(new Float32Array(g.buffer, S, k)), !0;
 	}
 	return !1;
-}, Gs = Object.freeze({
+}, Ks = Object.freeze({
 	5120: Int8Array,
 	5121: Uint8Array,
 	5122: Int16Array,
@@ -32698,7 +32698,7 @@ var Ms = {
 			let b = (getActiveParseContext(g)?.buffers ?? g.parsingResult?.uris?.buffers)?.[E.buffer];
 			b && (this.bufferURIDataView = b);
 		}
-		switch (this.componentType = Gs[this.accessor.componentType], this.componentType_BYTES_PER_ELEMENT = this.componentType.BYTES_PER_ELEMENT, this.componentType) {
+		switch (this.componentType = Ks[this.accessor.componentType], this.componentType_BYTES_PER_ELEMENT = this.componentType.BYTES_PER_ELEMENT, this.componentType) {
 			case Float32Array:
 				this.getMethod = "getFloat32";
 				break;
@@ -32752,7 +32752,7 @@ var Ms = {
 		}
 		this.dataList = st;
 	}
-}, Ks = /* @__PURE__ */ new WeakMap(), AniTrack_GLTF = class {
+}, qs = /* @__PURE__ */ new WeakMap(), AniTrack_GLTF = class {
 	lastPrevIdx;
 	lastNextIdx;
 	lastInterpolationValue;
@@ -32813,7 +32813,7 @@ var Ms = {
 		b.dispatchWorkgroups(ve);
 	}
 	#o(g) {
-		let { gpuDevice: b } = g, S = Ks.get(b);
+		let { gpuDevice: b } = g, S = qs.get(b);
 		if (!S) {
 			let g = b.createShaderModule({ code: "struct Uniforms{interpolation_value:f32,prev_time_data_index:f32,next_time_data_index:f32,morph_length:f32,vertex_stride:f32,vertex_count:f32,padding1:f32,padding2:f32,};@group(0)@binding(0)var<storage,read>animation_data_list:array<f32>;@group(0)@binding(1)var<uniform>uniforms:Uniforms;@group(0)@binding(2)var<storage,read_write>vertices:array<f32>;@group(0)@binding(3)var<storage,read>origin_data:array<f32>;@group(0)@binding(4)var<storage,read>morph_interleave_data:array<f32>;@compute @workgroup_size(64)fn main(@builtin(global_invocation_id)global_id:vec3<u32>){let vertex_index=global_id.x;let vertex_count=u32(uniforms.vertex_count);let stride=u32(uniforms.vertex_stride);let morph_length=u32(uniforms.morph_length);if(vertex_index>=vertex_count){return;}let base_vertex_index=vertex_index*stride;let base_vertex_index2=vertex_index*3u;let prev_time_offset=u32(uniforms.prev_time_data_index)*morph_length;let next_time_offset=u32(uniforms.next_time_data_index)*morph_length;var prev_weight=origin_data[base_vertex_index];var next_weight=origin_data[base_vertex_index];var prev_weight1=origin_data[base_vertex_index+1u];var next_weight1=origin_data[base_vertex_index+1u];var prev_weight2=origin_data[base_vertex_index+2u];var next_weight2=origin_data[base_vertex_index+2u];for(var morph_index=0u;morph_index<morph_length;morph_index++){let prev_animation_data=animation_data_list[prev_time_offset+morph_index];let next_animation_data=animation_data_list[next_time_offset+morph_index];let morph_base_offset=morph_index*vertex_count*3u;let temp_weight_x=morph_interleave_data[morph_base_offset+base_vertex_index2];prev_weight+=prev_animation_data*temp_weight_x;next_weight+=next_animation_data*temp_weight_x;let temp_weight_y=morph_interleave_data[morph_base_offset+base_vertex_index2+1u];prev_weight1+=prev_animation_data*temp_weight_y;next_weight1+=next_animation_data*temp_weight_y;let temp_weight_z=morph_interleave_data[morph_base_offset+base_vertex_index2+2u];prev_weight2+=prev_animation_data*temp_weight_z;next_weight2+=next_animation_data*temp_weight_z;}let interpolation_diff_x=next_weight-prev_weight;let interpolation_diff_y=next_weight1-prev_weight1;let interpolation_diff_z=next_weight2-prev_weight2;let final_x=prev_weight+uniforms.interpolation_value*interpolation_diff_x;let final_y=prev_weight1+uniforms.interpolation_value*interpolation_diff_y;let final_z=prev_weight2+uniforms.interpolation_value*interpolation_diff_z;vertices[base_vertex_index]=final_x;vertices[base_vertex_index+1u]=final_y;vertices[base_vertex_index+2u]=final_z;}" });
 			S = {
@@ -32825,7 +32825,7 @@ var Ms = {
 						entryPoint: "main"
 					}
 				})
-			}, Ks.set(b, S);
+			}, qs.set(b, S);
 		}
 		this.#e = S.shaderModule, this.#t = S.pipeline, this.#n = b.createBuffer({
 			size: 4 * this.aniDataAnimationInfo.dataList.length,
@@ -32905,16 +32905,16 @@ var Ms = {
 		}
 		this.#a.clear(), this.weightMeshes = [], this.animationTargetMesh = null, this.#e = null, this.#t = null, this.timeAnimationInfo = null, this.aniDataAnimationInfo = null, this.lastCachedItem = null;
 	}
-}, qs = 180 / Math.PI, Js = /* @__PURE__ */ new Set([
+}, Js = 180 / Math.PI, Ys = /* @__PURE__ */ new Set([
 	"__proto__",
 	"constructor",
 	"prototype"
-]), Ys = Object.freeze({
+]), Xs = Object.freeze({
 	alphaCutoff: "cutOff",
 	"normalTexture/scale": "normalScale",
 	"occlusionTexture/strength": "occlusionStrength",
 	"extensions/KHR_materials_emissive_strength/emissiveStrength": "emissiveStrength"
-}), isSafeIdentifier = (g) => g.length > 0 && !Js.has(g) && /^[A-Za-z0-9_]+$/.test(g), parseAnimationPointerPath = (g) => {
+}), isSafeIdentifier = (g) => g.length > 0 && !Ys.has(g) && /^[A-Za-z0-9_]+$/.test(g), parseAnimationPointerPath = (g) => {
 	if (typeof g != "string" || !g.startsWith("/")) return null;
 	let b = g.slice(1).split("/");
 	if (b.length < 3) return null;
@@ -32957,7 +32957,7 @@ var Ms = {
 			} : null;
 		}
 		let b = ((g) => {
-			if (Object.prototype.hasOwnProperty.call(Ys, g)) return Ys[g];
+			if (Object.prototype.hasOwnProperty.call(Xs, g)) return Xs[g];
 			let b = g.split("/"), S = b[b.length - 1];
 			return isSafeIdentifier(S) ? b.length === 3 && b[0] === "extensions" && b[1].startsWith("KHR_materials_") ? `KHR_${S}` : b.length === 2 && b[0] === "pbrMetallicRoughness" || b.length === 1 ? S : null : null;
 		})(O);
@@ -33003,7 +33003,7 @@ var Ms = {
 					return b ? S.property === "yfov" ? {
 						componentCount: 1,
 						apply: (g) => {
-							b.fieldOfView = g * qs;
+							b.fieldOfView = g * Js;
 						}
 					} : S.property === "znear" ? {
 						componentCount: 1,
@@ -33141,7 +33141,7 @@ var Ms = {
 		}
 		return this.#e.get(g)?.[b];
 	}
-}, Xs = /* @__PURE__ */ new WeakMap(), ParsedSkinInfo_GLTF = class {
+}, Zs = /* @__PURE__ */ new WeakMap(), ParsedSkinInfo_GLTF = class {
 	joints = [];
 	inverseBindMatrices;
 	skeletonMesh;
@@ -33180,7 +33180,7 @@ var Ms = {
 	createCompute(g, b, S, E, O, k) {
 		let R = S.interleavedStruct, W = S.stride, q = R.getAttributeOffset("aVertexPosition"), ve = R.getAttributeOffset("aVertexNormal"), Ke = R.define.aVertexTangent ? R.getAttributeOffset("aVertexTangent") : 0, Je = `\n\t\t\t#redgpu_include SYSTEM_UNIFORM;\n\n\t\t\tstruct Uniforms {\n\t\t\t  meshSlotIndex:        u32,\n\t\t\t  searchJointIndexTable:    array<vec4<u32>, ${this.joints.length}>,\n\t\t\t  inverseBindMatrices:    array<mat4x4<f32>, ${this.joints.length}>,\n\t\t\t  \n\t\t\t  // 정점 레이아웃 메타데이터\n\t\t\t  vertexStride:   u32,\n\t\t\t  positionOffset: u32,\n\t\t\t  normalOffset:   u32,\n\t\t\t  tangentOffset:  u32,\n\n\t\t\t  jointSlotIndices:       array<vec4<u32>, ${Math.ceil(this.usedJoints.length / 4)}>,\n\t\t\t  invertNodeGlobalTransform: mat4x4<f32>,\n\t\t\t};\n\t\t\t\n\t\t\tstruct SkinnedVertex {\n\t\t\t  position: vec3<f32>,\n\t\t\t  normal:   vec3<f32>,\n\t\t\t  tangent:  vec4<f32>,\n\t\t\t  currentClipPos: vec4<f32>,\n\t\t\t};\n\t\t\t\n\t\t\t@group(1) @binding(0) var<storage, read>       vertexWeight:  array<vec4<f32>>;\n\t\t\t@group(1) @binding(1) var<storage, read>       vertexJoint:  array<vec4<u32>>;\n\t\t\t@group(1) @binding(2) var<storage, read_write> skinnedVertexBuffer:  array<SkinnedVertex>;\n\t\t\t@group(1) @binding(3) var<storage, read_write> prevSkinnedVertexBuffer:  array<vec4<f32>>;\n\t\t\t@group(1) @binding(4) var<uniform>             uniforms:          Uniforms;\n\t\t\t@group(1) @binding(5) var<storage, read>       originalVertices:  array<f32>;\n\t\t\t\n\t\t\tvar<workgroup> sharedSkinMatrices: array<mat4x4<f32>, ${this.joints.length}>;\n\n\t\t\t@compute @workgroup_size(${this.WORK_SIZE},1,1)\n\t\t\tfn main(\n\t\t\t  @builtin(global_invocation_id) global_id: vec3<u32>,\n\t\t\t  @builtin(local_invocation_id) local_id: vec3<u32>\n\t\t\t) { \n\t\t\t  // --- 1. 워크그룹 협력적 조인트 합성 행렬 계산 (1프레임/1워크그룹당 단 1번만 계산) ---\n\t\t\t  let jointCount = ${this.joints.length}u;\n\t\t\t  let localIdx = local_id.x;\n\t\t\t  \n\t\t\t  for (var i = localIdx; i < jointCount; i += ${this.WORK_SIZE}u) {\n\t\t\t    let localJointIdx = uniforms.searchJointIndexTable[i].x;\n\t\t\t    let jointModelMatrix = globalVertexSSBO[uniforms.jointSlotIndices[localJointIdx >> 2u][localJointIdx & 3u]].matrixList.modelMatrix;\n\t\t\t    let invBind = uniforms.inverseBindMatrices[i];\n\t\t\t    \n\t\t\t    // 합성 행렬 계산하여 공유 메모리에 보존 (메시 로컬 공간으로 직접 변환하여 대규모 좌표계 정밀도 소실 방지)\n\t\t\t    let localJointMatrix = uniforms.invertNodeGlobalTransform * jointModelMatrix;\n\t\t\t    sharedSkinMatrices[i] = localJointMatrix * invBind;\n\t\t\t  }\n\t\t\t  \n\t\t\t  // 모든 스레드가 공유 메모리 작성을 끝마칠 때까지 동기화 대기!\n\t\t\t  workgroupBarrier();\n\n\t\t\t  // --- 2. 버텍스 연산 시작 ---\n\t\t\t  let idx = global_id.x;\n\t\t\t  if (idx >= arrayLength(&vertexWeight)) {\n\t\t\t    return;\n\t\t\t  }\n\t\t\t\n\t\t\t  let weights = vertexWeight[idx];\n\t\t\t  let joints = vertexJoint[idx];\n\t\t\t  \n\t\t\t  // 1. 원본 버텍스 데이터 읽기\n\t\t\t  let baseIdx = idx * uniforms.vertexStride;\n\t\t\t  \n\t\t\t  let posIdx = baseIdx + uniforms.positionOffset;\n\t\t\t  let rawPos = vec3<f32>(\n\t\t\t    originalVertices[posIdx],\n\t\t\t    originalVertices[posIdx + 1u],\n\t\t\t    originalVertices[posIdx + 2u]\n\t\t\t  );\n\t\t\t  \n\t\t\t  let normalIdx = baseIdx + uniforms.normalOffset;\n\t\t\t  let rawNormal = vec3<f32>(\n\t\t\t    originalVertices[normalIdx],\n\t\t\t    originalVertices[normalIdx + 1u],\n\t\t\t    originalVertices[normalIdx + 2u]\n\t\t\t  );\n\t\t\t  \n\t\t\t  // 공유 메모리로부터 사전 계산된 합성 조인트 행렬들 가져와 가중치 합산 (정점당 단 1회의 합성 스킨 행렬 구축)\n\t\t\t  let skinMat = weights.x * sharedSkinMatrices[joints.x] +\n\t\t\t                weights.y * sharedSkinMatrices[joints.y] +\n\t\t\t                weights.z * sharedSkinMatrices[joints.z] +\n\t\t\t                weights.w * sharedSkinMatrices[joints.w];\n\n\t\t\t  var skinnedTangent = vec4<f32>(0.0, 0.0, 0.0, 1.0);\n\t\t\t  if (uniforms.tangentOffset != 0u) {\n\t\t\t    let tangentIdx = baseIdx + uniforms.tangentOffset;\n\t\t\t    let rawTangent = vec4<f32>(\n\t\t\t      originalVertices[tangentIdx],\n\t\t\t      originalVertices[tangentIdx + 1u],\n\t\t\t      originalVertices[tangentIdx + 2u],\n\t\t\t      originalVertices[tangentIdx + 3u]\n\t\t\t    );\n\t\t\t    \n\t\t\t    let skinnedTangentVec4 = skinMat * vec4<f32>(rawTangent.xyz, 0.0);\n\t\t\t    skinnedTangent = vec4<f32>(normalize(skinnedTangentVec4.xyz), rawTangent.w);\n\t\t\t  }\n\n\t\t\t  // --- 3. 정점 속성 변환 (순수 로컬 공간 연산 - 부동소수점 오차 제로) ---\n\t\t\t  let skinnedPos = skinMat * vec4<f32>(rawPos, 1.0);\n\n\t\t\t  // 3. 이전 프레임 결과 보존 (이전 프레임 클립 위치 계산 및 기록)\n\t\t\t  let prevModelMatrix = globalVertexSSBO[uniforms.meshSlotIndex].matrixList.prevModelMatrix;\n\t\t\t  let prevWorldPos = prevModelMatrix * vec4<f32>(skinnedVertexBuffer[idx].position, 1.0);\n\t\t\t  prevSkinnedVertexBuffer[idx] = systemUniforms.projection.prevNoneJitterProjectionViewMatrix * prevWorldPos;\n\t\t\t  \n\t\t\t  // 4. 스키닝 적용된 데이터 기록\n\t\t\t  var skinnedOut: SkinnedVertex;\n\t\t\t  skinnedOut.position = skinnedPos.xyz;\n\t\t\t  \n\t\t\t  let skinnedNormalVec4 = skinMat * vec4<f32>(rawNormal, 0.0);\n\t\t\t  skinnedOut.normal = normalize(skinnedNormalVec4.xyz);\n\t\t\t  \n\t\t\t  skinnedOut.tangent = skinnedTangent;\n\t\t\t  \n\t\t\t  // 현재 프레임의 클립 공간(Jitter 배제) 위치 사전 계산 및 기록!\n\t\t\t  let currentModelMatrix = globalVertexSSBO[uniforms.meshSlotIndex].matrixList.modelMatrix;\n\t\t\t  skinnedOut.currentClipPos = systemUniforms.projection.noneJitterProjectionViewMatrix * (currentModelMatrix * vec4<f32>(skinnedOut.position, 1.0));\n\t\t\t  \n\t\t\t  skinnedVertexBuffer[idx] = skinnedOut;\n\t\t\t}\n    `;
 		this.computeShader = g.resourceManager.createGPUShaderModule(`calcSkinMatrix_${this.usedJoints.length}`, { code: Je });
-		let Ye = g.resourceManager.getGPUBindGroupLayout(Ln.PRESET_GPUBindGroupLayout_System), Ze = Xs.get(b);
+		let Ye = g.resourceManager.getGPUBindGroupLayout(Ln.PRESET_GPUBindGroupLayout_System), Ze = Zs.get(b);
 		if (!Ze) {
 			let g = b.createBindGroupLayout({
 				label: "calcSkinMatrix_skinnerLayout",
@@ -33223,7 +33223,7 @@ var Ms = {
 					label: "calcSkinMatrix_pipelineLayout",
 					bindGroupLayouts: [Ye, g]
 				})
-			}, Xs.set(b, Ze);
+			}, Zs.set(b, Ze);
 		}
 		this.skinnerBindGroupLayout = Ze.skinnerBindGroupLayout, this.computePipeline = b.createComputePipeline({
 			label: "calcSkinMatrix",
@@ -33331,7 +33331,7 @@ var Ms = {
 		E[g] = b * R, E[g + 1] = S * R, E[g + 2] = O * R;
 	}
 	return E;
-}, Zs = /* @__PURE__ */ new Float32Array(), parseAttributeInfo_GLTF = (g, b) => {
+}, Qs = /* @__PURE__ */ new Float32Array(), parseAttributeInfo_GLTF = (g, b) => {
 	let { accessor: S, getMethod: E, componentType: O, bufferViewByteStride: k, bufferURIDataView: R, componentType_BYTES_PER_ELEMENT: W, bufferViewOffset: q, accessorBufferOffset: ve } = b, { type: Ke, count: Je, componentType: Ye, normalized: Ze } = S, Qe;
 	switch (Ke) {
 		case "VEC4":
@@ -33346,7 +33346,7 @@ var Ms = {
 			break;
 		default: return console.warn("알수없는 형식 엑세서 타입", Ke), null;
 	}
-	if (Je <= 0) return Zs;
+	if (Je <= 0) return Qs;
 	let et = !0 === Ze, tt = Qe === 3 && g === "COLOR_0", nt = tt ? 4 : Qe;
 	if (!R) {
 		let g = new Float32Array(Je * nt);
@@ -33395,7 +33395,7 @@ var Ms = {
 	if (!Je || !Ye) return;
 	let Ze = getActiveParseContext(g)?.buffers ?? g.parsingResult?.uris?.buffers, Qe = Ze?.[Je.buffer] ?? null, et = Ze?.[Ye.buffer] ?? null;
 	if (!Qe || !et) return;
-	let tt = Gs[S.componentType], nt = tt.BYTES_PER_ELEMENT, st;
+	let tt = Ks[S.componentType], nt = tt.BYTES_PER_ELEMENT, st;
 	switch (tt) {
 		case Float32Array:
 			st = "getFloat32";
@@ -33419,7 +33419,7 @@ var Ms = {
 			console.warn("Unsupported sparse value componentType", S.componentType);
 			return;
 	}
-	let ct = Gs[q.componentType], mt = ct.BYTES_PER_ELEMENT, gt;
+	let ct = Ks[q.componentType], mt = ct.BYTES_PER_ELEMENT, gt;
 	switch (ct) {
 		case Uint32Array:
 			gt = "getUint32";
@@ -33443,8 +33443,8 @@ var Ms = {
 		}
 		Ct && (O[g + 3] = 1), Et += Dt, Ot += mt;
 	}
-}, Qs = /* @__PURE__ */ new Float32Array(), MorphInfoData_GLTF = class {
-	vertices = Qs;
+}, $s = /* @__PURE__ */ new Float32Array(), MorphInfoData_GLTF = class {
+	vertices = $s;
 	interleaveData;
 }, MorphInfo_GLTF = class {
 	morphInfoDataList = [];
@@ -33460,8 +33460,8 @@ var Ms = {
 			return E?.length && (O.interleaveData = O.vertices), O;
 		})), this.weights = E || [], this.origin = null;
 	}
-}, $s = /* @__PURE__ */ new Float32Array(), expandAttributeByIndices = (g, b, S) => {
-	if (g.length === 0) return $s;
+}, ec = /* @__PURE__ */ new Float32Array(), expandAttributeByIndices = (g, b, S) => {
+	if (g.length === 0) return ec;
 	let E = b.length, O = new Float32Array(E * S);
 	if (S === 2) for (let S = 0; S < E; S++) {
 		let E = 2 * b[S], k = 2 * S;
@@ -33503,7 +33503,7 @@ var Ms = {
 		jointWeights: k,
 		joints: R
 	};
-}, ec = /* @__PURE__ */ new Uint32Array(), resolveWebGPUTopology = (g, b) => {
+}, tc = /* @__PURE__ */ new Uint32Array(), resolveWebGPUTopology = (g, b) => {
 	switch (g) {
 		case 0: return zi.POINT_LIST;
 		case 1:
@@ -33525,7 +33525,7 @@ var Ms = {
 		case 2: {
 			if (O < 2) return {
 				topology: zi.LINE_LIST,
-				indices: ec
+				indices: tc
 			};
 			let g = new Uint32Array(2 * O);
 			for (let S = 0; S < O; S++) {
@@ -33544,7 +33544,7 @@ var Ms = {
 			};
 			if (O < 2) return {
 				topology: zi.LINE_LIST,
-				indices: ec
+				indices: tc
 			};
 			let g = new Uint32Array(2 * (O - 1));
 			for (let S = 0; S < O - 1; S++) g[2 * S] = b[S], g[2 * S + 1] = b[S + 1];
@@ -33556,7 +33556,7 @@ var Ms = {
 		case 5: {
 			if (O < 3) return {
 				topology: zi.TRIANGLE_LIST,
-				indices: ec
+				indices: tc
 			};
 			let g = O - 2, S = new Uint32Array(3 * g);
 			for (let O = 0; O < g; O++) {
@@ -33571,7 +33571,7 @@ var Ms = {
 		case 6: {
 			if (O < 3) return {
 				topology: zi.TRIANGLE_LIST,
-				indices: ec
+				indices: tc
 			};
 			let g = O - 2, S = new Uint32Array(3 * g), k = E ? b[0] : 0;
 			for (let O = 0; O < g; O++) {
@@ -33588,14 +33588,14 @@ var Ms = {
 			indices: b
 		};
 	}
-}, tc = Object.freeze({
+}, nc = Object.freeze({
 	33071: R.CLAMP_TO_EDGE,
 	33648: R.MIRRORED_REPEAT,
 	10497: R.REPEAT
-}), nc = Object.freeze({
+}), rc = Object.freeze({
 	9728: q.NEAREST,
 	9729: q.LINEAR
-}), rc = null, ic = null, getPreferredCanvasFormatCached = () => (rc ||= navigator.gpu.getPreferredCanvasFormat(), rc), getSRGBTextureFormat = () => (ic ||= `${getPreferredCanvasFormatCached()}-srgb`, ic), parseMaterialTexture = (g, b, S, E, O, k = !0) => {
+}), ic = null, ac = null, getPreferredCanvasFormatCached = () => (ic ||= navigator.gpu.getPreferredCanvasFormat(), ic), getSRGBTextureFormat = () => (ac ||= `${getPreferredCanvasFormatCached()}-srgb`, ac), parseMaterialTexture = (g, b, S, E, O, k = !0) => {
 	if (!S) return;
 	let { redGPUContext: R, gltfData: W } = g, q = getActiveParseContext(g)?.textureRawList;
 	if (!q) return;
@@ -33642,7 +33642,7 @@ var Ms = {
 	};
 	if (g.samplers) {
 		let E = g.samplers[b];
-		E && ("magFilter" in E && (S.magFilter = nc[E.magFilter] || q.LINEAR), "minFilter" in E && (S.minFilter = nc[E.minFilter] || q.LINEAR), "wrapS" in E && (S.addressModeU = tc[E.wrapS]), "wrapT" in E && (S.addressModeV = tc[E.wrapT]));
+		E && ("magFilter" in E && (S.magFilter = rc[E.magFilter] || q.LINEAR), "minFilter" in E && (S.minFilter = rc[E.minFilter] || q.LINEAR), "wrapS" in E && (S.addressModeU = nc[E.wrapS]), "wrapT" in E && (S.addressModeV = nc[E.wrapT]));
 	}
 	return S;
 }, parseMaterialInfo_GLTF = (g, b, S, E) => {
@@ -33766,10 +33766,10 @@ var Ms = {
 		b || (b = [], g.set(k, b)), b.push(Ze);
 	}
 	return Je && Ke && Ke.materialCache.set(Ye, Ze), Ze;
-}, ac = /* @__PURE__ */ new Uint32Array(), parseIndicesInfo_GLTF = (g) => {
+}, oc = /* @__PURE__ */ new Uint32Array(), parseIndicesInfo_GLTF = (g) => {
 	let { accessor: b, getMethod: S, bufferURIDataView: E, componentType: O, componentType_BYTES_PER_ELEMENT: k, bufferViewOffset: R, accessorBufferOffset: W } = g, { type: q, count: ve } = b;
-	if (q !== "SCALAR") return console.warn("알수없는 형식 엑세서 타입", g.accessor), ac;
-	if (ve <= 0) return ac;
+	if (q !== "SCALAR") return console.warn("알수없는 형식 엑세서 타입", g.accessor), oc;
+	if (ve <= 0) return oc;
 	let Ke = new Uint32Array(ve), Je = R + W;
 	if (E instanceof DataView) {
 		let g = E.byteOffset + Je;
@@ -33780,9 +33780,9 @@ var Ms = {
 	let Ye = Je;
 	for (let g = 0; g < ve; g++) Ke[g] = E[S](Ye, !0), Ye += k;
 	return Ke;
-}, oc = /* @__PURE__ */ new Float32Array(), sc = /* @__PURE__ */ new Uint32Array(), parseInterleaveData_GLTF = (g, b, S, E, O, k) => {
+}, sc = /* @__PURE__ */ new Float32Array(), cc = /* @__PURE__ */ new Uint32Array(), parseInterleaveData_GLTF = (g, b, S, E, O, k) => {
 	let R = g.length / 3 | 0;
-	if (R <= 0) return oc;
+	if (R <= 0) return sc;
 	let W = new Float32Array(18 * R), q = S.length >= 3 * R, ve = E.length >= 2 * R, Ke = O.length >= 2 * R, Je = b.length >= 4 * R, Ye = k.length >= 4 * R, Ze = 0, Qe = 0, et = 0, tt = 0;
 	for (let nt = 0; nt < R; nt++) {
 		if (W[Ze] = g[et], W[Ze + 1] = g[et + 1], W[Ze + 2] = g[et + 2], q && (W[Ze + 3] = S[et], W[Ze + 4] = S[et + 1], W[Ze + 5] = S[et + 2]), ve) {
@@ -33794,26 +33794,26 @@ var Ms = {
 	return W;
 }, packSkinWeights_GLTF = (g, b) => {
 	let S = 4 * g;
-	if (S <= 0) return oc;
+	if (S <= 0) return sc;
 	if (!b || b.length === 0) return new Float32Array(S);
 	if (b instanceof Float32Array && b.length === S) return b;
 	let E = new Float32Array(S);
 	return b.length > S ? E.set(b instanceof Float32Array ? b.subarray(0, S) : b.slice(0, S)) : E.set(b), E;
 }, packSkinJoints_GLTF = (g, b) => {
 	let S = 4 * g;
-	if (S <= 0) return sc;
+	if (S <= 0) return cc;
 	if (!b || b.length === 0) return new Uint32Array(S);
 	if (b instanceof Uint32Array && b.length === S) return b;
 	let E = new Uint32Array(S);
 	return b.length > S ? E.set(ArrayBuffer.isView(b) ? b.subarray(0, S) : b.slice(0, S)) : E.set(b), E;
-}, cc = /* @__PURE__ */ new Float32Array(), lc = /* @__PURE__ */ new Uint32Array(), uc = new VertexInterleavedStruct({
+}, lc = /* @__PURE__ */ new Float32Array(), uc = /* @__PURE__ */ new Uint32Array(), dc = new VertexInterleavedStruct({
 	aVertexPosition: VertexInterleaveType.float32x3,
 	aVertexNormal: VertexInterleaveType.float32x3,
 	aTexcoord: VertexInterleaveType.float32x2,
 	aTexcoord1: VertexInterleaveType.float32x2,
 	aVertexColor_0: VertexInterleaveType.float32x4,
 	aVertexTangent: VertexInterleaveType.float32x4
-}, "PBR"), dc = new VertexInterleavedStruct({}, "PBR"), fc = new VertexInterleavedStruct({ aVertexWeight: VertexInterleaveType.float32x4 }), pc = uc.arrayStride / 4, bindMaterialVariants = (g, b, S, E, O, k, R, W, q, ve, Ke) => {
+}, "PBR"), fc = new VertexInterleavedStruct({}, "PBR"), pc = new VertexInterleavedStruct({ aVertexWeight: VertexInterleaveType.float32x4 }), mc = dc.arrayStride / 4, bindMaterialVariants = (g, b, S, E, O, k, R, W, q, ve, Ke) => {
 	let Je = S.extensions?.KHR_materials_variants?.mappings;
 	if (!Array.isArray(Je) || Je.length === 0) return;
 	let Ye = /* @__PURE__ */ new Map(), Ze = /* @__PURE__ */ new Map();
@@ -33840,7 +33840,7 @@ var Ms = {
 }, applyInitialMorphTargets = (g, b, S) => {
 	let E = g.animationInfo.morphInfo.morphInfoDataList;
 	if (E.length === 0) return;
-	let O = g.geometry.vertexBuffer.data, k = b > 0 ? pc : 0;
+	let O = g.geometry.vertexBuffer.data, k = b > 0 ? mc : 0;
 	if (!S && k > 0) {
 		let b = E.length, S = O.length / k;
 		for (let R = 0; R < b; R++) {
@@ -33856,16 +33856,16 @@ var Ms = {
 }, quaternionToRotationMat4 = (g, b) => {
 	let S = g[0], E = g[1], O = g[2], k = g[3], R = S + S, W = E + E, q = O + O, ve = S * R, Ke = S * W, Je = S * q, Ye = E * W, Ze = E * q, Qe = O * q, et = k * R, tt = k * W, nt = k * q;
 	return b[0] = 1 - (Ye + Qe), b[4] = Ke - nt, b[8] = Je + tt, b[1] = Ke + nt, b[5] = 1 - (ve + Qe), b[9] = Ze - et, b[2] = Je - tt, b[6] = Ze + et, b[10] = 1 - (ve + Ye), b[3] = 0, b[7] = 0, b[11] = 0, b[12] = 0, b[13] = 0, b[14] = 0, b[15] = 1, b;
-}, mc = 180 / Math.PI, hc = create$4(), gc = create$4(), _c = create$3(), vc = /* @__PURE__ */ new Float32Array(3), setMeshRotation = (g, b) => {
-	b.setRotation(g[0] * mc, g[1] * mc, g[2] * mc);
+}, hc = 180 / Math.PI, gc = create$4(), _c = create$4(), vc = create$3(), yc = /* @__PURE__ */ new Float32Array(3), setMeshRotation = (g, b) => {
+	b.setRotation(g[0] * hc, g[1] * hc, g[2] * hc);
 }, parseTRSAndMATRIX_GLTF = (g, b) => {
 	let { rotation: S, translation: E, scale: O } = b;
 	if ("matrix" in b) {
 		let S = b.matrix;
-		getScaling(_c, S), g.setScale(_c[0], _c[1], _c[2]), g.setPosition(S[12], S[13], S[14]), copy$4(gc, S);
-		let E = _c[0] === 0 ? 1 : 1 / _c[0], O = _c[1] === 0 ? 1 : 1 / _c[1], k = _c[2] === 0 ? 1 : 1 / _c[2];
-		gc[0] *= E, gc[1] *= E, gc[2] *= E, gc[4] *= O, gc[5] *= O, gc[6] *= O, gc[8] *= k, gc[9] *= k, gc[10] *= k, gc[12] = 0, gc[13] = 0, gc[14] = 0, gc[15] = 1, vc[0] = 0, vc[1] = 0, vc[2] = 0, mat4ToEuler(gc, vc, "XYZ"), setMeshRotation(vc, g);
-	} else "rotation" in b && (vc[0] = 0, vc[1] = 0, vc[2] = 0, quaternionToRotationMat4(S, hc), mat4ToEuler(hc, vc), setMeshRotation(vc, g)), "translation" in b && g.setPosition(E[0], E[1], E[2]), "scale" in b && (g.setScale(O[0], O[1], O[2]), (O[0] < 0 || O[1] < 0 || O[2] < 0) && (g.primitiveState.frontFace = Ki.CW));
+		getScaling(vc, S), g.setScale(vc[0], vc[1], vc[2]), g.setPosition(S[12], S[13], S[14]), copy$4(_c, S);
+		let E = vc[0] === 0 ? 1 : 1 / vc[0], O = vc[1] === 0 ? 1 : 1 / vc[1], k = vc[2] === 0 ? 1 : 1 / vc[2];
+		_c[0] *= E, _c[1] *= E, _c[2] *= E, _c[4] *= O, _c[5] *= O, _c[6] *= O, _c[8] *= k, _c[9] *= k, _c[10] *= k, _c[12] = 0, _c[13] = 0, _c[14] = 0, _c[15] = 1, yc[0] = 0, yc[1] = 0, yc[2] = 0, mat4ToEuler(_c, yc, "XYZ"), setMeshRotation(yc, g);
+	} else "rotation" in b && (yc[0] = 0, yc[1] = 0, yc[2] = 0, quaternionToRotationMat4(S, gc), mat4ToEuler(gc, yc), setMeshRotation(yc, g)), "translation" in b && g.setPosition(E[0], E[1], E[2]), "scale" in b && (g.setScale(O[0], O[1], O[2]), (O[0] < 0 || O[1] < 0 || O[2] < 0) && (g.primitiveState.frontFace = Ki.CW));
 }, parseChildren = (g, b, S, E, O) => {
 	if ("children" in E) {
 		let k = E.children, R = k.length;
@@ -33895,10 +33895,10 @@ var Ms = {
 			}
 			let Ke = [], { primitives: Je } = S, Ye = Je.length;
 			for (let Ze = 0; Ze < Ye; Ze++) {
-				let Ye = Je[Ze], Qe = resolveWebGPUTopology(Ye.mode, "indices" in Ye), et = !!(Ye.targets && Ye.targets.length > 0), tt = !(!Ye.attributes || Ye.attributes.WEIGHTS_0 === void 0 && Ye.attributes.JOINTS_0 === void 0), nt = !et && !k && !tt, st = nt ? `${E}_${Ze}` : "", ct = nt ? R.geometryCache.get(st) : void 0, mt, gt, xt, St = null, Ct = null, Tt = !1, Et = !1, Dt = 0, Ot = cc, kt = cc;
+				let Ye = Je[Ze], Qe = resolveWebGPUTopology(Ye.mode, "indices" in Ye), et = !!(Ye.targets && Ye.targets.length > 0), tt = !(!Ye.attributes || Ye.attributes.WEIGHTS_0 === void 0 && Ye.attributes.JOINTS_0 === void 0), nt = !et && !k && !tt, st = nt ? `${E}_${Ze}` : "", ct = nt ? R.geometryCache.get(st) : void 0, mt, gt, xt, St = null, Ct = null, Tt = !1, Et = !1, Dt = 0, Ot = lc, kt = lc;
 				if (ct) mt = ct.geometry, Tt = ct.hasVertexColor, Et = ct.hasVertexTangent, gt = new MorphInfo_GLTF(g, b, Ye, S.weights);
 				else {
-					let q = lc, ve = cc, Ke = cc, Je = cc, tt = cc, ct = cc, At = cc, { attributes: jt } = Ye;
+					let q = uc, ve = lc, Ke = lc, Je = lc, tt = lc, ct = lc, At = lc, { attributes: jt } = Ye;
 					if (jt) for (let S in jt) {
 						let E = new AccessorInfo_GLTF(g, b, jt[S]), O = parseAttributeInfo_GLTF(S, E);
 						if (O) switch (S) {
@@ -33934,15 +33934,15 @@ var Ms = {
 					if (ct.length > 0) Nt = ct;
 					else if (!et && Pt) {
 						let g = expandFlatNormals(ve, q, Ke, Je, tt, Ot, kt);
-						ve = g.vertices, Nt = g.normals, Ke = g.verticesColor_0, Je = g.uvs, tt = g.uvs1, Ot = g.jointWeights, kt = g.joints, q = lc, At = cc;
+						ve = g.vertices, Nt = g.normals, Ke = g.verticesColor_0, Je = g.uvs, tt = g.uvs1, Ot = g.jointWeights, kt = g.joints, q = uc, At = lc;
 					} else Nt = calculateNormals(ve, q);
 					Tt = Ke.length > 0, !At.length && Je.length > 0 && (At = calculateTangents(ve, Nt, Je, q)), Et = At.length > 0;
 					let Ft = parseInterleaveData_GLTF(ve, Ke, Nt, Je, tt, At);
 					Dt = ve.length / 3 | 0, gt = new MorphInfo_GLTF(g, b, Ye, S.weights);
 					let It = nt ? `Vertex_${g.url}_mesh${E}_${Ze}` : `Vertex_${g.url}_${O}_${Ze}_${gt.weights.length ? createUUID() : ""}`, Lt = nt ? `Index_${g.url}_mesh${E}_${Ze}` : `Index_${g.url}_${O}_${Ze}`;
-					if (xt = W.resourceManager.managedVertexBufferState.table.get(It)?.buffer, mt = new Geometry(W, xt || new VertexBuffer(W, Ft, Dt > 0 ? uc : dc, void 0, It), q.length ? new IndexBuffer(W, q, void 0, Lt) : null), k || Ot.length > 0 || kt.length > 0) {
+					if (xt = W.resourceManager.managedVertexBufferState.table.get(It)?.buffer, mt = new Geometry(W, xt || new VertexBuffer(W, Ft, Dt > 0 ? dc : fc, void 0, It), q.length ? new IndexBuffer(W, q, void 0, Lt) : null), k || Ot.length > 0 || kt.length > 0) {
 						let b = packSkinWeights_GLTF(Dt, Ot), S = packSkinJoints_GLTF(Dt, kt), E = `Weight_${g.url}_${O}_${Ze}`, k = `Joint_${g.url}_${O}_${Ze}`;
-						St = new VertexBuffer(W, b, fc, void 0, E), Ct = new IndexBuffer(W, S, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, k);
+						St = new VertexBuffer(W, b, pc, void 0, E), Ct = new IndexBuffer(W, S, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, k);
 					}
 					nt && R.geometryCache.set(st, {
 						geometry: mt,
@@ -33986,11 +33986,11 @@ var Ms = {
 }, parseGLTF = async (g, b, S, E, O, k) => {
 	let R = new GLTFParseContext();
 	((g, b) => {
-		Ws.set(g, b);
+		Gs.set(g, b);
 	})(g, R);
 	let isDestroyed = () => !!g.redGPUContext?.destroyed;
 	try {
-		if (throwIfAborted(O), isDestroyed()) return;
+		if (Ps(O), isDestroyed()) return;
 		let S = ((g) => {
 			let b = g?.extensions?.KHR_materials_variants?.variants;
 			return Array.isArray(b) ? b.map((g, b) => typeof g?.name == "string" && g.name.length > 0 ? g.name : `Variant_${b}`) : [];
@@ -34002,7 +34002,7 @@ var Ms = {
 			isNaN(S) && consoleAndThrowError("GLTFLoader - asset version must be a numerical value"), S < 2 && consoleAndThrowError("GLTFLoader - asset version must be 2.0 or higher");
 		})(b), await nextFrame(O), isDestroyed()) || (await ((g, b, S, E, O) => new Promise((k, R) => {
 			getGLTFBuffersResources(g, b, k, E, R, O, S.buffers);
-		}))(g, b, R, E, O), isDestroyed()) || hasDracoCompression(b) && (await decodeDracoPrimitives(b, R.buffers), throwIfAborted(O), isDestroyed()) || (await nextFrame(O), isDestroyed()) || (((g, b, S) => {
+		}))(g, b, R, E, O), isDestroyed()) || hasDracoCompression(b) && (await decodeDracoPrimitives(b, R.buffers), Ps(O), isDestroyed()) || (await nextFrame(O), isDestroyed()) || (((g, b, S) => {
 			let E = b.scene ?? 0, { scenes: O, skins: k } = b, R = O[E].nodes;
 			for (let E = 0, O = R.length; E < O; E++) parseNode_GLTF(g, b, R[E], g.resultMesh, S);
 			if (k && S.pendingSkins.length > 0) {
@@ -34046,7 +34046,7 @@ var Ms = {
 					});
 				});
 			})(g, R, E, O);
-			if (throwIfAborted(O), isDestroyed()) return;
+			if (Ps(O), isDestroyed()) return;
 			b.textures.forEach((g) => {
 				let { targetTextureKey: b, targetSamplerKey: S, samplerList: E } = g.srcInfo;
 				g.srcInfo.materialList.forEach((O, k) => {
@@ -34060,7 +34060,7 @@ var Ms = {
 				});
 			})(R);
 		}
-		if (throwIfAborted(O), isDestroyed() || (await (async (g, b, S) => {
+		if (Ps(O), isDestroyed() || (await (async (g, b, S) => {
 			let E = b.animations;
 			if (!E || !E.length) return;
 			let { animations: O } = g.parsingResult, k = E.length, R = /* @__PURE__ */ new Map();
@@ -34070,10 +34070,10 @@ var Ms = {
 				for (let E = 0, O = ve.length; E < O; E++) parseAnimationChannel_GLTF(g, Ke, ve[E], q, b, R, S);
 			}
 			for (let b = 0, S = O.length; b < S; b++) g.playAnimation(O[b]);
-		})(g, b, R), throwIfAborted(O), isDestroyed())) return;
+		})(g, b, R), Ps(O), isDestroyed())) return;
 	} finally {
 		((g) => {
-			Ws.delete(g);
+			Gs.delete(g);
 		})(g), R.clear(), ((g) => {
 			if (Array.isArray(g?.buffers)) for (let b = 0, S = g.buffers.length; b < S; b++) {
 				let S = g.buffers[b];
@@ -34082,14 +34082,14 @@ var Ms = {
 		})(b);
 	}
 	isDestroyed() || S?.();
-}, yc = new TextDecoder("utf-8"), bc = Object.freeze([
+}, bc = new TextDecoder("utf-8"), xc = Object.freeze([
 	"image/png",
 	"image/jpeg",
 	"image/gif",
 	"image/webp",
 	"image/ktx2"
 ]), parseFileGLB = async (g, b, S, E, O) => {
-	throwIfAborted(E);
+	Ps(E);
 	let k = getAbsoluteURL(window.location.href, g.filePath + g.fileName), { cache: R, pending: W } = g.redGPUContext.resourceManager.gltfCacheManager.glbCache, progress = () => {
 		if (S) {
 			let b = R.get(k);
@@ -34104,7 +34104,7 @@ var Ms = {
 		}
 	};
 	if (R.has(k)) return progress(), void await parseArrayBuffer(g, R.get(k), b, S, E, O);
-	if (W.has(k)) return await W.get(k), throwIfAborted(E), progress(), void await parseArrayBuffer(g, R.get(k), b, S, E, O);
+	if (W.has(k)) return await W.get(k), Ps(E), progress(), void await parseArrayBuffer(g, R.get(k), b, S, E, O);
 	let q = new Promise((b, O) => {
 		(async (g, b, S = () => {}, E = () => {}) => {
 			try {
@@ -34140,9 +34140,9 @@ var Ms = {
 	});
 	W.set(k, q);
 	let ve = await q;
-	throwIfAborted(E), await parseArrayBuffer(g, ve, b, S, E, O);
+	Ps(E), await parseArrayBuffer(g, ve, b, S, E, O);
 }, parseArrayBuffer = async (g, b, S, E, O, k) => {
-	throwIfAborted(O);
+	Ps(O);
 	let { content: R, binaryChunk: W } = parseBuffer(b);
 	if (R === null) throw Error("JSON content not found");
 	let q = JSON.parse(R);
@@ -34156,7 +34156,7 @@ var Ms = {
 		switch (k += 4, R) {
 			case 0x4e4f534a:
 				let E = new Uint8Array(g, 12 + k, O);
-				b = yc.decode(E);
+				b = bc.decode(E);
 				break;
 			case 5130562: S = new Uint8Array(g, 12 + k, O);
 		}
@@ -34170,7 +34170,7 @@ var Ms = {
 	let { images: S, bufferViews: E } = g, O = /* @__PURE__ */ new Map();
 	if (S && b) for (let g = 0; g < S.length; g++) {
 		let k = S[g], { mimeType: R, bufferView: W } = k;
-		if (bc.includes(R) && W !== void 0) {
+		if (xc.includes(R) && W !== void 0) {
 			let g = E[W].byteOffset || 0, S = E[W].byteLength, q = `${g}_${S}_${R}`;
 			if (O.has(q)) k.uri = O.get(q);
 			else {
@@ -34184,7 +34184,7 @@ var Ms = {
 	meshes: g.meshes ? JSON.parse(JSON.stringify(g.meshes)) : g.meshes,
 	accessors: g.accessors ? JSON.parse(JSON.stringify(g.accessors)) : g.accessors,
 	bufferViews: g.bufferViews ? JSON.parse(JSON.stringify(g.bufferViews)) : g.bufferViews
-} : g, xc = class GLTFLoader extends RedGPUObject {
+} : g, Sc = class GLTFLoader extends RedGPUObject {
 	parsingResult;
 	resultMesh;
 	parsingOption;
@@ -34299,7 +34299,7 @@ var Ms = {
 		};
 		try {
 			this.#r === "glb" ? await parseFileGLB(this, onComplete, this.#m, g, onParsed) : this.#r === "gltf" ? await (async (g, b, S, E, O) => {
-				throwIfAborted(E);
+				Ps(E);
 				let k = getAbsoluteURL(window.location.href, g.filePath + g.fileName), { cache: R, pending: W } = g.redGPUContext.resourceManager.gltfCacheManager.gltfCache, cachedProgress = () => {
 					if (S) {
 						let b = R.get(k);
@@ -34319,7 +34319,7 @@ var Ms = {
 					return;
 				}
 				if (W.has(k)) {
-					await W.get(k), throwIfAborted(E), cachedProgress();
+					await W.get(k), Ps(E), cachedProgress();
 					let q = getData(R.get(k));
 					await nextFrame(E), await parseGLTF(g, q, b, S, E, O);
 					return;
@@ -34351,7 +34351,7 @@ var Ms = {
 				});
 				W.set(k, q);
 				let ve = await q;
-				throwIfAborted(E);
+				Ps(E);
 				let Ke = getData(ve);
 				await nextFrame(E), await parseGLTF(g, Ke, b, S, E, O);
 			})(this, onComplete, this.#m, g, onParsed) : consoleAndThrowError("Unknown file extension: " + this.#r);
@@ -34376,7 +34376,7 @@ var Ms = {
 		}
 	}
 };
-Object.freeze(xc);
+Object.freeze(Sc);
 var PlayAnimationInfo = class {
 	startTime;
 	targetGLTFParsedSingleClip;
@@ -34390,7 +34390,7 @@ var PlayAnimationInfo = class {
 	constructor(g, b) {
 		this.startTime = g, this.targetGLTFParsedSingleClip = b;
 	}
-}, Sc = Object.freeze({
+}, Cc = Object.freeze({
 	__proto__: null,
 	AABB: Ii,
 	OBB: Ri,
@@ -34398,15 +34398,15 @@ var PlayAnimationInfo = class {
 	calculateMeshAABB,
 	calculateMeshCombinedAABB,
 	calculateMeshOBB
-}), Cc = Object.freeze({
+}), wc = Object.freeze({
 	__proto__: null,
 	BaseObject,
 	RedGPUObject
-}), wc = Object.freeze({
+}), Tc = Object.freeze({
 	__proto__: null,
 	ACamera,
 	AController: Ei
-}), Tc = Math.PI / 180, FreeController = class extends Ei {
+}), Ec = Math.PI / 180, FreeController = class extends Ei {
 	#e = {
 		moveForward: "w",
 		moveBack: "s",
@@ -34557,7 +34557,7 @@ var PlayAnimationInfo = class {
 		let S = this.#n ** +b, E = this.#o ** +b, O = (this.#l - this.#m) % 360;
 		O > 180 && (O -= 360), O < -180 && (O += 360), this.#m += O * (1 - E);
 		let k = this.#u - this.#h;
-		this.#h += k * (1 - E), this.#S(g, b) && (identity$1(this.#_), rotateY$2(this.#_, this.#_, this.#m * Tc), rotateX$2(this.#_, this.#_, this.#h * Tc), translate(this.#_, this.#_, this.#v), identity$1(this.#g), translate(this.#g, this.#g, this.#c), multiply$4(this.#g, this.#g, this.#_), this.#c[0] = this.#g[12], this.#c[1] = this.#g[13], this.#c[2] = this.#g[14]), this.#d += (this.#c[0] - this.#d) * (1 - S), this.#f += (this.#c[1] - this.#f) * (1 - S), this.#p += (this.#c[2] - this.#p) * (1 - S), set$3(this.#y, this.#d, this.#f, this.#p), identity$1(this.#g), translate(this.#g, this.#g, this.#y), rotateY$2(this.#g, this.#g, this.#m * Tc), rotateX$2(this.#g, this.#g, this.#h * Tc), this.camera.setPosition(this.#d, this.#f, this.#p), set$3(this.#b, 0, 0, -10), transformMat4$2(this.#b, this.#b, this.#g), this.camera.lookAt(this.#b[0], this.#b[1], this.#b[2]), this.camera.rotationX = this.#h, this.camera.rotationY = this.#m;
+		this.#h += k * (1 - E), this.#S(g, b) && (identity$1(this.#_), rotateY$2(this.#_, this.#_, this.#m * Ec), rotateX$2(this.#_, this.#_, this.#h * Ec), translate(this.#_, this.#_, this.#v), identity$1(this.#g), translate(this.#g, this.#g, this.#c), multiply$4(this.#g, this.#g, this.#_), this.#c[0] = this.#g[12], this.#c[1] = this.#g[13], this.#c[2] = this.#g[14]), this.#d += (this.#c[0] - this.#d) * (1 - S), this.#f += (this.#c[1] - this.#f) * (1 - S), this.#p += (this.#c[2] - this.#p) * (1 - S), set$3(this.#y, this.#d, this.#f, this.#p), identity$1(this.#g), translate(this.#g, this.#g, this.#y), rotateY$2(this.#g, this.#g, this.#m * Ec), rotateX$2(this.#g, this.#g, this.#h * Ec), this.camera.setPosition(this.#d, this.#f, this.#p), set$3(this.#b, 0, 0, -10), transformMat4$2(this.#b, this.#b, this.#g), this.camera.lookAt(this.#b[0], this.#b[1], this.#b[2]), this.camera.rotationX = this.#h, this.camera.rotationY = this.#m;
 	};
 	#S(g, b) {
 		if (!this.checkKeyboardInput(g, this.#e)) return !1;
@@ -34570,13 +34570,13 @@ var PlayAnimationInfo = class {
 	}
 };
 Object.freeze(FreeController);
-var Ec = Math.PI / 180, updateObject3DMatrix = (g, b) => {
+var Dc = Math.PI / 180, updateObject3DMatrix = (g, b) => {
 	let { pixelRectObject: S } = b, E = g.parent, O = g.localMatrix;
 	identity$1(O), translate(O, O, [
 		g.x,
 		g.y,
 		g.z
-	]), rotateX$2(O, O, g.rotationX * Ec), rotateY$2(O, O, g.rotationY * Ec), rotateZ$2(O, O, g.rotationZ * Ec);
+	]), rotateX$2(O, O, g.rotationX * Dc), rotateY$2(O, O, g.rotationY * Dc), rotateZ$2(O, O, g.rotationZ * Dc);
 	let k = [
 		g.scaleX,
 		g.scaleY,
@@ -34587,7 +34587,7 @@ var Ec = Math.PI / 180, updateObject3DMatrix = (g, b) => {
 		-g.pivotY,
 		-g.pivotZ
 	]), E?.modelMatrix ? multiply$4(g.modelMatrix, E.modelMatrix, g.localMatrix) : copy$4(g.modelMatrix, g.localMatrix);
-}, Dc = Math.PI / 180, Oc = create$4(), kc = create$3(), Ac = { pixelRectObject: { height: 1 } }, FollowController = class extends Ei {
+}, Oc = Math.PI / 180, kc = create$4(), Ac = create$3(), jc = { pixelRectObject: { height: 1 } }, FollowController = class extends Ei {
 	#e = 5;
 	#t = 5;
 	#n = .02;
@@ -34722,16 +34722,16 @@ var Ec = Math.PI / 180, updateObject3DMatrix = (g, b) => {
 		this.camera.lookAt(R[0], R[1], R[2]);
 	};
 	#S() {
-		let g = this.#s * Dc, b = this.#u * Dc, S = Math.cos(b), E = Math.sin(b), O = Math.cos(g), k = Math.sin(g), R = this.#_.modelMatrix, W = R[12], q = R[13], ve = R[14];
-		return this.#p ? (set$3(kc, k * this.#e * S, E * this.#e + this.#r, O * this.#e * S), copy$4(Oc, R), Oc[12] = Oc[13] = Oc[14] = 0, transformMat4$2(kc, kc, Oc), set$3(this.#y, W + kc[0], q + kc[1], ve + kc[2])) : set$3(this.#y, W + this.#e * S * k, q + this.#r + this.#e * E, ve + this.#e * S * O);
+		let g = this.#s * Oc, b = this.#u * Oc, S = Math.cos(b), E = Math.sin(b), O = Math.cos(g), k = Math.sin(g), R = this.#_.modelMatrix, W = R[12], q = R[13], ve = R[14];
+		return this.#p ? (set$3(Ac, k * this.#e * S, E * this.#e + this.#r, O * this.#e * S), copy$4(kc, R), kc[12] = kc[13] = kc[14] = 0, transformMat4$2(Ac, Ac, kc), set$3(this.#y, W + Ac[0], q + Ac[1], ve + Ac[2])) : set$3(this.#y, W + this.#e * S * k, q + this.#r + this.#e * E, ve + this.#e * S * O);
 	}
 	#C() {
-		set$3(kc, this.#m, this.#h, this.#g);
+		set$3(Ac, this.#m, this.#h, this.#g);
 		let g = this.#_.modelMatrix, b = g[12], S = g[13], E = g[14];
-		return !this.#p || this.#m === 0 && this.#h === 0 && this.#g === 0 || (copy$4(Oc, g), Oc[12] = Oc[13] = Oc[14] = 0, transformMat4$2(kc, kc, Oc)), set$3(this.#b, b + kc[0], S + kc[1], E + kc[2]);
+		return !this.#p || this.#m === 0 && this.#h === 0 && this.#g === 0 || (copy$4(kc, g), kc[12] = kc[13] = kc[14] = 0, transformMat4$2(Ac, Ac, kc)), set$3(this.#b, b + Ac[0], S + Ac[1], E + Ac[2]);
 	}
 	#w() {
-		updateObject3DMatrix(this.#_, Ac), this.#e = this.#t, this.#r = this.#i, this.#s = this.#c, this.#u = this.#d;
+		updateObject3DMatrix(this.#_, jc), this.#e = this.#t, this.#r = this.#i, this.#s = this.#c, this.#u = this.#d;
 		let g = this.#S();
 		copy$3(this.#v, g), this.camera.setPosition(this.#v[0], this.#v[1], this.#v[2]);
 		let b = this.#C();
@@ -34739,7 +34739,7 @@ var Ec = Math.PI / 180, updateObject3DMatrix = (g, b) => {
 	}
 };
 Object.freeze(FollowController);
-var jc = Math.PI / 180, Mc = 1e-4, OrbitController = class extends Ei {
+var Mc = Math.PI / 180, Nc = 1e-4, OrbitController = class extends Ei {
 	#e = 0;
 	#t = 0;
 	#n = 0;
@@ -34864,21 +34864,21 @@ var jc = Math.PI / 180, Mc = 1e-4, OrbitController = class extends Ei {
 		if (this.#r < S.nearClipping && (this.#r = S.nearClipping), this.#r < this.#o && (this.#r = this.#o), this.#r > this.#s && (this.#r = this.#s), b === 0) this.#m = this.#c, this.#h = this.#l, this.#g = this.#r;
 		else {
 			let g = this.#c - this.#m;
-			Math.abs(g) > Mc ? this.#m += g * (1 - this.#d ** +b) : this.#m = this.#c;
+			Math.abs(g) > Nc ? this.#m += g * (1 - this.#d ** +b) : this.#m = this.#c;
 			let S = this.#l - this.#h;
-			Math.abs(S) > Mc ? this.#h += S * (1 - this.#d ** +b) : this.#h = this.#l;
+			Math.abs(S) > Nc ? this.#h += S * (1 - this.#d ** +b) : this.#h = this.#l;
 			let E = this.#r - this.#g;
 			Math.abs(E) > 1e-4 ? this.#g += E * (1 - this.#a ** +b) : this.#g = this.#r;
 		}
 		this.#g < S.nearClipping && (this.#g = S.nearClipping);
-		let E = this.#m * jc, O = this.#h * jc, k = Math.sin(E), R = Math.cos(E), W = Math.sin(O), q = Math.cos(O), ve = R, Ke = -k, Je = k * W, Ye = q, Ze = R * W, Qe = k * q, et = -W, tt = R * q, nt = this.#e + Qe * this.#g, st = this.#t + et * this.#g, ct = this.#n + tt * this.#g;
+		let E = this.#m * Mc, O = this.#h * Mc, k = Math.sin(E), R = Math.cos(E), W = Math.sin(O), q = Math.cos(O), ve = R, Ke = -k, Je = k * W, Ye = q, Ze = R * W, Qe = k * q, et = -W, tt = R * q, nt = this.#e + Qe * this.#g, st = this.#t + et * this.#g, ct = this.#n + tt * this.#g;
 		S.setPosition(nt, st, ct), S.rotationX = this.#h, S.rotationY = this.#m;
 		let mt = S.viewMatrix;
 		mt[0] = ve, mt[1] = Je, mt[2] = Qe, mt[3] = 0, mt[4] = 0, mt[5] = Ye, mt[6] = et, mt[7] = 0, mt[8] = Ke, mt[9] = Ze, mt[10] = tt, mt[11] = 0, mt[12] = -(ve * nt + Ke * ct), mt[13] = -(Je * nt + Ye * st + Ze * ct), mt[14] = -(Qe * nt + et * st + tt * ct), mt[15] = 1;
 	};
 };
 Object.freeze(OrbitController);
-var Nc = Math.PI / 180, IsometricController = class extends Ei {
+var Pc = Math.PI / 180, IsometricController = class extends Ei {
 	#e = 45;
 	#t = 1;
 	#n = 1;
@@ -34911,7 +34911,7 @@ var Nc = Math.PI / 180, IsometricController = class extends Ei {
 				this.#n -= g.deltaY / 100 * this.#i, this.#n = Math.max(this.#a, Math.min(this.#o, this.#n));
 			},
 			HD_Move: (b, S) => {
-				let E = this.#e * Nc, O = Math.cos(E), k = Math.sin(E), R = this.#s / this.#t / g.boundingClientRect.height, W = b * R * this.#_, q = S * R * this.#_, ve = -W * O - q * k, Ke = -W * -k - q * O;
+				let E = this.#e * Pc, O = Math.cos(E), k = Math.sin(E), R = this.#s / this.#t / g.boundingClientRect.height, W = b * R * this.#_, q = S * R * this.#_, ve = -W * O - q * k, Ke = -W * -k - q * O;
 				this.#f += ve, this.#p += Ke, this.#y = !0;
 			},
 			HD_TouchPinch: (g) => {
@@ -35017,7 +35017,7 @@ var Nc = Math.PI / 180, IsometricController = class extends Ei {
 		this.#x(g, b), this.#t = this.#n + (this.#t - this.#n) * this.#r ** +b, this.#s = this.#c + (this.#s - this.#c) * this.#l ** +b;
 		let S = (this.#y ? this.#v : this.#h) ** +b;
 		this.#u = this.#f + (this.#u - this.#f) * S, this.#d = this.#p + (this.#d - this.#p) * S;
-		let E = this.#e * Nc, { width: O, height: k } = g.pixelRectObject, R = O / k, W = this.#s / this.#t, q = W * R, ve = this.#s / 15, Ke = 15 * ve / this.#t, Je = 12 * ve / this.#t, Ye = this.#u + Math.cos(E) * Ke, Ze = Je, Qe = this.#d + Math.sin(E) * Ke;
+		let E = this.#e * Pc, { width: O, height: k } = g.pixelRectObject, R = O / k, W = this.#s / this.#t, q = W * R, ve = this.#s / 15, Ke = 15 * ve / this.#t, Je = 12 * ve / this.#t, Ye = this.#u + Math.cos(E) * Ke, Ze = Je, Qe = this.#d + Math.sin(E) * Ke;
 		this.camera.setPosition(Ye, Ze, Qe), this.camera.lookAt(this.#u, 0, this.#d);
 		let et = this.camera;
 		et.left = -q / 2, et.right = q / 2, et.top = W / 2, et.bottom = -W / 2;
@@ -35026,15 +35026,15 @@ var Nc = Math.PI / 180, IsometricController = class extends Ei {
 		if (!this.checkKeyboardInput(g, this.#g)) return !1;
 		let { keyboardKeyBuffer: S } = g.redGPUContext, E = this.#g, O = this.#m * b, k = 0, R = 0, W = 0, q = 0;
 		S[E.moveUp] && (k = O), S[E.moveDown] && (R = O), S[E.moveLeft] && (W = O), S[E.moveRight] && (q = O);
-		let ve = this.#e * Nc, Ke = Math.cos(ve), Je = Math.sin(ve), Ye = (R - k) * Ke + (q - W) * Ke, Ze = (R - k) * Je + (q - W) * -Je;
+		let ve = this.#e * Pc, Ke = Math.cos(ve), Je = Math.sin(ve), Ye = (R - k) * Ke + (q - W) * Ke, Ze = (R - k) * Je + (q - W) * -Je;
 		return this.#f += Ye, this.#p += Ze, this.#y = !1, !0;
 	}
 };
 Object.freeze(IsometricController);
-var Pc = Object.freeze({
+var Fc = Object.freeze({
 	__proto__: null,
 	Camera2D,
-	Core: wc,
+	Core: Tc,
 	FollowController,
 	FreeController,
 	IsometricController,
@@ -35043,7 +35043,7 @@ var Pc = Object.freeze({
 	PerspectiveCamera
 });
 create$4();
-var Fc = Object.freeze({
+var Ic = Object.freeze({
 	__proto__: null,
 	SimpleCharacterController: class extends RedGPUObject {
 		speed;
@@ -35181,28 +35181,28 @@ var Fc = Object.freeze({
 			this.useKeyboard && E && this.#a && (this.#i = this.jumpForce, this.#a = !1), this.#a || (this.#i -= this.gravity * b), this.#e.y += this.#i * b, this.#e.y <= this.floorHeight ? (this.#e.y = this.floorHeight, this.#i = 0, this.#a = !0) : this.#a ? (this.#e.y = this.floorHeight, this.#i = 0) : this.#i <= 0 && (this.#a = !1);
 		}
 	}
-}), Ic = Object.freeze({
+}), Lc = Object.freeze({
 	__proto__: null,
 	RedGPUContextDetector,
 	RedGPUContextObserver,
 	RedGPUContextSizeManager: Rn,
 	RedGPUContextViewContainer
-}), Lc = Object.freeze({
-	__proto__: null,
-	Core: Ic,
-	RedGPUContext
 }), Rc = Object.freeze({
+	__proto__: null,
+	Core: Lc,
+	RedGPUContext
+}), zc = Object.freeze({
 	__proto__: null,
 	ColorRGB,
 	ColorRGBA,
 	convertHexToRgb,
 	convertRgbToHex,
 	convertSrgbToLinear
-}), zc = Object.freeze({
+}), Bc = Object.freeze({
 	__proto__: null,
 	COMMAND_ENCODER_TYPE: tt,
 	CommandEncoderManager
-}), Bc = Object.freeze({
+}), Vc = Object.freeze({
 	__proto__: null,
 	InstanceIdGenerator,
 	TextureParser: {
@@ -35335,7 +35335,7 @@ definePositiveNumber(SkyBoxMaterial, [
 		value: 0
 	}
 ]), defineCubeTexture(SkyBoxMaterial, [{ key: "texture0" }, { key: "transitionTexture" }]), defineTexture(SkyBoxMaterial, [{ key: "transitionMask" }]), defineSampler(SkyBoxMaterial, [{ key: "sampler0" }]), Object.freeze(SkyBoxMaterial);
-var Vc = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec4<f32>,};struct VertexUniforms{modelMatrix:mat4x4<f32>,};@group(1)@binding(0)var<uniform>vertexUniforms:VertexUniforms;@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let u_camera=systemUniforms.camera;let u_viewMatrix=u_camera.viewMatrix;let u_projectionMatrix=systemUniforms.projection.noneJitterProjectionMatrix;var viewRotation=u_viewMatrix;viewRotation[3]=vec4<f32>(.0,.0,.0,1.0);let clipPos=u_projectionMatrix*viewRotation*vertexUniforms.modelMatrix*vec4<f32>(inputData.position,1.0);output.position=vec4<f32>(clipPos.xy,clipPos.w*0.99999,clipPos.w);output.vertexPosition=vec4<f32>(inputData.position,1.0);return output;}", SkyBox = class extends RedGPUObject {
+var Hc = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec4<f32>,};struct VertexUniforms{modelMatrix:mat4x4<f32>,};@group(1)@binding(0)var<uniform>vertexUniforms:VertexUniforms;@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let u_camera=systemUniforms.camera;let u_viewMatrix=u_camera.viewMatrix;let u_projectionMatrix=systemUniforms.projection.noneJitterProjectionMatrix;var viewRotation=u_viewMatrix;viewRotation[3]=vec4<f32>(.0,.0,.0,1.0);let clipPos=u_projectionMatrix*viewRotation*vertexUniforms.modelMatrix*vec4<f32>(inputData.position,1.0);output.position=vec4<f32>(clipPos.xy,clipPos.w*0.99999,clipPos.w);output.vertexPosition=vec4<f32>(inputData.position,1.0);return output;}", SkyBox = class extends RedGPUObject {
 	modelMatrix = create$4();
 	gpuRenderInfo;
 	#e = !0;
@@ -35425,7 +35425,7 @@ var Vc = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@location(0)position:v
 	}
 	#g() {
 		let { resourceManager: g, redGPUContext: b } = this;
-		this.#m = g.wgslParser.parse("SKYBOX_VERTEX", Vc);
+		this.#m = g.wgslParser.parse("SKYBOX_VERTEX", Hc);
 		let S = this.#m.uniforms.vertexUniforms, E = g.getGPUBindGroupLayout("SKYBOX_VERTEX_BIND_GROUP_LAYOUT") || g.createBindGroupLayout("SKYBOX_VERTEX_BIND_GROUP_LAYOUT", getVertexBindGroupLayoutDescriptorFromShaderInfo(this.#m, 1)), O = new UniformBuffer(b, new ArrayBuffer(S.arrayBufferByteLength), "SKYBOX_VERTEX_UNIFORM_BUFFER", "SKYBOX_VERTEX_UNIFORM_BUFFER");
 		identity$1(this.modelMatrix), O.writeOnlyBuffer(S.members.modelMatrix, this.modelMatrix);
 		let k = {
@@ -35444,7 +35444,7 @@ var Vc = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@location(0)position:v
 	}
 	#_() {
 		let { resourceManager: g, gpuDevice: b, antialiasingManager: S } = this, E = {
-			module: g.createGPUShaderModule("VERTEX_MODULE_SKYBOX", { code: Vc }),
+			module: g.createGPUShaderModule("VERTEX_MODULE_SKYBOX", { code: Hc }),
 			entryPoint: "main",
 			buffers: this.#n.gpuRenderInfo.buffers
 		}, O = g.getGPUBindGroupLayout("SKYBOX_VERTEX_BIND_GROUP_LAYOUT") || g.createBindGroupLayout("SKYBOX_VERTEX_BIND_GROUP_LAYOUT", getVertexBindGroupLayoutDescriptorFromShaderInfo(this.#m, 1)), k = [
@@ -35464,10 +35464,10 @@ var Vc = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@location(0)position:v
 	}
 };
 Object.freeze(SkyBox);
-var Hc = Object.freeze({
+var Uc = Object.freeze({
 	__proto__: null,
 	SkyBoxMaterial
-}), Uc = "#redgpu_include skyAtmosphere.skyAtmosphereFn @group(0)@binding(0)var transmittanceLUT:texture_storage_2d<rgba16float,write>;@group(0)@binding(1)var<uniform>params:SkyAtmosphere;@compute @workgroup_size(8,8)fn main(@builtin(global_invocation_id)global_id:vec3<u32>){let size=textureDimensions(transmittanceLUT);if(global_id.x>=size.x||global_id.y>=size.y){return;}let uv=(vec2<f32>(global_id.xy)+0.5)/vec2<f32>(size);let x=uv.x*2.0-1.0;let cosTheta=sign(x)*x*x;let viewHeight=clamp((1.0-uv.y)*params.atmosphereHeight,.0,params.atmosphereHeight);let T=exp(-min(getOpticalDepth(viewHeight,cosTheta),vec3<f32>(MAX_TAU)));textureStore(transmittanceLUT,global_id.xy,vec4<f32>(T,1.0));}fn getOpticalDepth(viewHeight:f32,cosTheta:f32)->vec3<f32>{let groundRadius=params.groundRadius;let rayOrigin=vec3<f32>(.0,viewHeight+groundRadius,.0);let sinTheta=sqrt(max(.0,1.0-cosTheta*cosTheta));let rayDir=vec3<f32>(sinTheta,cosTheta,.0);let tMax=getRaySphereIntersection(rayOrigin,rayDir,groundRadius+params.atmosphereHeight);if(tMax<=.0){return vec3<f32>(.0);}let tEarth=getRaySphereIntersection(rayOrigin,rayDir,groundRadius);if(groundRadius>.0&&tEarth>.0){return vec3<f32>(MAX_TAU);}return integrateOpticalDepth(rayOrigin,rayDir,.0,tMax,TRANSMITTANCE_STEPS,params);}", ASkyAtmosphereLUTGenerator = class extends RedGPUObject {
+}), Wc = "#redgpu_include skyAtmosphere.skyAtmosphereFn @group(0)@binding(0)var transmittanceLUT:texture_storage_2d<rgba16float,write>;@group(0)@binding(1)var<uniform>params:SkyAtmosphere;@compute @workgroup_size(8,8)fn main(@builtin(global_invocation_id)global_id:vec3<u32>){let size=textureDimensions(transmittanceLUT);if(global_id.x>=size.x||global_id.y>=size.y){return;}let uv=(vec2<f32>(global_id.xy)+0.5)/vec2<f32>(size);let x=uv.x*2.0-1.0;let cosTheta=sign(x)*x*x;let viewHeight=clamp((1.0-uv.y)*params.atmosphereHeight,.0,params.atmosphereHeight);let T=exp(-min(getOpticalDepth(viewHeight,cosTheta),vec3<f32>(MAX_TAU)));textureStore(transmittanceLUT,global_id.xy,vec4<f32>(T,1.0));}fn getOpticalDepth(viewHeight:f32,cosTheta:f32)->vec3<f32>{let groundRadius=params.groundRadius;let rayOrigin=vec3<f32>(.0,viewHeight+groundRadius,.0);let sinTheta=sqrt(max(.0,1.0-cosTheta*cosTheta));let rayDir=vec3<f32>(sinTheta,cosTheta,.0);let tMax=getRaySphereIntersection(rayOrigin,rayDir,groundRadius+params.atmosphereHeight);if(tMax<=.0){return vec3<f32>(.0);}let tEarth=getRaySphereIntersection(rayOrigin,rayDir,groundRadius);if(groundRadius>.0&&tEarth>.0){return vec3<f32>(MAX_TAU);}return integrateOpticalDepth(rayOrigin,rayDir,.0,tMax,TRANSMITTANCE_STEPS,params);}", ASkyAtmosphereLUTGenerator = class extends RedGPUObject {
 	#e;
 	#t;
 	#n;
@@ -35551,7 +35551,7 @@ var TransmittanceGenerator = class extends ASkyAtmosphereLUTGenerator {
 		super.destroy(), this.#e = null, this.#t = null, this.#n = null;
 	}
 	#r() {
-		let g = this.resourceManager.wgslParser.parse("SkyAtmosphere_Transmittance_Generator", Uc);
+		let g = this.resourceManager.wgslParser.parse("SkyAtmosphere_Transmittance_Generator", Wc);
 		this.#e = new DirectTexture(this.redGPUContext, `SkyAtmosphere_Transmittance_LUTTexture_${createUUID()}`, this.createLUTTexture()), this.#n = this.createComputePipeline("SkyAtmosphere_Transmittance_Pipeline", g.defaultSource), this.#t = this.createBindGroup("SkyAtmosphere_Transmittance_BindGroup", this.#n, [{
 			binding: 0,
 			resource: this.#e.gpuTextureView
@@ -35693,7 +35693,7 @@ var AerialPerspectiveGenerator = class extends ASkyAtmosphereLUTGenerator {
 	}
 };
 Object.freeze(AerialPerspectiveGenerator);
-var Wc = Object.freeze({
+var Gc = Object.freeze({
 	width: 32,
 	height: 32,
 	depthOrArrayLayers: 6
@@ -35825,7 +35825,7 @@ var Wc = Object.freeze({
 				z: 6
 			}
 		}, this.#c = (g) => {
-			g.copyTextureToTexture(this.#o, this.#s, Wc);
+			g.copyTextureToTexture(this.#o, this.#s, Gc);
 		}, this.#l = this.createComputePipeline("SkyLight_Source_Bake_Pipeline", E.defaultSource);
 	}
 };
@@ -35933,7 +35933,7 @@ var SkyAtmosphereBackground = class extends RedGPUObject {
 	}
 };
 Object.freeze(SkyAtmosphereBackground);
-var Gc = "let rawDepth=fetchDepth(fragCoord);if(rawDepth>=1.0){discard;return vec4<f32>(.0);}let invP=systemUniforms.projection.inverseProjectionMatrix;let viewSpacePos=vec3<f32>((uv.x*2.0-1.0)*invP[0][0],((1.0-uv.y)*2.0-1.0)*invP[1][1],-1.0);let dotPos=dot(viewSpacePos,viewSpacePos);let invRayLengthRatio=inverseSqrt(dotPos);let rayLengthRatio=dotPos*invRayLengthRatio;let worldRotation=mat3x3<f32>(systemUniforms.camera.inverseViewMatrix[0].xyz,systemUniforms.camera.inverseViewMatrix[1].xyz,systemUniforms.camera.inverseViewMatrix[2].xyz);let viewDir=(worldRotation*viewSpacePos)*invRayLengthRatio;let sunDir=normalize(uniforms.sunDirection);let viewSunCos=dot(viewDir,sunDir);let mappingH=max(.0,uniforms.cameraHeight);let groundRadius=uniforms.groundRadius;let depthKm=getLinearizeDepth(rawDepth,systemUniforms.camera.nearClipping,systemUniforms.camera.farClipping)/1000.0;let actualDist=depthKm*rayLengthRatio;let maxApDist=uniforms.aerialPerspectiveDistanceScale;let apDist=clamp(actualDist-uniforms.aerialPerspectiveStartDepth,.0,maxApDist);let apW=saturate(sqrt(apDist*(1.0/maxApDist)));var apSample=textureSampleLevel(aerialPerspectiveLUT,basicSampler,vec3<f32>(uv.x,uv.y,apW),.0);if(actualDist<NEAR_FIELD_CORRECTION_DIST){let d=getAtmosphereDensities(mappingH,uniforms);let sunT=getTransmittance(transmittanceLUT,basicSampler,mappingH,sunDir.y,uniforms.atmosphereHeight);let scatR=uniforms.rayleighScattering*d.rhoR*uniforms.skyLuminanceFactor;let scatM=uniforms.mieScattering*d.rhoM*uniforms.skyLuminanceFactor;let phaseR=phaseRayleigh(viewSunCos);let phaseM=phaseMie(viewSunCos,uniforms.mieAnisotropy);let localScat=(scatR*phaseR+scatM*phaseM)*sunT;let localExt=scatR+(uniforms.mieScattering+uniforms.mieAbsorption)*d.rhoM*uniforms.skyLuminanceFactor+uniforms.absorptionCoefficient*d.rhoO;let analyticalScat=localScat*actualDist;let analyticalTrans=exp(-localExt*actualDist);let analyticalA=(analyticalTrans.r+analyticalTrans.g+analyticalTrans.b)*(1.0/3.0);apSample=mix(vec4<f32>(analyticalScat,analyticalA),apSample,smoothstep(.0,NEAR_FIELD_CORRECTION_DIST,actualDist));}let baseScattering=apSample.rgb;let atmosphereTrans=apSample.a;let sceneBlendingTrans=apSample.a;let camPos=vec3<f32>(.0,mappingH+groundRadius,.0);var addedRadiance=vec3<f32>(.0);if(getPlanetShadowMask(camPos,sunDir,groundRadius)>.0){let transVec=vec3<f32>(atmosphereTrans);addedRadiance=getMieGlowAmountUnit(viewSunCos,mappingH,uniforms,transmittanceLUT,basicSampler,transVec);}let totalScattering=(baseScattering+addedRadiance)*(uniforms.sunIntensity*systemUniforms.preExposure);return vec4<f32>(totalScattering,saturate(sceneBlendingTrans));", SkyAtmospherePostEffect = class extends ASingleRenderPassPostEffect {
+var Kc = "let rawDepth=fetchDepth(fragCoord);if(rawDepth>=1.0){discard;return vec4<f32>(.0);}let invP=systemUniforms.projection.inverseProjectionMatrix;let viewSpacePos=vec3<f32>((uv.x*2.0-1.0)*invP[0][0],((1.0-uv.y)*2.0-1.0)*invP[1][1],-1.0);let dotPos=dot(viewSpacePos,viewSpacePos);let invRayLengthRatio=inverseSqrt(dotPos);let rayLengthRatio=dotPos*invRayLengthRatio;let worldRotation=mat3x3<f32>(systemUniforms.camera.inverseViewMatrix[0].xyz,systemUniforms.camera.inverseViewMatrix[1].xyz,systemUniforms.camera.inverseViewMatrix[2].xyz);let viewDir=(worldRotation*viewSpacePos)*invRayLengthRatio;let sunDir=normalize(uniforms.sunDirection);let viewSunCos=dot(viewDir,sunDir);let mappingH=max(.0,uniforms.cameraHeight);let groundRadius=uniforms.groundRadius;let depthKm=getLinearizeDepth(rawDepth,systemUniforms.camera.nearClipping,systemUniforms.camera.farClipping)/1000.0;let actualDist=depthKm*rayLengthRatio;let maxApDist=uniforms.aerialPerspectiveDistanceScale;let apDist=clamp(actualDist-uniforms.aerialPerspectiveStartDepth,.0,maxApDist);let apW=saturate(sqrt(apDist*(1.0/maxApDist)));var apSample=textureSampleLevel(aerialPerspectiveLUT,basicSampler,vec3<f32>(uv.x,uv.y,apW),.0);if(actualDist<NEAR_FIELD_CORRECTION_DIST){let d=getAtmosphereDensities(mappingH,uniforms);let sunT=getTransmittance(transmittanceLUT,basicSampler,mappingH,sunDir.y,uniforms.atmosphereHeight);let scatR=uniforms.rayleighScattering*d.rhoR*uniforms.skyLuminanceFactor;let scatM=uniforms.mieScattering*d.rhoM*uniforms.skyLuminanceFactor;let phaseR=phaseRayleigh(viewSunCos);let phaseM=phaseMie(viewSunCos,uniforms.mieAnisotropy);let localScat=(scatR*phaseR+scatM*phaseM)*sunT;let localExt=scatR+(uniforms.mieScattering+uniforms.mieAbsorption)*d.rhoM*uniforms.skyLuminanceFactor+uniforms.absorptionCoefficient*d.rhoO;let analyticalScat=localScat*actualDist;let analyticalTrans=exp(-localExt*actualDist);let analyticalA=(analyticalTrans.r+analyticalTrans.g+analyticalTrans.b)*(1.0/3.0);apSample=mix(vec4<f32>(analyticalScat,analyticalA),apSample,smoothstep(.0,NEAR_FIELD_CORRECTION_DIST,actualDist));}let baseScattering=apSample.rgb;let atmosphereTrans=apSample.a;let sceneBlendingTrans=apSample.a;let camPos=vec3<f32>(.0,mappingH+groundRadius,.0);var addedRadiance=vec3<f32>(.0);if(getPlanetShadowMask(camPos,sunDir,groundRadius)>.0){let transVec=vec3<f32>(atmosphereTrans);addedRadiance=getMieGlowAmountUnit(viewSunCos,mappingH,uniforms,transmittanceLUT,basicSampler,transVec);}let totalScattering=(baseScattering+addedRadiance)*(uniforms.sunIntensity*systemUniforms.preExposure);return vec4<f32>(totalScattering,saturate(sceneBlendingTrans));", SkyAtmospherePostEffect = class extends ASingleRenderPassPostEffect {
 	#e;
 	#t;
 	#n;
@@ -35961,7 +35961,7 @@ var Gc = "let rawDepth=fetchDepth(fragCoord);if(rawDepth>=1.0){discard;return ve
 			texture: O.gpuTexture,
 			textureView: O.gpuTextureView
 		};
-		let k = ["let uniforms = systemUniforms.skyAtmosphere;", Gc].join("\n");
+		let k = ["let uniforms = systemUniforms.skyAtmosphere;", Kc].join("\n");
 		this.init(g, "POST_EFFECT_SKY_ATMOSPHERE", createBasicRenderPassPostEffectCode(k, "#redgpu_include depth.getLinearizeDepth\n#redgpu_include skyAtmosphere.skyAtmosphereFn\nfn fetchDepth(pos: vec2<u32>) -> f32 {\n    let dSize = textureDimensions(depthTexture);\n    let clampedPos = min(pos, dSize - 1u);\n    return textureLoad(depthTexture, clampedPos, 0);\n}", [
 			{
 				name: "transmittanceLUT",
@@ -35985,7 +35985,7 @@ var Gc = "let rawDepth=fetchDepth(fragCoord);if(rawDepth>=1.0){discard;return ve
 	}
 };
 Object.freeze(SkyAtmospherePostEffect);
-var Kc = 1e-4, SkyAtmosphere = class extends RedGPUObject {
+var qc = 1e-4, SkyAtmosphere = class extends RedGPUObject {
 	#e;
 	#t;
 	#n;
@@ -36084,7 +36084,7 @@ var Kc = 1e-4, SkyAtmosphere = class extends RedGPUObject {
 	});
 	constructor(g) {
 		super(g);
-		let b = g.resourceManager.wgslParser.parse("SkyAtmosphere_Transmittance_Generator", Uc).uniforms.params;
+		let b = g.resourceManager.wgslParser.parse("SkyAtmosphere_Transmittance_Generator", Wc).uniforms.params;
 		this.#a = new UniformBuffer(this.redGPUContext, new ArrayBuffer(b.arrayBufferByteLength), "SkyAtmosphere_Shared_UniformBuffer"), this.#i = new Sampler(g, {
 			magFilter: "linear",
 			minFilter: "linear",
@@ -36263,11 +36263,11 @@ var Kc = 1e-4, SkyAtmosphere = class extends RedGPUObject {
 		if (this.#_ === b) return;
 		if (this.#u.cloudTimeMultiplier !== 0) {
 			let b = .001 * g.renderViewStateData.time * this.#u.cloudTimeMultiplier;
-			Math.abs(this.#u.cloudTime - b) > Kc && (this.#u.cloudTime = b, this.#g = !0);
+			Math.abs(this.#u.cloudTime - b) > qc && (this.#u.cloudTime = b, this.#g = !0);
 		}
 		this.#A(g);
 		let { rawCamera: S } = g, E = Math.max(.001, S.y / 1e3);
-		Math.abs(this.#u.cameraHeight - E) > Kc && (this.#u.cameraHeight = E, this.#g = !0, this.#p = !0, this.#m = !0), this.#g &&= (this.#F(), !1);
+		Math.abs(this.#u.cameraHeight - E) > qc && (this.#u.cameraHeight = E, this.#g = !0, this.#p = !0, this.#m = !0), this.#g &&= (this.#F(), !1);
 	}
 	updateLUTs(g) {
 		let b = g.renderViewStateData.frameIndex;
@@ -36286,18 +36286,18 @@ var Kc = 1e-4, SkyAtmosphere = class extends RedGPUObject {
 	#A(g) {
 		let b = g.scene.lightManager.directionalLights[0] || null, S = this.#d !== b;
 		if (S && (this.#d = b), b) {
-			let g = b.direction, E = this.#u.sunDirection, O = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]), k = O > Kc ? -1 / O : -1, R = g[0] * k, W = g[1] * k, q = g[2] * k, ve = Math.abs(R - E[0]) > Kc || Math.abs(W - E[1]) > Kc || Math.abs(q - E[2]) > Kc;
+			let g = b.direction, E = this.#u.sunDirection, O = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]), k = O > qc ? -1 / O : -1, R = g[0] * k, W = g[1] * k, q = g[2] * k, ve = Math.abs(R - E[0]) > qc || Math.abs(W - E[1]) > qc || Math.abs(q - E[2]) > qc;
 			(S || ve) && (E[0] = R, E[1] = W, E[2] = q, this.#k(!1, !0, !0));
 			let Ke = b.lux * b.intensityMultiplier;
-			Math.abs(this.#u.sunIntensity - Ke) > Kc && (this.#u.sunIntensity = Ke, this.#k(!1, !1, !0));
+			Math.abs(this.#u.sunIntensity - Ke) > qc && (this.#u.sunIntensity = Ke, this.#k(!1, !1, !0));
 		}
 	}
 	#j(g) {
 		let { rawCamera: b } = g, S = Math.max(.001, b.y / 1e3);
-		Math.abs(this.#u.cameraHeight - S) > Kc && (this.#u.cameraHeight = S, this.#g = !0, this.#p = !0, this.#m = !0);
+		Math.abs(this.#u.cameraHeight - S) > qc && (this.#u.cameraHeight = S, this.#g = !0, this.#p = !0, this.#m = !0);
 		let E = b.viewMatrix;
 		if (this.#m || this.#f) copy$4(this.#v, E);
-		else for (let g = 0; g < 16; g++) if (Math.abs(E[g] - this.#v[g]) > Kc) {
+		else for (let g = 0; g < 16; g++) if (Math.abs(E[g] - this.#v[g]) > qc) {
 			copy$4(this.#v, E), this.#m = !0;
 			break;
 		}
@@ -36330,20 +36330,20 @@ var Kc = 1e-4, SkyAtmosphere = class extends RedGPUObject {
 	}
 };
 Object.freeze(SkyAtmosphere);
-var qc = Object.freeze({ skyAtmosphereFn: "#redgpu_include math.PI #redgpu_include math.PI2 #redgpu_include math.HPI #redgpu_include math.INV_PI #redgpu_include math.DEG_TO_RAD #redgpu_include math.EPSILON #redgpu_include systemStruct.SkyAtmosphere const MAX_TAU:f32=100.0;const TRANSMITTANCE_STEPS:u32=40u;const MULTI_SCAT_STEPS:u32=40u;const SKY_VIEW_STEPS:u32=128u;const AP_STEPS:u32=64u;const MIE_GLOW_SUPPRESS:f32=0.40;const NEAR_FIELD_CORRECTION_DIST:f32=0.2;struct AtmosphereDensities{rhoR:f32,rhoM:f32,rhoO:f32};fn getRaySphereIntersection(rayOrigin:vec3<f32>,rayDir:vec3<f32>,sphereRadius:f32)->f32{let b=dot(rayOrigin,rayDir);let c=dot(rayOrigin,rayOrigin)-sphereRadius*sphereRadius;let delta=b*b-c;if(delta<.0){return-1.0;}let s=sqrt(delta);let t0=-b-s;let t1=-b+s;if(t0>EPSILON){return t0;}if(t1>EPSILON){return t1;}return-1.0;}fn getTransmittanceUV(viewHeight:f32,cosTheta:f32,atmosphereHeight:f32)->vec2<f32>{let mu=clamp(cosTheta,-1.0,1.0);let u=clamp(0.5+0.5*sign(mu)*sqrt(abs(mu)),.001,0.999);let v=clamp(1.0-viewHeight/atmosphereHeight,.001,0.999);return vec2<f32>(u,v);}fn getSkyViewUV(viewDir:vec3<f32>,viewHeight:f32,groundRadius:f32)->vec2<f32>{var azimuth:f32;if(abs(viewDir.z)<1e-6&&abs(viewDir.x)<1e-6){azimuth=.0;}else{azimuth=atan2(viewDir.z,viewDir.x);}let u=clamp((azimuth/PI2)+0.5,.001,0.999);let h=max(.0001,viewHeight);let horizonCos=-sqrt(max(.0,h*(2.0*groundRadius+h)))/(groundRadius+h);let horizonElevation=asin(clamp(horizonCos,-1.0,1.0));let viewElevation=asin(clamp(viewDir.y,-1.0,1.0));var v:f32;if(viewElevation>=horizonElevation){let ratio=(viewElevation-horizonElevation)/(HPI-horizonElevation);v=0.5*(1.0-sqrt(max(.0,ratio)));}else{let ratio=(horizonElevation-viewElevation)/(horizonElevation+HPI);v=0.5*(1.0+sqrt(max(.0,ratio)));}return vec2<f32>(u,clamp(v,.001,0.999));}fn getTransmittance(transmittanceLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,viewHeight:f32,cosTheta:f32,atmosphereHeight:f32)->vec3<f32>{let uv=getTransmittanceUV(viewHeight,cosTheta,atmosphereHeight);var transmittance=textureSampleLevel(transmittanceLUT,skyAtmosphereSampler,uv,.0).rgb;if(cosTheta<.0){transmittance*=smoothstep(-.015,.0,cosTheta);}return transmittance;}fn getPlanetShadowMask(p:vec3<f32>,sunDir:vec3<f32>,r:f32)->f32{if(r>.0&&getRaySphereIntersection(p,sunDir,r)>.0){return .0;}return 1.0;}fn getAtmosphereDensities(viewHeight:f32,params:SkyAtmosphere)->AtmosphereDensities{var d:AtmosphereDensities;d.rhoR=exp(-viewHeight/params.rayleighExponentialDistribution);d.rhoM=exp(-viewHeight/params.mieExponentialDistribution);let ozoneDist=abs(viewHeight-params.absorptionTipAltitude);d.rhoO=max(.0,1.0-ozoneDist/params.absorptionTentWidth);return d;}fn integrateOpticalDepth(origin:vec3<f32>,dir:vec3<f32>,tMin:f32,tMax:f32,steps:u32,params:SkyAtmosphere)->vec3<f32>{if(tMax<=tMin){return vec3<f32>(.0);}let stepSize=(tMax-tMin)/f32(steps);var totalRho=vec3<f32>(.0);for(var i=0u;i<steps;i=i+1u){let t=tMin+(f32(i)+0.5)*stepSize;let p=origin+dir*t;let pSq=dot(p,p);let invPLen=inverseSqrt(pSq);let viewHeight=(pSq*invPLen)-params.groundRadius;if(viewHeight<.0){continue;}let d=getAtmosphereDensities(viewHeight,params);totalRho+=vec3<f32>(d.rhoR,d.rhoM,d.rhoO);}let mieExt=params.mieScattering+params.mieAbsorption;return(params.rayleighScattering*totalRho.x+mieExt*totalRho.y+params.absorptionCoefficient*totalRho.z)*stepSize;}fn phaseRayleigh(cosTheta:f32)->f32{return 3.0/(16.0*PI)*(1.0+cosTheta*cosTheta);}fn phaseMie(cosTheta:f32,g:f32)->f32{let g2=g*g;let denom=max(EPSILON,1.0+g2-2.0*g*cosTheta);let invSqrtDenom=inverseSqrt(denom);let invDenom15=invSqrtDenom*invSqrtDenom*invSqrtDenom;return(0.25*INV_PI)*((1.0-g2)*invDenom15);}fn phaseMieStable(cosTheta:f32,g:f32)->f32{return phaseMie(cosTheta,min(g,0.45));}fn getSquashedViewSunCos(viewDir:vec3<f32>,sunDir:vec3<f32>)->f32{let viewSunDot=dot(viewDir,sunDir);if(viewSunDot<=.0){return viewSunDot;}let sunElevationParam=saturate(sunDir.y);let squashFactor=mix(0.85,1.0,sunElevationParam);let verticalDist=viewDir.y-sunDir.y;let correctionGuard=saturate(viewSunDot*10.0)*(1.0-sunElevationParam*sunElevationParam);let squashCorrection=(1.0/(squashFactor*squashFactor)-1.0)*(verticalDist*verticalDist)*correctionGuard;return viewSunDot-squashCorrection;}fn getSunDiskRadianceUnit(viewDir:vec3<f32>,sunDir:vec3<f32>,sunSize:f32,sunLimbDarkening:f32,skyTrans:vec3<f32>)->vec3<f32>{let halfSunRad=(sunSize*0.25)*DEG_TO_RAD;let sinHalfSunRad=sin(halfSunRad);let oneMinusCosSunRad=2.0*sinHalfSunRad*sinHalfSunRad;if(oneMinusCosSunRad<=.0){return vec3<f32>(.0);}let diffDir=viewDir-sunDir;let oneMinusViewSunCos=0.5*dot(diffDir,diffDir);if(oneMinusViewSunCos>=oneMinusCosSunRad){return vec3<f32>(.0);}let dist=oneMinusViewSunCos/max(1e-10,oneMinusCosSunRad);let sunMask=1.0-smoothstep(0.95,1.0,dist);if(sunMask<=.0){return vec3<f32>(.0);}let solidAngle=PI2*oneMinusCosSunRad;let radianceScale=1.0/max(6.7e-5,solidAngle);let limbDarkening=pow(max(1e-7,1.0-saturate(dist)),sunLimbDarkening);let energyNormalization=sunLimbDarkening+1.0;return(radianceScale*limbDarkening*energyNormalization*sunMask)*skyTrans;}fn getSunDiskRadianceIBL(viewSunCos:f32,skyTrans:vec3<f32>,params:SkyAtmosphere)->vec3<f32>{let sunRad=(params.sunSize*0.5)*DEG_TO_RAD;let iblAlpha=max(sunRad*2.0,0.175);let cosAlpha=cos(iblAlpha);let sigma_sq=1.0-cosAlpha;let diff=saturate(1.0-viewSunCos);let falloff=exp(-diff/max(1e-7,sigma_sq));if(falloff<.001){return vec3<f32>(.0);}let radScale=1.0/(PI2*sigma_sq);return(radScale*falloff)*skyTrans/PI;}fn getMieGlowAmountUnit(viewSunCos:f32,viewHeight:f32,params:SkyAtmosphere,transmittanceLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,transToEdge:vec3<f32>)->vec3<f32>{let sharpG=clamp(params.mieAnisotropy+0.14,0.88,0.96);let stableG=min(params.mieAnisotropy,0.45);let sharpPhase=phaseMie(viewSunCos,sharpG);let stablePhase=phaseMie(viewSunCos,stableG);let diffPhase=max(.0,sharpPhase-stablePhase);if(diffPhase<=.0){return vec3<f32>(.0);}let sunTransForGlow=getTransmittance(transmittanceLUT,skyAtmosphereSampler,viewHeight,params.sunDirection.y,params.atmosphereHeight);let mieScatterDepth=params.mieScattering*params.mieExponentialDistribution;let totalExtDepthVec=params.rayleighScattering*params.rayleighExponentialDistribution+(params.mieScattering+params.mieAbsorption)*params.mieExponentialDistribution;let meanTotalExtDepth=(totalExtDepthVec.r+totalExtDepthVec.g+totalExtDepthVec.b)*(1.0/3.0);let mieOpticalFraction=mieScatterDepth/max(1e-5,meanTotalExtDepth);return sunTransForGlow*mieOpticalFraction*(diffPhase*PI)*(1.0-transToEdge)*MIE_GLOW_SUPPRESS*params.skyLuminanceFactor;}fn integrateScatSegment(origin:vec3<f32>,dir:vec3<f32>,tMin:f32,tMax:f32,steps:u32,params:SkyAtmosphere,transmittanceLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,multiScatLUT:texture_2d<f32>,radiance:ptr<function,vec3<f32>>,transmittance:ptr<function,vec3<f32>>){if(tMax<=tMin){return;}let r=params.groundRadius;let stepSize=(tMax-tMin)/f32(steps);let sunDir=params.sunDirection;let viewSunCos=dot(dir,sunDir);let phaseR=phaseRayleigh(viewSunCos);let phaseM=phaseMieStable(viewSunCos,params.mieAnisotropy);let rayleighScatLuminous=params.rayleighScattering*params.skyLuminanceFactor;let mieScatLuminous=params.mieScattering*params.skyLuminanceFactor;let mieExtPhys=params.mieScattering+params.mieAbsorption;let invAtmosphereHeight=1.0/params.atmosphereHeight;for(var i=0u;i<steps;i=i+1u){let t=tMin+(f32(i)+0.5)*stepSize;let p=origin+dir*t;let pSq=dot(p,p);let invPLen=inverseSqrt(pSq);let pLen=pSq*invPLen;let viewHeight=pLen-r;if(r>.0&&viewHeight<.0){continue;}let d=getAtmosphereDensities(viewHeight,params);if(getPlanetShadowMask(p,sunDir,r)>.0){let up=p*invPLen;let cosSun=dot(up,sunDir);let sunTrans=getTransmittance(transmittanceLUT,skyAtmosphereSampler,viewHeight,cosSun,params.atmosphereHeight);let scatR_luminous=rayleighScatLuminous*d.rhoR;let scatM_luminous=mieScatLuminous*d.rhoM;let stepScat=(scatR_luminous*phaseR+scatM_luminous*phaseM)*sunTrans;let scatTotal_luminous=scatR_luminous+scatM_luminous;let msUV=vec2<f32>(clamp(cosSun*0.5+0.5,.001,0.999),clamp(1.0-viewHeight*invAtmosphereHeight,.001,0.999));let msScat=textureSampleLevel(multiScatLUT,skyAtmosphereSampler,msUV,.0).rgb*scatTotal_luminous*params.multiScatteringFactor;*radiance+=*transmittance*(stepScat+msScat)*stepSize;}let extinction_phys=params.rayleighScattering*d.rhoR+mieExtPhys*d.rhoM+params.absorptionCoefficient*d.rhoO;*transmittance*=exp(-extinction_phys*stepSize);}}fn getCubeMapDirection(uv:vec2<f32>,face:u32)->vec3<f32>{let tex=uv*2.0-1.0;var dir:vec3<f32>;switch(face){case 0u:{dir=vec3<f32>(1.0,-tex.y,-tex.x);}case 1u:{dir=vec3<f32>(-1.0,-tex.y,tex.x);}case 2u:{dir=vec3<f32>(tex.x,1.0,tex.y);}case 3u:{dir=vec3<f32>(tex.x,-1.0,-tex.y);}case 4u:{dir=vec3<f32>(tex.x,-tex.y,1.0);}case 5u:{dir=vec3<f32>(-tex.x,-tex.y,-1.0);}default:{dir=vec3<f32>(.0);}}return dir;}fn evaluateGroundRadiance(cosSun:f32,sunTrans:vec3<f32>,msEnergy:vec3<f32>,groundAlbedo:vec3<f32>)->vec3<f32>{let sunShadow=smoothstep(-.01,.01,cosSun);if(sunShadow>.0){return(sunTrans*max(.0,cosSun)*INV_PI+msEnergy)*groundAlbedo*sunShadow;}return msEnergy*groundAlbedo;}fn evaluateIBLRadiance(viewDir:vec3<f32>,params:SkyAtmosphere,transmittanceLUT:texture_2d<f32>,skyViewLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,includeSunDisk:bool)->vec3<f32>{let r=params.groundRadius;let viewHeight=max(.0,params.cameraHeight);let sunDir=params.sunDirection;let skyUV=getSkyViewUV(viewDir,viewHeight,r);var radiance=textureSampleLevel(skyViewLUT,skyAtmosphereSampler,skyUV,.0).rgb;let camPos=vec3<f32>(.0,r+viewHeight,.0);let isGround=viewDir.y<-.0001&&r>.0&&getRaySphereIntersection(camPos,viewDir,r)>.0;if(!isGround&&getPlanetShadowMask(camPos,sunDir,r)>.0){let viewSunCos=getSquashedViewSunCos(viewDir,sunDir);let transToEdge=getTransmittance(transmittanceLUT,skyAtmosphereSampler,viewHeight,viewDir.y,params.atmosphereHeight);radiance+=getMieGlowAmountUnit(viewSunCos,viewHeight,params,transmittanceLUT,skyAtmosphereSampler,transToEdge);if(includeSunDisk){radiance+=getSunDiskRadianceIBL(viewSunCos,transToEdge,params);}}return radiance;}fn cloud_hash_u(p:vec2<u32>)->f32{var q=p*vec2<u32>(1597334673u,3812015801u);let n=(q.x ^ q.y)*1597334673u;return f32(n)*(1.0/4294967296.0);}fn cloud_noise(p:vec2<f32>)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);let ui=vec2<u32>(vec2<i32>(i)+vec2<i32>(0x8000));return mix(mix(cloud_hash_u(ui+vec2<u32>(0u,0u)),cloud_hash_u(ui+vec2<u32>(1u,0u)),u.x),mix(cloud_hash_u(ui+vec2<u32>(0u,1u)),cloud_hash_u(ui+vec2<u32>(1u,1u)),u.x),u.y);}fn cloud_fbm(p:vec2<f32>)->f32{var v=.0;var a=0.5;const SHIFT=vec2<f32>(100.0);var p_mut=p;for(var i=0;i<5;i=i+1){v+=a*cloud_noise(p_mut);p_mut=p_mut*2.0+SHIFT;a*=0.5;}return v;}fn getCloudWarpedUV(hitP:vec3<f32>,params:SkyAtmosphere)->vec2<f32>{let baseUV=hitP.xz*.05+vec2<f32>(params.cloudTime*.02);let scaledUV=baseUV*1.2;let warp=vec2<f32>(cloud_noise(scaledUV+vec2<f32>(params.cloudTime*.01)),cloud_noise(scaledUV+vec2<f32>(5.7,1.3)+vec2<f32>(params.cloudTime*.012)));return baseUV+warp*0.2;}fn getCloudDensity(density:f32,params:SkyAtmosphere)->f32{let coverage=params.cloudCoverage;let softness=(1.0-params.cloudDensity)*0.5+.01;return smoothstep(1.0-coverage,1.0-coverage+softness,density);}fn getCloudNormal(warpedUV:vec2<f32>,density:f32)->vec3<f32>{const EPS:f32=0.2;const INV_EPS:f32=5.0;let dIdx=(cloud_fbm(warpedUV+vec2<f32>(EPS,.0))-density)*INV_EPS;let dIdy=(cloud_fbm(warpedUV+vec2<f32>(.0,EPS))-density)*INV_EPS;let n=vec3<f32>(-dIdx,2.0,-dIdy);let invNLen=inverseSqrt(dot(n,n));return n*invNLen;}" });
-WGSLParser.registerLibrary("skyAtmosphere", qc);
-var Jc = Object.freeze({
+var Jc = Object.freeze({ skyAtmosphereFn: "#redgpu_include math.PI #redgpu_include math.PI2 #redgpu_include math.HPI #redgpu_include math.INV_PI #redgpu_include math.DEG_TO_RAD #redgpu_include math.EPSILON #redgpu_include systemStruct.SkyAtmosphere const MAX_TAU:f32=100.0;const TRANSMITTANCE_STEPS:u32=40u;const MULTI_SCAT_STEPS:u32=40u;const SKY_VIEW_STEPS:u32=128u;const AP_STEPS:u32=64u;const MIE_GLOW_SUPPRESS:f32=0.40;const NEAR_FIELD_CORRECTION_DIST:f32=0.2;struct AtmosphereDensities{rhoR:f32,rhoM:f32,rhoO:f32};fn getRaySphereIntersection(rayOrigin:vec3<f32>,rayDir:vec3<f32>,sphereRadius:f32)->f32{let b=dot(rayOrigin,rayDir);let c=dot(rayOrigin,rayOrigin)-sphereRadius*sphereRadius;let delta=b*b-c;if(delta<.0){return-1.0;}let s=sqrt(delta);let t0=-b-s;let t1=-b+s;if(t0>EPSILON){return t0;}if(t1>EPSILON){return t1;}return-1.0;}fn getTransmittanceUV(viewHeight:f32,cosTheta:f32,atmosphereHeight:f32)->vec2<f32>{let mu=clamp(cosTheta,-1.0,1.0);let u=clamp(0.5+0.5*sign(mu)*sqrt(abs(mu)),.001,0.999);let v=clamp(1.0-viewHeight/atmosphereHeight,.001,0.999);return vec2<f32>(u,v);}fn getSkyViewUV(viewDir:vec3<f32>,viewHeight:f32,groundRadius:f32)->vec2<f32>{var azimuth:f32;if(abs(viewDir.z)<1e-6&&abs(viewDir.x)<1e-6){azimuth=.0;}else{azimuth=atan2(viewDir.z,viewDir.x);}let u=clamp((azimuth/PI2)+0.5,.001,0.999);let h=max(.0001,viewHeight);let horizonCos=-sqrt(max(.0,h*(2.0*groundRadius+h)))/(groundRadius+h);let horizonElevation=asin(clamp(horizonCos,-1.0,1.0));let viewElevation=asin(clamp(viewDir.y,-1.0,1.0));var v:f32;if(viewElevation>=horizonElevation){let ratio=(viewElevation-horizonElevation)/(HPI-horizonElevation);v=0.5*(1.0-sqrt(max(.0,ratio)));}else{let ratio=(horizonElevation-viewElevation)/(horizonElevation+HPI);v=0.5*(1.0+sqrt(max(.0,ratio)));}return vec2<f32>(u,clamp(v,.001,0.999));}fn getTransmittance(transmittanceLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,viewHeight:f32,cosTheta:f32,atmosphereHeight:f32)->vec3<f32>{let uv=getTransmittanceUV(viewHeight,cosTheta,atmosphereHeight);var transmittance=textureSampleLevel(transmittanceLUT,skyAtmosphereSampler,uv,.0).rgb;if(cosTheta<.0){transmittance*=smoothstep(-.015,.0,cosTheta);}return transmittance;}fn getPlanetShadowMask(p:vec3<f32>,sunDir:vec3<f32>,r:f32)->f32{if(r>.0&&getRaySphereIntersection(p,sunDir,r)>.0){return .0;}return 1.0;}fn getAtmosphereDensities(viewHeight:f32,params:SkyAtmosphere)->AtmosphereDensities{var d:AtmosphereDensities;d.rhoR=exp(-viewHeight/params.rayleighExponentialDistribution);d.rhoM=exp(-viewHeight/params.mieExponentialDistribution);let ozoneDist=abs(viewHeight-params.absorptionTipAltitude);d.rhoO=max(.0,1.0-ozoneDist/params.absorptionTentWidth);return d;}fn integrateOpticalDepth(origin:vec3<f32>,dir:vec3<f32>,tMin:f32,tMax:f32,steps:u32,params:SkyAtmosphere)->vec3<f32>{if(tMax<=tMin){return vec3<f32>(.0);}let stepSize=(tMax-tMin)/f32(steps);var totalRho=vec3<f32>(.0);for(var i=0u;i<steps;i=i+1u){let t=tMin+(f32(i)+0.5)*stepSize;let p=origin+dir*t;let pSq=dot(p,p);let invPLen=inverseSqrt(pSq);let viewHeight=(pSq*invPLen)-params.groundRadius;if(viewHeight<.0){continue;}let d=getAtmosphereDensities(viewHeight,params);totalRho+=vec3<f32>(d.rhoR,d.rhoM,d.rhoO);}let mieExt=params.mieScattering+params.mieAbsorption;return(params.rayleighScattering*totalRho.x+mieExt*totalRho.y+params.absorptionCoefficient*totalRho.z)*stepSize;}fn phaseRayleigh(cosTheta:f32)->f32{return 3.0/(16.0*PI)*(1.0+cosTheta*cosTheta);}fn phaseMie(cosTheta:f32,g:f32)->f32{let g2=g*g;let denom=max(EPSILON,1.0+g2-2.0*g*cosTheta);let invSqrtDenom=inverseSqrt(denom);let invDenom15=invSqrtDenom*invSqrtDenom*invSqrtDenom;return(0.25*INV_PI)*((1.0-g2)*invDenom15);}fn phaseMieStable(cosTheta:f32,g:f32)->f32{return phaseMie(cosTheta,min(g,0.45));}fn getSquashedViewSunCos(viewDir:vec3<f32>,sunDir:vec3<f32>)->f32{let viewSunDot=dot(viewDir,sunDir);if(viewSunDot<=.0){return viewSunDot;}let sunElevationParam=saturate(sunDir.y);let squashFactor=mix(0.85,1.0,sunElevationParam);let verticalDist=viewDir.y-sunDir.y;let correctionGuard=saturate(viewSunDot*10.0)*(1.0-sunElevationParam*sunElevationParam);let squashCorrection=(1.0/(squashFactor*squashFactor)-1.0)*(verticalDist*verticalDist)*correctionGuard;return viewSunDot-squashCorrection;}fn getSunDiskRadianceUnit(viewDir:vec3<f32>,sunDir:vec3<f32>,sunSize:f32,sunLimbDarkening:f32,skyTrans:vec3<f32>)->vec3<f32>{let halfSunRad=(sunSize*0.25)*DEG_TO_RAD;let sinHalfSunRad=sin(halfSunRad);let oneMinusCosSunRad=2.0*sinHalfSunRad*sinHalfSunRad;if(oneMinusCosSunRad<=.0){return vec3<f32>(.0);}let diffDir=viewDir-sunDir;let oneMinusViewSunCos=0.5*dot(diffDir,diffDir);if(oneMinusViewSunCos>=oneMinusCosSunRad){return vec3<f32>(.0);}let dist=oneMinusViewSunCos/max(1e-10,oneMinusCosSunRad);let sunMask=1.0-smoothstep(0.95,1.0,dist);if(sunMask<=.0){return vec3<f32>(.0);}let solidAngle=PI2*oneMinusCosSunRad;let radianceScale=1.0/max(6.7e-5,solidAngle);let limbDarkening=pow(max(1e-7,1.0-saturate(dist)),sunLimbDarkening);let energyNormalization=sunLimbDarkening+1.0;return(radianceScale*limbDarkening*energyNormalization*sunMask)*skyTrans;}fn getSunDiskRadianceIBL(viewSunCos:f32,skyTrans:vec3<f32>,params:SkyAtmosphere)->vec3<f32>{let sunRad=(params.sunSize*0.5)*DEG_TO_RAD;let iblAlpha=max(sunRad*2.0,0.175);let cosAlpha=cos(iblAlpha);let sigma_sq=1.0-cosAlpha;let diff=saturate(1.0-viewSunCos);let falloff=exp(-diff/max(1e-7,sigma_sq));if(falloff<.001){return vec3<f32>(.0);}let radScale=1.0/(PI2*sigma_sq);return(radScale*falloff)*skyTrans/PI;}fn getMieGlowAmountUnit(viewSunCos:f32,viewHeight:f32,params:SkyAtmosphere,transmittanceLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,transToEdge:vec3<f32>)->vec3<f32>{let sharpG=clamp(params.mieAnisotropy+0.14,0.88,0.96);let stableG=min(params.mieAnisotropy,0.45);let sharpPhase=phaseMie(viewSunCos,sharpG);let stablePhase=phaseMie(viewSunCos,stableG);let diffPhase=max(.0,sharpPhase-stablePhase);if(diffPhase<=.0){return vec3<f32>(.0);}let sunTransForGlow=getTransmittance(transmittanceLUT,skyAtmosphereSampler,viewHeight,params.sunDirection.y,params.atmosphereHeight);let mieScatterDepth=params.mieScattering*params.mieExponentialDistribution;let totalExtDepthVec=params.rayleighScattering*params.rayleighExponentialDistribution+(params.mieScattering+params.mieAbsorption)*params.mieExponentialDistribution;let meanTotalExtDepth=(totalExtDepthVec.r+totalExtDepthVec.g+totalExtDepthVec.b)*(1.0/3.0);let mieOpticalFraction=mieScatterDepth/max(1e-5,meanTotalExtDepth);return sunTransForGlow*mieOpticalFraction*(diffPhase*PI)*(1.0-transToEdge)*MIE_GLOW_SUPPRESS*params.skyLuminanceFactor;}fn integrateScatSegment(origin:vec3<f32>,dir:vec3<f32>,tMin:f32,tMax:f32,steps:u32,params:SkyAtmosphere,transmittanceLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,multiScatLUT:texture_2d<f32>,radiance:ptr<function,vec3<f32>>,transmittance:ptr<function,vec3<f32>>){if(tMax<=tMin){return;}let r=params.groundRadius;let stepSize=(tMax-tMin)/f32(steps);let sunDir=params.sunDirection;let viewSunCos=dot(dir,sunDir);let phaseR=phaseRayleigh(viewSunCos);let phaseM=phaseMieStable(viewSunCos,params.mieAnisotropy);let rayleighScatLuminous=params.rayleighScattering*params.skyLuminanceFactor;let mieScatLuminous=params.mieScattering*params.skyLuminanceFactor;let mieExtPhys=params.mieScattering+params.mieAbsorption;let invAtmosphereHeight=1.0/params.atmosphereHeight;for(var i=0u;i<steps;i=i+1u){let t=tMin+(f32(i)+0.5)*stepSize;let p=origin+dir*t;let pSq=dot(p,p);let invPLen=inverseSqrt(pSq);let pLen=pSq*invPLen;let viewHeight=pLen-r;if(r>.0&&viewHeight<.0){continue;}let d=getAtmosphereDensities(viewHeight,params);if(getPlanetShadowMask(p,sunDir,r)>.0){let up=p*invPLen;let cosSun=dot(up,sunDir);let sunTrans=getTransmittance(transmittanceLUT,skyAtmosphereSampler,viewHeight,cosSun,params.atmosphereHeight);let scatR_luminous=rayleighScatLuminous*d.rhoR;let scatM_luminous=mieScatLuminous*d.rhoM;let stepScat=(scatR_luminous*phaseR+scatM_luminous*phaseM)*sunTrans;let scatTotal_luminous=scatR_luminous+scatM_luminous;let msUV=vec2<f32>(clamp(cosSun*0.5+0.5,.001,0.999),clamp(1.0-viewHeight*invAtmosphereHeight,.001,0.999));let msScat=textureSampleLevel(multiScatLUT,skyAtmosphereSampler,msUV,.0).rgb*scatTotal_luminous*params.multiScatteringFactor;*radiance+=*transmittance*(stepScat+msScat)*stepSize;}let extinction_phys=params.rayleighScattering*d.rhoR+mieExtPhys*d.rhoM+params.absorptionCoefficient*d.rhoO;*transmittance*=exp(-extinction_phys*stepSize);}}fn getCubeMapDirection(uv:vec2<f32>,face:u32)->vec3<f32>{let tex=uv*2.0-1.0;var dir:vec3<f32>;switch(face){case 0u:{dir=vec3<f32>(1.0,-tex.y,-tex.x);}case 1u:{dir=vec3<f32>(-1.0,-tex.y,tex.x);}case 2u:{dir=vec3<f32>(tex.x,1.0,tex.y);}case 3u:{dir=vec3<f32>(tex.x,-1.0,-tex.y);}case 4u:{dir=vec3<f32>(tex.x,-tex.y,1.0);}case 5u:{dir=vec3<f32>(-tex.x,-tex.y,-1.0);}default:{dir=vec3<f32>(.0);}}return dir;}fn evaluateGroundRadiance(cosSun:f32,sunTrans:vec3<f32>,msEnergy:vec3<f32>,groundAlbedo:vec3<f32>)->vec3<f32>{let sunShadow=smoothstep(-.01,.01,cosSun);if(sunShadow>.0){return(sunTrans*max(.0,cosSun)*INV_PI+msEnergy)*groundAlbedo*sunShadow;}return msEnergy*groundAlbedo;}fn evaluateIBLRadiance(viewDir:vec3<f32>,params:SkyAtmosphere,transmittanceLUT:texture_2d<f32>,skyViewLUT:texture_2d<f32>,skyAtmosphereSampler:sampler,includeSunDisk:bool)->vec3<f32>{let r=params.groundRadius;let viewHeight=max(.0,params.cameraHeight);let sunDir=params.sunDirection;let skyUV=getSkyViewUV(viewDir,viewHeight,r);var radiance=textureSampleLevel(skyViewLUT,skyAtmosphereSampler,skyUV,.0).rgb;let camPos=vec3<f32>(.0,r+viewHeight,.0);let isGround=viewDir.y<-.0001&&r>.0&&getRaySphereIntersection(camPos,viewDir,r)>.0;if(!isGround&&getPlanetShadowMask(camPos,sunDir,r)>.0){let viewSunCos=getSquashedViewSunCos(viewDir,sunDir);let transToEdge=getTransmittance(transmittanceLUT,skyAtmosphereSampler,viewHeight,viewDir.y,params.atmosphereHeight);radiance+=getMieGlowAmountUnit(viewSunCos,viewHeight,params,transmittanceLUT,skyAtmosphereSampler,transToEdge);if(includeSunDisk){radiance+=getSunDiskRadianceIBL(viewSunCos,transToEdge,params);}}return radiance;}fn cloud_hash_u(p:vec2<u32>)->f32{var q=p*vec2<u32>(1597334673u,3812015801u);let n=(q.x ^ q.y)*1597334673u;return f32(n)*(1.0/4294967296.0);}fn cloud_noise(p:vec2<f32>)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);let ui=vec2<u32>(vec2<i32>(i)+vec2<i32>(0x8000));return mix(mix(cloud_hash_u(ui+vec2<u32>(0u,0u)),cloud_hash_u(ui+vec2<u32>(1u,0u)),u.x),mix(cloud_hash_u(ui+vec2<u32>(0u,1u)),cloud_hash_u(ui+vec2<u32>(1u,1u)),u.x),u.y);}fn cloud_fbm(p:vec2<f32>)->f32{var v=.0;var a=0.5;const SHIFT=vec2<f32>(100.0);var p_mut=p;for(var i=0;i<5;i=i+1){v+=a*cloud_noise(p_mut);p_mut=p_mut*2.0+SHIFT;a*=0.5;}return v;}fn getCloudWarpedUV(hitP:vec3<f32>,params:SkyAtmosphere)->vec2<f32>{let baseUV=hitP.xz*.05+vec2<f32>(params.cloudTime*.02);let scaledUV=baseUV*1.2;let warp=vec2<f32>(cloud_noise(scaledUV+vec2<f32>(params.cloudTime*.01)),cloud_noise(scaledUV+vec2<f32>(5.7,1.3)+vec2<f32>(params.cloudTime*.012)));return baseUV+warp*0.2;}fn getCloudDensity(density:f32,params:SkyAtmosphere)->f32{let coverage=params.cloudCoverage;let softness=(1.0-params.cloudDensity)*0.5+.01;return smoothstep(1.0-coverage,1.0-coverage+softness,density);}fn getCloudNormal(warpedUV:vec2<f32>,density:f32)->vec3<f32>{const EPS:f32=0.2;const INV_EPS:f32=5.0;let dIdx=(cloud_fbm(warpedUV+vec2<f32>(EPS,.0))-density)*INV_EPS;let dIdy=(cloud_fbm(warpedUV+vec2<f32>(.0,EPS))-density)*INV_EPS;let n=vec3<f32>(-dIdx,2.0,-dIdy);let invNLen=inverseSqrt(dot(n,n));return n*invNLen;}" });
+WGSLParser.registerLibrary("skyAtmosphere", Jc);
+var Yc = Object.freeze({
 	__proto__: null,
 	ASkyAtmosphereLUTGenerator,
 	AerialPerspectiveGenerator,
 	MultiScatteringGenerator,
 	SkyAtmosphereBackground,
 	SkyAtmospherePostEffect,
-	SkyAtmosphereShaderLibrary: qc,
+	SkyAtmosphereShaderLibrary: Jc,
 	SkyLight,
 	SkyViewGenerator,
 	TransmittanceGenerator
-}), Yc = {
+}), Xc = {
 	NORMAL: 0,
 	MULTIPLY: 1,
 	LIGHTEN: 2,
@@ -36356,22 +36356,22 @@ var Jc = Object.freeze({
 function mixInMesh2D(g) {
 	let v = class extends g {
 		#e = 0;
-		#t = Yc.NORMAL;
+		#t = Xc.NORMAL;
 		constructor(...g) {
 			super(...g), this.depthStencilState && (this.depthStencilState.depthWriteEnabled = !1, this.depthStencilState.depthCompare = Hr.ALWAYS);
 		}
 		get blendMode() {
-			let g = Object.entries(Yc).find(([, g]) => g === this.#t);
+			let g = Object.entries(Xc).find(([, g]) => g === this.#t);
 			if (!g) throw Error(`Invalid blendMode value: ${this.#t}`);
 			return g[0];
 		}
 		set blendMode(g) {
 			let b;
 			if (typeof g == "string") {
-				if (!(g in Yc)) throw Error(`Invalid blendMode key: ${g}`);
-				b = Yc[g];
+				if (!(g in Xc)) throw Error(`Invalid blendMode key: ${g}`);
+				b = Xc[g];
 			} else {
-				if (typeof g != "number" || !Object.values(Yc).includes(g)) throw Error(`Invalid blendMode: ${g}`);
+				if (typeof g != "number" || !Object.values(Xc).includes(g)) throw Error(`Invalid blendMode: ${g}`);
 				b = g;
 			}
 			this.#t = b, this.#n(b);
@@ -36395,28 +36395,28 @@ function mixInMesh2D(g) {
 			if (!this._material) return;
 			let { blendColorState: b, blendAlphaState: S } = this._material;
 			switch (S.operation = Qr.ADD, S.srcFactor = Zr.ONE, S.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, g) {
-				case Yc.NORMAL:
+				case Xc.NORMAL:
 					b.operation = Qr.ADD, b.srcFactor = Zr.SRC_ALPHA, b.dstFactor = Zr.ONE_MINUS_SRC_ALPHA;
 					break;
-				case Yc.MULTIPLY:
+				case Xc.MULTIPLY:
 					b.operation = Qr.ADD, b.srcFactor = Zr.DST, b.dstFactor = Zr.ONE_MINUS_SRC_ALPHA;
 					break;
-				case Yc.LIGHTEN:
+				case Xc.LIGHTEN:
 					b.operation = Qr.MAX, b.srcFactor = Zr.ONE, b.dstFactor = Zr.ONE;
 					break;
-				case Yc.SCREEN:
+				case Xc.SCREEN:
 					b.operation = Qr.ADD, b.srcFactor = Zr.ONE, b.dstFactor = Zr.ONE_MINUS_SRC;
 					break;
-				case Yc.LINEAR_DODGE:
+				case Xc.LINEAR_DODGE:
 					b.operation = Qr.ADD, b.srcFactor = Zr.SRC_ALPHA, b.dstFactor = Zr.ONE;
 					break;
-				case Yc.SUBTRACT:
+				case Xc.SUBTRACT:
 					b.operation = Qr.REVERSE_SUBTRACT, b.srcFactor = Zr.SRC_ALPHA, b.dstFactor = Zr.ONE;
 					break;
-				case Yc.DIFFERENCE:
+				case Xc.DIFFERENCE:
 					b.operation = Qr.SUBTRACT, b.srcFactor = Zr.ONE, b.dstFactor = Zr.ONE;
 					break;
-				case Yc.EXCLUSION:
+				case Xc.EXCLUSION:
 					b.operation = Qr.ADD, b.srcFactor = Zr.ONE_MINUS_DST, b.dstFactor = Zr.ONE_MINUS_SRC;
 					break;
 				default: console.warn(`Unsupported blend mode: ${g}`);
@@ -36428,7 +36428,7 @@ function mixInMesh2D(g) {
 		writable: !1
 	}), v;
 }
-var Xc = Object.freeze({
+var Zc = Object.freeze({
 	__proto__: null,
 	LODManager,
 	MeshBase,
@@ -36436,7 +36436,7 @@ var Xc = Object.freeze({
 	VertexGPURenderInfo,
 	createMeshVertexUniformBuffers,
 	mixInMesh2D
-}), Zc = Object.freeze({
+}), Qc = Object.freeze({
 	__proto__: null,
 	AView,
 	RenderViewStateData,
@@ -36625,24 +36625,24 @@ Object.defineProperty(Group2D.prototype, "is2DMeshType", {
 	value: !0,
 	writable: !1
 }), Object.freeze(Group2D);
-var Qc = {
+var $c = {
 	ADDITIVE: "additive",
 	ALPHA: "alpha",
 	PREMULTIPLIED: "premultiplied"
 };
-Object.freeze(Qc);
-var $c = {
+Object.freeze($c);
+var el = {
 	NONE: "none",
 	PLANE: "plane"
 };
-Object.freeze($c);
-var el = {
+Object.freeze(el);
+var tl = {
 	BILLBOARD: "billboard",
 	STRETCHED_BILLBOARD: "stretchedBillboard",
 	MESH: "mesh"
 };
-Object.freeze(el);
-var tl = {
+Object.freeze(tl);
+var nl = {
 	POINT: "point",
 	BOX: "box",
 	SPHERE: "sphere",
@@ -36652,14 +36652,14 @@ var tl = {
 	CYLINDER: "cylinder",
 	MESH: "mesh"
 };
-Object.freeze(tl);
-var nl = {
+Object.freeze(nl);
+var rl = {
 	WORLD: "world",
 	LOCAL: "local"
 };
-Object.freeze(nl);
+Object.freeze(rl);
 var ParticleMaterial = class extends AUVTransformBaseMaterial {
-	#e = Qc.ADDITIVE;
+	#e = $c.ADDITIVE;
 	#t = 0;
 	constructor(g, b, S) {
 		super(g, "PARTICLE_MATERIAL", "#redgpu_include SYSTEM_UNIFORM #redgpu_include color.getTintBlendMode #redgpu_include entryPoint.mesh.entryPointPickingFragment #redgpu_include systemStruct.OutputFragment #redgpu_include math.getMotionVector @group(2)@binding(1)var diffuseTextureSampler:sampler;@group(2)@binding(2)var diffuseTexture:texture_2d<f32>;@group(2)@binding(3)var colorLutTextureSampler:sampler;@group(2)@binding(4)var colorLutTexture:texture_2d<f32>;struct InputData{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(12)particleLifeRatio:f32,@location(13)particleFlipbook:vec4<f32>,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@fragment fn main(inputData:InputData)->OutputFragment{var output:OutputFragment;let globalFragmentData=globalFragmentSSBO_BuiltIn[inputData.globalFragmentSlotIndex];var finalColor:vec4<f32>=vec4<f32>(1.0,1.0,1.0,1.0);#redgpu_if diffuseTexture let tex0=textureSample(diffuseTexture,diffuseTextureSampler,inputData.uv);if(inputData.particleFlipbook.z>.0001){let tex1=textureSampleLevel(diffuseTexture,diffuseTextureSampler,inputData.particleFlipbook.xy,.0);finalColor=mix(tex0,tex1,inputData.particleFlipbook.z);}else{finalColor=tex0;}#redgpu_endIf #redgpu_if colorLutTexture let lutUV=vec2<f32>(clamp(inputData.particleLifeRatio,.0,1.0),0.5);let lutColor=textureSample(colorLutTexture,colorLutTextureSampler,lutUV);finalColor=vec4<f32>(finalColor.rgb*lutColor.rgb,finalColor.a*lutColor.a);#redgpu_endIf finalColor.a=finalColor.a*globalFragmentData.opacity*inputData.combinedOpacity;let softDist=inputData.particleFlipbook.w;if(softDist>.0001){let depthDims=textureDimensions(renderPath1DepthTexture);let depthCoord=clamp(vec2<i32>(inputData.position.xy),vec2<i32>(0),vec2<i32>(depthDims)-vec2<i32>(1));let cameraNear=systemUniforms.camera.nearClipping;let cameraFar=systemUniforms.camera.farClipping;let sceneRawDepth=textureLoad(renderPath1DepthTexture,depthCoord,0);let sceneLinearDepth=getLinearizeDepth(sceneRawDepth,cameraNear,cameraFar);let particleLinearDepth=getLinearizeDepth(inputData.position.z,cameraNear,cameraFar);let depthDiff=sceneLinearDepth-particleLinearDepth;let softFade=clamp(depthDiff/softDist,.0,1.0);finalColor.a=finalColor.a*(softFade*softFade*(3.0-2.0*softFade));}#redgpu_if useTint finalColor=getTintBlendMode(finalColor,globalFragmentData.tintBlendMode,globalFragmentData.tint);#redgpu_endIf if(finalColor.a<=.0001){discard;}output.color=finalColor;output.gBufferMotionVector=getMotionVector(inputData.currentClipPos,inputData.prevClipPos);return output;}", 2), S && (this.name = S), this.diffuseTexture = b, this.diffuseTextureSampler = new Sampler(this.redGPUContext), this.colorLutTextureSampler = new Sampler(this.redGPUContext), this.#n(this.#e), this.initGPURenderInfos();
@@ -36678,7 +36678,7 @@ var ParticleMaterial = class extends AUVTransformBaseMaterial {
 		this.#t !== b && (this.#t = b);
 	}
 	#n(g) {
-		g === Qc.ALPHA ? (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : g === Qc.PREMULTIPLIED ? (this.blendColorState.srcFactor = Zr.ONE, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA);
+		g === $c.ALPHA ? (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : g === $c.PREMULTIPLIED ? (this.blendColorState.srcFactor = Zr.ONE, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA);
 	}
 };
 defineSampler(ParticleMaterial, [{ key: "diffuseTextureSampler" }, { key: "colorLutTextureSampler" }]), defineTexture(ParticleMaterial, [{ key: "diffuseTexture" }, { key: "colorLutTexture" }]), Object.defineProperty(ParticleMaterial.prototype, "isBuiltInMaterial", {
@@ -36686,7 +36686,7 @@ defineSampler(ParticleMaterial, [{ key: "diffuseTextureSampler" }, { key: "color
 	writable: !1
 }), Object.freeze(ParticleMaterial);
 var RibbonTrailMaterial = class extends AUVTransformBaseMaterial {
-	#e = Qc.ADDITIVE;
+	#e = $c.ADDITIVE;
 	constructor(g, b, S) {
 		super(g, "RIBBON_TRAIL_MATERIAL", "#redgpu_include SYSTEM_UNIFORM #redgpu_include color.getTintBlendMode #redgpu_include entryPoint.mesh.entryPointPickingFragment #redgpu_include systemStruct.OutputFragment #redgpu_include math.getMotionVector struct Uniforms{opacity:f32,uvScrollSpeed:f32,uvTileX:f32,tintBlendMode:u32,tint:vec4<f32>,};@group(2)@binding(0)var<uniform>uniforms:Uniforms;@group(2)@binding(1)var diffuseTextureSampler:sampler;@group(2)@binding(2)var diffuseTexture:texture_2d<f32>;@group(2)@binding(3)var colorLutTextureSampler:sampler;@group(2)@binding(4)var colorLutTexture:texture_2d<f32>;struct InputData{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@fragment fn main(inputData:InputData)->OutputFragment{var output:OutputFragment;var finalColor:vec4<f32>=vec4<f32>(1.0,1.0,1.0,1.0);#redgpu_if diffuseTexture let scrolledUV=vec2<f32>(inputData.uv.x*uniforms.uvTileX-systemUniforms.time.time*uniforms.uvScrollSpeed,inputData.uv.y);finalColor=textureSample(diffuseTexture,diffuseTextureSampler,scrolledUV);#redgpu_endIf #redgpu_if colorLutTexture let lutUV=vec2<f32>(clamp(inputData.uv.x,.0,1.0),0.5);let lutColor=textureSample(colorLutTexture,colorLutTextureSampler,lutUV);finalColor=vec4<f32>(finalColor.rgb*lutColor.rgb,finalColor.a*lutColor.a);#redgpu_endIf finalColor.a=finalColor.a*uniforms.opacity*inputData.combinedOpacity;#redgpu_if useTint finalColor=getTintBlendMode(finalColor,uniforms.tintBlendMode,uniforms.tint);#redgpu_endIf if(finalColor.a<=.0001){discard;}output.color=finalColor;output.gBufferMotionVector=getMotionVector(inputData.currentClipPos,inputData.prevClipPos);return output;}", 2), S && (this.name = S), this.diffuseTexture = b, this.diffuseTextureSampler = new Sampler(this.redGPUContext, {
 			addressModeU: R.REPEAT,
@@ -36700,7 +36700,7 @@ var RibbonTrailMaterial = class extends AUVTransformBaseMaterial {
 		this.#e !== g && (this.#e = g, this.#t(g), this.dirtyPipeline = !0);
 	}
 	#t(g) {
-		g === Qc.ALPHA ? (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : g === Qc.PREMULTIPLIED ? (this.blendColorState.srcFactor = Zr.ONE, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA);
+		g === $c.ALPHA ? (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : g === $c.PREMULTIPLIED ? (this.blendColorState.srcFactor = Zr.ONE, this.blendColorState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA) : (this.blendColorState.srcFactor = Zr.SRC_ALPHA, this.blendColorState.dstFactor = Zr.ONE, this.blendAlphaState.srcFactor = Zr.ONE, this.blendAlphaState.dstFactor = Zr.ONE_MINUS_SRC_ALPHA);
 	}
 };
 defineNumber(RibbonTrailMaterial, [{
@@ -36711,7 +36711,7 @@ defineNumber(RibbonTrailMaterial, [{
 	value: 1
 }]), defineSampler(RibbonTrailMaterial, [{ key: "diffuseTextureSampler" }, { key: "colorLutTextureSampler" }]), defineTexture(RibbonTrailMaterial, [{ key: "diffuseTexture" }, { key: "colorLutTexture" }]), Object.freeze(RibbonTrailMaterial);
 var ParticleCollisionModule = class {
-	#e = $c.NONE;
+	#e = el.NONE;
 	#t = 0;
 	#n = .5;
 	#r = .2;
@@ -36748,7 +36748,7 @@ var ParticleCollisionModule = class {
 	}
 };
 Object.freeze(ParticleCollisionModule);
-var rl = [
+var il = [
 	"bc",
 	"etc",
 	"astc",
@@ -36848,7 +36848,7 @@ var rl = [
 	}
 	#p(g, b) {
 		((g) => {
-			for (let b = 0; b < rl.length; b++) if (g.startsWith(rl[b])) return !0;
+			for (let b = 0; b < il.length; b++) if (g.startsWith(il[b])) return !0;
 			return !1;
 		})(g) && consoleAndThrowError(`DataTexture: compressed or depth/stencil format '${g}' is not supported.`);
 		try {
@@ -36894,10 +36894,10 @@ var rl = [
 	}
 };
 Object.freeze(DataTexture);
-var il = /* @__PURE__ */ __name((g) => g < 0 ? 0 : g > 1 ? 1 : g, "clamp01"), bakeColorGradientToLUT = (g, b, S = 64) => {
+var al = /* @__PURE__ */ __name((g) => g < 0 ? 0 : g > 1 ? 1 : g, "clamp01"), bakeColorGradientToLUT = (g, b, S = 64) => {
 	if (!g || g.length === 0) return void b.fill(255);
 	let E = g.map((g) => ({
-		time: il(g.time),
+		time: al(g.time),
 		color: g.color
 	})).sort((g, b) => g.time - b.time), O = E.length - 1, k = S > 1 ? 1 / (S - 1) : 1;
 	for (let g = 0; g < S; g++) {
@@ -36915,7 +36915,7 @@ var il = /* @__PURE__ */ __name((g) => g < 0 ? 0 : g > 1 ? 1 : g, "clamp01"), ba
 			R = b.color[0] + (k.color[0] - b.color[0]) * Je, W = b.color[1] + (k.color[1] - b.color[1]) * Je, q = b.color[2] + (k.color[2] - b.color[2]) * Je, ve = b.color[3] + (k.color[3] - b.color[3]) * Je;
 		}
 		let Ke = 4 * g;
-		b[Ke] = Math.round(255 * il(R)), b[Ke + 1] = Math.round(255 * il(W)), b[Ke + 2] = Math.round(255 * il(q)), b[Ke + 3] = Math.round(255 * il(ve));
+		b[Ke] = Math.round(255 * al(R)), b[Ke + 1] = Math.round(255 * al(W)), b[Ke + 2] = Math.round(255 * al(q)), b[Ke + 3] = Math.round(255 * al(ve));
 	}
 }, ParticleColorOverLifetimeModule = class {
 	#e;
@@ -36967,12 +36967,12 @@ var il = /* @__PURE__ */ __name((g) => g < 0 ? 0 : g > 1 ? 1 : g, "clamp01"), ba
 	setGradient(g) {
 		if (!g || g.length === 0) return;
 		this.#r = g.map((g) => ({
-			time: il(g.time),
+			time: al(g.time),
 			color: [
-				il(g.color[0]),
-				il(g.color[1]),
-				il(g.color[2]),
-				il(g.color[3])
+				al(g.color[0]),
+				al(g.color[1]),
+				al(g.color[2]),
+				al(g.color[3])
 			]
 		})), bakeColorGradientToLUT(this.#r, this.#i, 64);
 		let b = this.#n;
@@ -37092,19 +37092,19 @@ var ParticleForcesModule = class {
 	}
 };
 Object.freeze(ParticleForcesModule);
-var al = Math.PI / 180, ol = {
-	[tl.POINT]: 0,
-	[tl.BOX]: 1,
-	[tl.SPHERE]: 2,
-	[tl.HEMISPHERE]: 3,
-	[tl.CONE]: 4,
-	[tl.CIRCLE]: 5,
-	[tl.CYLINDER]: 6,
-	[tl.MESH]: 7
+var ol = Math.PI / 180, sl = {
+	[nl.POINT]: 0,
+	[nl.BOX]: 1,
+	[nl.SPHERE]: 2,
+	[nl.HEMISPHERE]: 3,
+	[nl.CONE]: 4,
+	[nl.CIRCLE]: 5,
+	[nl.CYLINDER]: 6,
+	[nl.MESH]: 7
 }, ParticleShapeModule = class {
 	#e;
 	#t;
-	#n = tl.POINT;
+	#n = nl.POINT;
 	#r = 4;
 	#i = 4;
 	#a = 4;
@@ -37123,7 +37123,7 @@ var al = Math.PI / 180, ol = {
 		return this.#n;
 	}
 	set type(g) {
-		g in ol && (this.#n = g);
+		g in sl && (this.#n = g);
 	}
 	get boxSize() {
 		return [
@@ -37205,20 +37205,20 @@ var al = Math.PI / 180, ol = {
 		b.queue.writeBuffer(nt, 0, Qe), this.#f = nt, this.#p = Ye, E && S.addDeferredDestroy(E), this.#t();
 	}
 	writeSimParams(g) {
-		g[36] = ol[this.#n], this.#n === tl.BOX ? (g[37] = this.#r, g[38] = this.#i, g[39] = this.#a) : (g[37] = this.#o, g[38] = this.#l, g[39] = this.#c * al), g[40] = Math.min(this.#s, this.#o), g[41] = this.#p, g[42] = +!!this.#u, g[43] = this.#d;
+		g[36] = sl[this.#n], this.#n === nl.BOX ? (g[37] = this.#r, g[38] = this.#i, g[39] = this.#a) : (g[37] = this.#o, g[38] = this.#l, g[39] = this.#c * ol), g[40] = Math.min(this.#s, this.#o), g[41] = this.#p, g[42] = +!!this.#u, g[43] = this.#d;
 	}
 	destroy() {
 		this.#f && (this.#e.commandEncoderManager.addDeferredDestroy(this.#f), this.#f = null, this.#p = 0);
 	}
 };
 Object.freeze(ParticleShapeModule);
-var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderConfig0:vec4<u32>,renderConfig1:vec4<f32>,flipbookConfig:vec4<f32>,renderConfig2:vec4<f32>,};@group(1)@binding(0)var<uniform>vertexUniforms:ParticleVertexUniforms;struct InputData{@location(0)a_position:vec3<f32>,@location(1)a_normal:vec3<f32>,@location(2)a_uv:vec2<f32>,@location(3)a_tangent:vec4<f32>,@location(4)p_posAge:vec4<f32>,@location(5)p_velLife:vec4<f32>,@location(6)p_rotSize:vec4<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(12)particleLifeRatio:f32,@location(13)particleFlipbook:vec4<f32>,@location(14)@interpolate(flat)receiveShadow:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};fn rotationMat3(t:vec3<f32>)->mat3x3<f32>{let sx=sin(t.x);let cx=cos(t.x);let sy=sin(t.y);let cy=cos(t.y);let sz=sin(t.z);let cz=cos(t.z);let mx=mat3x3<f32>(1.0,.0,.0,.0,cx,-sx,.0,sx,cx);let my=mat3x3<f32>(cy,.0,sy,.0,1.0,.0,-sy,.0,cy);let mz=mat3x3<f32>(cz,-sz,.0,sz,cz,.0,.0,.0,1.0);return mx*my*mz;}@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let age=inputData.p_posAge.w;let life=inputData.p_velLife.w;let size=inputData.p_rotSize.w;if(life<=.0||age>=life||size<=.0){output.position=vec4<f32>(.0,.0,.0,.0);return output;}let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_cameraPosition=systemUniforms.camera.cameraPosition;let globalVertexData=globalVertexSSBO[vertexUniforms.renderConfig0.z];let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let renderMode=vertexUniforms.renderConfig0.x;let isLocalSpace=vertexUniforms.renderConfig0.y==1u;var worldCenter=inputData.p_posAge.xyz;if(isLocalSpace){worldCenter=(u_modelMatrix*vec4<f32>(worldCenter,1.0)).xyz;}var worldVertexPos:vec3<f32>;var worldNormal:vec3<f32>;if(renderMode==2u){let rotMat=rotationMat3(inputData.p_rotSize.xyz);let localOffset=rotMat*(inputData.a_position*size);let localNormal=rotMat*inputData.a_normal;if(isLocalSpace){worldVertexPos=worldCenter+(u_modelMatrix*vec4<f32>(localOffset,.0)).xyz;worldNormal=normalize((u_modelMatrix*vec4<f32>(localNormal,.0)).xyz);}else{worldVertexPos=worldCenter+localOffset;worldNormal=localNormal;}}else{var useStretched=false;if(renderMode==1u){let rawVel=inputData.p_velLife.xyz;let worldVel=select(rawVel,(u_modelMatrix*vec4<f32>(rawVel,.0)).xyz,isLocalSpace);let velLenSq=dot(worldVel,worldVel);let viewDirRaw=u_cameraPosition-worldCenter;let viewDirLen=length(viewDirRaw);let viewDir=select(vec3<f32>(.0,.0,1.0),viewDirRaw/viewDirLen,viewDirLen>1e-6);if(velLenSq>1e-6){let velLen=sqrt(velLenSq);let upVec=worldVel/velLen;if(abs(dot(upVec,viewDir))<0.999){let rightVec=normalize(cross(upVec,viewDir));let stretchY=size*max(vertexUniforms.renderConfig1.z+velLen*vertexUniforms.renderConfig1.w,.01);worldVertexPos=worldCenter+rightVec*(inputData.a_position.x*size)+upVec*(inputData.a_position.y*stretchY);worldNormal=viewDir;useStretched=true;}}}if(!useStretched){let camRight=vec3<f32>(u_viewMatrix[0][0],u_viewMatrix[1][0],u_viewMatrix[2][0]);let camUp=vec3<f32>(u_viewMatrix[0][1],u_viewMatrix[1][1],u_viewMatrix[2][1]);let camForward=vec3<f32>(u_viewMatrix[0][2],u_viewMatrix[1][2],u_viewMatrix[2][2]);let rotZ=inputData.p_rotSize.z;let c=cos(rotZ);let s=sin(rotZ);let rx=inputData.a_position.x*c-inputData.a_position.y*s;let ry=inputData.a_position.x*s+inputData.a_position.y*c;worldVertexPos=worldCenter+(camRight*rx+camUp*ry)*size;worldNormal=camForward;}}let clipPos=u_projectionViewMatrix*vec4<f32>(worldVertexPos,1.0);let lifeRatio=clamp(age/max(life,1e-5),.0,1.0);let useColorLut=(vertexUniforms.renderConfig0.w & 1u)!=0u;let alphaFactor=select(mix(vertexUniforms.renderConfig1.x,vertexUniforms.renderConfig1.y,lifeRatio),1.0,useColorLut);var uv0=inputData.a_uv;var flipbookData=vec3<f32>(.0,.0,.0);let fbCols=max(u32(vertexUniforms.flipbookConfig.x),1u);let fbRows=max(u32(vertexUniforms.flipbookConfig.y),1u);if(fbCols>1u||fbRows>1u){let totalFrames=fbCols*fbRows;let f=lifeRatio*f32(totalFrames)*max(vertexUniforms.flipbookConfig.z,.01);let frameFloor=u32(floor(f));let idx0=frameFloor % totalFrames;let idx1=(idx0+1u)% totalFrames;let invGrid=vec2<f32>(1.0/f32(fbCols),1.0/f32(fbRows));let col0=f32(idx0 % fbCols);let row0=f32(idx0/fbCols);uv0=(vec2<f32>(col0,row0)+inputData.a_uv)*invGrid;if(vertexUniforms.flipbookConfig.w>=0.5){let col1=f32(idx1 % fbCols);let row1=f32(idx1/fbCols);let uv1=(vec2<f32>(col1,row1)+inputData.a_uv)*invGrid;flipbookData=vec3<f32>(uv1,fract(f));}}output.position=clipPos;output.vertexPosition=worldVertexPos;output.vertexNormal=worldNormal;output.uv=uv0;output.currentClipPos=clipPos;output.prevClipPos=clipPos;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;output.combinedOpacity=globalVertexData.combinedOpacity*alphaFactor;output.particleLifeRatio=lifeRatio;output.particleFlipbook=vec4<f32>(flipbookData,vertexUniforms.renderConfig2.x);output.receiveShadow=.0;output.pickingId=vec4<f32>(.0);return output;}", cl = 5e5, ll = /* @__PURE__ */ new WeakMap(), hashSeed = (g) => {
+var cl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderConfig0:vec4<u32>,renderConfig1:vec4<f32>,flipbookConfig:vec4<f32>,renderConfig2:vec4<f32>,};@group(1)@binding(0)var<uniform>vertexUniforms:ParticleVertexUniforms;struct InputData{@location(0)a_position:vec3<f32>,@location(1)a_normal:vec3<f32>,@location(2)a_uv:vec2<f32>,@location(3)a_tangent:vec4<f32>,@location(4)p_posAge:vec4<f32>,@location(5)p_velLife:vec4<f32>,@location(6)p_rotSize:vec4<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(12)particleLifeRatio:f32,@location(13)particleFlipbook:vec4<f32>,@location(14)@interpolate(flat)receiveShadow:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};fn rotationMat3(t:vec3<f32>)->mat3x3<f32>{let sx=sin(t.x);let cx=cos(t.x);let sy=sin(t.y);let cy=cos(t.y);let sz=sin(t.z);let cz=cos(t.z);let mx=mat3x3<f32>(1.0,.0,.0,.0,cx,-sx,.0,sx,cx);let my=mat3x3<f32>(cy,.0,sy,.0,1.0,.0,-sy,.0,cy);let mz=mat3x3<f32>(cz,-sz,.0,sz,cz,.0,.0,.0,1.0);return mx*my*mz;}@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let age=inputData.p_posAge.w;let life=inputData.p_velLife.w;let size=inputData.p_rotSize.w;if(life<=.0||age>=life||size<=.0){output.position=vec4<f32>(.0,.0,.0,.0);return output;}let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_cameraPosition=systemUniforms.camera.cameraPosition;let globalVertexData=globalVertexSSBO[vertexUniforms.renderConfig0.z];let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let renderMode=vertexUniforms.renderConfig0.x;let isLocalSpace=vertexUniforms.renderConfig0.y==1u;var worldCenter=inputData.p_posAge.xyz;if(isLocalSpace){worldCenter=(u_modelMatrix*vec4<f32>(worldCenter,1.0)).xyz;}var worldVertexPos:vec3<f32>;var worldNormal:vec3<f32>;if(renderMode==2u){let rotMat=rotationMat3(inputData.p_rotSize.xyz);let localOffset=rotMat*(inputData.a_position*size);let localNormal=rotMat*inputData.a_normal;if(isLocalSpace){worldVertexPos=worldCenter+(u_modelMatrix*vec4<f32>(localOffset,.0)).xyz;worldNormal=normalize((u_modelMatrix*vec4<f32>(localNormal,.0)).xyz);}else{worldVertexPos=worldCenter+localOffset;worldNormal=localNormal;}}else{var useStretched=false;if(renderMode==1u){let rawVel=inputData.p_velLife.xyz;let worldVel=select(rawVel,(u_modelMatrix*vec4<f32>(rawVel,.0)).xyz,isLocalSpace);let velLenSq=dot(worldVel,worldVel);let viewDirRaw=u_cameraPosition-worldCenter;let viewDirLen=length(viewDirRaw);let viewDir=select(vec3<f32>(.0,.0,1.0),viewDirRaw/viewDirLen,viewDirLen>1e-6);if(velLenSq>1e-6){let velLen=sqrt(velLenSq);let upVec=worldVel/velLen;if(abs(dot(upVec,viewDir))<0.999){let rightVec=normalize(cross(upVec,viewDir));let stretchY=size*max(vertexUniforms.renderConfig1.z+velLen*vertexUniforms.renderConfig1.w,.01);worldVertexPos=worldCenter+rightVec*(inputData.a_position.x*size)+upVec*(inputData.a_position.y*stretchY);worldNormal=viewDir;useStretched=true;}}}if(!useStretched){let camRight=vec3<f32>(u_viewMatrix[0][0],u_viewMatrix[1][0],u_viewMatrix[2][0]);let camUp=vec3<f32>(u_viewMatrix[0][1],u_viewMatrix[1][1],u_viewMatrix[2][1]);let camForward=vec3<f32>(u_viewMatrix[0][2],u_viewMatrix[1][2],u_viewMatrix[2][2]);let rotZ=inputData.p_rotSize.z;let c=cos(rotZ);let s=sin(rotZ);let rx=inputData.a_position.x*c-inputData.a_position.y*s;let ry=inputData.a_position.x*s+inputData.a_position.y*c;worldVertexPos=worldCenter+(camRight*rx+camUp*ry)*size;worldNormal=camForward;}}let clipPos=u_projectionViewMatrix*vec4<f32>(worldVertexPos,1.0);let lifeRatio=clamp(age/max(life,1e-5),.0,1.0);let useColorLut=(vertexUniforms.renderConfig0.w & 1u)!=0u;let alphaFactor=select(mix(vertexUniforms.renderConfig1.x,vertexUniforms.renderConfig1.y,lifeRatio),1.0,useColorLut);var uv0=inputData.a_uv;var flipbookData=vec3<f32>(.0,.0,.0);let fbCols=max(u32(vertexUniforms.flipbookConfig.x),1u);let fbRows=max(u32(vertexUniforms.flipbookConfig.y),1u);if(fbCols>1u||fbRows>1u){let totalFrames=fbCols*fbRows;let f=lifeRatio*f32(totalFrames)*max(vertexUniforms.flipbookConfig.z,.01);let frameFloor=u32(floor(f));let idx0=frameFloor % totalFrames;let idx1=(idx0+1u)% totalFrames;let invGrid=vec2<f32>(1.0/f32(fbCols),1.0/f32(fbRows));let col0=f32(idx0 % fbCols);let row0=f32(idx0/fbCols);uv0=(vec2<f32>(col0,row0)+inputData.a_uv)*invGrid;if(vertexUniforms.flipbookConfig.w>=0.5){let col1=f32(idx1 % fbCols);let row1=f32(idx1/fbCols);let uv1=(vec2<f32>(col1,row1)+inputData.a_uv)*invGrid;flipbookData=vec3<f32>(uv1,fract(f));}}output.position=clipPos;output.vertexPosition=worldVertexPos;output.vertexNormal=worldNormal;output.uv=uv0;output.currentClipPos=clipPos;output.prevClipPos=clipPos;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;output.combinedOpacity=globalVertexData.combinedOpacity*alphaFactor;output.particleLifeRatio=lifeRatio;output.particleFlipbook=vec4<f32>(flipbookData,vertexUniforms.renderConfig2.x);output.receiveShadow=.0;output.pickingId=vec4<f32>(.0);return output;}", ll = 5e5, ul = /* @__PURE__ */ new WeakMap(), hashSeed = (g) => {
 	let b = Math.imul(g, 747796405) + 0xac564b05 >>> 0, S = (b >>> 28) + 4 >>> 0, E = Math.imul(b >>> S ^ b, 277803737) >>> 0;
 	return (E >>> 22 ^ E) >>> 0;
 }, ParticleEmitter = class extends va {
 	#e = 2e3;
-	#t = nl.WORLD;
-	#n = el.BILLBOARD;
+	#t = rl.WORLD;
+	#n = tl.BILLBOARD;
 	#r;
 	#i = null;
 	#a = new ParticleEmissionModule();
@@ -37272,7 +37272,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 	#$ = null;
 	#ee = !1;
 	constructor(g, b) {
-		super(g), b?.maxParticles !== void 0 && (validateUintRange(b.maxParticles, 1, cl), this.#e = b.maxParticles), b?.simulationSpace !== void 0 && (this.#t = b.simulationSpace), this.#o = new ParticleShapeModule(g, () => {
+		super(g), b?.maxParticles !== void 0 && (validateUintRange(b.maxParticles, 1, ll), this.#e = b.maxParticles), b?.simulationSpace !== void 0 && (this.#t = b.simulationSpace), this.#o = new ParticleShapeModule(g, () => {
 			this.#h = !0;
 		}), this.#s = new ParticleColorOverLifetimeModule(g, () => {
 			this.#ne(), this.#q = !0;
@@ -37308,7 +37308,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 		return super.geometry;
 	}
 	set geometry(g) {
-		this.#i = g, this.#n === el.MESH && (super.geometry = g || this.#r);
+		this.#i = g, this.#n === tl.MESH && (super.geometry = g || this.#r);
 	}
 	get material() {
 		return super.material;
@@ -37346,7 +37346,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 		return this.#e;
 	}
 	set maxParticles(g) {
-		validateUintRange(g, 1, cl), this.#e !== g && (this.#e = g, this.#I = 0, this.#L = 0, this.#X && this.#ie());
+		validateUintRange(g, 1, ll), this.#e !== g && (this.#e = g, this.#I = 0, this.#L = 0, this.#X && this.#ie());
 	}
 	get simulationSpace() {
 		return this.#t;
@@ -37358,7 +37358,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 		return this.#n;
 	}
 	set renderMode(g) {
-		this.#n !== g && (this.#n = g, super.geometry = g === el.MESH && this.#i || this.#r, this.#q = !0);
+		this.#n !== g && (this.#n = g, super.geometry = g === tl.MESH && this.#i || this.#r, this.#q = !0);
 	}
 	get isPlaying() {
 		return this.#d;
@@ -37456,11 +37456,11 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 		this.#m = !0, this.#I = 0, this.#L = 0, this.#p = 0, this.#f = 0, this.#z = 0, this.#d = !0;
 	}
 	burst(g) {
-		validateUintRange(g, 1, cl), this.#p += g;
+		validateUintRange(g, 1, ll), this.#p += g;
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let g = this.redGPUContext.resourceManager.wgslParser.parse("PARTICLE_EMITTER_VERTEX", sl), b = g.uniforms.vertexUniforms;
-		return this.#q = !0, this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_PARTICLE_EMITTER", g, b, sl);
+		let g = this.redGPUContext.resourceManager.wgslParser.parse("PARTICLE_EMITTER_VERTEX", cl), b = g.uniforms.vertexUniforms;
+		return this.#q = !0, this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_PARTICLE_EMITTER", g, b, cl);
 	};
 	render(g) {
 		this.#ee || (this.#X || this.#re(), super.render(g), this.#oe(), this.#se(g));
@@ -37498,7 +37498,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 	#ae() {
 		if (!this.#X || !this.#Z) return;
 		let { gpuDevice: g } = this.redGPUContext, { bindGroupLayout: b, pipeline: S, dummyMeshSurfaceBuffer: E } = ((g) => {
-			let { gpuDevice: b, resourceManager: S } = g, E = ll.get(b);
+			let { gpuDevice: b, resourceManager: S } = g, E = ul.get(b);
 			if (E) return E;
 			let O = S.createGPUShaderModule("PARTICLE_EMITTER_COMPUTE_MODULE", { code: "const TWO_PI:f32=6.28318530718;struct Particle{position:vec3<f32>,age:f32,velocity:vec3<f32>,life:f32,rotation:vec3<f32>,size:f32,startSize:f32,endSize:f32,angularVelocityZ:f32,seed:u32,};struct MeshTriangle{v0Cdf:vec4<f32>,v1:vec4<f32>,v2:vec4<f32>,normal:vec4<f32>,};struct SimParams{timeAndCounts:vec4<f32>,spawnParams:vec4<f32>,emitterWorldMatrix:mat4x4<f32>,lifeAndSpeed:vec4<f32>,sizeRange:vec4<f32>,rotationRange:vec4<f32>,shapeParams0:vec4<f32>,shapeParams1:vec4<f32>,gravityAndDrag:vec4<f32>,curlParams:vec4<f32>,windParams:vec4<f32>,collisionParams0:vec4<f32>,collisionParams1:vec4<f32>,};struct ShapeSample{pos:vec3<f32>,dir:vec3<f32>,};@group(0)@binding(0)var<uniform>params:SimParams;@group(0)@binding(1)var<storage,read_write>particles:array<Particle>;@group(0)@binding(2)var<storage,read>meshTriangles:array<MeshTriangle>;fn pcgHash(input:u32)->u32{let state=input*747796405u+2891336453u;let word=((state>>((state>>28u)+4u))^ state)*277803737u;return(word>>22u)^ word;}fn rand01(seed:ptr<function,u32>)->f32{*seed=pcgHash(*seed);return f32(*seed)*(1.0/4294967296.0);}fn randRange(seed:ptr<function,u32>,minVal:f32,maxVal:f32)->f32{return minVal+(maxVal-minVal)*rand01(seed);}fn uniformSphereDirection(seed:ptr<function,u32>)->vec3<f32>{let z=2.0*rand01(seed)-1.0;let theta=TWO_PI*rand01(seed);let rXY=sqrt(max(1.0-z*z,.0));return vec3<f32>(rXY*cos(theta),z,rXY*sin(theta));}fn sampleEmitterShape(seed:ptr<function,u32>)->ShapeSample{var result:ShapeSample;let shapeType=u32(params.shapeParams0.x);let p0=params.shapeParams0.y;let p1=params.shapeParams0.z;let p2=params.shapeParams0.w;let innerRadius=params.shapeParams1.x;let meshTriCount=u32(params.shapeParams1.y);let emitFromShell=params.shapeParams1.z>=0.5;let randomizeDirection=params.shapeParams1.w;switch(shapeType){case 1u:{result.pos=vec3<f32>((rand01(seed)-0.5)*p0,(rand01(seed)-0.5)*p1,(rand01(seed)-0.5)*p2);result.dir=vec3<f32>(.0,1.0,.0);}case 2u:{let dir=uniformSphereDirection(seed);let r=select(p0*pow(rand01(seed),1.0/3.0),p0,emitFromShell);result.pos=dir*r;result.dir=dir;}case 3u:{var dir=uniformSphereDirection(seed);dir.y=abs(dir.y);let r=select(p0*pow(rand01(seed),1.0/3.0),p0,emitFromShell);result.pos=dir*r;result.dir=dir;}case 4u:{let theta=TWO_PI*rand01(seed);let rNorm=select(sqrt(rand01(seed)),1.0,emitFromShell);let cosT=cos(theta);let sinT=sin(theta);let basePos=vec3<f32>(rNorm*p0*cosT,.0,rNorm*p0*sinT);let tilt=rNorm*p2;let sinTilt=sin(tilt);let dir=vec3<f32>(sinTilt*cosT,cos(tilt),sinTilt*sinT);let h=select(rand01(seed)*p1,.0,p1<=.0);result.pos=basePos+dir*h;result.dir=dir;}case 5u:{let theta=TWO_PI*rand01(seed);let r2=mix(innerRadius*innerRadius,p0*p0,rand01(seed));let r=select(sqrt(max(r2,.0)),p0,emitFromShell);let dir=vec3<f32>(cos(theta),.0,sin(theta));result.pos=dir*r;result.dir=dir;}case 6u:{let theta=TWO_PI*rand01(seed);let r=select(p0*sqrt(rand01(seed)),p0,emitFromShell);let y=(rand01(seed)-0.5)*p1;let dir=vec3<f32>(cos(theta),.0,sin(theta));result.pos=vec3<f32>(dir.x*r,y,dir.z*r);result.dir=dir;}case 7u:{if(meshTriCount>0u){let targetCdf=rand01(seed);var low:u32=0u;var high:u32=meshTriCount-1u;for(var iter:u32=0u;iter<24u;iter=iter+1u){if(low>=high){break;}let mid=(low+high)>>1u;if(meshTriangles[mid].v0Cdf.w<targetCdf){low=mid+1u;}else{high=mid;}}let tri=meshTriangles[low];let su=sqrt(rand01(seed));let v=rand01(seed);let b0=1.0-su;let b1=su*(1.0-v);let b2=su*v;result.pos=tri.v0Cdf.xyz*b0+tri.v1.xyz*b1+tri.v2.xyz*b2;result.dir=tri.normal.xyz;}else{result.pos=vec3<f32>(.0,.0,.0);result.dir=uniformSphereDirection(seed);}}default:{result.pos=vec3<f32>(.0,.0,.0);result.dir=uniformSphereDirection(seed);}}if(randomizeDirection>.0){let randDir=uniformSphereDirection(seed);let blended=mix(result.dir,randDir,randomizeDirection);let blendedLen=length(blended);result.dir=select(randDir,blended/blendedLen,blendedLen>1e-6);}return result;}fn mod289Vec3(x:vec3<f32>)->vec3<f32>{return x-floor(x*(1.0/289.0))*289.0;}fn mod289Vec4(x:vec4<f32>)->vec4<f32>{return x-floor(x*(1.0/289.0))*289.0;}fn permuteVec4(x:vec4<f32>)->vec4<f32>{return mod289Vec4(((x*34.0)+1.0)*x);}fn taylorInvSqrtVec4(r:vec4<f32>)->vec4<f32>{return 1.79284291400159-0.85373472095314*r;}fn snoise3D(v:vec3<f32>)->f32{let C=vec2<f32>(1.0/6.0,1.0/3.0);let D=vec4<f32>(.0,0.5,1.0,2.0);var i=floor(v+dot(v,C.yyy));let x0=v-i+dot(i,C.xxx);let g=step(x0.yzx,x0.xyz);let l=1.0-g;let i1=min(g.xyz,l.zxy);let i2=max(g.xyz,l.zxy);let x1=x0-i1+C.xxx;let x2=x0-i2+C.yyy;let x3=x0-D.yyy;i=mod289Vec3(i);let p=permuteVec4(permuteVec4(permuteVec4(i.z+vec4<f32>(.0,i1.z,i2.z,1.0))+i.y+vec4<f32>(.0,i1.y,i2.y,1.0))+i.x+vec4<f32>(.0,i1.x,i2.x,1.0));let n_=0.142857142857;let ns=n_*D.wyz-D.xzx;let j=p-49.0*floor(p*ns.z*ns.z);let x_=floor(j*ns.z);let y_=floor(j-7.0*x_);let x=x_*ns.x+ns.yyyy;let y=y_*ns.x+ns.yyyy;let h=1.0-abs(x)-abs(y);let b0=vec4<f32>(x.xy,y.xy);let b1=vec4<f32>(x.zw,y.zw);let s0=floor(b0)*2.0+1.0;let s1=floor(b1)*2.0+1.0;let sh=-step(h,vec4<f32>(.0));let a0=b0.xzyw+s0.xzyw*sh.xxyy;let a1=b1.xzyw+s1.xzyw*sh.zzww;var p0=vec3<f32>(a0.xy,h.x);var p1=vec3<f32>(a0.zw,h.y);var p2=vec3<f32>(a1.xy,h.z);var p3=vec3<f32>(a1.zw,h.w);let norm=taylorInvSqrtVec4(vec4<f32>(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;var m=max(0.6-vec4<f32>(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),vec4<f32>(.0));m=m*m;return 42.0*dot(m*m,vec4<f32>(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}fn noisePotential3D(p:vec3<f32>)->vec3<f32>{return vec3<f32>(snoise3D(p),snoise3D(p+vec3<f32>(31.416,-47.853,12.793)),snoise3D(p+vec3<f32>(-23.137,19.641,-37.219)));}fn curlNoise3D(p:vec3<f32>)->vec3<f32>{let e=.01;let dx=vec3<f32>(e,.0,.0);let dy=vec3<f32>(.0,e,.0);let dz=vec3<f32>(.0,.0,e);let p_x0=noisePotential3D(p-dx);let p_x1=noisePotential3D(p+dx);let p_y0=noisePotential3D(p-dy);let p_y1=noisePotential3D(p+dy);let p_z0=noisePotential3D(p-dz);let p_z1=noisePotential3D(p+dz);let x=(p_y1.z-p_y0.z)-(p_z1.y-p_z0.y);let y=(p_z1.x-p_z0.x)-(p_x1.z-p_x0.z);let z=(p_x1.y-p_x0.y)-(p_y1.x-p_y0.x);return vec3<f32>(x,y,z)*(0.5/e);}@compute @workgroup_size(64,1,1)fn main(@builtin(global_invocation_id)gid:vec3<u32>){let index=gid.x;let maxParticles=u32(params.timeAndCounts.z);if(index>=maxParticles){return;}var p=particles[index];let flags=u32(params.spawnParams.w);let clearAll=(flags & 1u)!=0u;if(clearAll){p.life=.0;p.age=.0;particles[index]=p;return;}let dt=params.timeAndCounts.x;let spawnStartIndex=u32(params.spawnParams.x);let spawnCount=u32(params.spawnParams.y);let spawnOffset=(index+maxParticles-spawnStartIndex)% maxParticles;if(spawnOffset<spawnCount){var seed=pcgHash(p.seed ^ u32(params.spawnParams.z)^(index*1664525u+1013904223u));let sample=sampleEmitterShape(&seed);let speed=randRange(&seed,params.lifeAndSpeed.z,params.lifeAndSpeed.w);let isLocalSpace=u32(params.timeAndCounts.w)==1u;if(isLocalSpace){p.position=sample.pos;p.velocity=sample.dir*speed;}else{p.position=(params.emitterWorldMatrix*vec4<f32>(sample.pos,1.0)).xyz;let worldDirRaw=(params.emitterWorldMatrix*vec4<f32>(sample.dir,.0)).xyz;let worldDirLen=length(worldDirRaw);let worldDir=select(sample.dir,worldDirRaw/worldDirLen,worldDirLen>1e-6);p.velocity=worldDir*speed;}p.age=.0;p.life=max(randRange(&seed,params.lifeAndSpeed.x,params.lifeAndSpeed.y),1e-4);let startSize=randRange(&seed,params.sizeRange.x,params.sizeRange.y);let endSize=randRange(&seed,params.sizeRange.z,params.sizeRange.w);p.startSize=startSize;p.endSize=endSize;p.size=startSize;let isMeshMode=(flags & 2u)!=0u;let startRotZ=randRange(&seed,params.rotationRange.x,params.rotationRange.y);if(isMeshMode){p.rotation=vec3<f32>(randRange(&seed,params.rotationRange.x,params.rotationRange.y),randRange(&seed,params.rotationRange.x,params.rotationRange.y),startRotZ);}else{p.rotation=vec3<f32>(.0,.0,startRotZ);}p.angularVelocityZ=randRange(&seed,params.rotationRange.z,params.rotationRange.w);p.seed=seed;}else if(p.life>.0){p.age+=dt;if(p.age>=p.life){p.life=.0;}else{var acc=params.gravityAndDrag.xyz;let drag=max(params.gravityAndDrag.w,.0);let curlStrength=params.curlParams.x;if(curlStrength>.0){let curlFreq=max(params.curlParams.y,.001);let curlScroll=params.curlParams.z;let noisePos=p.position*curlFreq+vec3<f32>(.0,-params.timeAndCounts.y*curlScroll,.0);acc+=curlNoise3D(noisePos)*curlStrength;}let windVec=params.windParams.xyz;if(dot(windVec,windVec)>1e-8){let gust=0.75+0.25*sin(params.timeAndCounts.y*params.windParams.w+p.position.x*0.25+p.position.z*0.25);acc+=windVec*gust;}p.velocity=(p.velocity+acc*dt)*exp(-drag*dt);p.position+=p.velocity*dt;let collisionMode=u32(params.collisionParams0.x+0.5);if(collisionMode==1u){let planeY=params.collisionParams0.y;if(p.position.y<planeY&&p.velocity.y<.0){let bounce=params.collisionParams0.z;let friction=params.collisionParams0.w;let lifeLoss=params.collisionParams1.x;let impactSpeed=-p.velocity.y;p.position.y=planeY;p.velocity=vec3<f32>(p.velocity.x*(1.0-friction),impactSpeed*bounce,p.velocity.z*(1.0-friction));if(impactSpeed>0.25&&lifeLoss>.0){p.age+=p.life*lifeLoss;if(p.age>=p.life){p.life=.0;}}}}if(p.life>.0){let isMeshMode=(flags & 2u)!=0u;if(isMeshMode){var axisSeed=p.seed;let tumbleAxis=uniformSphereDirection(&axisSeed);p.rotation+=tumbleAxis*(p.angularVelocityZ*dt);}else{p.rotation.z+=p.angularVelocityZ*dt;}let lifeRatio=clamp(p.age/max(p.life,1e-5),.0,1.0);p.size=mix(p.startSize,p.endSize,lifeRatio);}}}particles[index]=p;}" }), k = b.createBindGroupLayout({
 				label: "PARTICLE_EMITTER_COMPUTE_BGL",
@@ -37538,7 +37538,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 					usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 				})
 			};
-			return ll.set(b, W), W;
+			return ul.set(b, W), W;
 		})(this.redGPUContext), O = this.#o.meshSurfaceBuffer || E;
 		this.#Q = S, this.#$ = g.createBindGroup({
 			label: "PARTICLE_EMITTER_COMPUTE_BG",
@@ -37577,7 +37577,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 		let b = this.material instanceof ParticleMaterial ? this.material.softParticleDistance : 0;
 		if (b !== this.#Y && (this.#Y = b, this.#q = !0), !this.#q && this.#J === g) return;
 		let S = 0;
-		this.#n === el.STRETCHED_BILLBOARD ? S = 1 : this.#n === el.MESH && (S = 2), this.#U[0] = S, this.#U[1] = +(this.#t === nl.LOCAL), this.#U[2] = this.globalVertexSlotIndex, this.#U[3] = +!!this.#s.enabled, this.#W[0] = this.#O, this.#W[1] = this.#k, this.#W[2] = this.#A, this.#W[3] = this.#j, this.#G[0] = this.#c.columns, this.#G[1] = this.#c.rows, this.#G[2] = this.#c.cycles, this.#G[3] = +!!this.#c.useFrameBlend, this.#K[0] = b, this.#K[1] = 0, this.#K[2] = 0, this.#K[3] = 0, this.redGPUContext.gpuDevice.queue.writeBuffer(g, 0, this.#H), this.#q = !1, this.#J = g;
+		this.#n === tl.STRETCHED_BILLBOARD ? S = 1 : this.#n === tl.MESH && (S = 2), this.#U[0] = S, this.#U[1] = +(this.#t === rl.LOCAL), this.#U[2] = this.globalVertexSlotIndex, this.#U[3] = +!!this.#s.enabled, this.#W[0] = this.#O, this.#W[1] = this.#k, this.#W[2] = this.#A, this.#W[3] = this.#j, this.#G[0] = this.#c.columns, this.#G[1] = this.#c.rows, this.#G[2] = this.#c.cycles, this.#G[3] = +!!this.#c.useFrameBlend, this.#K[0] = b, this.#K[1] = 0, this.#K[2] = 0, this.#K[3] = 0, this.redGPUContext.gpuDevice.queue.writeBuffer(g, 0, this.#H), this.#q = !1, this.#J = g;
 	}
 	#se(g) {
 		if (this.#h && this.#ae(), !this.#X || !this.#Q || !this.#$) return;
@@ -37597,9 +37597,9 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 		let k = this.#I;
 		O > 0 && (this.#I = (this.#I + O) % this.#e);
 		let R = 0;
-		this.#m &&= (R |= 1, !1), this.#n === el.MESH && (R |= 2);
+		this.#m &&= (R |= 1, !1), this.#n === tl.MESH && (R |= 2);
 		let W = this.#V;
-		W[0] = E, W[1] = this.#z, W[2] = this.#e, W[3] = +(this.#t === nl.LOCAL), W[4] = k, W[5] = O, W[6] = this.#B, W[7] = R;
+		W[0] = E, W[1] = this.#z, W[2] = this.#e, W[3] = +(this.#t === rl.LOCAL), W[4] = k, W[5] = O, W[6] = this.#B, W[7] = R;
 		let q = this.modelMatrix;
 		W[8] = q[0], W[9] = q[1], W[10] = q[2], W[11] = q[3], W[12] = q[4], W[13] = q[5], W[14] = q[6], W[15] = q[7], W[16] = q[8], W[17] = q[9], W[18] = q[10], W[19] = q[11], W[20] = q[12], W[21] = q[13], W[22] = q[14], W[23] = q[15], W[24] = this.#g, W[25] = this.#_, W[26] = this.#v, W[27] = this.#y, W[28] = this.#b, W[29] = this.#x, W[30] = this.#S, W[31] = this.#C, W[32] = this.#w, W[33] = this.#T, W[34] = this.#E, W[35] = this.#D, this.#o.writeSimParams(W), W[44] = this.#M, W[45] = this.#N, W[46] = this.#P, W[47] = this.#F, W[48] = this.#l.curlNoiseStrength, W[49] = this.#l.curlNoiseFrequency, W[50] = this.#l.curlNoiseScrollSpeed, W[51] = 0;
 		let ve = this.#l.useWind ? g.view?.scene?.windManager : null;
@@ -37607,7 +37607,7 @@ var sl = "#redgpu_include SYSTEM_UNIFORM;struct ParticleVertexUniforms{renderCon
 			let g = ve.strength * this.#l.windMultiplier;
 			W[52] = ve.directionX * g, W[53] = 0, W[54] = ve.directionZ * g, W[55] = ve.speed;
 		} else W[52] = 0, W[53] = 0, W[54] = 0, W[55] = 0;
-		W[56] = +(this.#u.mode === $c.PLANE), W[57] = this.#u.planeY, W[58] = this.#u.bounce, W[59] = this.#u.friction, W[60] = this.#u.lifeLoss, W[61] = 0, W[62] = 0, W[63] = 0;
+		W[56] = +(this.#u.mode === el.PLANE), W[57] = this.#u.planeY, W[58] = this.#u.bounce, W[59] = this.#u.friction, W[60] = this.#u.lifeLoss, W[61] = 0, W[62] = 0, W[63] = 0;
 		let { gpuDevice: Ke, commandEncoderManager: Je } = this.redGPUContext;
 		Ke.queue.writeBuffer(this.#X, 0, W), Je.addPreProcessComputePass("PARTICLE_EMITTER_COMPUTE_PASS", this.#te);
 	}
@@ -37858,7 +37858,7 @@ var RibbonTrail = class extends va {
 	}
 };
 Object.freeze(RibbonTrail);
-var ul = mixInMesh2D(va), Sprite2D = class extends ul {
+var dl = mixInMesh2D(va), Sprite2D = class extends dl {
 	#e = 1;
 	#t = 1;
 	constructor(g, b) {
@@ -37890,7 +37890,7 @@ defineSampler(BitmapMaterial, [{ key: "diffuseTextureSampler" }]), defineTexture
 	value: !0,
 	writable: !1
 }), Object.freeze(BitmapMaterial);
-var dl = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include math.billboard.getBillboardMatrix;#redgpu_include math.billboard.getBillboardResult;#redgpu_include entryPoint.billboard.entryPointPickingVertex;#redgpu_include entryPoint.empty.entryPointShadowVertex;struct Sprite3DVertexUniforms{useBillboard:u32,usePixelSize:u32,pixelSize:f32,renderRatioX:f32,renderRatioY:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:Sprite3DVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let billboardResult=getBillboardResult(inputData.position,inputData.vertexNormal,globalVertexData.matrixList.modelMatrix,systemUniforms.camera.viewMatrix,systemUniforms.projection.projectionMatrix,systemUniforms.resolution,vertexUniforms.useBillboard,vertexUniforms.usePixelSize,vertexUniforms.pixelSize,vertexUniforms.renderRatioX,vertexUniforms.renderRatioY);output.position=billboardResult.position;output.vertexPosition=billboardResult.vertexPosition;output.vertexNormal=billboardResult.vertexNormal;output.uv=inputData.uv;output.combinedOpacity=globalVertexData.combinedOpacity;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;return output;}", Sprite3D = class extends va {
+var fl = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include math.billboard.getBillboardMatrix;#redgpu_include math.billboard.getBillboardResult;#redgpu_include entryPoint.billboard.entryPointPickingVertex;#redgpu_include entryPoint.empty.entryPointShadowVertex;struct Sprite3DVertexUniforms{useBillboard:u32,usePixelSize:u32,pixelSize:f32,renderRatioX:f32,renderRatioY:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:Sprite3DVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let billboardResult=getBillboardResult(inputData.position,inputData.vertexNormal,globalVertexData.matrixList.modelMatrix,systemUniforms.camera.viewMatrix,systemUniforms.projection.projectionMatrix,systemUniforms.resolution,vertexUniforms.useBillboard,vertexUniforms.usePixelSize,vertexUniforms.pixelSize,vertexUniforms.renderRatioX,vertexUniforms.renderRatioY);output.position=billboardResult.position;output.vertexPosition=billboardResult.vertexPosition;output.vertexNormal=billboardResult.vertexNormal;output.uv=inputData.uv;output.combinedOpacity=globalVertexData.combinedOpacity;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;return output;}", Sprite3D = class extends va {
 	#e = 1;
 	#t = 1;
 	#n = 1;
@@ -37959,7 +37959,7 @@ var dl = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include math.billboard.getBillb
 		super.render(g);
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let g = this.redGPUContext.resourceManager.wgslParser.parse("SPRITE3D_VERTEX", dl), b = g.uniforms.vertexUniforms, S = this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_SPRITE_3D", g, b, dl);
+		let g = this.redGPUContext.resourceManager.wgslParser.parse("SPRITE3D_VERTEX", fl), b = g.uniforms.vertexUniforms, S = this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_SPRITE_3D", g, b, fl);
 		return this.#c(), S;
 	};
 	#c() {
@@ -38102,10 +38102,10 @@ definePositiveNumber(ASpriteSheet, [
 		value: 0
 	}
 ]), Object.freeze(ASpriteSheet);
-var fl = Object.freeze({
+var pl = Object.freeze({
 	__proto__: null,
 	ASpriteSheet
-}), pl = "#redgpu_include SYSTEM_UNIFORM;struct SpriteSheet2DVertexUniforms{segmentW:f32,segmentH:f32,currentIndex:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:SpriteSheet2DVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_camera=systemUniforms.camera;let u_viewMatrix=u_camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let u_normalModelMatrix=globalVertexData.matrixList.normalModelMatrix;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(input_position,1.0);let viewNormal=u_viewMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0);output.position=u_projectionMatrix*viewPos;output.vertexPosition=viewPos.xyz;output.vertexNormal=viewNormal.xyz;output.combinedOpacity=globalVertexData.combinedOpacity;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;let uv=vec2<f32>(input_uv.x*(1.0/vertexUniforms.segmentW)+((vertexUniforms.currentIndex % vertexUniforms.segmentW)/vertexUniforms.segmentW),input_uv.y*(1.0/vertexUniforms.segmentH)+(floor(vertexUniforms.currentIndex/vertexUniforms.segmentW)/vertexUniforms.segmentH));output.uv=uv;return output;}@vertex fn entryPointPickingVertex(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(inputData.position,1.0);let clipPos=u_projectionMatrix*viewPos;output.position=vec4<f32>((clipPos.xy-systemUniforms.pickingOffset*clipPos.w)*systemUniforms.resolution,clipPos.zw);output.pickingId=unpack4x8unorm(globalVertexData.pickingId);return output;}", ml = mixInMesh2D(ASpriteSheet), SpriteSheet2D = class extends ml {
+}), ml = "#redgpu_include SYSTEM_UNIFORM;struct SpriteSheet2DVertexUniforms{segmentW:f32,segmentH:f32,currentIndex:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:SpriteSheet2DVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_camera=systemUniforms.camera;let u_viewMatrix=u_camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let u_normalModelMatrix=globalVertexData.matrixList.normalModelMatrix;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(input_position,1.0);let viewNormal=u_viewMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0);output.position=u_projectionMatrix*viewPos;output.vertexPosition=viewPos.xyz;output.vertexNormal=viewNormal.xyz;output.combinedOpacity=globalVertexData.combinedOpacity;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;let uv=vec2<f32>(input_uv.x*(1.0/vertexUniforms.segmentW)+((vertexUniforms.currentIndex % vertexUniforms.segmentW)/vertexUniforms.segmentW),input_uv.y*(1.0/vertexUniforms.segmentH)+(floor(vertexUniforms.currentIndex/vertexUniforms.segmentW)/vertexUniforms.segmentH));output.uv=uv;return output;}@vertex fn entryPointPickingVertex(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(inputData.position,1.0);let clipPos=u_projectionMatrix*viewPos;output.position=vec4<f32>((clipPos.xy-systemUniforms.pickingOffset*clipPos.w)*systemUniforms.resolution,clipPos.zw);output.pickingId=unpack4x8unorm(globalVertexData.pickingId);return output;}", hl = mixInMesh2D(ASpriteSheet), SpriteSheet2D = class extends hl {
 	#e = 1;
 	#t = 1;
 	constructor(g, b) {
@@ -38138,12 +38138,12 @@ var fl = Object.freeze({
 		consoleAndThrowError("SpriteSheet2D can not change material");
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let g = this.redGPUContext.resourceManager.wgslParser.parse("SPRITE_SHEET_2D_VERTEX", pl), b = g.uniforms.vertexUniforms;
-		return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_SPRITE_SHEET_2D", g, b, pl);
+		let g = this.redGPUContext.resourceManager.wgslParser.parse("SPRITE_SHEET_2D_VERTEX", ml), b = g.uniforms.vertexUniforms;
+		return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_SPRITE_SHEET_2D", g, b, ml);
 	};
 };
 Object.freeze(SpriteSheet2D);
-var hl = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include math.billboard.getBillboardMatrix;#redgpu_include math.billboard.getBillboardResult;#redgpu_include entryPoint.billboard.entryPointPickingVertex;#redgpu_include entryPoint.empty.entryPointShadowVertex;struct SpriteSheet3DVertexUniforms{useSizeAttenuation:u32,useBillboard:u32,segmentW:f32,segmentH:f32,currentIndex:f32,usePixelSize:u32,pixelSize:f32,renderRatioX:f32,renderRatioY:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:SpriteSheet3DVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let billboardResult=getBillboardResult(inputData.position,inputData.vertexNormal,globalVertexData.matrixList.modelMatrix,systemUniforms.camera.viewMatrix,systemUniforms.projection.projectionMatrix,systemUniforms.resolution,vertexUniforms.useBillboard,vertexUniforms.usePixelSize,vertexUniforms.pixelSize,vertexUniforms.renderRatioX,vertexUniforms.renderRatioY);output.position=billboardResult.position;output.vertexPosition=billboardResult.vertexPosition;output.vertexNormal=billboardResult.vertexNormal;output.uv=vec2<f32>(inputData.uv.x/vertexUniforms.segmentW+((vertexUniforms.currentIndex % vertexUniforms.segmentW)/vertexUniforms.segmentW),inputData.uv.y/vertexUniforms.segmentH+(floor(vertexUniforms.currentIndex/vertexUniforms.segmentW)/vertexUniforms.segmentH));output.combinedOpacity=globalVertexData.combinedOpacity;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;return output;}", SpriteSheet3D = class extends ASpriteSheet {
+var gl = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include math.billboard.getBillboardMatrix;#redgpu_include math.billboard.getBillboardResult;#redgpu_include entryPoint.billboard.entryPointPickingVertex;#redgpu_include entryPoint.empty.entryPointShadowVertex;struct SpriteSheet3DVertexUniforms{useSizeAttenuation:u32,useBillboard:u32,segmentW:f32,segmentH:f32,currentIndex:f32,usePixelSize:u32,pixelSize:f32,renderRatioX:f32,renderRatioY:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:SpriteSheet3DVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let billboardResult=getBillboardResult(inputData.position,inputData.vertexNormal,globalVertexData.matrixList.modelMatrix,systemUniforms.camera.viewMatrix,systemUniforms.projection.projectionMatrix,systemUniforms.resolution,vertexUniforms.useBillboard,vertexUniforms.usePixelSize,vertexUniforms.pixelSize,vertexUniforms.renderRatioX,vertexUniforms.renderRatioY);output.position=billboardResult.position;output.vertexPosition=billboardResult.vertexPosition;output.vertexNormal=billboardResult.vertexNormal;output.uv=vec2<f32>(inputData.uv.x/vertexUniforms.segmentW+((vertexUniforms.currentIndex % vertexUniforms.segmentW)/vertexUniforms.segmentW),inputData.uv.y/vertexUniforms.segmentH+(floor(vertexUniforms.currentIndex/vertexUniforms.segmentW)/vertexUniforms.segmentH));output.combinedOpacity=globalVertexData.combinedOpacity;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;return output;}", SpriteSheet3D = class extends ASpriteSheet {
 	#e = 1;
 	#t = 1;
 	#n = 1;
@@ -38221,7 +38221,7 @@ var hl = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include math.billboard.getBillb
 		super.render(g);
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let g = this.redGPUContext.resourceManager.wgslParser.parse("SPRITE_SHEET_3D_VERTEX", hl), b = g.uniforms.vertexUniforms, S = this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_SPRITE_SHEET_3D", g, b, hl);
+		let g = this.redGPUContext.resourceManager.wgslParser.parse("SPRITE_SHEET_3D_VERTEX", gl), b = g.uniforms.vertexUniforms, S = this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_SPRITE_SHEET_3D", g, b, gl);
 		return this.#c(), S;
 	};
 	#c() {
@@ -38338,13 +38338,13 @@ var LinePointWithInOut = class {
 		b > q && (q = b, ve = Ke);
 	}
 	return Math.sqrt(q) > E ? (lineSimplifyPoints(g, b, ve + 1, E, k), lineSimplifyPoints(g, ve, S, E, k)) : k.push(R, W), k;
-}, gl = {
+}, _l = {
 	LINEAR: "linear",
 	CATMULL_ROM: "catmullRom",
 	BEZIER: "bezier"
 };
-Object.freeze(gl);
-var _l = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexColor:vec4<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexColor:vec4<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_noneJitterProjectionViewMatrix=systemUniforms.projection.noneJitterProjectionViewMatrix;let u_prevNoneJitterProjectionViewMatrix=systemUniforms.projection.prevNoneJitterProjectionViewMatrix;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_matrixList=globalVertexData.matrixList;let u_modelMatrix=u_matrixList.modelMatrix;let u_prevModelMatrix=u_matrixList.prevModelMatrix;let input_position=inputData.position;let input_vertexColor=inputData.vertexColor;let input_position_vec4=vec4<f32>(input_position,1.0);var position:vec4<f32>;position=u_modelMatrix*input_position_vec4;output.position=u_projectionViewMatrix*position;output.vertexPosition=position.xyz;output.vertexColor=input_vertexColor;{output.currentClipPos=u_noneJitterProjectionViewMatrix*position;output.prevClipPos=u_prevNoneJitterProjectionViewMatrix*u_prevModelMatrix*input_position_vec4;}return output;}#redgpu_include entryPoint.empty.entryPointPickingVertex;#redgpu_include entryPoint.empty.entryPointShadowVertex;", Line3D = class extends va {
+Object.freeze(_l);
+var vl = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexColor:vec4<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexColor:vec4<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(15)@interpolate(flat)pickingId:vec4<f32>,};@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_noneJitterProjectionViewMatrix=systemUniforms.projection.noneJitterProjectionViewMatrix;let u_prevNoneJitterProjectionViewMatrix=systemUniforms.projection.prevNoneJitterProjectionViewMatrix;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_matrixList=globalVertexData.matrixList;let u_modelMatrix=u_matrixList.modelMatrix;let u_prevModelMatrix=u_matrixList.prevModelMatrix;let input_position=inputData.position;let input_vertexColor=inputData.vertexColor;let input_position_vec4=vec4<f32>(input_position,1.0);var position:vec4<f32>;position=u_modelMatrix*input_position_vec4;output.position=u_projectionViewMatrix*position;output.vertexPosition=position.xyz;output.vertexColor=input_vertexColor;{output.currentClipPos=u_noneJitterProjectionViewMatrix*position;output.prevClipPos=u_prevNoneJitterProjectionViewMatrix*u_prevModelMatrix*input_position_vec4;}return output;}#redgpu_include entryPoint.empty.entryPointPickingVertex;#redgpu_include entryPoint.empty.entryPointShadowVertex;", Line3D = class extends va {
 	baseColor;
 	#e;
 	#t = 1;
@@ -38353,7 +38353,7 @@ var _l = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_inde
 	#i = [];
 	#a = [];
 	#o;
-	constructor(g, b = gl.LINEAR, S = "#fff") {
+	constructor(g, b = _l.LINEAR, S = "#fff") {
 		super(g), this.primitiveState.topology = zi.LINE_STRIP, this.baseColor = S, this.#e = b, this._geometry = new Geometry(g, new VertexBuffer(g, this.#i, new VertexInterleavedStruct({
 			vertexPosition: VertexInterleaveType.float32x3,
 			vertexColor: VertexInterleaveType.float32x4
@@ -38405,8 +38405,8 @@ var _l = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_inde
 		consoleAndThrowError("Line3D can not change material");
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let g = this.redGPUContext.resourceManager.wgslParser.parse("LINE3D_VERTEX", _l), b = g.uniforms.vertexUniforms;
-		return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_LINE_3D", g, b, _l);
+		let g = this.redGPUContext.resourceManager.wgslParser.parse("LINE3D_VERTEX", vl), b = g.uniforms.vertexUniforms;
+		return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_LINE_3D", g, b, vl);
 	};
 	addPoint(g = 0, b = 0, S = 0, E = this.baseColor, O = 1, k = 0, R = 0, W = 0, q = 0, ve = 0, Ke = 0) {
 		this.#a.push(new LinePointWithInOut(g, b, S, k, R, W, q, ve, Ke, E, O)), this.#c();
@@ -38433,8 +38433,8 @@ var _l = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_inde
 	#c() {
 		let g = this.#a, b = this.#t, S = this.#n, E = this.#r, O, k, R, W;
 		switch (this.#i.length = 0, this.#e) {
-			case gl.CATMULL_ROM:
-			case gl.BEZIER:
+			case _l.CATMULL_ROM:
+			case _l.BEZIER:
 				if (g.length > 1) for (this.#o = ((g) => {
 					let b, S = [], E = 0, O = 0, k = g.length;
 					for (; E < k; E++) {
@@ -38443,7 +38443,7 @@ var _l = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_inde
 						O === 0 ? (S[O++] = R, S[O++] = W) : (S[O++] = k, S[O++] = R, g[E + 1] && (S[O++] = W));
 					}
 					return S;
-				})(gl.CATMULL_ROM === this.#e ? ((g, b = 1) => {
+				})(_l.CATMULL_ROM === this.#e ? ((g, b = 1) => {
 					let S = g.length, E = S - 2;
 					for (let O = 0; O < S - 1; O++) {
 						let S = O ? g[O - 1].linePoint.position : g[O].linePoint.position, k = g[O].linePoint.position, R = g[O + 1].linePoint.position, W = O === E ? R : g[O + 2].linePoint.position;
@@ -38476,11 +38476,11 @@ var _l = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_inde
 	}
 };
 Object.freeze(Line3D);
-var vl = Object.freeze({
+var yl = Object.freeze({
 	__proto__: null,
 	ATextField,
 	TextFieldMaterial
-}), yl = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};#redgpu_include systemStruct.OutputShadowData;@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let u_normalModelMatrix=globalVertexData.matrixList.normalModelMatrix;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(input_position,1.0);let viewNormal=u_viewMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0);output.position=u_projectionMatrix*viewPos;output.vertexPosition=viewPos.xyz;output.vertexNormal=viewNormal.xyz;output.uv=input_uv;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;output.combinedOpacity=globalVertexData.combinedOpacity;return output;}@vertex fn entryPointPickingVertex(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(inputData.position,1.0);let clipPos=u_projectionMatrix*viewPos;output.position=vec4<f32>((clipPos.xy-systemUniforms.pickingOffset*clipPos.w)*systemUniforms.resolution,clipPos.zw);output.pickingId=unpack4x8unorm(globalVertexData.pickingId);return output;}", bl = mixInMesh2D(ATextField), TextField2D = class extends bl {
+}), bl = "#redgpu_include SYSTEM_UNIFORM;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)combinedOpacity:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};#redgpu_include systemStruct.OutputShadowData;@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let u_normalModelMatrix=globalVertexData.matrixList.normalModelMatrix;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(input_position,1.0);let viewNormal=u_viewMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0);output.position=u_projectionMatrix*viewPos;output.vertexPosition=viewPos.xyz;output.vertexNormal=viewNormal.xyz;output.uv=input_uv;output.globalFragmentSlotIndex=globalVertexData.globalFragmentSlotIndex;output.combinedOpacity=globalVertexData.combinedOpacity;return output;}@vertex fn entryPointPickingVertex(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let u_projectionMatrix=systemUniforms.projection.projectionMatrix;let u_viewMatrix=systemUniforms.camera.viewMatrix;let u_modelMatrix=globalVertexData.matrixList.modelMatrix;let viewPos=u_viewMatrix*u_modelMatrix*vec4<f32>(inputData.position,1.0);let clipPos=u_projectionMatrix*viewPos;output.position=vec4<f32>((clipPos.xy-systemUniforms.pickingOffset*clipPos.w)*systemUniforms.resolution,clipPos.zw);output.pickingId=unpack4x8unorm(globalVertexData.pickingId);return output;}", xl = mixInMesh2D(ATextField), TextField2D = class extends xl {
 	#e = 1;
 	#t = 1;
 	#n = !0;
@@ -38516,12 +38516,12 @@ var vl = Object.freeze({
 		console.error("TextField2D can not change material");
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let g = this.redGPUContext.resourceManager.wgslParser.parse("TEXTFIELD2D_VERTEX", yl), b = g.uniforms.vertexUniforms;
-		return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_TEXT_FIELD_2D", g, b, yl);
+		let g = this.redGPUContext.resourceManager.wgslParser.parse("TEXTFIELD2D_VERTEX", bl), b = g.uniforms.vertexUniforms;
+		return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_TEXT_FIELD_2D", g, b, bl);
 	};
 };
 Object.freeze(TextField2D);
-var xl = 3.141592653589793, Sl = 6.283185307179586, Cl = .225, wl = 1.27323954, Tl = .405284735, El = 1.5707963267948966, Dl = Math.PI / 180, InstancingMeshObject3D = class {
+var Sl = 3.141592653589793, Cl = 6.283185307179586, wl = .225, Tl = 1.27323954, El = .405284735, Dl = 1.5707963267948966, Ol = Math.PI / 180, InstancingMeshObject3D = class {
 	modelMatrix = create$4();
 	localMatrix = create$4();
 	normalModelMatrix = create$4();
@@ -38656,7 +38656,7 @@ var xl = 3.141592653589793, Sl = 6.283185307179586, Cl = .225, wl = 1.27323954, 
 		let g, b, S, E, O, k, R, W, q, ve, Ke, Je, Ye, Ze, Qe, et, tt, nt, st, ct, mt, gt, xt, St, Ct, Tt, Et, Dt, Ot, kt, At, jt, Mt, Nt, Pt, Ft, It, Lt;
 		{
 			let Ye = this.localMatrix, tt;
-			ve = 1, Ke = 0, Je = 0, Ze = 0, Qe = 1, et = 0, nt = 0, st = 0, ct = 1, Ye[12] = this.#e, Ye[13] = this.#n, Ye[14] = this.#t, Ye[15] = 1, R = this.#c * Dl, W = this.#l * Dl, q = this.#u * Dl, tt = R % Sl, tt < -3.141592653589793 ? tt += Sl : tt > xl && (tt -= Sl), tt = tt < 0 ? wl * tt + Tl * tt * tt : wl * tt - Tl * tt * tt, g = tt < 0 ? Cl * (tt * -tt - tt) + tt : Cl * (tt * tt - tt) + tt, tt = (R + El) % Sl, tt < -3.141592653589793 ? tt += Sl : tt > xl && (tt -= Sl), tt = tt < 0 ? wl * tt + Tl * tt * tt : wl * tt - Tl * tt * tt, E = tt < 0 ? Cl * (tt * -tt - tt) + tt : Cl * (tt * tt - tt) + tt, tt = W % Sl, tt < -3.141592653589793 ? tt += Sl : tt > xl && (tt -= Sl), tt = tt < 0 ? wl * tt + Tl * tt * tt : wl * tt - Tl * tt * tt, b = tt < 0 ? Cl * (tt * -tt - tt) + tt : Cl * (tt * tt - tt) + tt, tt = (W + El) % Sl, tt < -3.141592653589793 ? tt += Sl : tt > xl && (tt -= Sl), tt = tt < 0 ? wl * tt + Tl * tt * tt : wl * tt - Tl * tt * tt, O = tt < 0 ? Cl * (tt * -tt - tt) + tt : Cl * (tt * tt - tt) + tt, tt = q % Sl, tt < -3.141592653589793 ? tt += Sl : tt > xl && (tt -= Sl), tt = tt < 0 ? wl * tt + Tl * tt * tt : wl * tt - Tl * tt * tt, S = tt < 0 ? Cl * (tt * -tt - tt) + tt : Cl * (tt * tt - tt) + tt, tt = (q + El) % Sl, tt < -3.141592653589793 ? tt += Sl : tt > xl && (tt -= Sl), tt = tt < 0 ? wl * tt + Tl * tt * tt : wl * tt - Tl * tt * tt, k = tt < 0 ? Cl * (tt * -tt - tt) + tt : Cl * (tt * tt - tt) + tt, kt = O * k, At = E * S + g * b * k, jt = g * S - E * b * k, Mt = -O * S, Nt = E * k - g * b * S, Pt = g * k + E * b * S, Ft = b, It = -g * O, Lt = E * O;
+			ve = 1, Ke = 0, Je = 0, Ze = 0, Qe = 1, et = 0, nt = 0, st = 0, ct = 1, Ye[12] = this.#e, Ye[13] = this.#n, Ye[14] = this.#t, Ye[15] = 1, R = this.#c * Ol, W = this.#l * Ol, q = this.#u * Ol, tt = R % Cl, tt < -3.141592653589793 ? tt += Cl : tt > Sl && (tt -= Cl), tt = tt < 0 ? Tl * tt + El * tt * tt : Tl * tt - El * tt * tt, g = tt < 0 ? wl * (tt * -tt - tt) + tt : wl * (tt * tt - tt) + tt, tt = (R + Dl) % Cl, tt < -3.141592653589793 ? tt += Cl : tt > Sl && (tt -= Cl), tt = tt < 0 ? Tl * tt + El * tt * tt : Tl * tt - El * tt * tt, E = tt < 0 ? wl * (tt * -tt - tt) + tt : wl * (tt * tt - tt) + tt, tt = W % Cl, tt < -3.141592653589793 ? tt += Cl : tt > Sl && (tt -= Cl), tt = tt < 0 ? Tl * tt + El * tt * tt : Tl * tt - El * tt * tt, b = tt < 0 ? wl * (tt * -tt - tt) + tt : wl * (tt * tt - tt) + tt, tt = (W + Dl) % Cl, tt < -3.141592653589793 ? tt += Cl : tt > Sl && (tt -= Cl), tt = tt < 0 ? Tl * tt + El * tt * tt : Tl * tt - El * tt * tt, O = tt < 0 ? wl * (tt * -tt - tt) + tt : wl * (tt * tt - tt) + tt, tt = q % Cl, tt < -3.141592653589793 ? tt += Cl : tt > Sl && (tt -= Cl), tt = tt < 0 ? Tl * tt + El * tt * tt : Tl * tt - El * tt * tt, S = tt < 0 ? wl * (tt * -tt - tt) + tt : wl * (tt * tt - tt) + tt, tt = (q + Dl) % Cl, tt < -3.141592653589793 ? tt += Cl : tt > Sl && (tt -= Cl), tt = tt < 0 ? Tl * tt + El * tt * tt : Tl * tt - El * tt * tt, k = tt < 0 ? wl * (tt * -tt - tt) + tt : wl * (tt * tt - tt) + tt, kt = O * k, At = E * S + g * b * k, jt = g * S - E * b * k, Mt = -O * S, Nt = E * k - g * b * S, Pt = g * k + E * b * S, Ft = b, It = -g * O, Lt = E * O;
 			let mt = this.#i, gt = this.#a, xt = this.#o;
 			Ye[0] = kt * mt, Ye[1] = At * mt, Ye[2] = jt * mt, Ye[3] = 0, Ye[4] = Mt * gt, Ye[5] = Nt * gt, Ye[6] = Pt * gt, Ye[7] = 0, Ye[8] = Ft * xt, Ye[9] = It * xt, Ye[10] = Lt * xt, Ye[11] = 0;
 		}
@@ -38672,10 +38672,10 @@ var xl = 3.141592653589793, Sl = 6.283185307179586, Cl = .225, wl = 1.27323954, 
 	}
 };
 Object.freeze(InstancingMeshObject3D);
-var Ol = Object.freeze({
+var kl = Object.freeze({
 	__proto__: null,
 	instancingMeshObject3D: InstancingMeshObject3D
-}), kl = "@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let input_instanceIdx:u32=visibilityBuffer[inputData.instanceIdx].instanceIdx;output.globalFragmentSlotIndex=visibilityBuffer[inputData.instanceIdx].globalFragmentSlotIndex;let u_modelMatrix=instanceUniforms.instanceModelMatrixs[input_instanceIdx];let u_normalModelMatrix=instanceUniforms.instanceNormalModelMatrix[input_instanceIdx];let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let u_useDisplacementTexture=instanceUniforms.useDisplacementTexture==1u;let u_displacementScale=instanceUniforms.displacementScale;let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_cameraPosition=systemUniforms.camera.cameraPosition;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;var position:vec4<f32>=u_modelMatrix*vec4<f32>(input_position,1.0);if(u_useDisplacementTexture){let worldPosForDisplacement=(u_instanceGroupModelMatrix*position).xyz;let distance=distance(worldPosForDisplacement,u_cameraPosition);let maxMip=f32(textureNumLevels(displacementTexture))-1.0;let mipLevel=clamp((distance/maxDistance)*maxMip,.0,maxMip);let displacedPosition=getDisplacementPosition(input_position,input_vertexNormal,displacementTexture,displacementTextureSampler,u_displacementScale,input_uv,mipLevel);position=u_modelMatrix*vec4<f32>(displacedPosition,1.0);}let worldPositionVec4=u_instanceGroupModelMatrix*position;let relPos=worldPositionVec4.xyz-u_cameraPosition;let viewPos=(systemUniforms.camera.viewMatrix*vec4<f32>(relPos,.0)).xyz;output.position=systemUniforms.projection.projectionMatrix*vec4<f32>(viewPos,1.0);output.vertexPosition=worldPositionVec4.xyz;let u_instanceGroupNormalModelMatrix=instanceUniforms.instanceGroupNormalModelMatrix;var normalPosition:vec3<f32>=(u_instanceGroupNormalModelMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0)).xyz;output.vertexNormal=normalize(normalPosition);output.uv=input_uv;output.instanceOpacity=instanceUniforms.instanceOpacity[input_instanceIdx];return output;}", Al = "struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)uv1:vec2<f32>,@location(4)vertexColor_0:vec4<f32>,@location(5)vertexTangent:vec4<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(10)localNodeScale_volumeScale:vec2<f32>,@location(11)instanceOpacity:f32,@location(14)@interpolate(flat)receiveShadow:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};", jl = "VERTEX_MODULE_INSTANCING", Ml = kl.replace("return output;", "    output.uv1 = input_uv;\n\n    // Scale calculations (KHR_materials_volume thickness/attenuation scaling)\n    let combinedModelMatrix = u_instanceGroupModelMatrix * u_modelMatrix;\n    let nodeScaleX = length(u_modelMatrix[0].xyz);\n    let nodeScaleY = length(u_modelMatrix[1].xyz);\n    let nodeScaleZ = length(u_modelMatrix[2].xyz);\n    let volumeScaleX = length(combinedModelMatrix[0].xyz);\n    let volumeScaleY = length(combinedModelMatrix[1].xyz);\n    let volumeScaleZ = length(combinedModelMatrix[2].xyz);\n    output.localNodeScale_volumeScale = vec2<f32>(\n        pow(nodeScaleX * nodeScaleY * nodeScaleZ, 1.0 / 3.0),\n        pow(volumeScaleX * volumeScaleY * volumeScaleZ, 1.0 / 3.0)\n    );\n\n    return output;"), Nl = class InstancingMesh extends va {
+}), Al = "@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let input_instanceIdx:u32=visibilityBuffer[inputData.instanceIdx].instanceIdx;output.globalFragmentSlotIndex=visibilityBuffer[inputData.instanceIdx].globalFragmentSlotIndex;let u_modelMatrix=instanceUniforms.instanceModelMatrixs[input_instanceIdx];let u_normalModelMatrix=instanceUniforms.instanceNormalModelMatrix[input_instanceIdx];let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let u_useDisplacementTexture=instanceUniforms.useDisplacementTexture==1u;let u_displacementScale=instanceUniforms.displacementScale;let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_cameraPosition=systemUniforms.camera.cameraPosition;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;var position:vec4<f32>=u_modelMatrix*vec4<f32>(input_position,1.0);if(u_useDisplacementTexture){let worldPosForDisplacement=(u_instanceGroupModelMatrix*position).xyz;let distance=distance(worldPosForDisplacement,u_cameraPosition);let maxMip=f32(textureNumLevels(displacementTexture))-1.0;let mipLevel=clamp((distance/maxDistance)*maxMip,.0,maxMip);let displacedPosition=getDisplacementPosition(input_position,input_vertexNormal,displacementTexture,displacementTextureSampler,u_displacementScale,input_uv,mipLevel);position=u_modelMatrix*vec4<f32>(displacedPosition,1.0);}let worldPositionVec4=u_instanceGroupModelMatrix*position;let relPos=worldPositionVec4.xyz-u_cameraPosition;let viewPos=(systemUniforms.camera.viewMatrix*vec4<f32>(relPos,.0)).xyz;output.position=systemUniforms.projection.projectionMatrix*vec4<f32>(viewPos,1.0);output.vertexPosition=worldPositionVec4.xyz;let u_instanceGroupNormalModelMatrix=instanceUniforms.instanceGroupNormalModelMatrix;var normalPosition:vec3<f32>=(u_instanceGroupNormalModelMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0)).xyz;output.vertexNormal=normalize(normalPosition);output.uv=input_uv;output.instanceOpacity=instanceUniforms.instanceOpacity[input_instanceIdx];return output;}", jl = "struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)uv1:vec2<f32>,@location(4)vertexColor_0:vec4<f32>,@location(5)vertexTangent:vec4<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(10)localNodeScale_volumeScale:vec2<f32>,@location(11)instanceOpacity:f32,@location(14)@interpolate(flat)receiveShadow:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};", Ml = "VERTEX_MODULE_INSTANCING", Nl = Al.replace("return output;", "    output.uv1 = input_uv;\n\n    // Scale calculations (KHR_materials_volume thickness/attenuation scaling)\n    let combinedModelMatrix = u_instanceGroupModelMatrix * u_modelMatrix;\n    let nodeScaleX = length(u_modelMatrix[0].xyz);\n    let nodeScaleY = length(u_modelMatrix[1].xyz);\n    let nodeScaleZ = length(u_modelMatrix[2].xyz);\n    let volumeScaleX = length(combinedModelMatrix[0].xyz);\n    let volumeScaleY = length(combinedModelMatrix[1].xyz);\n    let volumeScaleZ = length(combinedModelMatrix[2].xyz);\n    output.localNodeScale_volumeScale = vec2<f32>(\n        pow(nodeScaleX * nodeScaleY * nodeScaleZ, 1.0 / 3.0),\n        pow(volumeScaleX * volumeScaleY * volumeScaleZ, 1.0 / 3.0)\n    );\n\n    return output;"), Pl = class InstancingMesh extends va {
 	dirtyInstanceMeshObject3D = !0;
 	dirtyInstanceNum = !0;
 	#e = /* @__PURE__ */ new Uint32Array(8);
@@ -38914,9 +38914,9 @@ var Ol = Object.freeze({
 		});
 	}
 	#O(g = !1) {
-		let { resourceManager: b, gpuDevice: S } = this.#r, E = g ? ki : void 0, O = { code: this.#N(this.geometry, this.material) }, k = b.createGPUShaderModule(`${jl}_${this.#a}_${this.uuid}`, O), R = b.getGPUBindGroupLayout(Ln.PRESET_GLOBAL_VERTEX_GPUBindGroupLayout_Instancing);
+		let { resourceManager: b, gpuDevice: S } = this.#r, E = g ? ki : void 0, O = { code: this.#N(this.geometry, this.material) }, k = b.createGPUShaderModule(`${Ml}_${this.#a}_${this.uuid}`, O), R = b.getGPUBindGroupLayout(Ln.PRESET_GLOBAL_VERTEX_GPUBindGroupLayout_Instancing);
 		this.gpuRenderInfo.vertexShaderModule = k, this.gpuRenderInfo.pipeline = createBasePipeline(this, k, R, E), this.gpuRenderInfo.shadowPipeline = createBasePipeline(this, k, R, Di), this.gpuRenderInfo.vertexUniformBindGroup = S.createBindGroup(this.#k()), this.#g.length = 0, this.LODManager.LODList.forEach((g, O) => {
-			let k = { code: this.#N(g.geometry, g.material) }, W = b.createGPUShaderModule(`${jl}_${this.#a}_LOD${O}_${this.uuid}`, k);
+			let k = { code: this.#N(g.geometry, g.material) }, W = b.createGPUShaderModule(`${Ml}_${this.#a}_LOD${O}_${this.uuid}`, k);
 			this.#g[O] = {
 				pipeline: createBasePipeline({
 					vertexStateBuffers: g.geometry.gpuRenderInfo.buffers,
@@ -38983,15 +38983,15 @@ var Ol = Object.freeze({
 		].join("\n");
 	}
 	#N(g, b) {
-		let S = g.vertexBuffer.interleavedStruct.label, E = b instanceof PBRMaterial, O = S === "PBR" && E, k = S !== "PBR" && E, R = O ? "struct InputData{@builtin(instance_index)instanceIdx:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)uv1:vec2<f32>,@location(4)vertexColor_0:vec4<f32>,@location(5)vertexTangent:vec4<f32>,};" : "struct InputData{@builtin(instance_index)instanceIdx:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,};", W = k || O ? Al : "struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)instanceOpacity:f32,@location(14)@interpolate(flat)receiveShadow:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};";
-		return this.#M("#redgpu_include SYSTEM_UNIFORM;#redgpu_include displacement.getDisplacementPosition;#redgpu_include displacement.getDisplacementNormal;struct InstanceUniforms{instanceGroupModelMatrix:mat4x4<f32>,instanceGroupNormalModelMatrix:mat4x4<f32>,useDisplacementTexture:u32,displacementScale:f32,padding:vec2<f32>,lodGlobalFragmentBufferSlotIndex:array<u32,8>,instanceModelMatrixs:array<mat4x4<f32>,__INSTANCE_COUNT__>,instanceNormalModelMatrix:array<mat4x4<f32>,__INSTANCE_COUNT__>,instanceOpacity:array<f32,__INSTANCE_COUNT__>,};struct VisibilityData{instanceIdx:u32,globalFragmentSlotIndex:u32,};@group(1)@binding(0)var<storage,read>instanceUniforms:InstanceUniforms;@group(1)@binding(1)var displacementTextureSampler:sampler;@group(1)@binding(2)var displacementTexture:texture_2d<f32>;@group(1)@binding(3)var<storage,read>visibilityBuffer:array<VisibilityData>;const maxDistance:f32=1000.0;", O ? "@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let input_instanceIdx:u32=visibilityBuffer[inputData.instanceIdx].instanceIdx;output.globalFragmentSlotIndex=visibilityBuffer[inputData.instanceIdx].globalFragmentSlotIndex;let u_modelMatrix=instanceUniforms.instanceModelMatrixs[input_instanceIdx];let u_normalModelMatrix=instanceUniforms.instanceNormalModelMatrix[input_instanceIdx];let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let u_useDisplacementTexture=instanceUniforms.useDisplacementTexture==1u;let u_displacementScale=instanceUniforms.displacementScale;let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_cameraPosition=systemUniforms.camera.cameraPosition;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;var position:vec4<f32>=u_modelMatrix*vec4<f32>(input_position,1.0);if(u_useDisplacementTexture){let worldPosForDisplacement=(u_instanceGroupModelMatrix*position).xyz;let distance=distance(worldPosForDisplacement,u_cameraPosition);let maxMipLevel=f32(textureNumLevels(displacementTexture))-1.0;let targetMipLevel=clamp((distance/maxDistance)*maxMipLevel,.0,maxMipLevel);let displacedPosition=getDisplacementPosition(input_position,input_vertexNormal,displacementTexture,displacementTextureSampler,u_displacementScale,input_uv,targetMipLevel);position=u_modelMatrix*vec4<f32>(displacedPosition,1.0);}let worldPositionVec4=u_instanceGroupModelMatrix*position;let relPos=worldPositionVec4.xyz-u_cameraPosition;let viewPos=(systemUniforms.camera.viewMatrix*vec4<f32>(relPos,.0)).xyz;output.position=systemUniforms.projection.projectionMatrix*vec4<f32>(viewPos,1.0);output.vertexPosition=worldPositionVec4.xyz;let u_instanceGroupNormalModelMatrix=instanceUniforms.instanceGroupNormalModelMatrix;var normalPosition:vec3<f32>=(u_instanceGroupNormalModelMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0)).xyz;output.vertexNormal=normalize(normalPosition);output.instanceOpacity=instanceUniforms.instanceOpacity[input_instanceIdx];output.uv=inputData.uv;output.uv1=inputData.uv1;output.vertexColor_0=inputData.vertexColor_0;output.vertexTangent=vec4<f32>((u_instanceGroupNormalModelMatrix*u_normalModelMatrix*vec4<f32>(inputData.vertexTangent.xyz,.0)).xyz,inputData.vertexTangent.w);let combinedModelMatrix=u_instanceGroupModelMatrix*u_modelMatrix;let nodeScaleX=length(u_modelMatrix[0].xyz);let nodeScaleY=length(u_modelMatrix[1].xyz);let nodeScaleZ=length(u_modelMatrix[2].xyz);let volumeScaleX=length(combinedModelMatrix[0].xyz);let volumeScaleY=length(combinedModelMatrix[1].xyz);let volumeScaleZ=length(combinedModelMatrix[2].xyz);output.localNodeScale_volumeScale=vec2<f32>(pow(nodeScaleX*nodeScaleY*nodeScaleZ,1.0/3.0),pow(volumeScaleX*volumeScaleY*volumeScaleZ,1.0/3.0));return output;}" : k ? Ml : kl, R, W, "#redgpu_include shadow.getShadowClipPosition #redgpu_include systemStruct.OutputShadowData;@vertex fn entryPointShadowVertex(inputData:InputData)->OutputShadowData{var output:OutputShadowData;let input_instanceIdx:u32=visibilityBuffer[inputData.instanceIdx].instanceIdx;let u_directionalLightProjectionViewMatrix=systemUniforms.directionalLightProjectionViewMatrix;let u_modelMatrix=instanceUniforms.instanceModelMatrixs[input_instanceIdx];let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let u_useDisplacementTexture=instanceUniforms.useDisplacementTexture==1u;let u_displacementScale=instanceUniforms.displacementScale;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;var position:vec4<f32>=u_modelMatrix*vec4<f32>(input_position,1.0);if(u_useDisplacementTexture){let worldPos=(u_instanceGroupModelMatrix*position).xyz;let distance=distance(worldPos,u_directionalLightProjectionViewMatrix[3].xyz);let maxMipLevel=f32(textureNumLevels(displacementTexture))-1.0;let targetMipLevel=clamp((distance/maxDistance)*maxMipLevel,.0,maxMipLevel);let displacedPosition=getDisplacementPosition(input_position,input_vertexNormal,displacementTexture,displacementTextureSampler,u_displacementScale,input_uv,targetMipLevel);position=u_modelMatrix*vec4<f32>(displacedPosition,1.0);}output.position=getShadowClipPosition((u_instanceGroupModelMatrix*position).xyz,u_directionalLightProjectionViewMatrix);return output;}");
+		let S = g.vertexBuffer.interleavedStruct.label, E = b instanceof PBRMaterial, O = S === "PBR" && E, k = S !== "PBR" && E, R = O ? "struct InputData{@builtin(instance_index)instanceIdx:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)uv1:vec2<f32>,@location(4)vertexColor_0:vec4<f32>,@location(5)vertexTangent:vec4<f32>,};" : "struct InputData{@builtin(instance_index)instanceIdx:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,};", W = k || O ? jl : "struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,@location(7)currentClipPos:vec4<f32>,@location(8)prevClipPos:vec4<f32>,@location(9)@interpolate(flat)globalFragmentSlotIndex:u32,@location(11)instanceOpacity:f32,@location(14)@interpolate(flat)receiveShadow:f32,@location(15)@interpolate(flat)pickingId:vec4<f32>,};";
+		return this.#M("#redgpu_include SYSTEM_UNIFORM;#redgpu_include displacement.getDisplacementPosition;#redgpu_include displacement.getDisplacementNormal;struct InstanceUniforms{instanceGroupModelMatrix:mat4x4<f32>,instanceGroupNormalModelMatrix:mat4x4<f32>,useDisplacementTexture:u32,displacementScale:f32,padding:vec2<f32>,lodGlobalFragmentBufferSlotIndex:array<u32,8>,instanceModelMatrixs:array<mat4x4<f32>,__INSTANCE_COUNT__>,instanceNormalModelMatrix:array<mat4x4<f32>,__INSTANCE_COUNT__>,instanceOpacity:array<f32,__INSTANCE_COUNT__>,};struct VisibilityData{instanceIdx:u32,globalFragmentSlotIndex:u32,};@group(1)@binding(0)var<storage,read>instanceUniforms:InstanceUniforms;@group(1)@binding(1)var displacementTextureSampler:sampler;@group(1)@binding(2)var displacementTexture:texture_2d<f32>;@group(1)@binding(3)var<storage,read>visibilityBuffer:array<VisibilityData>;const maxDistance:f32=1000.0;", O ? "@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let input_instanceIdx:u32=visibilityBuffer[inputData.instanceIdx].instanceIdx;output.globalFragmentSlotIndex=visibilityBuffer[inputData.instanceIdx].globalFragmentSlotIndex;let u_modelMatrix=instanceUniforms.instanceModelMatrixs[input_instanceIdx];let u_normalModelMatrix=instanceUniforms.instanceNormalModelMatrix[input_instanceIdx];let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let u_useDisplacementTexture=instanceUniforms.useDisplacementTexture==1u;let u_displacementScale=instanceUniforms.displacementScale;let u_projectionViewMatrix=systemUniforms.projection.projectionViewMatrix;let u_cameraPosition=systemUniforms.camera.cameraPosition;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;var position:vec4<f32>=u_modelMatrix*vec4<f32>(input_position,1.0);if(u_useDisplacementTexture){let worldPosForDisplacement=(u_instanceGroupModelMatrix*position).xyz;let distance=distance(worldPosForDisplacement,u_cameraPosition);let maxMipLevel=f32(textureNumLevels(displacementTexture))-1.0;let targetMipLevel=clamp((distance/maxDistance)*maxMipLevel,.0,maxMipLevel);let displacedPosition=getDisplacementPosition(input_position,input_vertexNormal,displacementTexture,displacementTextureSampler,u_displacementScale,input_uv,targetMipLevel);position=u_modelMatrix*vec4<f32>(displacedPosition,1.0);}let worldPositionVec4=u_instanceGroupModelMatrix*position;let relPos=worldPositionVec4.xyz-u_cameraPosition;let viewPos=(systemUniforms.camera.viewMatrix*vec4<f32>(relPos,.0)).xyz;output.position=systemUniforms.projection.projectionMatrix*vec4<f32>(viewPos,1.0);output.vertexPosition=worldPositionVec4.xyz;let u_instanceGroupNormalModelMatrix=instanceUniforms.instanceGroupNormalModelMatrix;var normalPosition:vec3<f32>=(u_instanceGroupNormalModelMatrix*u_normalModelMatrix*vec4<f32>(input_vertexNormal,.0)).xyz;output.vertexNormal=normalize(normalPosition);output.instanceOpacity=instanceUniforms.instanceOpacity[input_instanceIdx];output.uv=inputData.uv;output.uv1=inputData.uv1;output.vertexColor_0=inputData.vertexColor_0;output.vertexTangent=vec4<f32>((u_instanceGroupNormalModelMatrix*u_normalModelMatrix*vec4<f32>(inputData.vertexTangent.xyz,.0)).xyz,inputData.vertexTangent.w);let combinedModelMatrix=u_instanceGroupModelMatrix*u_modelMatrix;let nodeScaleX=length(u_modelMatrix[0].xyz);let nodeScaleY=length(u_modelMatrix[1].xyz);let nodeScaleZ=length(u_modelMatrix[2].xyz);let volumeScaleX=length(combinedModelMatrix[0].xyz);let volumeScaleY=length(combinedModelMatrix[1].xyz);let volumeScaleZ=length(combinedModelMatrix[2].xyz);output.localNodeScale_volumeScale=vec2<f32>(pow(nodeScaleX*nodeScaleY*nodeScaleZ,1.0/3.0),pow(volumeScaleX*volumeScaleY*volumeScaleZ,1.0/3.0));return output;}" : k ? Nl : Al, R, W, "#redgpu_include shadow.getShadowClipPosition #redgpu_include systemStruct.OutputShadowData;@vertex fn entryPointShadowVertex(inputData:InputData)->OutputShadowData{var output:OutputShadowData;let input_instanceIdx:u32=visibilityBuffer[inputData.instanceIdx].instanceIdx;let u_directionalLightProjectionViewMatrix=systemUniforms.directionalLightProjectionViewMatrix;let u_modelMatrix=instanceUniforms.instanceModelMatrixs[input_instanceIdx];let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let u_useDisplacementTexture=instanceUniforms.useDisplacementTexture==1u;let u_displacementScale=instanceUniforms.displacementScale;let input_position=inputData.position;let input_vertexNormal=inputData.vertexNormal;let input_uv=inputData.uv;var position:vec4<f32>=u_modelMatrix*vec4<f32>(input_position,1.0);if(u_useDisplacementTexture){let worldPos=(u_instanceGroupModelMatrix*position).xyz;let distance=distance(worldPos,u_directionalLightProjectionViewMatrix[3].xyz);let maxMipLevel=f32(textureNumLevels(displacementTexture))-1.0;let targetMipLevel=clamp((distance/maxDistance)*maxMipLevel,.0,maxMipLevel);let displacedPosition=getDisplacementPosition(input_position,input_vertexNormal,displacementTexture,displacementTextureSampler,u_displacementScale,input_uv,targetMipLevel);position=u_modelMatrix*vec4<f32>(displacedPosition,1.0);}output.position=getShadowClipPosition((u_instanceGroupModelMatrix*position).xyz,u_directionalLightProjectionViewMatrix);return output;}");
 	}
 	#P() {
 		return this.#M("struct InstanceUniforms{instanceGroupModelMatrix:mat4x4<f32>,instanceGroupNormalModelMatrix:mat4x4<f32>,useDisplacementTexture:u32,displacementScale:f32,padding:vec2<f32>,lodGlobalFragmentBufferSlotIndex:array<u32,8>,instanceModelMatrixs:array<mat4x4<f32>,__INSTANCE_COUNT__>,instanceNormalModelMatrix:array<mat4x4<f32>,__INSTANCE_COUNT__>,instanceOpacity:array<f32,__INSTANCE_COUNT__>,};struct CullingUniforms{instanceCount:u32,stride:u32,lodNum:u32,padding:f32,cameraPosition:vec3<f32>,frustumPlanes:array<vec4<f32>,6>,lodDistanceList:array<f32,7>,};struct IndirectDrawArgs{vertexCount:u32,instanceCount:atomic<u32>,firstVertex:u32,baseVertex:u32,firstInstance:u32,};struct VisibilityData{instanceIdx:u32,globalFragmentSlotIndex:u32,};@group(0)@binding(0)var<storage,read>instanceUniforms:InstanceUniforms;@group(0)@binding(1)var<storage,read>cullingUniforms:CullingUniforms;@group(0)@binding(2)var<storage,read_write>visibilityBuffer:array<VisibilityData>;@group(0)@binding(3)var<storage,read_write>indirectDrawBuffer:array<IndirectDrawArgs>;const BOUNDING_RADIUS:f32=1.0;fn distanceToPlane(position:vec3<f32>,plane:vec4<f32>)->f32{return dot(vec4<f32>(position,1.0),plane);}fn isInsideFrustum(position:vec3<f32>,radius:f32)->bool{for(var i:u32=0u;i<6u;i=i+1u){let plane=cullingUniforms.frustumPlanes[i];let distance=distanceToPlane(position,plane);if(distance<-radius){return false;}}return true;}fn calculateLODLevel(distanceToCamera:f32)->u32{if(cullingUniforms.lodNum==0u){return 0u;}for(var i:u32=0u;i<cullingUniforms.lodNum;i=i+1u){if(distanceToCamera<cullingUniforms.lodDistanceList[i]){return i;}}return cullingUniforms.lodNum;}@compute @workgroup_size(64)fn main(@builtin(global_invocation_id)globalId:vec3<u32>){let instanceIdx=globalId.x;if(instanceIdx>=(cullingUniforms.instanceCount)){return;}let u_instanceGroupModelMatrix=instanceUniforms.instanceGroupModelMatrix;let modelMatrix=u_instanceGroupModelMatrix*instanceUniforms.instanceModelMatrixs[instanceIdx];let worldPosition=vec3<f32>(modelMatrix[3][0],modelMatrix[3][1],modelMatrix[3][2]);let scaleX=length(vec3<f32>(modelMatrix[0][0],modelMatrix[0][1],modelMatrix[0][2]));let scaleY=length(vec3<f32>(modelMatrix[1][0],modelMatrix[1][1],modelMatrix[1][2]));let scaleZ=length(vec3<f32>(modelMatrix[2][0],modelMatrix[2][1],modelMatrix[2][2]));let maxScale=max(max(scaleX,scaleY),scaleZ);let scaledRadius=BOUNDING_RADIUS*maxScale;let isVisible=isInsideFrustum(worldPosition,scaledRadius);if(isVisible){let distanceToCamera=distance(worldPosition,cullingUniforms.cameraPosition);let lodLevel=calculateLODLevel(distanceToCamera);let visibilityStride=cullingUniforms.stride;let aliveIndex=atomicAdd(&indirectDrawBuffer[lodLevel].instanceCount,1u);let writeIdx=visibilityStride*lodLevel+aliveIndex;visibilityBuffer[writeIdx].instanceIdx=instanceIdx;visibilityBuffer[writeIdx].globalFragmentSlotIndex=instanceUniforms.lodGlobalFragmentBufferSlotIndex[lodLevel];}}");
 	}
 };
-Object.freeze(Nl);
-var Pl = Object.freeze({
+Object.freeze(Pl);
+var Fl = Object.freeze({
 	__proto__: null,
 	ADrawDebuggerLight,
 	DrawDebuggerAxis,
@@ -39000,22 +39000,22 @@ var Pl = Object.freeze({
 	DrawDebuggerMesh,
 	DrawDebuggerPointLight,
 	DrawDebuggerSpotLight
-}), Fl = Object.freeze({
+}), Il = Object.freeze({
 	__proto__: null,
-	CoreInstancingMesh: Ol,
-	CoreMesh: Xc,
-	CoreSkyAtmosphere: Jc,
-	CoreSkyBox: Hc,
-	CoreSpriteSheet: fl,
-	CoreTextField: vl,
-	CoreView: Zc,
-	DrawDebugger: Pl,
+	CoreInstancingMesh: kl,
+	CoreMesh: Zc,
+	CoreSkyAtmosphere: Yc,
+	CoreSkyBox: Uc,
+	CoreSpriteSheet: pl,
+	CoreTextField: yl,
+	CoreView: Qc,
+	DrawDebugger: Fl,
 	Group2D,
 	Group3D,
-	InstancingMesh: Nl,
-	LINE_TYPE: gl,
+	InstancingMesh: Pl,
+	LINE_TYPE: _l,
 	Line2D: class extends Line3D {
-		constructor(g, b = gl.LINEAR, S = "#fff") {
+		constructor(g, b = _l.LINEAR, S = "#fff") {
 			super(g, b, S), this.depthStencilState.depthWriteEnabled = !1, this.depthStencilState.depthCompare = Hr.ALWAYS;
 		}
 		get geometry() {
@@ -39031,8 +39031,8 @@ var Pl = Object.freeze({
 			consoleAndThrowError("Line2D can not change material");
 		}
 		createCustomMeshVertexShaderModule = () => {
-			let g = this.redGPUContext.resourceManager.wgslParser.parse("LINE2D_VERTEX", _l), b = g.uniforms.vertexUniforms;
-			return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_LINE_2D", g, b, _l);
+			let g = this.redGPUContext.resourceManager.wgslParser.parse("LINE2D_VERTEX", vl), b = g.uniforms.vertexUniforms;
+			return this.createMeshVertexShaderModuleBASIC("VERTEX_MODULE_LINE_2D", g, b, vl);
 		};
 		addPoint(g = 0, b = 0, S = this.baseColor, E = 1, O = 0, k = 0, R = 0, W = 0) {
 			super.addPoint(g, b, 0, S, E, O, k, 0, R, W, 0);
@@ -39043,11 +39043,11 @@ var Pl = Object.freeze({
 	},
 	Line3D,
 	Mesh: va,
-	PARTICLE_BLEND_MODE: Qc,
-	PARTICLE_COLLISION_MODE: $c,
-	PARTICLE_RENDER_MODE: el,
-	PARTICLE_SHAPE_TYPE: tl,
-	PARTICLE_SIMULATION_SPACE: nl,
+	PARTICLE_BLEND_MODE: $c,
+	PARTICLE_COLLISION_MODE: el,
+	PARTICLE_RENDER_MODE: tl,
+	PARTICLE_SHAPE_TYPE: nl,
+	PARTICLE_SIMULATION_SPACE: rl,
 	ParticleCollisionModule,
 	ParticleColorOverLifetimeModule,
 	ParticleEmissionModule,
@@ -39072,20 +39072,20 @@ var Pl = Object.freeze({
 	View2D,
 	View3D: ks,
 	bakeColorGradientToLUT
-}), Il = Object.freeze({
+}), Ll = Object.freeze({
 	__proto__: null,
 	ClusterLightManager,
 	PassClusterLightBound,
 	PassClustersLight,
 	PassClustersLightHelper: Tn
-}), Ll = Object.freeze({
-	__proto__: null,
-	ABaseLight,
-	ClusterLight: Il
 }), Rl = Object.freeze({
 	__proto__: null,
+	ABaseLight,
+	ClusterLight: Ll
+}), zl = Object.freeze({
+	__proto__: null,
 	AmbientLight,
-	Core: Ll,
+	Core: Rl,
 	DirectionalLight,
 	LightManager,
 	PointLight,
@@ -39105,7 +39105,7 @@ function sortTransparentObjects(g, b) {
 		return S[b.uuid] - S[g.uuid];
 	});
 }
-var zl = Object.freeze({
+var Bl = Object.freeze({
 	__proto__: null,
 	Ray: Ai,
 	calculateNormals,
@@ -39177,7 +39177,7 @@ var zl = Object.freeze({
 	vec3: tr,
 	vec4: ur,
 	worldToLocal
-}), Bl = Object.freeze({
+}), Vl = Object.freeze({
 	__proto__: null,
 	GeometryGPURenderInfo,
 	Primitive,
@@ -39194,7 +39194,7 @@ var zl = Object.freeze({
 		});
 		super(g, R, () => PrimitiveUtils.generateGroundData(g, b, S, E, O, k, R));
 	}
-}, Vl = Object.freeze({
+}, Hl = Object.freeze({
 	__proto__: null,
 	Box,
 	Capsule: class extends Primitive {
@@ -39235,7 +39235,7 @@ var zl = Object.freeze({
 			super(g, q, () => PrimitiveUtils.generateConeData(g, b, S, E, O, k, R, W, q));
 		}
 	},
-	Core: Bl,
+	Core: Vl,
 	Cylinder,
 	Ground,
 	Plane,
@@ -39529,9 +39529,9 @@ var ShaderMaterial = class extends ABitmapBaseMaterial {
 	}
 };
 Object.freeze(ShaderMaterial);
-var Hl = Object.freeze({
+var Ul = Object.freeze({
 	__proto__: null,
-	BLEND_MODE: Yc,
+	BLEND_MODE: Xc,
 	BitmapMaterial,
 	ColorMaterial,
 	Core: ii,
@@ -39539,18 +39539,18 @@ var Hl = Object.freeze({
 	PhongMaterial,
 	ShaderMaterial,
 	TINT_BLEND_MODE: ni
-}), Ul = Object.freeze({
+}), Wl = Object.freeze({
 	__proto__: null,
 	ImmutableKeyMap,
 	ManagementResourceBase,
 	ResourceBase,
 	ResourceManager: Ln,
 	ResourceStatusInfo
-}), Wl = Object.freeze({
+}), Gl = Object.freeze({
 	__proto__: null,
 	ABaseBuffer,
 	AUniformBaseBuffer
-}), Gl = Object.freeze({
+}), Kl = Object.freeze({
 	__proto__: null,
 	VertexInterleavedStructElement
 }), CanvasTexture = class extends ADirectTexture {
@@ -40111,13 +40111,13 @@ var VideoTexture = class extends ADirectTexture {
 	}
 };
 Object.freeze(VideoTexture);
-var Kl = {
+var ql = {
 	MODE_1D: 1,
 	MODE_2D: 2,
 	MODE_3D: 3
 };
-Object.freeze(Kl);
-var ql = "managedBitmapTextureState", Jl = {
+Object.freeze(ql);
+var Jl = "managedBitmapTextureState", Yl = {
 	animationSpeed: 1,
 	animationX: .1,
 	animationY: .1
@@ -40141,17 +40141,17 @@ var ql = "managedBitmapTextureState", Jl = {
 	#p;
 	#m = 0;
 	#h = 1;
-	#g = Jl.animationX;
-	#_ = Jl.animationY;
+	#g = Yl.animationX;
+	#_ = Yl.animationY;
 	#v = 0;
 	constructor(g, b = 1024, S = 1024, E, O = !0) {
-		super(g, ql), validateUintRange(b, 2, 2048), validateUintRange(S, 2, 2048), this.#d = b, this.#f = S, this.#p = E, this.useMipmap = O, this.#y(g), this.cacheKey = `NoiseTexture_${b}x${S}_${Date.now()}`, this.#e = this.#C(g, b, S), this.#v = calculateTextureByteSize(this.#e), this.#x(), this.#E();
+		super(g, Jl), validateUintRange(b, 2, 2048), validateUintRange(S, 2, 2048), this.#d = b, this.#f = S, this.#p = E, this.useMipmap = O, this.#y(g), this.cacheKey = `NoiseTexture_${b}x${S}_${Date.now()}`, this.#e = this.#C(g, b, S), this.#v = calculateTextureByteSize(this.#e), this.#x(), this.#E();
 	}
 	get videoMemorySize() {
 		return this.#v;
 	}
 	get resourceManagerKey() {
-		return ql;
+		return Jl;
 	}
 	get animationSpeed() {
 		return this.#h;
@@ -40205,7 +40205,7 @@ var ql = "managedBitmapTextureState", Jl = {
 		this.#u = E.uniforms.uniforms;
 		let O = new ArrayBuffer(this.#u.arrayBufferByteLength);
 		this.#l = new UniformBuffer(g, O, `${this.constructor.name}_UniformBuffer`), this.#p.uniformDefaults && this.updateUniforms({
-			...Jl,
+			...Yl,
 			...this.#p.uniformDefaults
 		});
 	}
@@ -40283,28 +40283,28 @@ Object.freeze(ANoiseTexture);
 var mergerNoiseUniformStruct = (g, b) => [g, b].filter(Boolean).join("\n"), mergerNoiseUniformDefault = (g, b) => ({
 	...g,
 	...b || {}
-}), mergerNoiseHelperFunctions = (g, b) => [g, b].filter(Boolean).join("\n"), Yl = Object.values(Kl), Xl = {
+}), mergerNoiseHelperFunctions = (g, b) => [g, b].filter(Boolean).join("\n"), Xl = Object.values(ql), Zl = {
 	frequency: 8,
 	amplitude: 1,
 	octaves: 1,
 	persistence: .5,
 	lacunarity: 2,
 	seed: 0,
-	noiseDimension: Kl.MODE_2D
+	noiseDimension: ql.MODE_2D
 }, SimplexTexture = class extends ANoiseTexture {
-	#e = Xl.frequency;
-	#t = Xl.amplitude;
-	#n = Xl.octaves;
-	#r = Xl.persistence;
-	#i = Xl.lacunarity;
-	#a = Xl.seed;
-	#o = Xl.noiseDimension;
+	#e = Zl.frequency;
+	#t = Zl.amplitude;
+	#n = Zl.octaves;
+	#r = Zl.persistence;
+	#i = Zl.lacunarity;
+	#a = Zl.seed;
+	#o = Zl.noiseDimension;
 	constructor(g, b = 1024, S = 1024, E, O = !0) {
 		super(g, b, S, {
 			...E,
 			mainLogic: E?.mainLogic || "\n						let uv = vec2<f32>(\n							(base_uv.x + uniforms.time * ( uniforms.animationX * uniforms.animationSpeed )) , \n							(base_uv.y + uniforms.time * ( uniforms.animationY * uniforms.animationSpeed )) \n						);\n						let noise = getSimplexNoiseByDimension( uv,uniforms );\n            \n            let finalColor = vec4<f32>(noise, noise, noise, 1.0);\n			",
 			uniformStruct: mergerNoiseUniformStruct("\n					noiseDimension : f32,\n					frequency: f32,\n					amplitude: f32,\n					octaves: i32,\n					persistence: f32,\n					lacunarity: f32,\n					seed: f32,\n				", E?.uniformStruct),
-			uniformDefaults: mergerNoiseUniformDefault(Xl, E?.uniformDefaults),
+			uniformDefaults: mergerNoiseUniformDefault(Zl, E?.uniformDefaults),
 			helperFunctions: mergerNoiseHelperFunctions("fn mod289_vec3(x:vec3<f32>)->vec3<f32>{return x-floor(x*(1.0/289.0))*289.0;}fn mod289_vec2(x:vec2<f32>)->vec2<f32>{return x-floor(x*(1.0/289.0))*289.0;}fn mod289_vec4(x:vec4<f32>)->vec4<f32>{return x-floor(x*(1.0/289.0))*289.0;}fn mod289_f32(x:f32)->f32{return x-floor(x*(1.0/289.0))*289.0;}fn permute(x:vec3<f32>)->vec3<f32>{return mod289_vec3(((x*34.0)+1.0)*x);}fn permute4(x:vec4<f32>)->vec4<f32>{return mod289_vec4(((x*34.0)+1.0)*x);}fn permute_f32(x:f32)->f32{return mod289_f32(((x*34.0)+1.0)*x);}fn taylorInvSqrt4(r:vec4<f32>)->vec4<f32>{return 1.79284291400159-0.85373472095314*r;}fn simplex1D(x:f32)->f32{var i=floor(x);let f=fract(x);let g0=select(-1.0,1.0,(permute_f32(i)*.024390243902439)>=0.5);let g1=select(-1.0,1.0,(permute_f32(i+1.0)*.024390243902439)>=0.5);let d0=f;let d1=f-1.0;let t=f*f*f*(f*(f*6.0-15.0)+10.0);let n0=g0*d0;let n1=g1*d1;return mix(n0,n1,t)*0.395;}fn simplex2D(v:vec2<f32>)->f32{let C=vec4<f32>(0.211324865405187,0.366025403784439,-0.577350269189626,.024390243902439);var i=floor(v+dot(v,C.yy));let x0=v-i+dot(i,C.xx);let i1=select(vec2<f32>(.0,1.0),vec2<f32>(1.0,.0),x0.x>x0.y);var x12=x0.xyxy+C.xxzz;x12.x=x12.x-i1.x;x12.y=x12.y-i1.y;i=mod289_vec2(i);let p=permute(permute(i.y+vec3<f32>(.0,i1.y,1.0))+i.x+vec3<f32>(.0,i1.x,1.0));var m=max(0.5-vec3<f32>(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),vec3<f32>(.0));m=m*m;m=m*m;let x=2.0*fract(p*C.www)-1.0;let h=abs(x)-0.5;let ox=floor(x+0.5);let a0=x-ox;m=m*(1.79284291400159-0.85373472095314*(a0*a0+h*h));let g=vec3<f32>(a0.x*x0.x+h.x*x0.y,a0.y*x12.x+h.y*x12.y,a0.z*x12.z+h.z*x12.w);return 130.0*dot(m,g);}fn simplex3D(v:vec3<f32>)->f32{let C=vec2<f32>(1.0/6.0,1.0/3.0);let D=vec4<f32>(.0,0.5,1.0,2.0);var i=floor(v+dot(v,C.yyy));let x0=v-i+dot(i,C.xxx);let g=step(x0.yzx,x0.xyz);let l=1.0-g;let i1=min(g.xyz,l.zxy);let i2=max(g.xyz,l.zxy);let x1=x0-i1+C.xxx;let x2=x0-i2+C.yyy;let x3=x0-D.yyy;i=mod289_vec3(i);let p=permute4(permute4(permute4(i.z+vec4<f32>(.0,i1.z,i2.z,1.0))+i.y+vec4<f32>(.0,i1.y,i2.y,1.0))+i.x+vec4<f32>(.0,i1.x,i2.x,1.0));let n_=0.142857142857;let ns=n_*D.wyz-D.xzx;let j=p-49.0*floor(p*ns.z*ns.z);let x_=floor(j*ns.z);let y_=floor(j-7.0*x_);let x=x_*ns.x+ns.yyyy;let y=y_*ns.x+ns.yyyy;let h=1.0-abs(x)-abs(y);let b0=vec4<f32>(x.xy,y.xy);let b1=vec4<f32>(x.zw,y.zw);let s0=floor(b0)*2.0+1.0;let s1=floor(b1)*2.0+1.0;let sh=-step(h,vec4<f32>(.0));let a0=b0.xzyw+s0.xzyw*sh.xxyy;let a1=b1.xzyw+s1.xzyw*sh.zzww;var p0=vec3<f32>(a0.xy,h.x);var p1=vec3<f32>(a0.zw,h.y);var p2=vec3<f32>(a1.xy,h.z);var p3=vec3<f32>(a1.zw,h.w);let norm=taylorInvSqrt4(vec4<f32>(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;var m=max(0.6-vec4<f32>(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),vec4<f32>(.0));m=m*m;return 42.0*dot(m*m,vec4<f32>(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}fn fbm1D(pos:f32,octaves:i32)->f32{var value=.0;var amplitude=0.5;var frequency=1.0;var max_value=.0;for(var i=0;i<octaves;i++){if(i>=octaves){break;}value+=simplex1D(pos*frequency)*amplitude;max_value+=amplitude;amplitude*=0.5;frequency*=2.0;}return value/max_value;}fn fbm(pos:vec2<f32>,octaves:i32)->f32{var value=.0;var amplitude=0.5;var frequency=1.0;var max_value=.0;for(var i=0;i<octaves;i++){if(i>=octaves){break;}value+=simplex2D(pos*frequency)*amplitude;max_value+=amplitude;amplitude*=0.5;frequency*=2.0;}return value/max_value;}fn fbm3D(pos:vec3<f32>,octaves:i32)->f32{var value=.0;var amplitude=0.5;var frequency=1.0;var max_value=.0;for(var i=0;i<octaves;i++){if(i>=octaves){break;}value+=simplex3D(pos*frequency)*amplitude;max_value+=amplitude;amplitude*=0.5;frequency*=2.0;}return value/max_value;}fn getSimplexNoise1D(pos:f32,uniforms:Uniforms)->f32{var total_amplitude:f32=.0;var noise_value:f32=.0;var current_amplitude:f32=1.0;var current_frequency:f32=uniforms.frequency;for(var i:i32=0;i<uniforms.octaves;i++){let noise_pos=(pos+uniforms.seed)*current_frequency;let octave_noise=simplex1D(noise_pos);noise_value+=octave_noise*current_amplitude;total_amplitude+=current_amplitude;current_amplitude*=uniforms.persistence;current_frequency*=uniforms.lacunarity;}noise_value/=total_amplitude;noise_value*=uniforms.amplitude;let normalized_noise=(noise_value+1.0)*0.5;return normalized_noise;}fn getSimplexNoise2D(uv:vec2<f32>,uniforms:Uniforms)->f32{var total_amplitude:f32=.0;var noise_value:f32=.0;var current_amplitude:f32=1.0;var current_frequency:f32=uniforms.frequency;for(var i:i32=0;i<uniforms.octaves;i++){let noise_pos=(uv+uniforms.seed)*current_frequency;let octave_noise=simplex2D(noise_pos);noise_value+=octave_noise*current_amplitude;total_amplitude+=current_amplitude;current_amplitude*=uniforms.persistence;current_frequency*=uniforms.lacunarity;}noise_value/=total_amplitude;noise_value*=uniforms.amplitude;let normalized_noise=(noise_value+1.0)*0.5;return normalized_noise;}fn getSimplexNoise3D(pos:vec3<f32>,uniforms:Uniforms)->f32{var total_amplitude:f32=.0;var noise_value:f32=.0;var current_amplitude:f32=1.0;var current_frequency:f32=uniforms.frequency;for(var i:i32=0;i<uniforms.octaves;i++){let noise_pos=(pos+vec3<f32>(uniforms.seed))*current_frequency;let octave_noise=simplex3D(noise_pos);noise_value+=octave_noise*current_amplitude;total_amplitude+=current_amplitude;current_amplitude*=uniforms.persistence;current_frequency*=uniforms.lacunarity;}noise_value/=total_amplitude;noise_value*=uniforms.amplitude;let normalized_noise=(noise_value+1.0)*0.5;return normalized_noise;}fn getSimplexNoiseByDimension(uv:vec2<f32>,uniforms:Uniforms)->f32{if(uniforms.noiseDimension<1.1){return getSimplexNoise1D(uv.x,uniforms);}else if(uniforms.noiseDimension<2.1){return getSimplexNoise2D(uv,uniforms);}else if(uniforms.noiseDimension<3.1){return getSimplexNoise3D(vec3<f32>(uv.x,uv.y,uniforms.seed*0.1),uniforms);}else{return getSimplexNoise2D(uv,uniforms);}}", E?.helperFunctions)
 		}, O);
 	}
@@ -40312,7 +40312,7 @@ var mergerNoiseUniformStruct = (g, b) => [g, b].filter(Boolean).join("\n"), merg
 		return this.#o;
 	}
 	set noiseDimension(g) {
-		Yl.includes(g) ? (this.#o = g, this.updateUniform("noiseDimension", g)) : consoleAndThrowError(`Invalid value for noiseDimension. Received ${g}. Expected one of: ${Yl.join(", ")}`);
+		Xl.includes(g) ? (this.#o = g, this.updateUniform("noiseDimension", g)) : consoleAndThrowError(`Invalid value for noiseDimension. Received ${g}. Expected one of: ${Xl.join(", ")}`);
 	}
 	get frequency() {
 		return this.#e;
@@ -40368,13 +40368,13 @@ var mergerNoiseUniformStruct = (g, b) => [g, b].filter(Boolean).join("\n"), merg
 	}
 };
 Object.freeze(SimplexTexture);
-var Zl = {
+var Ql = {
 	EUCLIDEAN: 0,
 	MANHATTAN: 1,
 	CHEBYSHEV: 2
 };
-Object.freeze(Zl);
-var Ql = {
+Object.freeze(Ql);
+var $l = {
 	F1: 0,
 	F2: 1,
 	F2_MINUS_F1: 2,
@@ -40382,19 +40382,19 @@ var Ql = {
 	CELL_ID: 4,
 	CELL_ID_COLOR: 5
 };
-Object.freeze(Ql);
-var $l = Object.values(Zl), eu = Object.values(Ql), tu = {
+Object.freeze($l);
+var eu = Object.values(Ql), tu = Object.values($l), nu = {
 	frequency: 8,
 	distanceScale: 1,
 	octaves: 1,
 	persistence: .5,
 	lacunarity: 2,
 	seed: 0,
-	distanceType: Zl.EUCLIDEAN,
-	outputType: Ql.F1,
+	distanceType: Ql.EUCLIDEAN,
+	outputType: $l.F1,
 	jitter: 1,
 	cellIdColorIntensity: 1
-}, nu = Object.freeze({
+}, ru = Object.freeze({
 	__proto__: null,
 	ANoiseTexture,
 	mergerNoiseHelperFunctions,
@@ -40485,7 +40485,7 @@ var $l = Object.values(Zl), eu = Object.values(Ql), tu = {
 	}
 };
 Object.freeze(IBL);
-var ru = Object.freeze({
+var iu = Object.freeze({
 	__proto__: null,
 	ShaderVariantGenerator,
 	WGSLUniformTypes,
@@ -40495,16 +40495,16 @@ var ru = Object.freeze({
 			return `${b}${S}(${k.length === 0 ? R : `${k}, ${R}`}${O}`;
 		});
 	}
-}), iu = Object.freeze({
+}), au = Object.freeze({
 	__proto__: null,
 	BitmapTexture,
 	CanvasTexture,
-	Core: Ul,
-	CoreBuffer: Wl,
+	Core: Wl,
+	CoreBuffer: Gl,
 	CoreIBL: nt,
-	CoreNoiseTexture: nu,
-	CoreVertexBuffer: Gl,
-	CoreWGSLParser: ru,
+	CoreNoiseTexture: ru,
+	CoreVertexBuffer: Kl,
+	CoreWGSLParser: iu,
 	CubeTexture: et,
 	DataTexture,
 	DirectCubeTexture,
@@ -40515,7 +40515,7 @@ var ru = Object.freeze({
 	IBL,
 	IndexBuffer,
 	MipmapGenerator,
-	NOISE_DIMENSION: Kl,
+	NOISE_DIMENSION: ql,
 	PackedTexture,
 	RenderTargetTexture,
 	Sampler,
@@ -40597,29 +40597,29 @@ var ru = Object.freeze({
 		}
 	},
 	UniformBuffer,
-	VORONOI_DISTANCE_TYPE: Zl,
-	VORONOI_OUTPUT_TYPE: Ql,
+	VORONOI_DISTANCE_TYPE: Ql,
+	VORONOI_OUTPUT_TYPE: $l,
 	VertexBuffer,
 	VertexInterleaveType,
 	VertexInterleavedStruct,
 	VideoTexture,
 	VoronoiTexture: class extends ANoiseTexture {
-		#e = tu.frequency;
-		#t = tu.distanceScale;
-		#n = tu.octaves;
-		#r = tu.persistence;
-		#i = tu.lacunarity;
-		#a = tu.seed;
-		#o = tu.distanceType;
-		#s = tu.outputType;
-		#c = tu.jitter;
-		#l = tu.cellIdColorIntensity;
+		#e = nu.frequency;
+		#t = nu.distanceScale;
+		#n = nu.octaves;
+		#r = nu.persistence;
+		#i = nu.lacunarity;
+		#a = nu.seed;
+		#o = nu.distanceType;
+		#s = nu.outputType;
+		#c = nu.jitter;
+		#l = nu.cellIdColorIntensity;
 		constructor(g, b = 1024, S = 1024, E, O = !0) {
 			super(g, b, S, {
 				...E,
 				mainLogic: E?.mainLogic || "\n    let uv = vec2<f32>(\n    (base_uv.x + uniforms.time * (uniforms.animationX * uniforms.animationSpeed)),\n    (base_uv.y + uniforms.time * (uniforms.animationY * uniforms.animationSpeed))\n    );\n    var finalColor: vec4<f32>;\n    if (uniforms.outputType == 5) {\n    let colorNoise = getVoronoiColorNoise(uv, uniforms);\n    finalColor = vec4<f32>(colorNoise, 1.0);\n    } else {\n    let noise = getVoronoiNoise(uv, uniforms);\n    finalColor = vec4<f32>(noise, noise, noise, 1.0);\n    }\n    ",
 				uniformStruct: mergerNoiseUniformStruct("\n    frequency: f32,\n    distanceScale: f32,\n    octaves: i32,\n    persistence: f32,\n    lacunarity: f32,\n    seed: f32,\n    distanceType: i32,\n    outputType: i32,\n    jitter: f32,\n    cellIdColorIntensity: f32,\n    ", E?.uniformStruct),
-				uniformDefaults: mergerNoiseUniformDefault(tu, E?.uniformDefaults),
+				uniformDefaults: mergerNoiseUniformDefault(nu, E?.uniformDefaults),
 				helperFunctions: mergerNoiseHelperFunctions("fn hash22(p:vec2<f32>)->vec2<f32>{var p3=fract(vec3<f32>(p.xyx)*vec3<f32>(0.1031,0.1030,.0973));p3+=dot(p3,p3.yzx+33.33);return fract((p3.xx+p3.yz)*p3.zy);}fn hash12(p:vec2<f32>)->f32{var p3=fract(vec3<f32>(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}fn euclideanDistance(a:vec2<f32>,b:vec2<f32>)->f32{let d=a-b;return sqrt(d.x*d.x+d.y*d.y);}fn manhattanDistance(a:vec2<f32>,b:vec2<f32>)->f32{let d=abs(a-b);return d.x+d.y;}fn chebyshevDistance(a:vec2<f32>,b:vec2<f32>)->f32{let d=abs(a-b);return max(d.x,d.y);}fn calculateDistance(a:vec2<f32>,b:vec2<f32>,distanceType:i32)->f32{switch(distanceType){case 0:{return euclideanDistance(a,b);}case 1:{return manhattanDistance(a,b);}case 2:{return chebyshevDistance(a,b);}default:{return euclideanDistance(a,b);}}}fn cellIdToColor(cellId:f32,intensity:f32)->vec3<f32>{let h=cellId*6.28318;let s=0.7+0.3*fract(cellId*7.0);let v=0.6+0.4*fract(cellId*13.0);let c=v*s;let x=c*(1.0-abs(((h/1.047198)% 2.0)-1.0));let m=v-c;var rgb:vec3<f32>;let sector=i32(h/1.047198)% 6;switch(sector){case 0:{rgb=vec3<f32>(c,x,.0);}case 1:{rgb=vec3<f32>(x,c,.0);}case 2:{rgb=vec3<f32>(.0,c,x);}case 3:{rgb=vec3<f32>(.0,x,c);}case 4:{rgb=vec3<f32>(x,.0,c);}default:{rgb=vec3<f32>(c,.0,x);}}return(rgb+m)*intensity;}struct VoronoiResult{f1:f32,f2:f32,cellId:f32,}fn voronoiSingle(pos:vec2<f32>,frequency:f32,seed:f32,jitter:f32,distanceType:i32)->VoronoiResult{let scaledPos=pos*frequency;let gridPos=floor(scaledPos);let localPos=fract(scaledPos);var minDist1=999.0;var minDist2=999.0;var closestCellId=.0;for(var y=-1;y<=1;y++){for(var x=-1;x<=1;x++){let neighborGrid=gridPos+vec2<f32>(f32(x),f32(y));let randomOffset=hash22(neighborGrid+seed);let jitteredOffset=mix(vec2<f32>(0.5),randomOffset,jitter);let cellPoint=vec2<f32>(f32(x),f32(y))+jitteredOffset;let dist=calculateDistance(localPos,cellPoint,distanceType);if(dist<minDist1){minDist2=minDist1;minDist1=dist;closestCellId=hash12(neighborGrid+seed);}else if(dist<minDist2){minDist2=dist;}}}return VoronoiResult(minDist1,minDist2,closestCellId);}fn getVoronoiNoise(uv:vec2<f32>,uniforms:Uniforms)->f32{var total=.0;var frequency=uniforms.frequency;var amplitude=1.0;var maxValue=.0;for(var i=0;i<uniforms.octaves;i++){let voronoiResult=voronoiSingle(uv,frequency,uniforms.seed+f32(i)*100.0,uniforms.jitter,uniforms.distanceType);let F1=voronoiResult.f1*uniforms.distanceScale;let F2=voronoiResult.f2*uniforms.distanceScale;let cellId=voronoiResult.cellId;var octaveValue:f32;switch(uniforms.outputType){case 0:{octaveValue=F1;}case 1:{octaveValue=F2;}case 2:{octaveValue=F2-F1;}case 3:{octaveValue=(F1+F2)*0.5;}case 4:{octaveValue=cellId;}case 5:{let colorRGB=cellIdToColor(cellId,uniforms.cellIdColorIntensity);octaveValue=(colorRGB.r+colorRGB.g+colorRGB.b)/3.0;}default:{octaveValue=F1;}}total+=octaveValue*amplitude;maxValue+=amplitude;frequency*=uniforms.lacunarity;amplitude*=uniforms.persistence;}return clamp(total/maxValue,.0,1.0);}fn getVoronoiColorNoise(uv:vec2<f32>,uniforms:Uniforms)->vec3<f32>{if(uniforms.outputType==5){let voronoiResult=voronoiSingle(uv,uniforms.frequency,uniforms.seed,uniforms.jitter,uniforms.distanceType);return cellIdToColor(voronoiResult.cellId,uniforms.cellIdColorIntensity);}else{let grayValue=getVoronoiNoise(uv,uniforms);return vec3<f32>(grayValue,grayValue,grayValue);}}", E?.helperFunctions)
 			}, O);
 		}
@@ -40663,13 +40663,13 @@ var ru = Object.freeze({
 			return this.#o;
 		}
 		set distanceType(g) {
-			$l.includes(g) ? (this.#o = g, this.updateUniform("distanceType", g)) : consoleAndThrowError(`Invalid value for distanceType. Received ${g}. Expected one of: ${$l.join(", ")}`);
+			eu.includes(g) ? (this.#o = g, this.updateUniform("distanceType", g)) : consoleAndThrowError(`Invalid value for distanceType. Received ${g}. Expected one of: ${eu.join(", ")}`);
 		}
 		get outputType() {
 			return this.#s;
 		}
 		set outputType(g) {
-			eu.includes(g) ? (this.#s = g, this.updateUniform("outputType", g)) : consoleAndThrowError(`Invalid value for outputType. Received ${g}. Expected one of: ${eu.join(", ")}`);
+			tu.includes(g) ? (this.#s = g, this.updateUniform("outputType", g)) : consoleAndThrowError(`Invalid value for outputType. Received ${g}. Expected one of: ${tu.join(", ")}`);
 		}
 		get jitter() {
 			return this.#c;
@@ -40687,55 +40687,55 @@ var ru = Object.freeze({
 			this.seed = 1e3 * Math.random();
 		}
 		setEuclideanDistance() {
-			this.distanceType = Zl.EUCLIDEAN;
+			this.distanceType = Ql.EUCLIDEAN;
 		}
 		setManhattanDistance() {
-			this.distanceType = Zl.MANHATTAN;
+			this.distanceType = Ql.MANHATTAN;
 		}
 		setChebyshevDistance() {
-			this.distanceType = Zl.CHEBYSHEV;
+			this.distanceType = Ql.CHEBYSHEV;
 		}
 		setF1Output() {
-			this.outputType = Ql.F1;
+			this.outputType = $l.F1;
 		}
 		setF2Output() {
-			this.outputType = Ql.F2;
+			this.outputType = $l.F2;
 		}
 		setCrackPattern() {
-			this.outputType = Ql.F2_MINUS_F1;
+			this.outputType = $l.F2_MINUS_F1;
 		}
 		setSmoothBlend() {
-			this.outputType = Ql.F1_PLUS_F2;
+			this.outputType = $l.F1_PLUS_F2;
 		}
 		setCellIdOutput() {
-			this.outputType = Ql.CELL_ID;
+			this.outputType = $l.CELL_ID;
 		}
 		setCellIdColorOutput() {
-			this.outputType = Ql.CELL_ID_COLOR;
+			this.outputType = $l.CELL_ID_COLOR;
 		}
 		setCellularPattern() {
-			this.outputType = Ql.F1, this.distanceType = Zl.EUCLIDEAN, this.jitter = 1;
+			this.outputType = $l.F1, this.distanceType = Ql.EUCLIDEAN, this.jitter = 1;
 		}
 		setStonePattern() {
-			this.outputType = Ql.F2_MINUS_F1, this.distanceType = Zl.EUCLIDEAN, this.jitter = .8;
+			this.outputType = $l.F2_MINUS_F1, this.distanceType = Ql.EUCLIDEAN, this.jitter = .8;
 		}
 		setOrganicPattern() {
-			this.distanceType = Zl.MANHATTAN, this.jitter = .6;
+			this.distanceType = Ql.MANHATTAN, this.jitter = .6;
 		}
 		setGridPattern() {
-			this.jitter = 0, this.distanceType = Zl.EUCLIDEAN;
+			this.jitter = 0, this.distanceType = Ql.EUCLIDEAN;
 		}
 		setCrystalPattern() {
-			this.outputType = Ql.F2_MINUS_F1, this.distanceType = Zl.CHEBYSHEV, this.jitter = .9;
+			this.outputType = $l.F2_MINUS_F1, this.distanceType = Ql.CHEBYSHEV, this.jitter = .9;
 		}
 		setStainedGlassPattern() {
-			this.outputType = Ql.CELL_ID_COLOR, this.distanceType = Zl.EUCLIDEAN, this.jitter = .7, this.cellIdColorIntensity = .8;
+			this.outputType = $l.CELL_ID_COLOR, this.distanceType = Ql.EUCLIDEAN, this.jitter = .7, this.cellIdColorIntensity = .8;
 		}
 		setMosaicPattern() {
-			this.outputType = Ql.CELL_ID_COLOR, this.distanceType = Zl.MANHATTAN, this.jitter = .3, this.cellIdColorIntensity = 1;
+			this.outputType = $l.CELL_ID_COLOR, this.distanceType = Ql.MANHATTAN, this.jitter = .3, this.cellIdColorIntensity = 1;
 		}
 		setBiomeMapPattern() {
-			this.outputType = Ql.CELL_ID, this.distanceType = Zl.EUCLIDEAN, this.jitter = .8, this.frequency = 4;
+			this.outputType = $l.CELL_ID, this.distanceType = Ql.EUCLIDEAN, this.jitter = .8, this.frequency = 4;
 		}
 		getSettings() {
 			return {
@@ -40756,29 +40756,29 @@ var ru = Object.freeze({
 		}
 		getDistanceTypeName() {
 			return {
-				[Zl.EUCLIDEAN]: "Euclidean",
-				[Zl.MANHATTAN]: "Manhattan",
-				[Zl.CHEBYSHEV]: "Chebyshev"
+				[Ql.EUCLIDEAN]: "Euclidean",
+				[Ql.MANHATTAN]: "Manhattan",
+				[Ql.CHEBYSHEV]: "Chebyshev"
 			}[this.#o] || "Unknown";
 		}
 		getOutputTypeName() {
 			return {
-				[Ql.F1]: "F1",
-				[Ql.F2]: "F2",
-				[Ql.F2_MINUS_F1]: "F2-F1 (Crack)",
-				[Ql.F1_PLUS_F2]: "F1+F2 (Blend)",
-				[Ql.CELL_ID]: "Cell ID",
-				[Ql.CELL_ID_COLOR]: "Cell ID Color"
+				[$l.F1]: "F1",
+				[$l.F2]: "F2",
+				[$l.F2_MINUS_F1]: "F2-F1 (Crack)",
+				[$l.F1_PLUS_F2]: "F1+F2 (Blend)",
+				[$l.CELL_ID]: "Cell ID",
+				[$l.CELL_ID_COLOR]: "Cell ID Color"
 			}[this.#s] || "Unknown";
 		}
 	}
-}), au = 180 / Math.PI, ou = zn, normalizeQuatInto = (g, b, S, E, O, k) => {
+}), ou = 180 / Math.PI, su = zn, normalizeQuatInto = (g, b, S, E, O, k) => {
 	let R = g * g + b * b + S * S + E * E;
 	if (R > 0) {
 		let W = 1 / Math.sqrt(R);
 		O[k] = g * W, O[k + 1] = b * W, O[k + 2] = S * W, O[k + 3] = E * W;
 	} else O[k] = 0, O[k + 1] = 0, O[k + 2] = 0, O[k + 3] = 1;
-}, su = /* @__PURE__ */ new Float32Array(16), cu = /* @__PURE__ */ new Float32Array(3), findKeyframeSegment = (g, b, S, E) => {
+}, cu = /* @__PURE__ */ new Float32Array(16), lu = /* @__PURE__ */ new Float32Array(3), findKeyframeSegment = (g, b, S, E) => {
 	let O = g.length - 1;
 	if (S < O) {
 		if (g[S] <= b && b < g[S + 1]) return E[0] = S, void (E[1] = S + 1);
@@ -40807,9 +40807,9 @@ var ru = Object.freeze({
 	}
 	if (k) {
 		let g = 12 * S, O = 12 * E;
-		normalizeQuatInto(b[g + 4], b[g + 5], b[g + 6], b[g + 7], su, 0), normalizeQuatInto(b[g + 8], b[g + 9], b[g + 10], b[g + 11], su, 4), normalizeQuatInto(b[O], b[O + 1], b[O + 2], b[O + 3], su, 8), normalizeQuatInto(b[O + 4], b[O + 5], b[O + 6], b[O + 7], su, 12);
+		normalizeQuatInto(b[g + 4], b[g + 5], b[g + 6], b[g + 7], cu, 0), normalizeQuatInto(b[g + 8], b[g + 9], b[g + 10], b[g + 11], cu, 4), normalizeQuatInto(b[O], b[O + 1], b[O + 2], b[O + 3], cu, 8), normalizeQuatInto(b[O + 4], b[O + 5], b[O + 6], b[O + 7], cu, 12);
 		let k = W[0], ve = W[1] * R, Ke = W[2], Je = W[3] * R;
-		q[0] = k * su[0] + ve * su[4] + Ke * su[12] + Je * su[8], q[1] = k * su[1] + ve * su[5] + Ke * su[13] + Je * su[9], q[2] = k * su[2] + ve * su[6] + Ke * su[14] + Je * su[10], q[3] = k * su[3] + ve * su[7] + Ke * su[15] + Je * su[11];
+		q[0] = k * cu[0] + ve * cu[4] + Ke * cu[12] + Je * cu[8], q[1] = k * cu[1] + ve * cu[5] + Ke * cu[13] + Je * cu[9], q[2] = k * cu[2] + ve * cu[6] + Ke * cu[14] + Je * cu[10], q[3] = k * cu[3] + ve * cu[7] + Ke * cu[15] + Je * cu[11];
 		return;
 	}
 	let ve = S << 2, Ke = E << 2, Je = ve << 16 | Ke, Ye = g.lastCachedItem;
@@ -40822,7 +40822,7 @@ var ru = Object.freeze({
 		g.lastCachedKey = Je, g.lastCachedItem = Ye;
 	}
 	let Ze = Ye[0], Qe, et;
-	if (1 - Ze > ou) {
+	if (1 - Ze > su) {
 		let g = Math.acos(Ze), b = Math.sin(g);
 		Qe = Math.sin((1 - R) * g) / b, et = Math.sin(R * g) / b;
 	} else Qe = 1 - R, et = R;
@@ -40843,20 +40843,20 @@ var ru = Object.freeze({
 }, applyQuatToMeshRotation = (g, b, S, E, O) => {
 	((g, b, S, E, O) => {
 		let k = g + g, R = b + b, W = S + S, q = g * k, ve = b * R, Ke = b * W, Je = S * W, Ye = E * k, Ze = g * W + E * R, Qe = 1 - (ve + Je), et = g * R - E * W, tt = Ke - Ye, nt = 1 - (q + ve), st = Ke + Ye, ct = 1 - (q + Je), mt = Math.asin(Math.max(-1, Math.min(1, Ze))), gt, xt;
-		Math.abs(Ze) < .99999 ? (gt = Math.atan2(-tt, nt), xt = Math.atan2(-et, Qe)) : (gt = Math.atan2(st, ct), xt = 0), O[0] = gt * au, O[1] = mt * au, O[2] = xt * au;
-	})(b, S, E, O, cu), g.rotationX = cu[0], g.rotationY = cu[1], g.rotationZ = cu[2];
-}, lu = /* @__PURE__ */ new Float32Array(), uu = /* @__PURE__ */ new Int32Array(2), du = /* @__PURE__ */ new Float32Array(4), fu = /* @__PURE__ */ new Float32Array(4), pu = /* @__PURE__ */ new Float32Array(4), mu = /* @__PURE__ */ new Float32Array(4);
+		Math.abs(Ze) < .99999 ? (gt = Math.atan2(-tt, nt), xt = Math.atan2(-et, Qe)) : (gt = Math.atan2(st, ct), xt = 0), O[0] = gt * ou, O[1] = mt * ou, O[2] = xt * ou;
+	})(b, S, E, O, lu), g.rotationX = lu[0], g.rotationY = lu[1], g.rotationZ = lu[2];
+}, uu = /* @__PURE__ */ new Float32Array(), du = /* @__PURE__ */ new Int32Array(2), fu = /* @__PURE__ */ new Float32Array(4), pu = /* @__PURE__ */ new Float32Array(4), mu = /* @__PURE__ */ new Float32Array(4), hu = /* @__PURE__ */ new Float32Array(4);
 function sampleTrackPose(g, b, S) {
 	let E = g.interpolationType, O = E === 2, k = g.timeAnimationInfo.dataList, R = g.aniDataAnimationInfo.dataList, W = k.length;
-	findKeyframeSegment(k, b, g.lastPrevIdx || 0, uu);
-	let q = uu[0], ve = uu[1];
+	findKeyframeSegment(k, b, g.lastPrevIdx || 0, du);
+	let q = du[0], ve = du[1];
 	g.lastPrevIdx = q, g.lastNextIdx = ve;
-	let Ke = computeInterpolationParams(b, k[q], k[ve], E, du);
+	let Ke = computeInterpolationParams(b, k[q], k[ve], E, fu);
 	switch (g.lastInterpolationValue = Ke, g.keyType) {
-		case 1: return sampleQuatTrack(g, R, q, ve, W, O, Ke, du, S), S;
+		case 1: return sampleQuatTrack(g, R, q, ve, W, O, Ke, fu, S), S;
 		case 2:
-		case 3: return sampleVec3Track(R, q, ve, W, O, Ke, du, S), S;
-		case 4: return lu;
+		case 3: return sampleVec3Track(R, q, ve, W, O, Ke, fu, S), S;
+		case 4: return uu;
 	}
 	return null;
 }
@@ -40888,12 +40888,12 @@ function applyBlendedPose(g, b, S, E, O, k, R, W, q) {
 		case 1:
 			((g, b, S, E, O, k, R, W, q, ve) => {
 				let Ke, Je, Ye = g * O + b * k + S * R + E * W;
-				if (Ye < 0 && (Ye = -Ye, O = -O, k = -k, R = -R, W = -W), 1 - Ye > ou) {
+				if (Ye < 0 && (Ye = -Ye, O = -O, k = -k, R = -R, W = -W), 1 - Ye > su) {
 					let g = Math.acos(Ye), b = Math.sin(g);
 					Ke = Math.sin((1 - q) * g) / b, Je = Math.sin(q * g) / b;
 				} else Ke = 1 - q, Je = q;
 				ve[0] = Ke * g + Je * O, ve[1] = Ke * b + Je * k, ve[2] = Ke * S + Je * R, ve[3] = Ke * E + Je * W;
-			})(S[0], S[1], S[2], S[3], E[0], E[1], E[2], E[3], O, mu), applyQuatToMeshRotation(g, mu[0], mu[1], mu[2], mu[3]);
+			})(S[0], S[1], S[2], S[3], E[0], E[1], E[2], E[3], O, hu), applyQuatToMeshRotation(g, hu[0], hu[1], hu[2], hu[3]);
 			break;
 		case 3: {
 			let b = S[0], k = S[1], R = S[2];
@@ -40914,10 +40914,10 @@ function gltfAnimationMotionBlending(g, b, S, E) {
 	for (let b = 0, E = Je.length; b < E; b++) {
 		let E = Je[b], O = E.animationTargetMesh, W = E.keyType, ve = k.clip.findTrack(O, W);
 		if (ve) {
-			let b = sampleTrackPose(E, q, fu), k = sampleTrackPose(ve, Ke, pu);
+			let b = sampleTrackPose(E, q, pu), k = sampleTrackPose(ve, Ke, mu);
 			b && k && (O.dirtyTransform = !0, applyBlendedPose(O, W, b, k, R, g, S, E, ve));
 		} else {
-			let b = sampleTrackPose(E, q, fu);
+			let b = sampleTrackPose(E, q, pu);
 			b && (O.dirtyTransform = !0, applySinglePose(O, W, b, g, S, E));
 		}
 	}
@@ -40925,27 +40925,27 @@ function gltfAnimationMotionBlending(g, b, S, E) {
 	for (let b = 0, E = Ye.length; b < E; b++) {
 		let E = Ye[b], k = E.animationTargetMesh, R = E.keyType;
 		if (!O.clip.findTrack(k, R)) {
-			let b = sampleTrackPose(E, Ke, pu);
+			let b = sampleTrackPose(E, Ke, mu);
 			b && (k.dirtyTransform = !0, applySinglePose(k, R, b, g, S, E));
 		}
 	}
 }
-var hu = /* @__PURE__ */ new Int32Array(2), gu = /* @__PURE__ */ new Float32Array(4), _u = /* @__PURE__ */ new Float32Array(4), GltfAnimationLooperManager = class {
+var gu = /* @__PURE__ */ new Int32Array(2), _u = /* @__PURE__ */ new Float32Array(4), vu = /* @__PURE__ */ new Float32Array(4), GltfAnimationLooperManager = class {
 	#e = 0;
 	render = (g, b, S, E) => {
 		let O = b, k = O - this.#e;
 		this.#e = O;
 		let R, W, q, ve, Ke, Je, Ye, Ze, Qe, et, tt, nt, st, ct, mt, gt, xt, St = E.length;
 		for (; St--;) if (R = E[St], W = R.animStateMachine, W && W.update(k, b, R), R.isBlending) gltfAnimationMotionBlending(g, b, S, R);
-		else for (q = R.targetGLTFParsedSingleClip, ve = (b - R.startTime) % (1e3 * q.clip.maxTime) / 1e3, Ke = q.clip.tracks.length; Ke--;) switch (Je = q.clip.tracks[Ke], Ye = Je.animationTargetMesh, gt = Je.weightMeshes, Ye.dirtyTransform = !0, Ze = Je.timeAnimationInfo.dataList, Qe = Je.aniDataAnimationInfo.dataList, et = Ze.length, findKeyframeSegment(Ze, ve, Je.lastPrevIdx || 0, hu), tt = hu[0], nt = hu[1], Je.lastPrevIdx = tt, st = Je.interpolationType, ct = st === 2, mt = computeInterpolationParams(ve, Ze[tt], Ze[nt], st, gu), Je.keyType) {
+		else for (q = R.targetGLTFParsedSingleClip, ve = (b - R.startTime) % (1e3 * q.clip.maxTime) / 1e3, Ke = q.clip.tracks.length; Ke--;) switch (Je = q.clip.tracks[Ke], Ye = Je.animationTargetMesh, gt = Je.weightMeshes, Ye.dirtyTransform = !0, Ze = Je.timeAnimationInfo.dataList, Qe = Je.aniDataAnimationInfo.dataList, et = Ze.length, findKeyframeSegment(Ze, ve, Je.lastPrevIdx || 0, gu), tt = gu[0], nt = gu[1], Je.lastPrevIdx = tt, st = Je.interpolationType, ct = st === 2, mt = computeInterpolationParams(ve, Ze[tt], Ze[nt], st, _u), Je.keyType) {
 			case 1:
-				sampleQuatTrack(Je, Qe, tt, nt, et, ct, mt, gu, _u), applyQuatToMeshRotation(Ye, _u[0], _u[1], _u[2], _u[3]);
+				sampleQuatTrack(Je, Qe, tt, nt, et, ct, mt, _u, vu), applyQuatToMeshRotation(Ye, vu[0], vu[1], vu[2], vu[3]);
 				break;
 			case 2:
-				sampleVec3Track(Qe, tt, nt, et, ct, mt, gu, _u), Ye.x = _u[0], Ye.y = _u[1], Ye.z = _u[2];
+				sampleVec3Track(Qe, tt, nt, et, ct, mt, _u, vu), Ye.x = vu[0], Ye.y = vu[1], Ye.z = vu[2];
 				break;
 			case 3:
-				sampleVec3Track(Qe, tt, nt, et, ct, mt, gu, _u), Ye.scaleX = _u[0], Ye.scaleY = _u[1], Ye.scaleZ = _u[2];
+				sampleVec3Track(Qe, tt, nt, et, ct, mt, _u, vu), Ye.scaleX = vu[0], Ye.scaleY = vu[1], Ye.scaleZ = vu[2];
 				break;
 			case 4:
 				for (xt = gt.length; xt--;) Je.renderWeight(g, S, gt[xt], mt, tt, nt);
@@ -40958,7 +40958,7 @@ var hu = /* @__PURE__ */ new Int32Array(2), gu = /* @__PURE__ */ new Float32Arra
 					let g = ct ? tt * b * 3 + b : tt * b;
 					S = Qe[g], b > 1 && (E = Qe[g + 1]), b > 2 && (O = Qe[g + 2]), b > 3 && (k = Qe[g + 3]);
 				} else if (ct) {
-					let g = 3 * b, R = tt * g, W = nt * g, q = Ze[nt] - Ze[tt], ve = gu[0], Ke = gu[1], Je = gu[2], Ye = gu[3];
+					let g = 3 * b, R = tt * g, W = nt * g, q = Ze[nt] - Ze[tt], ve = _u[0], Ke = _u[1], Je = _u[2], Ye = _u[3];
 					S = ve * Qe[R + b] + Ke * Qe[R + 2 * b] * q + Je * Qe[W + b] + Ye * Qe[W] * q, b > 1 && (E = ve * Qe[R + b + 1] + Ke * Qe[R + 2 * b + 1] * q + Je * Qe[W + b + 1] + Ye * Qe[W + 1] * q), b > 2 && (O = ve * Qe[R + b + 2] + Ke * Qe[R + 2 * b + 2] * q + Je * Qe[W + b + 2] + Ye * Qe[W + 2] * q), b > 3 && (k = ve * Qe[R + b + 3] + Ke * Qe[R + 2 * b + 3] * q + Je * Qe[W + b + 3] + Ye * Qe[W + 3] * q);
 				} else {
 					let g = tt * b, R = nt * b;
@@ -40969,17 +40969,17 @@ var hu = /* @__PURE__ */ new Int32Array(2), gu = /* @__PURE__ */ new Float32Arra
 			}
 		}
 	};
-}, vu = "#redgpu_include color.getLuminance struct Uniforms{ndcScaleOffset:vec4<f32>,backgroundColor:vec4<f32>,casPeak:f32,subpix:f32,edgeThreshold:f32,edgeThresholdMin:f32,};@group(0)@binding(0)var sourceSampler:sampler;@group(0)@binding(1)var sourceTexture:texture_2d<f32>;@group(0)@binding(2)var<uniform>uniforms:Uniforms;const CAS_MIN_MAX_RGB_EPSILON:f32=.0001;const CAS_NEIGHBOR_COUNT:f32=4.0;const FXAA_SEARCH_STEPS:u32=12u;const FXAA_GRADIENT_SCALE:f32=0.25;const FXAA_HALF_STEP:f32=0.5;const FXAA_SUBPIX_TENT_WEIGHT_INV:f32=1.0/12.0;const FXAA_QUALITY:array<f32,FXAA_SEARCH_STEPS>=array<f32,FXAA_SEARCH_STEPS>(1.0,1.0,1.0,1.0,1.0,1.5,2.0,2.0,2.0,2.0,4.0,8.0);fn applyCAS(pixelCoord:vec2<i32>,maxCoord:vec2<i32>)->vec4<f32>{let yN=max(pixelCoord.y-1,0);let yS=min(pixelCoord.y+1,maxCoord.y);let xW=max(pixelCoord.x-1,0);let xE=min(pixelCoord.x+1,maxCoord.x);let b=textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yN),0).rgb;let d=textureLoad(sourceTexture,vec2<i32>(xW,pixelCoord.y),0).rgb;let e=textureLoad(sourceTexture,pixelCoord,0);let f=textureLoad(sourceTexture,vec2<i32>(xE,pixelCoord.y),0).rgb;let h=textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yS),0).rgb;let minRGB=min(min(min(d,e.rgb),min(f,b)),h);let maxRGB=max(max(max(d,e.rgb),max(f,b)),h);let peakMinRGB=min(minRGB,vec3<f32>(1.0)-maxRGB);if(all(peakMinRGB<=vec3<f32>(.0))){return e;}let rcpMRGB=1.0/max(maxRGB,vec3<f32>(CAS_MIN_MAX_RGB_EPSILON));let ampRGB=saturate(peakMinRGB*rcpMRGB);let weightRGB=sqrt(ampRGB);let wRGB=weightRGB*uniforms.casPeak;let rcpWeightRGB=1.0/(vec3<f32>(1.0)+CAS_NEIGHBOR_COUNT*wRGB);let window=b+d+f+h;let sharpRGB=(e.rgb+window*wRGB)*rcpWeightRGB;return vec4<f32>(saturate(sharpRGB),e.a);}fn applyFXAA(uvM:vec2<f32>,pixelCoord:vec2<i32>,dims:vec2<u32>,maxCoord:vec2<i32>)->vec4<f32>{let yN=max(pixelCoord.y-1,0);let yS=min(pixelCoord.y+1,maxCoord.y);let xW=max(pixelCoord.x-1,0);let xE=min(pixelCoord.x+1,maxCoord.x);let colorM4=textureLoad(sourceTexture,pixelCoord,0);let lumaM=getLuminance(colorM4.rgb);let lumaN=getLuminance(textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yN),0).rgb);let lumaS=getLuminance(textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yS),0).rgb);let lumaW=getLuminance(textureLoad(sourceTexture,vec2<i32>(xW,pixelCoord.y),0).rgb);let lumaE=getLuminance(textureLoad(sourceTexture,vec2<i32>(xE,pixelCoord.y),0).rgb);let lumaMin=min(lumaM,min(min(lumaN,lumaS),min(lumaW,lumaE)));let lumaMax=max(lumaM,max(max(lumaN,lumaS),max(lumaW,lumaE)));let range=lumaMax-lumaMin;if(range<max(uniforms.edgeThresholdMin,lumaMax*uniforms.edgeThreshold)){return colorM4;}let invDims=1.0/vec2<f32>(dims);let lumaNW=getLuminance(textureLoad(sourceTexture,vec2<i32>(xW,yN),0).rgb);let lumaNE=getLuminance(textureLoad(sourceTexture,vec2<i32>(xE,yN),0).rgb);let lumaSW=getLuminance(textureLoad(sourceTexture,vec2<i32>(xW,yS),0).rgb);let lumaSE=getLuminance(textureLoad(sourceTexture,vec2<i32>(xE,yS),0).rgb);let lumaNS=lumaN+lumaS;let lumaWE=lumaW+lumaE;let lumaNWSW=lumaNW+lumaSW;let lumaNESE=lumaNE+lumaSE;let lumaNWNE=lumaNW+lumaNE;let lumaSWSE=lumaSW+lumaSE;let edgeHor=abs(lumaNWSW-2.0*lumaW)+abs(lumaNS-2.0*lumaM)*2.0+abs(lumaNESE-2.0*lumaE);let edgeVer=abs(lumaNWNE-2.0*lumaN)+abs(lumaWE-2.0*lumaM)*2.0+abs(lumaSWSE-2.0*lumaS);let isHorizontal=edgeHor>=edgeVer;let luma1=select(lumaW,lumaN,isHorizontal);let luma2=select(lumaE,lumaS,isHorizontal);let gradient1=luma1-lumaM;let gradient2=luma2-lumaM;let absGradient1=abs(gradient1);let absGradient2=abs(gradient2);let is1Steepest=absGradient1>=absGradient2;let gradientScaled=FXAA_GRADIENT_SCALE*max(absGradient1,absGradient2);let baseStepLength=select(invDims.x,invDims.y,isHorizontal);let stepLength=select(baseStepLength,-baseStepLength,is1Steepest);let lumaLocalAverage=FXAA_HALF_STEP*(select(luma2,luma1,is1Steepest)+lumaM);var currentUv=uvM;if(isHorizontal){currentUv.y+=stepLength*FXAA_HALF_STEP;}else{currentUv.x+=stepLength*FXAA_HALF_STEP;}let uvOffset=select(vec2<f32>(.0,invDims.y),vec2<f32>(invDims.x,.0),isHorizontal);var uvP=currentUv+uvOffset;var uvN=currentUv-uvOffset;var lumaEndP=.0;var lumaEndN=.0;var doneP=false;var doneN=false;for(var i=0u;i<FXAA_SEARCH_STEPS;i++){if(!doneP){lumaEndP=getLuminance(textureSampleLevel(sourceTexture,sourceSampler,uvP,.0).rgb)-lumaLocalAverage;doneP=abs(lumaEndP)>=gradientScaled;}if(!doneN){lumaEndN=getLuminance(textureSampleLevel(sourceTexture,sourceSampler,uvN,.0).rgb)-lumaLocalAverage;doneN=abs(lumaEndN)>=gradientScaled;}if(doneP&&doneN){break;}let stepOffset=uvOffset*FXAA_QUALITY[i];if(!doneP){uvP+=stepOffset;}if(!doneN){uvN-=stepOffset;}}let distP=select(uvP.y-uvM.y,uvP.x-uvM.x,isHorizontal);let distN=select(uvM.y-uvN.y,uvM.x-uvN.x,isHorizontal);let isDirectionN=distN<distP;let distMin=min(distP,distN);let lumaEnd=select(lumaEndP,lumaEndN,isDirectionN);let isLumaCenterSmaller=lumaM<lumaLocalAverage;let correctVariation=(lumaEnd<.0)!=isLumaCenterSmaller;let edgeBlend=select(.0,FXAA_HALF_STEP-distMin/(distP+distN),correctVariation);let lumaL=(lumaNS+lumaWE)*2.0+lumaNWSW+lumaNESE;let subpixFilter=saturate(abs(lumaL*FXAA_SUBPIX_TENT_WEIGHT_INV-lumaM)/range);let subpixF=smoothstep(.0,1.0,subpixFilter);let subpixBlend=subpixF*subpixF*uniforms.subpix;let finalBlend=max(edgeBlend,subpixBlend);let finalOffset=stepLength*finalBlend;let finalUv=uvM+select(vec2<f32>(finalOffset,.0),vec2<f32>(.0,finalOffset),isHorizontal);let finalColor4=textureSampleLevel(sourceTexture,sourceSampler,finalUv,.0);return finalColor4;}fn compositeBackground(viewColor:vec4<f32>)->vec4<f32>{let invViewAlpha=1.0-viewColor.a;return viewColor+uniforms.backgroundColor*invViewAlpha;}@fragment fn mainNone(@location(0)fragUV:vec2<f32>)->@location(0)vec4<f32>{let viewColor=textureSampleLevel(sourceTexture,sourceSampler,fragUV,.0);return compositeBackground(viewColor);}@fragment fn mainCAS(@location(0)fragUV:vec2<f32>)->@location(0)vec4<f32>{let dims=textureDimensions(sourceTexture);let maxCoord=vec2<i32>(dims)-vec2<i32>(1);let pixelCoord=clamp(vec2<i32>(fragUV*vec2<f32>(dims)),vec2<i32>(0),maxCoord);let viewColor=applyCAS(pixelCoord,maxCoord);return compositeBackground(viewColor);}@fragment fn mainFXAA(@location(0)fragUV:vec2<f32>)->@location(0)vec4<f32>{let dims=textureDimensions(sourceTexture);let maxCoord=vec2<i32>(dims)-vec2<i32>(1);let pixelCoord=clamp(vec2<i32>(fragUV*vec2<f32>(dims)),vec2<i32>(0),maxCoord);let viewColor=applyFXAA(fragUV,pixelCoord,dims,maxCoord);return compositeBackground(viewColor);}", yu = "struct Uniforms{ndcScaleOffset:vec4<f32>,backgroundColor:vec4<f32>,casPeak:f32,subpix:f32,edgeThreshold:f32,edgeThresholdMin:f32,};@group(0)@binding(2)var<uniform>uniforms:Uniforms;struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)fragUV:vec2<f32>,};const POS:array<vec2<f32>,6>=array<vec2<f32>,6>(vec2<f32>(1.0,1.0),vec2<f32>(1.0,-1.0),vec2<f32>(-1.0,-1.0),vec2<f32>(1.0,1.0),vec2<f32>(-1.0,-1.0),vec2<f32>(-1.0,1.0),);const UV:array<vec2<f32>,6>=array<vec2<f32>,6>(vec2<f32>(1.0,.0),vec2<f32>(1.0,1.0),vec2<f32>(.0,1.0),vec2<f32>(1.0,.0),vec2<f32>(.0,1.0),vec2<f32>(.0,.0),);@vertex fn main(@builtin(vertex_index)vertexIndex:u32)->VertexOutput{var output:VertexOutput;let ndcPos=POS[vertexIndex]*uniforms.ndcScaleOffset.xy+uniforms.ndcScaleOffset.zw;output.position=vec4<f32>(ndcPos,.0,1.0);output.fragUV=UV[vertexIndex];return output;}", bu = {
+}, yu = "#redgpu_include color.getLuminance struct Uniforms{ndcScaleOffset:vec4<f32>,backgroundColor:vec4<f32>,casPeak:f32,subpix:f32,edgeThreshold:f32,edgeThresholdMin:f32,};@group(0)@binding(0)var sourceSampler:sampler;@group(0)@binding(1)var sourceTexture:texture_2d<f32>;@group(0)@binding(2)var<uniform>uniforms:Uniforms;const CAS_MIN_MAX_RGB_EPSILON:f32=.0001;const CAS_NEIGHBOR_COUNT:f32=4.0;const FXAA_SEARCH_STEPS:u32=12u;const FXAA_GRADIENT_SCALE:f32=0.25;const FXAA_HALF_STEP:f32=0.5;const FXAA_SUBPIX_TENT_WEIGHT_INV:f32=1.0/12.0;const FXAA_QUALITY:array<f32,FXAA_SEARCH_STEPS>=array<f32,FXAA_SEARCH_STEPS>(1.0,1.0,1.0,1.0,1.0,1.5,2.0,2.0,2.0,2.0,4.0,8.0);fn applyCAS(pixelCoord:vec2<i32>,maxCoord:vec2<i32>)->vec4<f32>{let yN=max(pixelCoord.y-1,0);let yS=min(pixelCoord.y+1,maxCoord.y);let xW=max(pixelCoord.x-1,0);let xE=min(pixelCoord.x+1,maxCoord.x);let b=textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yN),0).rgb;let d=textureLoad(sourceTexture,vec2<i32>(xW,pixelCoord.y),0).rgb;let e=textureLoad(sourceTexture,pixelCoord,0);let f=textureLoad(sourceTexture,vec2<i32>(xE,pixelCoord.y),0).rgb;let h=textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yS),0).rgb;let minRGB=min(min(min(d,e.rgb),min(f,b)),h);let maxRGB=max(max(max(d,e.rgb),max(f,b)),h);let peakMinRGB=min(minRGB,vec3<f32>(1.0)-maxRGB);if(all(peakMinRGB<=vec3<f32>(.0))){return e;}let rcpMRGB=1.0/max(maxRGB,vec3<f32>(CAS_MIN_MAX_RGB_EPSILON));let ampRGB=saturate(peakMinRGB*rcpMRGB);let weightRGB=sqrt(ampRGB);let wRGB=weightRGB*uniforms.casPeak;let rcpWeightRGB=1.0/(vec3<f32>(1.0)+CAS_NEIGHBOR_COUNT*wRGB);let window=b+d+f+h;let sharpRGB=(e.rgb+window*wRGB)*rcpWeightRGB;return vec4<f32>(saturate(sharpRGB),e.a);}fn applyFXAA(uvM:vec2<f32>,pixelCoord:vec2<i32>,dims:vec2<u32>,maxCoord:vec2<i32>)->vec4<f32>{let yN=max(pixelCoord.y-1,0);let yS=min(pixelCoord.y+1,maxCoord.y);let xW=max(pixelCoord.x-1,0);let xE=min(pixelCoord.x+1,maxCoord.x);let colorM4=textureLoad(sourceTexture,pixelCoord,0);let lumaM=getLuminance(colorM4.rgb);let lumaN=getLuminance(textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yN),0).rgb);let lumaS=getLuminance(textureLoad(sourceTexture,vec2<i32>(pixelCoord.x,yS),0).rgb);let lumaW=getLuminance(textureLoad(sourceTexture,vec2<i32>(xW,pixelCoord.y),0).rgb);let lumaE=getLuminance(textureLoad(sourceTexture,vec2<i32>(xE,pixelCoord.y),0).rgb);let lumaMin=min(lumaM,min(min(lumaN,lumaS),min(lumaW,lumaE)));let lumaMax=max(lumaM,max(max(lumaN,lumaS),max(lumaW,lumaE)));let range=lumaMax-lumaMin;if(range<max(uniforms.edgeThresholdMin,lumaMax*uniforms.edgeThreshold)){return colorM4;}let invDims=1.0/vec2<f32>(dims);let lumaNW=getLuminance(textureLoad(sourceTexture,vec2<i32>(xW,yN),0).rgb);let lumaNE=getLuminance(textureLoad(sourceTexture,vec2<i32>(xE,yN),0).rgb);let lumaSW=getLuminance(textureLoad(sourceTexture,vec2<i32>(xW,yS),0).rgb);let lumaSE=getLuminance(textureLoad(sourceTexture,vec2<i32>(xE,yS),0).rgb);let lumaNS=lumaN+lumaS;let lumaWE=lumaW+lumaE;let lumaNWSW=lumaNW+lumaSW;let lumaNESE=lumaNE+lumaSE;let lumaNWNE=lumaNW+lumaNE;let lumaSWSE=lumaSW+lumaSE;let edgeHor=abs(lumaNWSW-2.0*lumaW)+abs(lumaNS-2.0*lumaM)*2.0+abs(lumaNESE-2.0*lumaE);let edgeVer=abs(lumaNWNE-2.0*lumaN)+abs(lumaWE-2.0*lumaM)*2.0+abs(lumaSWSE-2.0*lumaS);let isHorizontal=edgeHor>=edgeVer;let luma1=select(lumaW,lumaN,isHorizontal);let luma2=select(lumaE,lumaS,isHorizontal);let gradient1=luma1-lumaM;let gradient2=luma2-lumaM;let absGradient1=abs(gradient1);let absGradient2=abs(gradient2);let is1Steepest=absGradient1>=absGradient2;let gradientScaled=FXAA_GRADIENT_SCALE*max(absGradient1,absGradient2);let baseStepLength=select(invDims.x,invDims.y,isHorizontal);let stepLength=select(baseStepLength,-baseStepLength,is1Steepest);let lumaLocalAverage=FXAA_HALF_STEP*(select(luma2,luma1,is1Steepest)+lumaM);var currentUv=uvM;if(isHorizontal){currentUv.y+=stepLength*FXAA_HALF_STEP;}else{currentUv.x+=stepLength*FXAA_HALF_STEP;}let uvOffset=select(vec2<f32>(.0,invDims.y),vec2<f32>(invDims.x,.0),isHorizontal);var uvP=currentUv+uvOffset;var uvN=currentUv-uvOffset;var lumaEndP=.0;var lumaEndN=.0;var doneP=false;var doneN=false;for(var i=0u;i<FXAA_SEARCH_STEPS;i++){if(!doneP){lumaEndP=getLuminance(textureSampleLevel(sourceTexture,sourceSampler,uvP,.0).rgb)-lumaLocalAverage;doneP=abs(lumaEndP)>=gradientScaled;}if(!doneN){lumaEndN=getLuminance(textureSampleLevel(sourceTexture,sourceSampler,uvN,.0).rgb)-lumaLocalAverage;doneN=abs(lumaEndN)>=gradientScaled;}if(doneP&&doneN){break;}let stepOffset=uvOffset*FXAA_QUALITY[i];if(!doneP){uvP+=stepOffset;}if(!doneN){uvN-=stepOffset;}}let distP=select(uvP.y-uvM.y,uvP.x-uvM.x,isHorizontal);let distN=select(uvM.y-uvN.y,uvM.x-uvN.x,isHorizontal);let isDirectionN=distN<distP;let distMin=min(distP,distN);let lumaEnd=select(lumaEndP,lumaEndN,isDirectionN);let isLumaCenterSmaller=lumaM<lumaLocalAverage;let correctVariation=(lumaEnd<.0)!=isLumaCenterSmaller;let edgeBlend=select(.0,FXAA_HALF_STEP-distMin/(distP+distN),correctVariation);let lumaL=(lumaNS+lumaWE)*2.0+lumaNWSW+lumaNESE;let subpixFilter=saturate(abs(lumaL*FXAA_SUBPIX_TENT_WEIGHT_INV-lumaM)/range);let subpixF=smoothstep(.0,1.0,subpixFilter);let subpixBlend=subpixF*subpixF*uniforms.subpix;let finalBlend=max(edgeBlend,subpixBlend);let finalOffset=stepLength*finalBlend;let finalUv=uvM+select(vec2<f32>(finalOffset,.0),vec2<f32>(.0,finalOffset),isHorizontal);let finalColor4=textureSampleLevel(sourceTexture,sourceSampler,finalUv,.0);return finalColor4;}fn compositeBackground(viewColor:vec4<f32>)->vec4<f32>{let invViewAlpha=1.0-viewColor.a;return viewColor+uniforms.backgroundColor*invViewAlpha;}@fragment fn mainNone(@location(0)fragUV:vec2<f32>)->@location(0)vec4<f32>{let viewColor=textureSampleLevel(sourceTexture,sourceSampler,fragUV,.0);return compositeBackground(viewColor);}@fragment fn mainCAS(@location(0)fragUV:vec2<f32>)->@location(0)vec4<f32>{let dims=textureDimensions(sourceTexture);let maxCoord=vec2<i32>(dims)-vec2<i32>(1);let pixelCoord=clamp(vec2<i32>(fragUV*vec2<f32>(dims)),vec2<i32>(0),maxCoord);let viewColor=applyCAS(pixelCoord,maxCoord);return compositeBackground(viewColor);}@fragment fn mainFXAA(@location(0)fragUV:vec2<f32>)->@location(0)vec4<f32>{let dims=textureDimensions(sourceTexture);let maxCoord=vec2<i32>(dims)-vec2<i32>(1);let pixelCoord=clamp(vec2<i32>(fragUV*vec2<f32>(dims)),vec2<i32>(0),maxCoord);let viewColor=applyFXAA(fragUV,pixelCoord,dims,maxCoord);return compositeBackground(viewColor);}", bu = "struct Uniforms{ndcScaleOffset:vec4<f32>,backgroundColor:vec4<f32>,casPeak:f32,subpix:f32,edgeThreshold:f32,edgeThresholdMin:f32,};@group(0)@binding(2)var<uniform>uniforms:Uniforms;struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)fragUV:vec2<f32>,};const POS:array<vec2<f32>,6>=array<vec2<f32>,6>(vec2<f32>(1.0,1.0),vec2<f32>(1.0,-1.0),vec2<f32>(-1.0,-1.0),vec2<f32>(1.0,1.0),vec2<f32>(-1.0,-1.0),vec2<f32>(-1.0,1.0),);const UV:array<vec2<f32>,6>=array<vec2<f32>,6>(vec2<f32>(1.0,.0),vec2<f32>(1.0,1.0),vec2<f32>(.0,1.0),vec2<f32>(1.0,.0),vec2<f32>(.0,1.0),vec2<f32>(.0,.0),);@vertex fn main(@builtin(vertex_index)vertexIndex:u32)->VertexOutput{var output:VertexOutput;let ndcPos=POS[vertexIndex]*uniforms.ndcScaleOffset.xy+uniforms.ndcScaleOffset.zw;output.position=vec4<f32>(ndcPos,.0,1.0);output.fragUV=UV[vertexIndex];return output;}", xu = {
 	NONE: 0,
 	FXAA: 1,
 	CAS: 2
 };
-Object.freeze(bu);
-var xu = Object.freeze([
+Object.freeze(xu);
+var Su = Object.freeze([
 	"mainNone",
 	"mainFXAA",
 	"mainCAS"
-]), Su = Object.freeze({ label: "FINAL_RENDER" }), Cu = Object.freeze({
+]), Cu = Object.freeze({ label: "FINAL_RENDER" }), wu = Object.freeze({
 	r: 0,
 	g: 0,
 	b: 0,
@@ -41004,7 +41004,7 @@ var xu = Object.freeze([
 	#g = null;
 	#_ = {
 		view: null,
-		clearValue: Cu,
+		clearValue: wu,
 		loadOp: Ze.CLEAR,
 		storeOp: Qe.STORE
 	};
@@ -41055,16 +41055,16 @@ var xu = Object.freeze([
 					}
 					k.addMainRenderPass(this.#v, this.#N);
 				} else {
-					if (this.#_.view = tt.createView(Su), this.#_.loadOp = nt ? Ze.CLEAR : Ze.LOAD, nt) {
+					if (this.#_.view = tt.createView(Cu), this.#_.loadOp = nt ? Ze.CLEAR : Ze.LOAD, nt) {
 						let b = g.backgroundColor.rgbaNormal, S = b[3];
 						this.#A.r = b[0] * S, this.#A.g = b[1] * S, this.#A.b = b[2] * S, this.#A.a = S, this.#_.clearValue = this.#A;
-					} else this.#_.clearValue = Cu;
+					} else this.#_.clearValue = wu;
 					k.addMainRenderPass(this.#v, this.#M);
 				}
 				nt = !1;
 			}
 		} finally {
-			this.#_.view = null, this.#_.loadOp = Ze.CLEAR, this.#_.clearValue = Cu, this.#y = null, this.#b = null, this.#x = null, this.#O = 0, this.#k = 0;
+			this.#_.view = null, this.#_.loadOp = Ze.CLEAR, this.#_.clearValue = wu, this.#y = null, this.#b = null, this.#x = null, this.#O = 0, this.#k = 0;
 		}
 		this.#m = R;
 	}
@@ -41073,7 +41073,7 @@ var xu = Object.freeze([
 		let { antialiasingManager: O, commandEncoderManager: k, resourceManager: R } = g, { msaaID: W } = O, q = E.width, ve = E.height;
 		if (q === 0 || ve === 0) return;
 		let Ke = this.#m !== W;
-		this.#_.view = E.renderAttachmentView, this.#_.loadOp = Ze.CLEAR, this.#_.clearValue = Cu, this.#y = g, this.#E = b, this.#D = S, this.#S = q, this.#C = ve, this.#w = Ke, this.#T = E.format;
+		this.#_.view = E.renderAttachmentView, this.#_.loadOp = Ze.CLEAR, this.#_.clearValue = wu, this.#y = g, this.#E = b, this.#D = S, this.#S = q, this.#C = ve, this.#w = Ke, this.#T = E.format;
 		try {
 			k.addMainRenderPass(this.#v, this.#P);
 		} finally {
@@ -41149,15 +41149,15 @@ var xu = Object.freeze([
 			let g = mt.rgbaNormal, b = g[3], S = 1 - b;
 			Ot = g[0] * b + Tt * S, kt = g[1] * b + Et * S, At = g[2] * b + Dt * S, jt = b + Ct * S;
 		}
-		let Mt = bu.NONE, Nt = 0, Pt = 0, Ft = 0, It = 0;
+		let Mt = xu.NONE, Nt = 0, Pt = 0, Ft = 0, It = 0;
 		if (S) {
 			let { useFXAA: b, useTAA: S } = ve, E = g instanceof ks && g.rawCamera instanceof PerspectiveCamera && !(g.rawCamera instanceof OrthographicCamera) && g.camera.constructor.name !== "IsometricController";
 			if (b || S && !E) {
 				let { fxaa: b } = g;
-				Mt = bu.FXAA, Pt = b.subpix, Ft = b.edgeThreshold, It = b.edgeThresholdMin;
+				Mt = xu.FXAA, Pt = b.subpix, Ft = b.edgeThreshold, It = b.edgeThresholdMin;
 			} else if (S && E) {
 				let { sharpness: b } = g.taa;
-				b > 0 && (Mt = bu.CAS, Nt = -1 / (8 - 3 * b));
+				b > 0 && (Mt = xu.CAS, Nt = -1 / (8 - 3 * b));
 			}
 		}
 		let Lt = jt >= 1 ? Mt : Mt + 3, Rt = this.#l[b];
@@ -41199,10 +41199,10 @@ var xu = Object.freeze([
 	}
 	#R(g) {
 		let { resourceManager: b } = g;
-		this.#h = b.wgslParser.parse("FINAL_RENDER_VERTEX", yu), this.#g = b.wgslParser.parse("FINAL_RENDER_FRAGMENT", vu), this.#e = b.createGPUShaderModule("VERTEX_MODULE_FINAL_RENDER", { code: yu }), this.#t = {
+		this.#h = b.wgslParser.parse("FINAL_RENDER_VERTEX", bu), this.#g = b.wgslParser.parse("FINAL_RENDER_FRAGMENT", yu), this.#e = b.createGPUShaderModule("VERTEX_MODULE_FINAL_RENDER", { code: bu }), this.#t = {
 			module: this.#e,
 			entryPoint: "main"
-		}, this.#n = b.createGPUShaderModule("FRAGMENT_MODULE_FINAL_RENDER", { code: vu }), this.#r = b.createBindGroupLayout("FINAL_RENDER_BIND_GROUP_LAYOUT", getUnionBindGroupLayoutDescriptorFromShaderInfos([{
+		}, this.#n = b.createGPUShaderModule("FRAGMENT_MODULE_FINAL_RENDER", { code: yu }), this.#r = b.createBindGroupLayout("FINAL_RENDER_BIND_GROUP_LAYOUT", getUnionBindGroupLayoutDescriptorFromShaderInfos([{
 			shaderInfo: this.#h,
 			visibility: GPUShaderStage.VERTEX
 		}, {
@@ -41236,15 +41236,15 @@ var xu = Object.freeze([
 			let g = R.rgbaNormal, b = g[3], S = 1 - b;
 			Ze = g[0] * b + Ke * S, Qe = g[1] * b + Je * S, et = g[2] * b + Ye * S, tt = b + ve * S;
 		}
-		let nt = bu.NONE, st = 0, ct = 0, mt = 0, gt = 0;
+		let nt = xu.NONE, st = 0, ct = 0, mt = 0, gt = 0;
 		if (b) {
 			let { useFXAA: b, useTAA: S } = k, E = g instanceof ks && g.rawCamera instanceof PerspectiveCamera && !(g.rawCamera instanceof OrthographicCamera) && g.camera.constructor.name !== "IsometricController";
 			if (b || S && !E) {
 				let { fxaa: b } = g;
-				nt = bu.FXAA, ct = b.subpix, mt = b.edgeThreshold, gt = b.edgeThresholdMin;
+				nt = xu.FXAA, ct = b.subpix, mt = b.edgeThreshold, gt = b.edgeThresholdMin;
 			} else if (S && E) {
 				let { sharpness: b } = g.taa;
-				b > 0 && (nt = bu.CAS, st = -1 / (8 - 3 * b));
+				b > 0 && (nt = xu.CAS, st = -1 / (8 - 3 * b));
 			}
 		}
 		let xt = tt >= 1 ? nt : nt + 3, St = this.#f;
@@ -41258,7 +41258,7 @@ var xu = Object.freeze([
 		E || (E = [], this.#a.set(S, E));
 		let O = E[b];
 		if (!O) {
-			let { gpuDevice: k, resourceManager: R } = g, W = b < 3, q = xu[W ? b : b - 3], ve = R.createGPUPipelineLayout("FINAL_RENDER_PIPELINE_LAYOUT", { bindGroupLayouts: [this.#r] }), Ke = W ? { format: S } : {
+			let { gpuDevice: k, resourceManager: R } = g, W = b < 3, q = Su[W ? b : b - 3], ve = R.createGPUPipelineLayout("FINAL_RENDER_PIPELINE_LAYOUT", { bindGroupLayouts: [this.#r] }), Ke = W ? { format: S } : {
 				format: S,
 				blend: {
 					color: {
@@ -41631,7 +41631,7 @@ var Renderer = class {
 	}
 };
 Object.freeze(Renderer);
-var wu = Object.freeze({
+var Tu = Object.freeze({
 	__proto__: null,
 	isHexColor,
 	isUint,
@@ -41862,7 +41862,7 @@ defineNumber(Vibrance, [{
 	min: -100,
 	max: 100
 }]), Object.freeze(Vibrance);
-var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);let kernelWeight_value:f32=uniforms.kernelWeight;let kernel_value:mat3x3<f32>=uniforms.kernel;color+=textureLoad(sourceTexture,index+vec2<i32>(-1,-1),0)*kernel_value[0][0];color+=textureLoad(sourceTexture,index+vec2<i32>(0,-1),0)*kernel_value[0][1];color+=textureLoad(sourceTexture,index+vec2<i32>(1,-1),0)*kernel_value[0][2];color+=textureLoad(sourceTexture,index+vec2<i32>(-1,0),0)*kernel_value[1][0];color+=textureLoad(sourceTexture,index+vec2<i32>(0,0),0)*kernel_value[1][1];color+=textureLoad(sourceTexture,index+vec2<i32>(1,0),0)*kernel_value[1][2];color+=textureLoad(sourceTexture,index+vec2<i32>(-1,1),0)*kernel_value[2][0];color+=textureLoad(sourceTexture,index+vec2<i32>(0,1),0)*kernel_value[2][1];color+=textureLoad(sourceTexture,index+vec2<i32>(1,1),0)*kernel_value[2][2];textureStore(outputTexture,index,color/kernelWeight_value);", Eu = "struct Uniforms{kernelWeight:f32,pad0:f32,pad1:f32,pad2:f32,kernel:mat3x3<f32>,};", Du = [
+var Eu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);let kernelWeight_value:f32=uniforms.kernelWeight;let kernel_value:mat3x3<f32>=uniforms.kernel;color+=textureLoad(sourceTexture,index+vec2<i32>(-1,-1),0)*kernel_value[0][0];color+=textureLoad(sourceTexture,index+vec2<i32>(0,-1),0)*kernel_value[0][1];color+=textureLoad(sourceTexture,index+vec2<i32>(1,-1),0)*kernel_value[0][2];color+=textureLoad(sourceTexture,index+vec2<i32>(-1,0),0)*kernel_value[1][0];color+=textureLoad(sourceTexture,index+vec2<i32>(0,0),0)*kernel_value[1][1];color+=textureLoad(sourceTexture,index+vec2<i32>(1,0),0)*kernel_value[1][2];color+=textureLoad(sourceTexture,index+vec2<i32>(-1,1),0)*kernel_value[2][0];color+=textureLoad(sourceTexture,index+vec2<i32>(0,1),0)*kernel_value[2][1];color+=textureLoad(sourceTexture,index+vec2<i32>(1,1),0)*kernel_value[2][2];textureStore(outputTexture,index,color/kernelWeight_value);", Du = "struct Uniforms{kernelWeight:f32,pad0:f32,pad1:f32,pad2:f32,kernel:mat3x3<f32>,};", Ou = [
 	0,
 	0,
 	0,
@@ -41875,7 +41875,7 @@ var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);le
 	0,
 	0,
 	0
-], Ou = [
+], ku = [
 	0,
 	-1,
 	0,
@@ -41888,7 +41888,7 @@ var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);le
 	-1,
 	0,
 	0
-], ku = [
+], Au = [
 	1,
 	1,
 	1,
@@ -41901,7 +41901,7 @@ var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);le
 	1,
 	1,
 	0
-], Au = [
+], ju = [
 	0,
 	1,
 	0,
@@ -41914,7 +41914,7 @@ var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);le
 	1,
 	0,
 	0
-], ju = [
+], Mu = [
 	-2,
 	-1,
 	0,
@@ -41928,14 +41928,14 @@ var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);le
 	2,
 	0
 ], Convolution = class extends ASingleComputePassPostEffect {
-	static NORMAL = Du;
-	static SHARPEN = Ou;
-	static BLUR = ku;
-	static EDGE = Au;
-	static EMBOSS = ju;
-	#e = Au;
+	static NORMAL = Ou;
+	static SHARPEN = ku;
+	static BLUR = Au;
+	static EDGE = ju;
+	static EMBOSS = Mu;
+	#e = ju;
 	constructor(g) {
-		super(g, { isLdr: !0 }), this.init(g, "POST_EFFECT_CONVOLUTION", createBasicComputePassPostEffectCode(this, Tu, Eu, void 0, !0, !1)), this.kernel = this.#e;
+		super(g, { isLdr: !0 }), this.init(g, "POST_EFFECT_CONVOLUTION", createBasicComputePassPostEffectCode(this, Eu, Du, void 0, !0, !1)), this.kernel = this.#e;
 	}
 	get kernel() {
 		return this.#e;
@@ -41950,7 +41950,7 @@ var Tu = "let index=vec2<i32>(global_id.xy);var color:vec4<f32>=vec4<f32>(.0);le
 Object.freeze(Convolution);
 var Blur = class extends ASingleComputePassPostEffect {
 	constructor(g) {
-		super(g, { isLdr: !0 }), this.init(g, "POST_EFFECT_CONVOLUTION", createBasicComputePassPostEffectCode(this, Tu, Eu, void 0, !0, !1));
+		super(g, { isLdr: !0 }), this.init(g, "POST_EFFECT_CONVOLUTION", createBasicComputePassPostEffectCode(this, Eu, Du, void 0, !0, !1));
 		let b = 0;
 		for (let g = 0, S = Convolution.BLUR.length; g < S; g++) b += Convolution.BLUR[g];
 		this.updateUniform("kernelWeight", b || 1), this.updateUniform("kernel", Convolution.BLUR);
@@ -42050,14 +42050,14 @@ definePositiveNumber(ZoomBlur, [{
 }]), Object.freeze(ZoomBlur);
 var Sharpen = class extends ASingleComputePassPostEffect {
 	constructor(g) {
-		super(g, { isLdr: !0 }), this.init(g, "POST_EFFECT_CONVOLUTION", createBasicComputePassPostEffectCode(this, Tu, Eu, void 0, !0, !1));
+		super(g, { isLdr: !0 }), this.init(g, "POST_EFFECT_CONVOLUTION", createBasicComputePassPostEffectCode(this, Eu, Du, void 0, !0, !1));
 		let b = 0;
 		for (let g = 0, S = Convolution.SHARPEN.length; g < S; g++) b += Convolution.SHARPEN[g];
 		this.updateUniform("kernelWeight", b || 1), this.updateUniform("kernel", Convolution.SHARPEN);
 	}
 };
 Object.freeze(Sharpen);
-var Mu = Object.freeze({
+var Nu = Object.freeze({
 	__proto__: null,
 	AMultiPassPostEffect,
 	ASingleComputePassPostEffect,
@@ -42065,7 +42065,7 @@ var Mu = Object.freeze({
 	PostEffectTexturePool,
 	createBasicComputePassPostEffectCode,
 	createBasicRenderPassPostEffectCode
-}), Nu = Object.freeze({
+}), Pu = Object.freeze({
 	__proto__: null,
 	AutoExposure,
 	Bloom,
@@ -42081,18 +42081,18 @@ var Mu = Object.freeze({
 	SSAO,
 	SSR,
 	Vignetting
-}), Pu = Object.freeze({
+}), Fu = Object.freeze({
 	__proto__: null,
 	Blur,
 	BlurX,
 	BlurY,
 	BrightnessContrast,
-	BuiltIn: Nu,
+	BuiltIn: Pu,
 	BuiltInEffectManager,
 	ColorBalance,
 	ColorTemperatureTint,
 	Convolution,
-	Core: Mu,
+	Core: Nu,
 	DirectionalBlur,
 	GaussianBlur,
 	Grayscale,
@@ -42104,27 +42104,27 @@ var Mu = Object.freeze({
 	Threshold,
 	Vibrance,
 	ZoomBlur
-}), Fu = Object.freeze({
+}), Iu = Object.freeze({
 	__proto__: null,
 	PICKING_EVENT_TYPE: k,
 	PickingEvent,
 	PickingManager,
 	Raycaster2D,
 	Raycaster3D
-}), Iu = Object.freeze({
+}), Lu = Object.freeze({
 	__proto__: null,
 	BlendState,
 	DepthStencilState,
 	PrimitiveState
-}), Lu = Object.freeze({
+}), Ru = Object.freeze({
 	__proto__: null,
 	TONE_MAPPING_MODE: vs,
 	ToneMappingManager
-}), Ru = Object.freeze({
+}), zu = Object.freeze({
 	__proto__: null,
 	DirectionalShadowManager,
 	ShadowManager
-}), zu = Object.freeze({
+}), Bu = Object.freeze({
 	__proto__: null,
 	defineBoolean,
 	defineColorRGB,
@@ -42138,12 +42138,12 @@ var Mu = Object.freeze({
 	defineVector2,
 	defineVector3,
 	defineVector4
-}), Bu = Object.freeze({
+}), Vu = Object.freeze({
 	__proto__: null,
 	AntialiasingManager,
 	FXAA,
 	TAA
-}), Vu = Object.freeze({
+}), Hu = Object.freeze({
 	__proto__: null,
 	PHYSICS_BODY_TYPE: {
 		DYNAMIC: "dynamic",
@@ -42160,33 +42160,33 @@ var Mu = Object.freeze({
 		HEIGHTFIELD: "heightfield",
 		MESH: "mesh"
 	}
-}), Hu = Object.freeze({
+}), Uu = Object.freeze({
 	__proto__: null,
 	LandscapeComponent,
 	LandscapeSpatialGrid
-}), Uu = Object.freeze({
+}), Wu = Object.freeze({
 	__proto__: null,
 	LandscapeVBTGenerator,
 	LandscapeVHTGenerator,
 	LandscapeVNTGenerator
-}), Wu = Object.freeze({
-	__proto__: null,
-	LandscapeWeightMapCPUSampler
 }), Gu = Object.freeze({
 	__proto__: null,
-	LandscapeShaderLibrary: Eo
+	LandscapeWeightMapCPUSampler
 }), Ku = Object.freeze({
 	__proto__: null,
-	LandscapeRenderer
+	LandscapeShaderLibrary: Eo
 }), qu = Object.freeze({
 	__proto__: null,
-	Cache: Wu,
-	Generator: Uu,
-	Renderer: Ku,
-	Scatter: $o,
-	Shader: Gu,
-	Spatial: Hu
+	LandscapeRenderer
 }), Ju = Object.freeze({
+	__proto__: null,
+	Cache: Gu,
+	Generator: Wu,
+	Renderer: qu,
+	Scatter: $o,
+	Shader: Ku,
+	Spatial: Uu
+}), Yu = Object.freeze({
 	__proto__: null,
 	FoliageCuller,
 	FoliageInstanceBaker,
@@ -42198,27 +42198,27 @@ var Mu = Object.freeze({
 	OctahedralImpostorMaterial,
 	assembleFoliageRenderUnits,
 	bakeFoliageImpostor
-}), Yu = Object.freeze({
+}), Xu = Object.freeze({
 	__proto__: null,
-	Core: Ju,
+	Core: Yu,
 	Foliage,
 	FoliageManager
-}), Xu = Object.freeze({
+}), Zu = Object.freeze({
 	__proto__: null,
 	GrassCuller,
 	GrassInstanceBaker,
 	GrassMegaBuffer,
 	GrassRenderer,
 	GrassSlotPooler: ss
-}), Zu = Object.freeze({
-	__proto__: null,
-	Core: Xu,
-	Grass,
-	GrassManager
 }), Qu = Object.freeze({
 	__proto__: null,
+	Core: Zu,
+	Grass,
+	GrassManager
+}), $u = Object.freeze({
+	__proto__: null,
 	LandscapeDebuggerManager
-}), $u = {
+}), ed = {
 	NONE: 0,
 	FINAL_NORMAL: 1,
 	MACRO_NORMAL: 2,
@@ -42232,15 +42232,15 @@ var Mu = Object.freeze({
 	ELEVATION_HEATMAP: 10,
 	LOD_LEVEL: 11
 };
-Object.freeze($u);
-var ed = Object.freeze({
+Object.freeze(ed);
+var td = Object.freeze({
 	__proto__: null,
-	Core: qu,
-	Debugger: Qu,
-	Foliage: Yu,
-	Grass: Zu,
+	Core: Ju,
+	Debugger: $u,
+	Foliage: Xu,
+	Grass: Qu,
 	LANDSCAPE_BASE_GRID_SIZE: Oo,
-	LANDSCAPE_DEBUG_MODE: $u,
+	LANDSCAPE_DEBUG_MODE: ed,
 	Landscape,
 	LandscapeLayer,
 	LandscapeMaterial
@@ -42822,7 +42822,7 @@ var LakeWaveSimulator = class extends RedGPUObject {
 	}
 };
 Object.freeze(LakeWaveSimulator);
-var td = Object.freeze({
+var nd = Object.freeze({
 	__proto__: null,
 	LakeCapturePass,
 	LakeInteractionManager,
@@ -42980,11 +42980,11 @@ defineColorRGB(LakeMaterial, [{
 		value: !0
 	}
 ]), Object.freeze(LakeMaterial);
-var nd = Object.freeze({
+var rd = Object.freeze({
 	__proto__: null,
-	Interaction: td,
+	Interaction: nd,
 	LakeMaterial
-}), rd = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include systemStruct.globalVertexStruct;#redgpu_include math.PI;struct LakeVertexUniforms{waveAmplitude:f32,waveWavelength:f32,pad0:f32,pad1:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:LakeVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,};fn calculateWaveDisplacement(posXZ:vec2<f32>,timeSec:f32)->vec4<f32>{if(systemUniforms.wind.enabled==0u||systemUniforms.wind.strength<=.0001||vertexUniforms.waveAmplitude<=.0001){return vec4<f32>(.0,.0,.0,.0);}let wavelength=max(0.5,vertexUniforms.waveWavelength);let k=(2.0*PI)/wavelength;let speed=systemUniforms.wind.speed;let amp=vertexUniforms.waveAmplitude*systemUniforms.wind.strength;let dir1=systemUniforms.wind.direction.xz;let dir2=vec2<f32>(dir1.x*0.819152-dir1.y*0.573576,dir1.x*0.573576+dir1.y*0.819152);let k1=k;let sqrt98k=sqrt(9.8*k1);let omega1=sqrt98k*0.4+speed*0.6;let phase1=dot(posXZ,dir1)*k1-timeSec*omega1;let cosP1=cos(phase1);let sinP1=sin(phase1);let amp1=amp*0.75;let y1=amp1*sinP1;let dY1dx=amp1*k1*dir1.x*cosP1;let dY1dz=amp1*k1*dir1.y*cosP1;let k2=k*1.65;let omega2=sqrt98k*0.5138093+speed*0.8;let phase2=dot(posXZ,dir2)*k2-timeSec*omega2;let cosP2=cos(phase2);let sinP2=sin(phase2);let amp2=amp*0.25;let y2=amp2*sinP2;let dY2dx=amp2*k2*dir2.x*cosP2;let dY2dz=amp2*k2*dir2.y*cosP2;let totalY=y1+y2;let totalDydx=dY1dx+dY2dx;let totalDydz=dY1dz+dY2dz;return vec4<f32>(totalY,totalDydx,totalDydz,.0);}@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let su_projection=systemUniforms.projection;let gu_matrixList=globalVertexData.matrixList;let gu_modelMatrix=gu_matrixList.modelMatrix;let gu_normalModelMatrix=gu_matrixList.normalModelMatrix;let timeSec=systemUniforms.time.time;var localPos=inputData.position;let baseWorldPos=gu_modelMatrix*vec4<f32>(localPos,1.0);let waveResult=calculateWaveDisplacement(baseWorldPos.xz,timeSec);let dispY=waveResult.x;let dYdx=waveResult.y;let dYdz=waveResult.z;let localNormal=normalize(vec3<f32>(-dYdx,1.0,-dYdz));let localTangent=normalize(vec3<f32>(1.0,dYdx,.0));let worldPos=vec4<f32>(baseWorldPos.xyz+gu_modelMatrix[1].xyz*dispY,1.0);let worldNormal=normalize((gu_normalModelMatrix*vec4<f32>(localNormal,.0)).xyz);let worldTangent=normalize((gu_normalModelMatrix*vec4<f32>(localTangent,.0)).xyz);let relPos=worldPos.xyz-systemUniforms.camera.cameraPosition;let viewPos=(systemUniforms.camera.viewMatrix*vec4<f32>(relPos,.0)).xyz;output.position=su_projection.projectionMatrix*vec4<f32>(viewPos,1.0);output.vertexPosition=worldPos.xyz;output.vertexNormal=worldNormal;output.uv=inputData.uv*globalVertexData.uvTransform.zw+globalVertexData.uvTransform.xy;output.vertexTangent=vec4<f32>(worldTangent,inputData.vertexTangent.w);return output;}", Lake = class extends va {
+}), id = "#redgpu_include SYSTEM_UNIFORM;#redgpu_include systemStruct.globalVertexStruct;#redgpu_include math.PI;struct LakeVertexUniforms{waveAmplitude:f32,waveWavelength:f32,pad0:f32,pad1:f32,};@group(1)@binding(0)var<uniform>vertexUniforms:LakeVertexUniforms;struct InputData{@builtin(instance_index)globalVertexSlotIndex:u32,@location(0)position:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,};struct VertexOutput{@builtin(position)position:vec4<f32>,@location(0)vertexPosition:vec3<f32>,@location(1)vertexNormal:vec3<f32>,@location(2)uv:vec2<f32>,@location(3)vertexTangent:vec4<f32>,};fn calculateWaveDisplacement(posXZ:vec2<f32>,timeSec:f32)->vec4<f32>{if(systemUniforms.wind.enabled==0u||systemUniforms.wind.strength<=.0001||vertexUniforms.waveAmplitude<=.0001){return vec4<f32>(.0,.0,.0,.0);}let wavelength=max(0.5,vertexUniforms.waveWavelength);let k=(2.0*PI)/wavelength;let speed=systemUniforms.wind.speed;let amp=vertexUniforms.waveAmplitude*systemUniforms.wind.strength;let dir1=systemUniforms.wind.direction.xz;let dir2=vec2<f32>(dir1.x*0.819152-dir1.y*0.573576,dir1.x*0.573576+dir1.y*0.819152);let k1=k;let sqrt98k=sqrt(9.8*k1);let omega1=sqrt98k*0.4+speed*0.6;let phase1=dot(posXZ,dir1)*k1-timeSec*omega1;let cosP1=cos(phase1);let sinP1=sin(phase1);let amp1=amp*0.75;let y1=amp1*sinP1;let dY1dx=amp1*k1*dir1.x*cosP1;let dY1dz=amp1*k1*dir1.y*cosP1;let k2=k*1.65;let omega2=sqrt98k*0.5138093+speed*0.8;let phase2=dot(posXZ,dir2)*k2-timeSec*omega2;let cosP2=cos(phase2);let sinP2=sin(phase2);let amp2=amp*0.25;let y2=amp2*sinP2;let dY2dx=amp2*k2*dir2.x*cosP2;let dY2dz=amp2*k2*dir2.y*cosP2;let totalY=y1+y2;let totalDydx=dY1dx+dY2dx;let totalDydz=dY1dz+dY2dz;return vec4<f32>(totalY,totalDydx,totalDydz,.0);}@vertex fn main(inputData:InputData)->VertexOutput{var output:VertexOutput;let globalVertexData=globalVertexSSBO[inputData.globalVertexSlotIndex];let su_projection=systemUniforms.projection;let gu_matrixList=globalVertexData.matrixList;let gu_modelMatrix=gu_matrixList.modelMatrix;let gu_normalModelMatrix=gu_matrixList.normalModelMatrix;let timeSec=systemUniforms.time.time;var localPos=inputData.position;let baseWorldPos=gu_modelMatrix*vec4<f32>(localPos,1.0);let waveResult=calculateWaveDisplacement(baseWorldPos.xz,timeSec);let dispY=waveResult.x;let dYdx=waveResult.y;let dYdz=waveResult.z;let localNormal=normalize(vec3<f32>(-dYdx,1.0,-dYdz));let localTangent=normalize(vec3<f32>(1.0,dYdx,.0));let worldPos=vec4<f32>(baseWorldPos.xyz+gu_modelMatrix[1].xyz*dispY,1.0);let worldNormal=normalize((gu_normalModelMatrix*vec4<f32>(localNormal,.0)).xyz);let worldTangent=normalize((gu_normalModelMatrix*vec4<f32>(localTangent,.0)).xyz);let relPos=worldPos.xyz-systemUniforms.camera.cameraPosition;let viewPos=(systemUniforms.camera.viewMatrix*vec4<f32>(relPos,.0)).xyz;output.position=su_projection.projectionMatrix*vec4<f32>(viewPos,1.0);output.vertexPosition=worldPos.xyz;output.vertexNormal=worldNormal;output.uv=inputData.uv*globalVertexData.uvTransform.zw+globalVertexData.uvTransform.xy;output.vertexTangent=vec4<f32>(worldTangent,inputData.vertexTangent.w);return output;}", Lake = class extends va {
 	#e = !0;
 	#t;
 	#n;
@@ -43080,7 +43080,7 @@ var nd = Object.freeze({
 		updateTargetUniform(this, "waveAmplitude", this.#r), updateTargetUniform(this, "waveWavelength", this.#i);
 	}
 	createCustomMeshVertexShaderModule = () => {
-		let { resourceManager: g } = this.redGPUContext, { wgslParser: b } = g, S = b.parse("LAKE_VERTEX", rd), E = S.uniforms?.vertexUniforms, O = this.createMeshVertexShaderModuleBASIC("LAKE_VERTEX", S, E, rd);
+		let { resourceManager: g } = this.redGPUContext, { wgslParser: b } = g, S = b.parse("LAKE_VERTEX", id), E = S.uniforms?.vertexUniforms, O = this.createMeshVertexShaderModuleBASIC("LAKE_VERTEX", S, E, id);
 		return this.#E(), O;
 	};
 	destroy() {
@@ -43116,16 +43116,16 @@ var nd = Object.freeze({
 	}
 };
 Object.freeze(Lake);
-var id = Object.freeze({
+var ad = Object.freeze({
 	__proto__: null,
 	Lake,
-	LakeCore: nd
-}), ad = Object.freeze({
+	LakeCore: rd
+}), od = Object.freeze({
 	__proto__: null,
 	WindManager
-}), od = 1 / (Math.PI * 2), sd = 1 / Math.PI, cd = 1 / 2.2;
+}), sd = 1 / (Math.PI * 2), cd = 1 / Math.PI, ld = 1 / 2.2;
 function tonemapToByte(g) {
-	let b = (g / (1 + Math.max(0, g))) ** +cd;
+	let b = (g / (1 + Math.max(0, g))) ** +ld;
 	return Math.round((b < 0 ? 0 : b > 1 ? 1 : b) * 255);
 }
 function decodeScanline(g, b, S, E) {
@@ -43209,7 +43209,7 @@ function convertHdrToCubeFaceUrls(g, b = 128) {
 			for (let O = 0; O < b; O += 1) {
 				let k = (O + .5) / b * 2 - 1;
 				getCubeDirection(g, k, E, W);
-				let Je = Math.hypot(W[0], W[1], W[2]) || 1, Ye = W[0] / Je, Ze = W[1] / Je, Qe = W[2] / Je, et = Math.atan2(Qe, Ye) * od + .5, tt = Math.acos(Ze < -1 ? -1 : Ze > 1 ? 1 : Ze) * sd, nt = Math.min(q - 1, Math.max(0, Math.floor(et * q))), st = (Math.min(ve - 1, Math.max(0, Math.floor(tt * ve))) * q + nt) * 3, ct = (S * b + O) * 4;
+				let Je = Math.hypot(W[0], W[1], W[2]) || 1, Ye = W[0] / Je, Ze = W[1] / Je, Qe = W[2] / Je, et = Math.atan2(Qe, Ye) * sd + .5, tt = Math.acos(Ze < -1 ? -1 : Ze > 1 ? 1 : Ze) * cd, nt = Math.min(q - 1, Math.max(0, Math.floor(et * q))), st = (Math.min(ve - 1, Math.max(0, Math.floor(tt * ve))) * q + nt) * 3, ct = (S * b + O) * 4;
 				R[ct] = tonemapToByte(Ke[st]), R[ct + 1] = tonemapToByte(Ke[st + 1]), R[ct + 2] = tonemapToByte(Ke[st + 2]), R[ct + 3] = 255;
 			}
 		}
@@ -43218,7 +43218,7 @@ function convertHdrToCubeFaceUrls(g, b = 128) {
 	return E.width = 0, E.height = 0, Je;
 }
 // src/editor/assets/ZipArchiveExtractor.ts
-var ld = 0x6054b50, ud = 33639248, dd = 67324752, fd = 0, pd = 8, md = 65535, hd = 268435456, gd = new TextDecoder("utf-8");
+var ud = 0x6054b50, dd = 33639248, fd = 67324752, pd = 0, md = 8, hd = 65535, gd = 268435456, _d = new TextDecoder("utf-8");
 function normalizeZipPath(g) {
 	return g.replace(/\\/g, "/").replace(/^\/+/, "");
 }
@@ -43238,8 +43238,8 @@ function hasPathTraversal(g) {
 	return !1;
 }
 function findEocdOffset(g, b) {
-	let S = Math.max(0, b - 22 - md);
-	for (let E = b - 22; E >= S; --E) if (g.getUint32(E, !0) === ld) {
+	let S = Math.max(0, b - 22 - hd);
+	for (let E = b - 22; E >= S; --E) if (g.getUint32(E, !0) === ud) {
 		let S = g.getUint16(E + 20, !0);
 		if (E + 22 + S === b) return E;
 	}
@@ -43278,13 +43278,13 @@ async function extractSingleZip(g, b, S) {
 	if (q + W > E.byteLength) return S.push(`"${g}" has a corrupted Central Directory.`), [];
 	let ve = [], Ke = 0, Je = q;
 	for (let b = 0; b < R && !(Je + 46 > E.byteLength); b += 1) {
-		if (O.getUint32(Je, !0) !== ud) {
+		if (O.getUint32(Je, !0) !== dd) {
 			S.push(`"${g}" encountered invalid Central Directory entry #${b}.`);
 			break;
 		}
 		let k = O.getUint16(Je + 10, !0), R = O.getUint32(Je + 20, !0), W = O.getUint32(Je + 24, !0), q = O.getUint16(Je + 28, !0), Ye = O.getUint16(Je + 30, !0), Ze = O.getUint16(Je + 32, !0), Qe = O.getUint32(Je + 42, !0), et = Je + 46, tt = et + q;
 		if (Je = tt + Ye + Ze, tt > E.byteLength) break;
-		let nt = gd.decode(E.subarray(et, tt)), st = normalizeZipPath(nt);
+		let nt = _d.decode(E.subarray(et, tt)), st = normalizeZipPath(nt);
 		if (shouldIgnoreZipEntry(st)) continue;
 		if (hasPathTraversal(st)) {
 			S.push(`Skipped unsafe ZIP entry "${nt}" in "${g}".`);
@@ -43294,19 +43294,19 @@ async function extractSingleZip(g, b, S) {
 			S.push(`Skipped ZIP64 entry "${st}" in "${g}".`);
 			continue;
 		}
-		let ct = hd - Ke;
+		let ct = gd - Ke;
 		if (W > ct) {
 			S.push(`Stopped extracting "${g}": exceeded 256 MB uncompressed safety limit.`);
 			break;
 		}
-		if (Qe + 30 > E.byteLength || O.getUint32(Qe, !0) !== dd) continue;
+		if (Qe + 30 > E.byteLength || O.getUint32(Qe, !0) !== fd) continue;
 		let mt = O.getUint16(Qe + 26, !0), gt = O.getUint16(Qe + 28, !0), xt = Qe + 30 + mt + gt, St = xt + R;
 		if (St > E.byteLength) continue;
 		let Ct = E.subarray(xt, St), Tt = null;
-		if (k === fd) {
+		if (k === pd) {
 			let g = new Uint8Array(Ct.byteLength);
 			g.set(Ct), Tt = g.buffer;
-		} else if (k === pd) {
+		} else if (k === md) {
 			if (Tt = await inflateRawBytes(Ct, ct), !Tt) {
 				S.push(`Failed to inflate "${st}" from "${g}".`);
 				continue;
@@ -43333,13 +43333,13 @@ async function extractZipBuffer(g, b) {
 	};
 }
 // src/editor/core/ShaderTypes.ts
-var _d = Object.freeze({
+var vd = Object.freeze({
 	PLASMA_WAVE: "plasmaWave",
 	FRESNEL_RIM: "fresnelRim",
 	GRID_HOLOGRAM: "gridHologram"
-}), vd = Object.freeze({
+}), yd = Object.freeze({
 	plasmaWave: {
-		id: _d.PLASMA_WAVE,
+		id: vd.PLASMA_WAVE,
 		label: "Plasma Wave",
 		helpers: "",
 		fragmentBody: "let uv = inputData.uv;\nlet wave = sin(uv.x * 14.0 + uniforms.uTime * uniforms.uSpeed) * cos(uv.y * 14.0 - uniforms.uTime * uniforms.uSpeed);\nlet glow = 0.5 + 0.5 * wave;\nreturn vec4<f32>(uniforms.uColor.rgb * (0.35 + glow * 0.9), 1.0);",
@@ -43368,7 +43368,7 @@ var _d = Object.freeze({
 		transparent: !1
 	},
 	fresnelRim: {
-		id: _d.FRESNEL_RIM,
+		id: vd.FRESNEL_RIM,
 		label: "Fresnel Rim",
 		helpers: "",
 		fragmentBody: "let n = normalize(inputData.vertexNormal);\nlet fresnel = pow(1.0 - abs(n.z), max(0.5, uniforms.uPower));\nlet pulse = 0.75 + 0.25 * sin(uniforms.uTime * 3.0);\nreturn vec4<f32>(uniforms.uColor.rgb * fresnel * pulse + vec3<f32>(0.08, 0.1, 0.14), 1.0);",
@@ -43397,7 +43397,7 @@ var _d = Object.freeze({
 		transparent: !1
 	},
 	gridHologram: {
-		id: _d.GRID_HOLOGRAM,
+		id: vd.GRID_HOLOGRAM,
 		label: "Grid Hologram",
 		helpers: "",
 		fragmentBody: "let scaled = inputData.uv * uniforms.uScale;\nlet gx = abs(fract(scaled.x - 0.5) - 0.5) / max(fwidth(scaled.x), 0.001);\nlet gy = abs(fract(scaled.y - 0.5) - 0.5) / max(fwidth(scaled.y), 0.001);\nlet lineMask = 1.0 - min(min(gx, gy), 1.0);\nlet scan = 0.65 + 0.35 * sin(inputData.uv.y * 24.0 - uniforms.uTime * 5.0);\nlet alpha = clamp(lineMask * 0.85 + 0.18, 0.18, 0.95);\nreturn vec4<f32>(uniforms.uColor.rgb * scan * (0.4 + lineMask), alpha);",
@@ -43426,8 +43426,8 @@ var _d = Object.freeze({
 		transparent: !0
 	}
 });
-function createDefaultCustomShaderSnapshot(g = _d.PLASMA_WAVE, b = !1) {
-	let S = vd[g];
+function createDefaultCustomShaderSnapshot(g = vd.PLASMA_WAVE, b = !1) {
+	let S = yd[g];
 	return {
 		enabled: b,
 		label: S.label,
@@ -43441,26 +43441,26 @@ function createDefaultCustomShaderSnapshot(g = _d.PLASMA_WAVE, b = !1) {
 	};
 }
 // src/editor/core/LookDevTypes.ts
-var yd = Object.freeze({
+var bd = Object.freeze({
 	BACK: "back",
 	FRONT: "front",
 	NONE: "none"
-}), bd = Object.freeze({
+}), xd = Object.freeze({
 	transparent: !1,
 	castShadow: !0,
 	receiveShadow: !0,
-	cullMode: yd.BACK,
+	cullMode: bd.BACK,
 	ignoreFrustumCulling: !1
-}), xd = Object.freeze({
+}), Sd = Object.freeze({
 	LINEAR: "linear",
 	KHRONOS_PBR_NEUTRAL: "khronosPBRNeutral",
 	ACES_FILMIC_HILL: "ACESFilmicHill",
 	ACES_FILMIC_NARKOWICZ: "ACESFilmicNarkowicz"
-}), Sd = "__none__";
+}), Cd = "__none__";
 function isClearedTextureId(g) {
-	return g === Sd;
+	return g === Cd;
 }
-var Cd = [
+var wd = [
 	"NORMAL",
 	"MULTIPLY",
 	"LIGHTEN",
@@ -43484,42 +43484,42 @@ var Cd = [
 	"LUMINOSITY",
 	"COLOR",
 	"NEGATION"
-], wd = new Set(Cd), Td = Object.freeze({
+], Td = new Set(wd), Ed = Object.freeze({
 	useTint: !1,
 	tintHex: "#ff0000",
 	tintAlpha: 1,
 	tintBlendMode: "MULTIPLY"
 });
 function cloneTintSnapshot(g) {
-	if (!g) return { ...Td };
-	let b = g.tintAlpha, S = typeof b == "number" && Number.isFinite(b) ? Math.max(0, Math.min(1, b)) : Td.tintAlpha;
+	if (!g) return { ...Ed };
+	let b = g.tintAlpha, S = typeof b == "number" && Number.isFinite(b) ? Math.max(0, Math.min(1, b)) : Ed.tintAlpha;
 	return {
-		useTint: g.useTint === void 0 ? Td.useTint : !!g.useTint,
-		tintHex: normalizeHexColor(g.tintHex ?? Td.tintHex, Td.tintHex),
+		useTint: g.useTint === void 0 ? Ed.useTint : !!g.useTint,
+		tintHex: normalizeHexColor(g.tintHex ?? Ed.tintHex, Ed.tintHex),
 		tintAlpha: S,
-		tintBlendMode: typeof g.tintBlendMode == "string" && wd.has(g.tintBlendMode) ? g.tintBlendMode : Td.tintBlendMode
+		tintBlendMode: typeof g.tintBlendMode == "string" && Td.has(g.tintBlendMode) ? g.tintBlendMode : Ed.tintBlendMode
 	};
 }
-var Ed = Object.freeze({
+var Dd = Object.freeze({
 	CLAMP_TO_EDGE: "clamp-to-edge",
 	REPEAT: "repeat",
 	MIRROR_REPEAT: "mirror-repeat"
-}), Dd = Object.freeze({
+}), Od = Object.freeze({
 	LINEAR: "linear",
 	NEAREST: "nearest"
-}), Od = Object.freeze({
+}), kd = Object.freeze({
 	BASE_COLOR: "baseColor",
 	NORMAL: "normal",
 	EMISSIVE: "emissive",
 	SPECULAR: "specular",
 	SPECULAR_COLOR: "specularColor"
-}), kd = Object.freeze({
-	addressModeU: Ed.CLAMP_TO_EDGE,
-	addressModeV: Ed.CLAMP_TO_EDGE,
-	filter: Dd.LINEAR,
-	mipmapFilter: Dd.LINEAR,
-	maxAnisotropy: 1
 }), Ad = Object.freeze({
+	addressModeU: Dd.CLAMP_TO_EDGE,
+	addressModeV: Dd.CLAMP_TO_EDGE,
+	filter: Od.LINEAR,
+	mipmapFilter: Od.LINEAR,
+	maxAnisotropy: 1
+}), jd = Object.freeze({
 	PBR: "pbr",
 	PHONG: "phong",
 	COLOR: "color",
@@ -43527,9 +43527,9 @@ var Ed = Object.freeze({
 	SHADER: "shader"
 });
 function normalizeMaterialType(g) {
-	return g === Ad.PHONG || g === Ad.COLOR || g === Ad.BITMAP || g === Ad.SHADER ? g : Ad.PBR;
+	return g === jd.PHONG || g === jd.COLOR || g === jd.BITMAP || g === jd.SHADER ? g : jd.PBR;
 }
-var jd = Object.freeze({
+var Md = Object.freeze({
 	SOLID: "solid",
 	SKYBOX: "skybox",
 	ATMOSPHERE: "atmosphere"
@@ -43562,7 +43562,7 @@ function linearRgb01ToSrgbHex(g) {
 		linearChannelToSrgb(g[2] ?? 1)
 	]);
 }
-function createDefaultPBRMaterialSnapshot(g = "#5b8def", b = Ad.PBR) {
+function createDefaultPBRMaterialSnapshot(g = "#5b8def", b = jd.PBR) {
 	return {
 		materialType: normalizeMaterialType(b),
 		shininess: 32,
@@ -43680,7 +43680,7 @@ function normalizeShadowMapSize(g, b) {
 }
 function createDefaultEnvironmentSnapshot() {
 	return {
-		skyMode: jd.SKYBOX,
+		skyMode: Md.SKYBOX,
 		useCustomBackground: !1,
 		backgroundHex: "#12151c",
 		showSkybox: !0,
@@ -43701,7 +43701,7 @@ function createDefaultEnvironmentSnapshot() {
 		multiScatteringFactor: 1,
 		aerialPerspectiveDistanceScale: 100,
 		aerialPerspectiveStartDepth: 0,
-		toneMappingMode: xd.ACES_FILMIC_HILL,
+		toneMappingMode: Sd.ACES_FILMIC_HILL,
 		toneMappingContrast: 1,
 		toneMappingBrightness: 0,
 		useAmbientLight: !1,
@@ -43716,9 +43716,9 @@ function createDefaultEnvironmentSnapshot() {
 }
 Object.freeze(createDefaultEnvironmentSnapshot());
 function cloneEnvironmentSnapshot(g) {
-	let b = createDefaultEnvironmentSnapshot(), S = g.skyMode === jd.SOLID || g.skyMode === jd.SKYBOX || g.skyMode === jd.ATMOSPHERE ? g.skyMode : void 0, E;
-	E = g.useSkyAtmosphere === !0 && (!S || S === b.skyMode) ? jd.ATMOSPHERE : S || b.skyMode;
-	let O = E === jd.ATMOSPHERE;
+	let b = createDefaultEnvironmentSnapshot(), S = g.skyMode === Md.SOLID || g.skyMode === Md.SKYBOX || g.skyMode === Md.ATMOSPHERE ? g.skyMode : void 0, E;
+	E = g.useSkyAtmosphere === !0 && (!S || S === b.skyMode) ? Md.ATMOSPHERE : S || b.skyMode;
+	let O = E === Md.ATMOSPHERE;
 	return {
 		...b,
 		...g,
@@ -43774,7 +43774,7 @@ function applyAmbientLightParams(g, b) {
 	let S = b.useAmbientLight ? b.ambientLux : 0, E = +!!b.useAmbientLight;
 	if (g.lightManager.ambientLight) g.lightManager.ambientLight.color.setColorByHEX(b.ambientColorHex), g.lightManager.ambientLight.lux = S, g.lightManager.ambientLight.intensityMultiplier = E;
 	else {
-		let O = new Rl.AmbientLight(b.ambientColorHex, S);
+		let O = new zl.AmbientLight(b.ambientColorHex, S);
 		O.intensityMultiplier = E, g.lightManager.ambientLight = O;
 	}
 }
@@ -43794,7 +43794,7 @@ function applyWindParams(g, b) {
 	typeof b.enabled == "boolean" && (S.enabled = b.enabled), typeof b.directionAngle == "number" && (S.directionAngle = b.directionAngle), typeof b.speed == "number" && (S.speed = Math.max(0, b.speed)), typeof b.strength == "number" && (S.strength = Math.max(0, b.strength));
 }
 // src/editor/core/AnimationTypes.ts
-var Md = Object.freeze({
+var Nd = Object.freeze({
 	BEZIER: "bezier",
 	LINEAR: "linear",
 	STEP: "step"
@@ -43804,7 +43804,7 @@ Object.freeze({
 	ALIGNED: "aligned",
 	BROKEN: "broken"
 });
-var Nd = Object.freeze({
+var Pd = Object.freeze({
 	POS_X: "transform.x",
 	POS_Y: "transform.y",
 	POS_Z: "transform.z",
@@ -43830,139 +43830,139 @@ var Nd = Object.freeze({
 	UI2D_OPACITY: "transform2D.opacity"
 });
 Object.freeze({
-	[Nd.POS_X]: {
+	[Pd.POS_X]: {
 		label: "Position X",
 		shortLabel: "Pos X",
 		channelColor: "#f87171",
 		group: "Transform"
 	},
-	[Nd.POS_Y]: {
+	[Pd.POS_Y]: {
 		label: "Position Y",
 		shortLabel: "Pos Y",
 		channelColor: "#4ade80",
 		group: "Transform"
 	},
-	[Nd.POS_Z]: {
+	[Pd.POS_Z]: {
 		label: "Position Z",
 		shortLabel: "Pos Z",
 		channelColor: "#60a5fa",
 		group: "Transform"
 	},
-	[Nd.ROT_X]: {
+	[Pd.ROT_X]: {
 		label: "Rotation X",
 		shortLabel: "Rot X",
 		channelColor: "#f87171",
 		group: "Transform"
 	},
-	[Nd.ROT_Y]: {
+	[Pd.ROT_Y]: {
 		label: "Rotation Y",
 		shortLabel: "Rot Y",
 		channelColor: "#4ade80",
 		group: "Transform"
 	},
-	[Nd.ROT_Z]: {
+	[Pd.ROT_Z]: {
 		label: "Rotation Z",
 		shortLabel: "Rot Z",
 		channelColor: "#60a5fa",
 		group: "Transform"
 	},
-	[Nd.SCALE_X]: {
+	[Pd.SCALE_X]: {
 		label: "Scale X",
 		shortLabel: "Scale X",
 		channelColor: "#f87171",
 		group: "Transform"
 	},
-	[Nd.SCALE_Y]: {
+	[Pd.SCALE_Y]: {
 		label: "Scale Y",
 		shortLabel: "Scale Y",
 		channelColor: "#4ade80",
 		group: "Transform"
 	},
-	[Nd.SCALE_Z]: {
+	[Pd.SCALE_Z]: {
 		label: "Scale Z",
 		shortLabel: "Scale Z",
 		channelColor: "#60a5fa",
 		group: "Transform"
 	},
-	[Nd.MAT_OPACITY]: {
+	[Pd.MAT_OPACITY]: {
 		label: "Material Opacity",
 		shortLabel: "Opacity",
 		channelColor: "#c084fc",
 		group: "Material"
 	},
-	[Nd.MAT_ROUGHNESS]: {
+	[Pd.MAT_ROUGHNESS]: {
 		label: "Material Roughness",
 		shortLabel: "Roughness",
 		channelColor: "#a78bfa",
 		group: "Material"
 	},
-	[Nd.MAT_METALLIC]: {
+	[Pd.MAT_METALLIC]: {
 		label: "Material Metallic",
 		shortLabel: "Metallic",
 		channelColor: "#818cf8",
 		group: "Material"
 	},
-	[Nd.MAT_EMISSIVE_STRENGTH]: {
+	[Pd.MAT_EMISSIVE_STRENGTH]: {
 		label: "Emissive Strength",
 		shortLabel: "Emissive",
 		channelColor: "#f472b6",
 		group: "Material"
 	},
-	[Nd.LIGHT_INTENSITY]: {
+	[Pd.LIGHT_INTENSITY]: {
 		label: "Light Intensity",
 		shortLabel: "Intensity",
 		channelColor: "#fbbf24",
 		group: "Light"
 	},
-	[Nd.LIGHT_ELEVATION]: {
+	[Pd.LIGHT_ELEVATION]: {
 		label: "Sun Elevation",
 		shortLabel: "Elevation",
 		channelColor: "#f59e0b",
 		group: "Light"
 	},
-	[Nd.LIGHT_AZIMUTH]: {
+	[Pd.LIGHT_AZIMUTH]: {
 		label: "Sun Azimuth",
 		shortLabel: "Azimuth",
 		channelColor: "#fcd34d",
 		group: "Light"
 	},
-	[Nd.CAMERA_FOV]: {
+	[Pd.CAMERA_FOV]: {
 		label: "Camera FOV",
 		shortLabel: "FOV",
 		channelColor: "#38bdf8",
 		group: "Camera"
 	},
-	[Nd.UI2D_X]: {
+	[Pd.UI2D_X]: {
 		label: "2D Position X",
 		shortLabel: "2D X",
 		channelColor: "#f87171",
 		group: "UI 2D"
 	},
-	[Nd.UI2D_Y]: {
+	[Pd.UI2D_Y]: {
 		label: "2D Position Y",
 		shortLabel: "2D Y",
 		channelColor: "#4ade80",
 		group: "UI 2D"
 	},
-	[Nd.UI2D_ROT]: {
+	[Pd.UI2D_ROT]: {
 		label: "2D Rotation",
 		shortLabel: "2D Rot",
 		channelColor: "#60a5fa",
 		group: "UI 2D"
 	},
-	[Nd.UI2D_SCALE_X]: {
+	[Pd.UI2D_SCALE_X]: {
 		label: "2D Scale X",
 		shortLabel: "2D Sx",
 		channelColor: "#f87171",
 		group: "UI 2D"
 	},
-	[Nd.UI2D_SCALE_Y]: {
+	[Pd.UI2D_SCALE_Y]: {
 		label: "2D Scale Y",
 		shortLabel: "2D Sy",
 		channelColor: "#4ade80",
 		group: "UI 2D"
 	},
-	[Nd.UI2D_OPACITY]: {
+	[Pd.UI2D_OPACITY]: {
 		label: "2D Opacity",
 		shortLabel: "2D Opacity",
 		channelColor: "#c084fc",
@@ -44035,8 +44035,8 @@ function evaluateKeyframesAtTime(g, b) {
 		g[S].time <= b ? E = S : O = S;
 	}
 	let k = g[E], R = g[E + 1], W = R.time - k.time;
-	if (W <= 1e-6 || k.interpolation === Md.STEP) return k.value;
-	if (k.interpolation === Md.LINEAR) {
+	if (W <= 1e-6 || k.interpolation === Nd.STEP) return k.value;
+	if (k.interpolation === Nd.LINEAR) {
 		let g = (b - k.time) / W;
 		return k.value + (R.value - k.value) * g;
 	}
@@ -44047,106 +44047,106 @@ function evaluateTrackAtTime(g, b) {
 	return !g.enabled || g.keyframes.length === 0 ? NaN : evaluateKeyframesAtTime(g.keyframes, b);
 }
 // src/runtime/RuntimeAnimationPlayer.ts
-var Pd = Math.PI / 180;
+var Fd = Math.PI / 180;
 function assertNeverAnimationProperty(g) {
 	throw Error(`Unhandled AnimationPropertyPath in RuntimeAnimationPlayer: ${String(g)}`);
 }
 function applyTrackValueDirect(g, b, S) {
 	switch (b) {
-		case Nd.POS_X:
+		case Pd.POS_X:
 			g.x = S;
 			return;
-		case Nd.POS_Y:
+		case Pd.POS_Y:
 			g.y = S;
 			return;
-		case Nd.POS_Z:
+		case Pd.POS_Z:
 			g.z = S;
 			return;
-		case Nd.ROT_X:
+		case Pd.ROT_X:
 			g.rotationX = S;
 			return;
-		case Nd.ROT_Y:
+		case Pd.ROT_Y:
 			g.rotationY = S;
 			return;
-		case Nd.ROT_Z:
+		case Pd.ROT_Z:
 			g.rotationZ = S;
 			return;
-		case Nd.SCALE_X:
+		case Pd.SCALE_X:
 			g.scaleX = S;
 			return;
-		case Nd.SCALE_Y:
+		case Pd.SCALE_Y:
 			g.scaleY = S;
 			return;
-		case Nd.SCALE_Z:
+		case Pd.SCALE_Z:
 			g.scaleZ = S;
 			return;
-		case Nd.MAT_OPACITY:
+		case Pd.MAT_OPACITY:
 			if (g.material) {
 				let b = Math.max(0, Math.min(1, S));
 				g.material.opacity = b, b < .999 && g.material.transparent === !1 && (g.material.transparent = !0);
 			}
 			return;
-		case Nd.MAT_ROUGHNESS:
+		case Pd.MAT_ROUGHNESS:
 			if (g.material) {
 				let b = Math.max(0, Math.min(1, S));
 				"roughnessFactor" in g.material ? g.material.roughnessFactor = b : g.material.roughness = b;
 			}
 			return;
-		case Nd.MAT_METALLIC:
+		case Pd.MAT_METALLIC:
 			if (g.material) {
 				let b = Math.max(0, Math.min(1, S));
 				"metallicFactor" in g.material ? g.material.metallicFactor = b : g.material.metallic = b;
 			}
 			return;
-		case Nd.MAT_EMISSIVE_STRENGTH:
+		case Pd.MAT_EMISSIVE_STRENGTH:
 			g.material && (g.material.emissiveStrength = Math.max(0, S));
 			return;
-		case Nd.LIGHT_INTENSITY: {
+		case Pd.LIGHT_INTENSITY: {
 			let b = Math.max(0, S);
 			"lux" in g ? g.lux = b : "lumen" in g ? g.lumen = b : g.intensity = b;
 			return;
 		}
-		case Nd.LIGHT_ELEVATION: {
+		case Pd.LIGHT_ELEVATION: {
 			let b = Math.max(-89, Math.min(89, S));
 			if ("elevation" in g) {
 				g.elevation = b;
 				return;
 			}
-			let E = b * Pd, O = Math.cos(E) * 10;
+			let E = b * Fd, O = Math.cos(E) * 10;
 			if (g.y = Math.sin(E) * 10, typeof g.x == "number" && typeof g.z == "number") {
 				let b = Math.atan2(g.z, g.x);
 				g.x = Math.cos(b) * O, g.z = Math.sin(b) * O;
 			}
 			return;
 		}
-		case Nd.LIGHT_AZIMUTH: {
+		case Pd.LIGHT_AZIMUTH: {
 			if ("azimuth" in g) {
 				g.azimuth = S;
 				return;
 			}
-			let b = S * Pd, E = typeof g.y == "number" ? g.y : 5, O = Math.hypot(g.x ?? 5, g.z ?? 5) || 5;
+			let b = S * Fd, E = typeof g.y == "number" ? g.y : 5, O = Math.hypot(g.x ?? 5, g.z ?? 5) || 5;
 			g.x = Math.cos(b) * O, g.z = Math.sin(b) * O, g.y = E;
 			return;
 		}
-		case Nd.CAMERA_FOV:
+		case Pd.CAMERA_FOV:
 			g.fieldOfView = Math.max(10, Math.min(140, S));
 			return;
-		case Nd.UI2D_X:
+		case Pd.UI2D_X:
 			g.x = S;
 			return;
-		case Nd.UI2D_Y:
+		case Pd.UI2D_Y:
 			g.y = S;
 			return;
-		case Nd.UI2D_ROT:
+		case Pd.UI2D_ROT:
 			"rotationZ" in g ? g.rotationZ = S : g.rotation = S;
 			return;
-		case Nd.UI2D_SCALE_X:
+		case Pd.UI2D_SCALE_X:
 			g.scaleX = S;
 			return;
-		case Nd.UI2D_SCALE_Y:
+		case Pd.UI2D_SCALE_Y:
 			g.scaleY = S;
 			return;
-		case Nd.UI2D_OPACITY: {
+		case Pd.UI2D_OPACITY: {
 			let b = Math.max(0, Math.min(1, S));
 			g.material && typeof g.material.opacity == "number" ? g.material.opacity = b : g.opacity = b;
 			return;
@@ -44240,7 +44240,7 @@ var RuntimeAnimationPlayer = class {
 			});
 		}
 	}
-}, Fd = Object.freeze({
+}, Id = Object.freeze({
 	"model/gltf-binary": "glb",
 	"model/gltf+json": "gltf",
 	"image/png": "png",
@@ -44256,7 +44256,7 @@ function extractFileExtension(g, b) {
 	}
 	if (b) {
 		let g = b.split(";")[0].trim().toLowerCase();
-		if (Fd[g]) return Fd[g];
+		if (Id[g]) return Id[g];
 	}
 	return "";
 }
@@ -44299,12 +44299,12 @@ function ensureGltfExtensionUrl(g, b) {
 	return k === "glb" || k === "gltf" ? g : `${g}#.${(b ?? "").toLowerCase().endsWith(".gltf") ? "gltf" : "glb"}`;
 }
 // src/editor/core/PrimitiveTypes.ts
-var Id = Object.freeze({
+var Ld = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
 	GROUND: "ground"
-}), Ld = Object.freeze({
+}), Rd = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
@@ -44330,18 +44330,18 @@ Object.freeze({
 	JOINT: "joint"
 });
 // src/editor/core/ParticleTypes.ts
-var Rd = Object.freeze({
+var zd = Object.freeze({
 	ADDITIVE: "additive",
 	ALPHA: "alpha",
 	PREMULTIPLIED: "premultiplied"
-}), zd = Object.freeze({
+}), Bd = Object.freeze({
 	BILLBOARD: "billboard",
 	STRETCHED_BILLBOARD: "stretchedBillboard",
 	MESH: "mesh"
-}), Bd = Object.freeze({
+}), Vd = Object.freeze({
 	WORLD: "world",
 	LOCAL: "local"
-}), Vd = Object.freeze({
+}), Hd = Object.freeze({
 	POINT: "point",
 	BOX: "box",
 	SPHERE: "sphere",
@@ -44350,22 +44350,22 @@ var Rd = Object.freeze({
 	CIRCLE: "circle",
 	CYLINDER: "cylinder",
 	MESH: "mesh"
-}), Hd = Object.freeze({
+}), Ud = Object.freeze({
 	NONE: "none",
 	PLANE: "plane"
-}), Ud = Object.freeze({
+}), Wd = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	CYLINDER: "cylinder",
 	TORUS: "torus"
-}), Wd = Object.freeze({
+}), Gd = Object.freeze({
 	SOFT_GLOW: "softGlow",
 	SMOKE_PUFF: "smokePuff",
 	SPARK_CORE: "sparkCore",
 	DROPLET: "droplet",
 	SNOWFLAKE: "snowflake",
 	RING_GLOW: "ringGlow"
-}), Gd = new Set(Object.values(Rd)), Kd = new Set(Object.values(zd)), qd = new Set(Object.values(Bd)), Jd = new Set(Object.values(Vd)), Yd = new Set(Object.values(Hd)), Xd = new Set(Object.values(Ud)), Zd = new Set(Object.values(Wd));
+}), Kd = new Set(Object.values(zd)), qd = new Set(Object.values(Bd)), Jd = new Set(Object.values(Vd)), Yd = new Set(Object.values(Hd)), Xd = new Set(Object.values(Ud)), Zd = new Set(Object.values(Wd)), Qd = new Set(Object.values(Gd));
 function clampFinite$1(g, b, S, E) {
 	return Number.isFinite(g) ? Math.max(S, Math.min(E, g)) : b;
 }
@@ -44427,9 +44427,9 @@ function cloneColorStops(g) {
 function createDefaultParticleEmitterSnapshot() {
 	return {
 		maxParticles: 2e3,
-		simulationSpace: Bd.WORLD,
-		renderMode: zd.BILLBOARD,
-		meshPrimitive: Ud.BOX,
+		simulationSpace: Vd.WORLD,
+		renderMode: Bd.BILLBOARD,
+		meshPrimitive: Wd.BOX,
 		lifetimeMin: 1.5,
 		lifetimeMax: 3,
 		speedMin: 2,
@@ -44451,13 +44451,13 @@ function createDefaultParticleEmitterSnapshot() {
 		gravityZ: 0,
 		drag: .2,
 		textureAssetId: null,
-		builtinTexture: Wd.SOFT_GLOW,
-		blendMode: Rd.ADDITIVE,
+		builtinTexture: Gd.SOFT_GLOW,
+		blendMode: zd.ADDITIVE,
 		softParticleDistance: 0,
 		rate: 120,
 		duration: 5,
 		loop: !0,
-		shapeType: Vd.POINT,
+		shapeType: Hd.POINT,
 		boxWidth: 4,
 		boxHeight: 4,
 		boxDepth: 4,
@@ -44467,7 +44467,7 @@ function createDefaultParticleEmitterSnapshot() {
 		height: 3,
 		emitFromShell: !1,
 		randomizeDirection: 0,
-		shapeMeshPrimitive: Ud.SPHERE,
+		shapeMeshPrimitive: Wd.SPHERE,
 		colorOverLifetimeEnabled: !1,
 		colorStops: [{
 			time: 0,
@@ -44495,7 +44495,7 @@ function createDefaultParticleEmitterSnapshot() {
 		curlNoiseScrollSpeed: .4,
 		useWind: !1,
 		windMultiplier: 1,
-		collisionMode: Hd.NONE,
+		collisionMode: Ud.NONE,
 		collisionPlaneY: 0,
 		collisionBounce: .5,
 		collisionFriction: .2,
@@ -44506,9 +44506,9 @@ function cloneParticleEmitterSnapshot(g) {
 	let b = createDefaultParticleEmitterSnapshot(), S = clampFiniteMin(g.lifetimeMin ?? b.lifetimeMin, b.lifetimeMin, .001), E = Math.max(S, clampFiniteMin(g.lifetimeMax ?? b.lifetimeMax, b.lifetimeMax, .001)), O = finiteOr$1(g.speedMin ?? b.speedMin, b.speedMin), k = Math.max(O, finiteOr$1(g.speedMax ?? b.speedMax, b.speedMax)), R = clampFiniteMin(g.startSizeMin ?? b.startSizeMin, b.startSizeMin, 0), W = Math.max(R, clampFiniteMin(g.startSizeMax ?? b.startSizeMax, b.startSizeMax, 0)), q = clampFiniteMin(g.endSizeMin ?? b.endSizeMin, b.endSizeMin, 0), ve = Math.max(q, clampFiniteMin(g.endSizeMax ?? b.endSizeMax, b.endSizeMax, 0)), Ke = finiteOr$1(g.startRotationMin ?? b.startRotationMin, b.startRotationMin), Je = Math.max(Ke, finiteOr$1(g.startRotationMax ?? b.startRotationMax, b.startRotationMax)), Ye = finiteOr$1(g.angularVelocityMin ?? b.angularVelocityMin, b.angularVelocityMin), Ze = Math.max(Ye, finiteOr$1(g.angularVelocityMax ?? b.angularVelocityMax, b.angularVelocityMax)), Qe = clampFiniteMin(g.radius ?? b.radius, b.radius, 0);
 	return {
 		maxParticles: Math.round(clampFinite$1(g.maxParticles ?? b.maxParticles, b.maxParticles, 1, 5e5)),
-		simulationSpace: typeof g.simulationSpace == "string" && qd.has(g.simulationSpace) ? g.simulationSpace : b.simulationSpace,
-		renderMode: typeof g.renderMode == "string" && Kd.has(g.renderMode) ? g.renderMode : b.renderMode,
-		meshPrimitive: typeof g.meshPrimitive == "string" && Xd.has(g.meshPrimitive) ? g.meshPrimitive : b.meshPrimitive,
+		simulationSpace: typeof g.simulationSpace == "string" && Jd.has(g.simulationSpace) ? g.simulationSpace : b.simulationSpace,
+		renderMode: typeof g.renderMode == "string" && qd.has(g.renderMode) ? g.renderMode : b.renderMode,
+		meshPrimitive: typeof g.meshPrimitive == "string" && Zd.has(g.meshPrimitive) ? g.meshPrimitive : b.meshPrimitive,
 		lifetimeMin: S,
 		lifetimeMax: E,
 		speedMin: O,
@@ -44530,13 +44530,13 @@ function cloneParticleEmitterSnapshot(g) {
 		gravityZ: finiteOr$1(g.gravityZ ?? b.gravityZ, b.gravityZ),
 		drag: clampFiniteMin(g.drag ?? b.drag, b.drag, 0),
 		textureAssetId: typeof g.textureAssetId == "string" && g.textureAssetId.length > 0 ? g.textureAssetId : null,
-		builtinTexture: typeof g.builtinTexture == "string" && Zd.has(g.builtinTexture) ? g.builtinTexture : b.builtinTexture,
-		blendMode: typeof g.blendMode == "string" && Gd.has(g.blendMode) ? g.blendMode : b.blendMode,
+		builtinTexture: typeof g.builtinTexture == "string" && Qd.has(g.builtinTexture) ? g.builtinTexture : b.builtinTexture,
+		blendMode: typeof g.blendMode == "string" && Kd.has(g.blendMode) ? g.blendMode : b.blendMode,
 		softParticleDistance: clampFiniteMin(g.softParticleDistance ?? b.softParticleDistance, b.softParticleDistance, 0),
 		rate: clampFiniteMin(g.rate ?? b.rate, b.rate, 0),
 		duration: clampFiniteMin(g.duration ?? b.duration, b.duration, .001),
 		loop: g.loop === void 0 ? b.loop : !!g.loop,
-		shapeType: typeof g.shapeType == "string" && Jd.has(g.shapeType) ? g.shapeType : b.shapeType,
+		shapeType: typeof g.shapeType == "string" && Yd.has(g.shapeType) ? g.shapeType : b.shapeType,
 		boxWidth: clampFiniteMin(g.boxWidth ?? b.boxWidth, b.boxWidth, 0),
 		boxHeight: clampFiniteMin(g.boxHeight ?? b.boxHeight, b.boxHeight, 0),
 		boxDepth: clampFiniteMin(g.boxDepth ?? b.boxDepth, b.boxDepth, 0),
@@ -44546,7 +44546,7 @@ function cloneParticleEmitterSnapshot(g) {
 		height: clampFiniteMin(g.height ?? b.height, b.height, 0),
 		emitFromShell: g.emitFromShell === void 0 ? b.emitFromShell : !!g.emitFromShell,
 		randomizeDirection: clampFinite$1(g.randomizeDirection ?? b.randomizeDirection, b.randomizeDirection, 0, 1),
-		shapeMeshPrimitive: typeof g.shapeMeshPrimitive == "string" && Xd.has(g.shapeMeshPrimitive) ? g.shapeMeshPrimitive : b.shapeMeshPrimitive,
+		shapeMeshPrimitive: typeof g.shapeMeshPrimitive == "string" && Zd.has(g.shapeMeshPrimitive) ? g.shapeMeshPrimitive : b.shapeMeshPrimitive,
 		colorOverLifetimeEnabled: g.colorOverLifetimeEnabled === void 0 ? b.colorOverLifetimeEnabled : !!g.colorOverLifetimeEnabled,
 		colorStops: cloneColorStops(g.colorStops),
 		flipbookColumns: Math.round(clampFinite$1(g.flipbookColumns ?? b.flipbookColumns, b.flipbookColumns, 1, 64)),
@@ -44558,7 +44558,7 @@ function cloneParticleEmitterSnapshot(g) {
 		curlNoiseScrollSpeed: finiteOr$1(g.curlNoiseScrollSpeed ?? b.curlNoiseScrollSpeed, b.curlNoiseScrollSpeed),
 		useWind: g.useWind === void 0 ? b.useWind : !!g.useWind,
 		windMultiplier: clampFiniteMin(g.windMultiplier ?? b.windMultiplier, b.windMultiplier, 0),
-		collisionMode: typeof g.collisionMode == "string" && Yd.has(g.collisionMode) ? g.collisionMode : b.collisionMode,
+		collisionMode: typeof g.collisionMode == "string" && Xd.has(g.collisionMode) ? g.collisionMode : b.collisionMode,
 		collisionPlaneY: finiteOr$1(g.collisionPlaneY ?? b.collisionPlaneY, b.collisionPlaneY),
 		collisionBounce: clampFinite$1(g.collisionBounce ?? b.collisionBounce, b.collisionBounce, 0, 1),
 		collisionFriction: clampFinite$1(g.collisionFriction ?? b.collisionFriction, b.collisionFriction, 0, 1),
@@ -44566,28 +44566,28 @@ function cloneParticleEmitterSnapshot(g) {
 	};
 }
 // src/runtime/appliers/PrimitiveGeometryFactory.ts
-var Qd = /* @__PURE__ */ new WeakMap();
+var $d = /* @__PURE__ */ new WeakMap();
 function createStandardPrimitiveGeometry(g, b, S) {
-	if (S === Ld.GROUND || b === Id.GROUND) return new Vl.Ground(g, 10, 10, 1, 1);
+	if (S === Rd.GROUND || b === Ld.GROUND) return new Hl.Ground(g, 10, 10, 1, 1);
 	switch (b) {
-		case Id.SPHERE: return new Vl.Sphere(g, .75, 24, 16);
-		case Id.PLANE: return new Vl.Plane(g, 2, 2);
-		case Id.BOX:
-		default: return new Vl.Box(g, 1, 1, 1);
+		case Ld.SPHERE: return new Hl.Sphere(g, .75, 24, 16);
+		case Ld.PLANE: return new Hl.Plane(g, 2, 2);
+		case Ld.BOX:
+		default: return new Hl.Box(g, 1, 1, 1);
 	}
 }
 function getCachedParticlePrimitive(g, b) {
-	let S = Qd.get(g);
-	S || (S = /* @__PURE__ */ new Map(), Qd.set(g, S));
+	let S = $d.get(g);
+	S || (S = /* @__PURE__ */ new Map(), $d.set(g, S));
 	let E = S.get(b);
 	if (E) return E;
 	let O;
-	return O = b === Ud.SPHERE ? new Vl.Sphere(g, .5, 16, 12) : b === Ud.CYLINDER ? new Vl.Cylinder(g, .35, .35, .8, 14, 1) : b === Ud.TORUS ? new Vl.Torus(g, .45, .16, 14, 10) : new Vl.Box(g, .7, .7, .7), S.set(b, O), O;
+	return O = b === Wd.SPHERE ? new Hl.Sphere(g, .5, 16, 12) : b === Wd.CYLINDER ? new Hl.Cylinder(g, .35, .35, .8, 14, 1) : b === Wd.TORUS ? new Hl.Torus(g, .45, .16, 14, 10) : new Hl.Box(g, .7, .7, .7), S.set(b, O), O;
 }
 // src/editor/core/GltfHierarchyUtils.ts
-var $d = "::gltf::";
+var ef = "::gltf::";
 function buildGltfSubnodeId(g, b) {
-	return `${g}${$d}${b}`;
+	return `${g}${ef}${b}`;
 }
 function assignGltfNodePaths(g) {
 	let b = [], visitChildren = (g, S, E) => {
@@ -44610,10 +44610,10 @@ function assignGltfNodePaths(g) {
 	return visitChildren(g, null, 1), b;
 }
 // src/editor/shader/ShaderUniformUtils.ts
-var ef = /\buniforms\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
+var tf = /\buniforms\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
 function extractUniformReferences(g) {
 	let b = /* @__PURE__ */ new Set(), S = [], E = null;
-	for (ef.lastIndex = 0; (E = ef.exec(g)) !== null;) {
+	for (tf.lastIndex = 0; (E = tf.exec(g)) !== null;) {
 		let g = E[1];
 		g !== "opacity" && !b.has(g) && (b.add(g), S.push(g));
 	}
@@ -44638,11 +44638,11 @@ function buildRedGpuUniformMap(g, b) {
 	return S;
 }
 // src/editor/core/PostEffectCatalog.ts
-var tf = Object.freeze({
+var nf = Object.freeze({
 	ADJUSTMENTS: "adjustments",
 	BLUR: "blur",
 	FILTER: "filter"
-}), nf = Object.freeze({
+}), rf = Object.freeze({
 	BRIGHTNESS_CONTRAST: "brightnessContrast",
 	COLOR_BALANCE: "colorBalance",
 	COLOR_TEMPERATURE_TINT: "colorTemperatureTint",
@@ -44660,17 +44660,17 @@ var tf = Object.freeze({
 	ZOOM_BLUR: "zoomBlur",
 	SHARPEN: "sharpen",
 	CONVOLUTION: "convolution"
-}), rf = Object.freeze({
+}), af = Object.freeze({
 	NORMAL: "normal",
 	SHARPEN: "sharpen",
 	BLUR: "blur",
 	EDGE: "edge",
 	EMBOSS: "emboss"
-}), af = [
+}), of = [
 	{
-		kind: nf.BRIGHTNESS_CONTRAST,
+		kind: rf.BRIGHTNESS_CONTRAST,
 		label: "Brightness / Contrast",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [{
 			key: "brightness",
 			label: "Brightness",
@@ -44690,9 +44690,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.COLOR_BALANCE,
+		kind: rf.COLOR_BALANCE,
 		label: "Color Balance",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [
 			{
 				key: "shadowCyanRed",
@@ -44784,9 +44784,9 @@ var tf = Object.freeze({
 		]
 	},
 	{
-		kind: nf.COLOR_TEMPERATURE_TINT,
+		kind: rf.COLOR_TEMPERATURE_TINT,
 		label: "Color Temp & Tint",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [
 			{
 				key: "amount",
@@ -44818,9 +44818,9 @@ var tf = Object.freeze({
 		]
 	},
 	{
-		kind: nf.GRAYSCALE,
+		kind: rf.GRAYSCALE,
 		label: "Grayscale",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [{
 			key: "amount",
 			label: "Amount",
@@ -44832,9 +44832,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.HUE_SATURATION,
+		kind: rf.HUE_SATURATION,
 		label: "Hue / Saturation",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [{
 			key: "hue",
 			label: "Hue",
@@ -44854,9 +44854,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.INVERT,
+		kind: rf.INVERT,
 		label: "Invert",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [{
 			key: "amount",
 			label: "Amount",
@@ -44868,9 +44868,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.THRESHOLD,
+		kind: rf.THRESHOLD,
 		label: "Threshold",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [{
 			key: "threshold",
 			label: "Threshold",
@@ -44882,9 +44882,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.VIBRANCE,
+		kind: rf.VIBRANCE,
 		label: "Vibrance",
-		category: tf.ADJUSTMENTS,
+		category: nf.ADJUSTMENTS,
 		params: [{
 			key: "vibrance",
 			label: "Vibrance",
@@ -44904,15 +44904,15 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.BLUR,
+		kind: rf.BLUR,
 		label: "Blur (Box)",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: []
 	},
 	{
-		kind: nf.GAUSSIAN_BLUR,
+		kind: rf.GAUSSIAN_BLUR,
 		label: "Gaussian Blur",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: [{
 			key: "size",
 			label: "Size",
@@ -44924,9 +44924,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.BLUR_X,
+		kind: rf.BLUR_X,
 		label: "Blur X",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: [{
 			key: "size",
 			label: "Size",
@@ -44938,9 +44938,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.BLUR_Y,
+		kind: rf.BLUR_Y,
 		label: "Blur Y",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: [{
 			key: "size",
 			label: "Size",
@@ -44952,9 +44952,9 @@ var tf = Object.freeze({
 		}]
 	},
 	{
-		kind: nf.DIRECTIONAL_BLUR,
+		kind: rf.DIRECTIONAL_BLUR,
 		label: "Directional Blur",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: [
 			{
 				key: "amount",
@@ -44986,9 +44986,9 @@ var tf = Object.freeze({
 		]
 	},
 	{
-		kind: nf.RADIAL_BLUR,
+		kind: rf.RADIAL_BLUR,
 		label: "Radial Blur",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: [
 			{
 				key: "amount",
@@ -45029,9 +45029,9 @@ var tf = Object.freeze({
 		]
 	},
 	{
-		kind: nf.ZOOM_BLUR,
+		kind: rf.ZOOM_BLUR,
 		label: "Zoom Blur",
-		category: tf.BLUR,
+		category: nf.BLUR,
 		params: [
 			{
 				key: "amount",
@@ -45072,57 +45072,57 @@ var tf = Object.freeze({
 		]
 	},
 	{
-		kind: nf.SHARPEN,
+		kind: rf.SHARPEN,
 		label: "Sharpen",
-		category: tf.FILTER,
+		category: nf.FILTER,
 		params: []
 	},
 	{
-		kind: nf.CONVOLUTION,
+		kind: rf.CONVOLUTION,
 		label: "Convolution",
-		category: tf.FILTER,
+		category: nf.FILTER,
 		params: [{
 			key: "preset",
 			label: "Kernel",
 			control: "select",
-			defaultValue: rf.EDGE,
+			defaultValue: af.EDGE,
 			options: [
 				{
-					value: rf.EDGE,
+					value: af.EDGE,
 					label: "Edge"
 				},
 				{
-					value: rf.SHARPEN,
+					value: af.SHARPEN,
 					label: "Sharpen"
 				},
 				{
-					value: rf.BLUR,
+					value: af.BLUR,
 					label: "Blur"
 				},
 				{
-					value: rf.EMBOSS,
+					value: af.EMBOSS,
 					label: "Emboss"
 				},
 				{
-					value: rf.NORMAL,
+					value: af.NORMAL,
 					label: "Normal (Identity)"
 				}
 			]
 		}]
 	}
 ];
-new Map(af.map((g) => [g.kind, g]));
+new Map(of.map((g) => [g.kind, g]));
 // src/editor/core/RenderDiagnosticsTypes.ts
-var of = Object.freeze({
+var sf = Object.freeze({
 	NONE: "none",
 	MSAA: "msaa",
 	FXAA: "fxaa",
 	TAA: "taa"
-}), sf = Object.freeze({
+}), cf = Object.freeze({
 	AVERAGE: 0,
 	CENTER_WEIGHTED: 1,
 	SPOT: 2
-}), cf = Object.freeze({
+}), lf = Object.freeze({
 	EXPONENTIAL: 0,
 	EXPONENTIAL_SQUARED: 1
 });
@@ -45143,10 +45143,10 @@ Object.freeze({
 });
 function createDefaultPostEffectSnapshot() {
 	return {
-		aaMode: of.MSAA,
+		aaMode: sf.MSAA,
 		useAutoExposure: !0,
 		autoExposureCompensation: 0,
-		autoExposureMeteringMode: sf.CENTER_WEIGHTED,
+		autoExposureMeteringMode: cf.CENTER_WEIGHTED,
 		autoExposureMinEV100: -2,
 		autoExposureMaxEV100: 16,
 		autoExposureSpeedUp: 3,
@@ -45184,14 +45184,14 @@ function createDefaultPostEffectSnapshot() {
 		dofBladeCount: 6,
 		dofBokehBrightness: 1.5,
 		useFog: !1,
-		fogType: cf.EXPONENTIAL,
+		fogType: lf.EXPONENTIAL,
 		fogDensity: .03,
 		fogNear: 5,
 		fogFar: 40,
 		fogMaxOpacity: 1,
 		fogColorHex: "#c8d2ff",
 		useHeightFog: !1,
-		heightFogType: cf.EXPONENTIAL,
+		heightFogType: lf.EXPONENTIAL,
 		heightFogDensity: .02,
 		heightFogBaseHeight: 0,
 		heightFogHeight: 20,
@@ -45251,52 +45251,52 @@ function asRecordHost(g) {
 	return g;
 }
 // src/editor/viewport/ViewportSamplerBridge.ts
-var lf = new Set(Object.values(Ed)), uf = new Set(Object.values(Dd)), df = [
-	[Od.BASE_COLOR, "baseColorTextureSampler"],
-	[Od.NORMAL, "normalTextureSampler"],
-	[Od.EMISSIVE, "emissiveTextureSampler"],
-	[Od.SPECULAR, "KHR_specularTextureSampler"],
-	[Od.SPECULAR_COLOR, "KHR_specularColorTextureSampler"]
+var uf = new Set(Object.values(Dd)), df = new Set(Object.values(Od)), ff = [
+	[kd.BASE_COLOR, "baseColorTextureSampler"],
+	[kd.NORMAL, "normalTextureSampler"],
+	[kd.EMISSIVE, "emissiveTextureSampler"],
+	[kd.SPECULAR, "KHR_specularTextureSampler"],
+	[kd.SPECULAR_COLOR, "KHR_specularColorTextureSampler"]
 ];
 function readSamplerConfig(g) {
 	return {
-		addressModeU: typeof g?.addressModeU == "string" && lf.has(g.addressModeU) ? g.addressModeU : kd.addressModeU,
-		addressModeV: typeof g?.addressModeV == "string" && lf.has(g.addressModeV) ? g.addressModeV : kd.addressModeV,
-		filter: typeof g?.magFilter == "string" && uf.has(g.magFilter) ? g.magFilter : kd.filter,
-		mipmapFilter: typeof g?.mipmapFilter == "string" && uf.has(g.mipmapFilter) ? g.mipmapFilter : kd.mipmapFilter,
-		maxAnisotropy: typeof g?.maxAnisotropy == "number" && Number.isFinite(g.maxAnisotropy) ? Math.max(1, Math.min(16, Math.round(g.maxAnisotropy))) : kd.maxAnisotropy
+		addressModeU: typeof g?.addressModeU == "string" && uf.has(g.addressModeU) ? g.addressModeU : Ad.addressModeU,
+		addressModeV: typeof g?.addressModeV == "string" && uf.has(g.addressModeV) ? g.addressModeV : Ad.addressModeV,
+		filter: typeof g?.magFilter == "string" && df.has(g.magFilter) ? g.magFilter : Ad.filter,
+		mipmapFilter: typeof g?.mipmapFilter == "string" && df.has(g.mipmapFilter) ? g.mipmapFilter : Ad.mipmapFilter,
+		maxAnisotropy: typeof g?.maxAnisotropy == "number" && Number.isFinite(g.maxAnisotropy) ? Math.max(1, Math.min(16, Math.round(g.maxAnisotropy))) : Ad.maxAnisotropy
 	};
 }
 function isSameSamplerConfig(g, b) {
 	return g.addressModeU === b.addressModeU && g.addressModeV === b.addressModeV && g.filter === b.filter && g.mipmapFilter === b.mipmapFilter && g.maxAnisotropy === b.maxAnisotropy;
 }
 function writeSamplerConfig(g, b) {
-	let S = lf.has(b.addressModeU) ? b.addressModeU : Ed.CLAMP_TO_EDGE, E = lf.has(b.addressModeV) ? b.addressModeV : Ed.CLAMP_TO_EDGE, O = uf.has(b.filter) ? b.filter : Dd.LINEAR, k = uf.has(b.mipmapFilter) ? b.mipmapFilter : Dd.LINEAR, R = O === Dd.LINEAR && k === Dd.LINEAR ? Math.max(1, Math.min(16, Math.round(b.maxAnisotropy))) : 1;
+	let S = uf.has(b.addressModeU) ? b.addressModeU : Dd.CLAMP_TO_EDGE, E = uf.has(b.addressModeV) ? b.addressModeV : Dd.CLAMP_TO_EDGE, O = df.has(b.filter) ? b.filter : Od.LINEAR, k = df.has(b.mipmapFilter) ? b.mipmapFilter : Od.LINEAR, R = O === Od.LINEAR && k === Od.LINEAR ? Math.max(1, Math.min(16, Math.round(b.maxAnisotropy))) : 1;
 	R === 1 && g.maxAnisotropy !== 1 && (g.maxAnisotropy = 1), g.addressModeU !== S && (g.addressModeU = S), g.addressModeV !== E && (g.addressModeV = E), g.magFilter !== O && (g.magFilter = O), g.minFilter !== O && (g.minFilter = O), g.mipmapFilter !== k && (g.mipmapFilter = k), R > 1 && g.maxAnisotropy !== R && (g.maxAnisotropy = R);
 }
 function readPbrSamplerState(g) {
 	let b = asRecordHost(g), S;
-	for (let g = 0; g < df.length; g += 1) {
-		let [E, O] = df[g], k = b[O];
+	for (let g = 0; g < ff.length; g += 1) {
+		let [E, O] = ff[g], k = b[O];
 		if (!k) continue;
 		let R = readSamplerConfig(k);
-		isSameSamplerConfig(R, kd) || (S ||= {}, S[E] = R);
+		isSameSamplerConfig(R, Ad) || (S ||= {}, S[E] = R);
 	}
 	return S;
 }
 function applyPbrSamplerProps(g, b, S) {
 	if (S && b.samplerOverrides === S.samplerOverrides) return;
 	let E = asRecordHost(g), O = E.redGPUContext;
-	for (let g = 0; g < df.length; g += 1) {
-		let [S, k] = df[g], R = b.samplerOverrides?.[S];
+	for (let g = 0; g < ff.length; g += 1) {
+		let [S, k] = ff[g], R = b.samplerOverrides?.[S];
 		if (R) {
 			let g = E[k];
 			if (!g) {
 				if (!O) continue;
-				g = asRecordHost(new iu.Sampler(O)), E[k] = g;
+				g = asRecordHost(new au.Sampler(O)), E[k] = g;
 			}
 			writeSamplerConfig(g, R);
-		} else E[k] && writeSamplerConfig(E[k], kd);
+		} else E[k] && writeSamplerConfig(E[k], Ad);
 	}
 }
 // src/editor/viewport/ViewportMaterialExtractor.ts
@@ -45323,13 +45323,13 @@ function captureEmbeddedPbrTextures(g) {
 		anisotropyTexture: g.KHR_anisotropyTexture ?? null
 	};
 }
-var ff = new Set(Cd);
+var pf = new Set(wd);
 function extractPbrTintState(g, b) {
 	let S = typeof g.tint?.hex == "string" ? normalizeHexColor(g.tint.hex, b.tintHex) : typeof g.tint?.r == "number" && typeof g.tint?.g == "number" && typeof g.tint?.b == "number" ? rgb01ToHex([
 		g.tint.r / 255,
 		g.tint.g / 255,
 		g.tint.b / 255
-	]) : b.tintHex, E = typeof g.tint?.a == "number" && Number.isFinite(g.tint.a) ? Math.max(0, Math.min(1, g.tint.a)) : b.tintAlpha, O = typeof g.tintBlendMode == "string" && ff.has(g.tintBlendMode) ? g.tintBlendMode : b.tintBlendMode;
+	]) : b.tintHex, E = typeof g.tint?.a == "number" && Number.isFinite(g.tint.a) ? Math.max(0, Math.min(1, g.tint.a)) : b.tintAlpha, O = typeof g.tintBlendMode == "string" && pf.has(g.tintBlendMode) ? g.tintBlendMode : b.tintBlendMode;
 	return {
 		useTint: typeof g.useTint == "boolean" ? g.useTint : b.useTint,
 		tintHex: S,
@@ -45400,17 +45400,17 @@ function captureLivePBRMaterialState(g) {
 	};
 }
 // src/editor/viewport/ViewportMaterialBridge.ts
-var pf = null, mf = "/textures/default_bitmap_uv.png", hf = /* @__PURE__ */ new WeakMap();
+var mf = null, hf = "/textures/default_bitmap_uv.png", gf = /* @__PURE__ */ new WeakMap();
 function applyTintToRedGPUMaterial(g, b, S) {
 	g && (S && b.useTint === S.useTint || (g.useTint = b.useTint), g.tint && (!S || b.tintHex !== S.tintHex || b.tintAlpha !== S.tintAlpha) && (g.tint.setColorByHEX(b.tintHex), g.tint.a = Math.max(0, Math.min(1, b.tintAlpha))), S && b.tintBlendMode === S.tintBlendMode || (g.tintBlendMode = b.tintBlendMode));
 }
 function getDefaultBitmapTexture(g) {
-	let b = hf.get(g);
-	return b || (b = new iu.BitmapTexture(g, mf), hf.set(g, b)), b;
+	let b = gf.get(g);
+	return b || (b = new au.BitmapTexture(g, hf), gf.set(g, b)), b;
 }
 function hexToRedGPULinear3(g, b = "#ffffff") {
-	pf ||= new Rc.ColorRGB(), pf.setColorByHEX(normalizeHexColor(g, b));
-	let S = pf.rgbNormalLinear;
+	mf ||= new zc.ColorRGB(), mf.setColorByHEX(normalizeHexColor(g, b));
+	let S = mf.rgbNormalLinear;
 	return [
 		S[0],
 		S[1],
@@ -45453,7 +45453,7 @@ function applyPbrTextureChannels(g, b, S, E, O) {
 	(et || tt) && (et && (g.KHR_iridescenceTexture = resolveTex(b.iridescenceTextureId, O?.iridescenceTexture)), tt && (g.KHR_iridescenceThicknessTexture = resolveTex(b.iridescenceThicknessTextureId, O?.iridescenceThicknessTexture)), (g.KHR_iridescenceTexture || g.KHR_iridescenceThicknessTexture) && g.setupPackedKHR_iridescence().catch(() => {})), S && b.specularTextureId === S.specularTextureId || (g.KHR_specularTexture = resolveTex(b.specularTextureId, O?.specularTexture)), S && b.specularColorTextureId === S.specularColorTextureId || (g.KHR_specularColorTexture = resolveTex(b.specularColorTextureId, O?.specularColorTexture)), S && b.anisotropyTextureId === S.anisotropyTextureId || (g.KHR_anisotropyTexture = resolveTex(b.anisotropyTextureId, O?.anisotropyTexture));
 }
 function createShaderMaterialFromSnapshot(g, b, S) {
-	let E = b ?? createDefaultCustomShaderSnapshot(_d.PLASMA_WAVE, !0), buildFrom = (b) => {
+	let E = b ?? createDefaultCustomShaderSnapshot(vd.PLASMA_WAVE, !0), buildFrom = (b) => {
 		let E = buildRedGpuUniformMap(b.uniforms, b.fragmentBody), O = {}, k = !1;
 		for (let E = 0; E < b.uniforms.length; E += 1) {
 			let R = b.uniforms[E];
@@ -45463,7 +45463,7 @@ function createShaderMaterialFromSnapshot(g, b, S) {
 			let q = typeof R.value == "string" ? R.value : null;
 			O[W] = S ? S(q) ?? getDefaultBitmapTexture(g) : getDefaultBitmapTexture(g), k = !0;
 		}
-		return new Hl.ShaderMaterial(g, {
+		return new Ul.ShaderMaterial(g, {
 			label: b.label || "CustomShader",
 			fragmentBody: b.fragmentBody,
 			...b.helpers.trim() ? { helpers: b.helpers.trim() } : {},
@@ -45475,7 +45475,7 @@ function createShaderMaterialFromSnapshot(g, b, S) {
 	try {
 		return buildFrom(E);
 	} catch {
-		return buildFrom(createDefaultCustomShaderSnapshot(_d.PLASMA_WAVE, !0));
+		return buildFrom(createDefaultCustomShaderSnapshot(vd.PLASMA_WAVE, !0));
 	}
 }
 function assertNeverMaterialType(g) {
@@ -45483,11 +45483,11 @@ function assertNeverMaterialType(g) {
 }
 function createRedGPUMaterialForType(g, b, S = "#5b8def", E, O) {
 	switch (b) {
-		case Ad.PBR: return new Hl.PBRMaterial(g);
-		case Ad.PHONG: return new Hl.PhongMaterial(g, normalizeHexColor(S, "#60a5fa"));
-		case Ad.COLOR: return new Hl.ColorMaterial(g, normalizeHexColor(S, "#f59e0b"));
-		case Ad.BITMAP: return new Hl.BitmapMaterial(g);
-		case Ad.SHADER: return createShaderMaterialFromSnapshot(g, E, O);
+		case jd.PBR: return new Ul.PBRMaterial(g);
+		case jd.PHONG: return new Ul.PhongMaterial(g, normalizeHexColor(S, "#60a5fa"));
+		case jd.COLOR: return new Ul.ColorMaterial(g, normalizeHexColor(S, "#f59e0b"));
+		case jd.BITMAP: return new Ul.BitmapMaterial(g);
+		case jd.SHADER: return createShaderMaterialFromSnapshot(g, E, O);
 		default: return assertNeverMaterialType(b);
 	}
 }
@@ -45501,7 +45501,7 @@ function applySamplerConfigToSingleSampler(g, b) {
 }
 function applyMaterialStateToRedGPUMaterial(g, b, S, E, O = !1, k) {
 	let R = b.materialName?.trim();
-	if (R && (g.name = R), g instanceof Hl.ShaderMaterial) {
+	if (R && (g.name = R), g instanceof Ul.ShaderMaterial) {
 		let E = b.customShader;
 		if (E) {
 			for (let b = 0; b < E.uniforms.length; b += 1) {
@@ -45518,12 +45518,12 @@ function applyMaterialStateToRedGPUMaterial(g, b, S, E, O = !1, k) {
 		}
 		return;
 	}
-	if (g instanceof Hl.PBRMaterial) {
+	if (g instanceof Ul.PBRMaterial) {
 		applyPBRStateToMaterial(g, b, S, E, O, k);
 		return;
 	}
 	let W = k ?? null, resolveTex = (g, b) => isClearedTextureId(g) ? null : g ? S(g) : b ?? null;
-	applyCommonBaseTintAndAlpha(g, b, O, W), g instanceof Hl.ColorMaterial ? W && b.baseColorHex === W.baseColorHex || g.color.setColorByHEX(normalizeHexColor(b.baseColorHex, "#f59e0b")) : g instanceof Hl.BitmapMaterial ? (W && b.baseColorTextureId === W.baseColorTextureId || (g.diffuseTexture = resolveTex(b.baseColorTextureId, E?.baseColorTexture) ?? getDefaultBitmapTexture(g.redGPUContext)), W && b.textureOffsetU === W.textureOffsetU && b.textureOffsetV === W.textureOffsetV || (g.textureOffset = [b.textureOffsetU, b.textureOffsetV]), W && b.textureScaleU === W.textureScaleU && b.textureScaleV === W.textureScaleV || (g.textureScale = [b.textureScaleU, b.textureScaleV]), W && b.samplerOverrides?.baseColor === W.samplerOverrides?.baseColor || applySamplerConfigToSingleSampler(g.diffuseTextureSampler, b.samplerOverrides?.baseColor)) : g instanceof Hl.PhongMaterial && (W && b.baseColorHex === W.baseColorHex || g.color.setColorByHEX(normalizeHexColor(b.baseColorHex, "#60a5fa")), W && b.shininess === W.shininess || (g.shininess = Math.max(1, Math.min(256, b.shininess))), W && b.specularColorHex === W.specularColorHex || g.specularColor.setColorByHEX(normalizeHexColor(b.specularColorHex, "#ffffff")), W && b.specularFactor === W.specularFactor || (g.specularStrength = Math.max(0, b.specularFactor)), W && b.emissiveHex === W.emissiveHex || g.emissiveColor.setColorByHEX(normalizeHexColor(b.emissiveHex, "#000000")), W && b.emissiveStrength === W.emissiveStrength || (g.emissiveStrength = Math.max(0, b.emissiveStrength)), W && b.normalScale === W.normalScale || (g.normalScale = b.normalScale), W && b.baseColorTextureId === W.baseColorTextureId || (g.diffuseTexture = resolveTex(b.baseColorTextureId, E?.baseColorTexture)), W && b.normalTextureId === W.normalTextureId || (g.normalTexture = resolveTex(b.normalTextureId, E?.normalTexture)), W && b.specularTextureId === W.specularTextureId || (g.specularTexture = resolveTex(b.specularTextureId, E?.specularTexture)), W && b.emissiveTextureId === W.emissiveTextureId || (g.emissiveTexture = resolveTex(b.emissiveTextureId, E?.emissiveTexture)), W && b.occlusionTextureId === W.occlusionTextureId || (g.aoTexture = resolveTex(b.occlusionTextureId, E?.occlusionTexture)), W && b.textureOffsetU === W.textureOffsetU && b.textureOffsetV === W.textureOffsetV || (g.textureOffset = [b.textureOffsetU, b.textureOffsetV]), W && b.textureScaleU === W.textureScaleU && b.textureScaleV === W.textureScaleV || (g.textureScale = [b.textureScaleU, b.textureScaleV]), W && b.samplerOverrides?.baseColor === W.samplerOverrides?.baseColor || applySamplerConfigToSingleSampler(g.diffuseTextureSampler, b.samplerOverrides?.baseColor), W && b.samplerOverrides?.normal === W.samplerOverrides?.normal || applySamplerConfigToSingleSampler(g.normalTextureSampler, b.samplerOverrides?.normal), W && b.samplerOverrides?.specular === W.samplerOverrides?.specular || applySamplerConfigToSingleSampler(g.specularTextureSampler, b.samplerOverrides?.specular), W && b.samplerOverrides?.emissive === W.samplerOverrides?.emissive || applySamplerConfigToSingleSampler(g.emissiveTextureSampler, b.samplerOverrides?.emissive));
+	applyCommonBaseTintAndAlpha(g, b, O, W), g instanceof Ul.ColorMaterial ? W && b.baseColorHex === W.baseColorHex || g.color.setColorByHEX(normalizeHexColor(b.baseColorHex, "#f59e0b")) : g instanceof Ul.BitmapMaterial ? (W && b.baseColorTextureId === W.baseColorTextureId || (g.diffuseTexture = resolveTex(b.baseColorTextureId, E?.baseColorTexture) ?? getDefaultBitmapTexture(g.redGPUContext)), W && b.textureOffsetU === W.textureOffsetU && b.textureOffsetV === W.textureOffsetV || (g.textureOffset = [b.textureOffsetU, b.textureOffsetV]), W && b.textureScaleU === W.textureScaleU && b.textureScaleV === W.textureScaleV || (g.textureScale = [b.textureScaleU, b.textureScaleV]), W && b.samplerOverrides?.baseColor === W.samplerOverrides?.baseColor || applySamplerConfigToSingleSampler(g.diffuseTextureSampler, b.samplerOverrides?.baseColor)) : g instanceof Ul.PhongMaterial && (W && b.baseColorHex === W.baseColorHex || g.color.setColorByHEX(normalizeHexColor(b.baseColorHex, "#60a5fa")), W && b.shininess === W.shininess || (g.shininess = Math.max(1, Math.min(256, b.shininess))), W && b.specularColorHex === W.specularColorHex || g.specularColor.setColorByHEX(normalizeHexColor(b.specularColorHex, "#ffffff")), W && b.specularFactor === W.specularFactor || (g.specularStrength = Math.max(0, b.specularFactor)), W && b.emissiveHex === W.emissiveHex || g.emissiveColor.setColorByHEX(normalizeHexColor(b.emissiveHex, "#000000")), W && b.emissiveStrength === W.emissiveStrength || (g.emissiveStrength = Math.max(0, b.emissiveStrength)), W && b.normalScale === W.normalScale || (g.normalScale = b.normalScale), W && b.baseColorTextureId === W.baseColorTextureId || (g.diffuseTexture = resolveTex(b.baseColorTextureId, E?.baseColorTexture)), W && b.normalTextureId === W.normalTextureId || (g.normalTexture = resolveTex(b.normalTextureId, E?.normalTexture)), W && b.specularTextureId === W.specularTextureId || (g.specularTexture = resolveTex(b.specularTextureId, E?.specularTexture)), W && b.emissiveTextureId === W.emissiveTextureId || (g.emissiveTexture = resolveTex(b.emissiveTextureId, E?.emissiveTexture)), W && b.occlusionTextureId === W.occlusionTextureId || (g.aoTexture = resolveTex(b.occlusionTextureId, E?.occlusionTexture)), W && b.textureOffsetU === W.textureOffsetU && b.textureOffsetV === W.textureOffsetV || (g.textureOffset = [b.textureOffsetU, b.textureOffsetV]), W && b.textureScaleU === W.textureScaleU && b.textureScaleV === W.textureScaleV || (g.textureScale = [b.textureScaleU, b.textureScaleV]), W && b.samplerOverrides?.baseColor === W.samplerOverrides?.baseColor || applySamplerConfigToSingleSampler(g.diffuseTextureSampler, b.samplerOverrides?.baseColor), W && b.samplerOverrides?.normal === W.samplerOverrides?.normal || applySamplerConfigToSingleSampler(g.normalTextureSampler, b.samplerOverrides?.normal), W && b.samplerOverrides?.specular === W.samplerOverrides?.specular || applySamplerConfigToSingleSampler(g.specularTextureSampler, b.samplerOverrides?.specular), W && b.samplerOverrides?.emissive === W.samplerOverrides?.emissive || applySamplerConfigToSingleSampler(g.emissiveTextureSampler, b.samplerOverrides?.emissive));
 }
 function applyPBRStateToMaterial(g, b, S, E, O = !1, k) {
 	let R = k ?? null, W = b.useTransmission && b.useVolume, q = R ? R.useTransmission && R.useVolume : !W;
@@ -45534,21 +45534,21 @@ function buildRuntimeMaterial(g, b, S) {
 	let E = S.shared?.pbr ?? S.pbr, O = S.customShader?.enabled ? S.customShader : void 0, k = E ? {
 		...E,
 		...O ? {
-			materialType: Ad.SHADER,
+			materialType: jd.SHADER,
 			customShader: O
 		} : {}
 	} : {
 		...createDefaultPBRMaterialSnapshot(S.colorHex ?? "#c0c8d6"),
 		...O ? {
-			materialType: Ad.SHADER,
+			materialType: jd.SHADER,
 			customShader: O
 		} : {}
-	}, R = normalizeMaterialType(k.materialType), acquireTex = (g) => b.acquire(g) || (R === Ad.BITMAP || R === Ad.SHADER ? b.getFallbackTexture() : null), W = createRedGPUMaterialForType(g, R, k.baseColorHex, k.customShader, acquireTex);
+	}, R = normalizeMaterialType(k.materialType), acquireTex = (g) => b.acquire(g) || (R === jd.BITMAP || R === jd.SHADER ? b.getFallbackTexture() : null), W = createRedGPUMaterialForType(g, R, k.baseColorHex, k.customShader, acquireTex);
 	return applyMaterialStateToRedGPUMaterial(W, k, acquireTex, S.embeddedFallback, !!S.forceTransparent, null), W;
 }
 function applyMeshRenderStateRuntime(g, b, S) {
 	typeof S == "boolean" && (g.visible = S);
-	let E = asMeshRenderStateHost(g), O = b?.castShadow ?? bd.castShadow, k = b?.receiveShadow ?? bd.receiveShadow, R = b?.ignoreFrustumCulling ?? bd.ignoreFrustumCulling, W = b?.cullMode ?? bd.cullMode;
+	let E = asMeshRenderStateHost(g), O = b?.castShadow ?? xd.castShadow, k = b?.receiveShadow ?? xd.receiveShadow, R = b?.ignoreFrustumCulling ?? xd.ignoreFrustumCulling, W = b?.cullMode ?? xd.cullMode;
 	E.castShadow = O, E.receiveShadow = k, E.ignoreFrustumCulling = R, E.material && typeof b?.transparent == "boolean" && (E.material.transparent = b.transparent), E.primitiveState && (E.primitiveState.cullMode = W);
 }
 // src/runtime/RuntimeGltfOverrideApplier.ts
@@ -45557,7 +45557,7 @@ function applyRootRenderStateToSubtree(g, b) {
 	for (; S.length > 0;) {
 		let g = S.pop();
 		if (!g || typeof g != "object") continue;
-		g instanceof Fl.Mesh && applyMeshRenderStateRuntime(g, b);
+		g instanceof Il.Mesh && applyMeshRenderStateRuntime(g, b);
 		let E = g;
 		if (Array.isArray(E.children)) for (let g = 0; g < E.children.length; g += 1) {
 			let b = E.children[g];
@@ -45574,14 +45574,14 @@ function applyRuntimeGltfPostLoad(g, b, S, E, O, k, R, W, q) {
 		let Je = W?.[R.nodePath];
 		if (!Je) continue;
 		let Ye = R.node;
-		if (Je.transform && (Ye.x = Je.transform.x, Ye.y = Je.transform.y, Ye.z = Je.transform.z, Ye.rotationX = Je.transform.rotationX, Ye.rotationY = Je.transform.rotationY, Ye.rotationZ = Je.transform.rotationZ, Ye.scaleX = Je.transform.scaleX, Ye.scaleY = Je.transform.scaleY, Ye.scaleZ = Je.transform.scaleZ), typeof Je.visible == "boolean" && (Ye.visible = Je.visible), R.node instanceof Fl.Mesh) {
+		if (Je.transform && (Ye.x = Je.transform.x, Ye.y = Je.transform.y, Ye.z = Je.transform.z, Ye.rotationX = Je.transform.rotationX, Ye.rotationY = Je.transform.rotationY, Ye.rotationZ = Je.transform.rotationZ, Ye.scaleX = Je.transform.scaleX, Ye.scaleY = Je.transform.scaleY, Ye.scaleZ = Je.transform.scaleZ), typeof Je.visible == "boolean" && (Ye.visible = Je.visible), R.node instanceof Il.Mesh) {
 			let b = Je.sharedMaterialId ? O[Je.sharedMaterialId] : void 0;
 			if (b || Je.pbr) {
-				let S = R.node.material, O = S instanceof Hl.PBRMaterial, k = O ? captureEmbeddedPbrTextures(S) : void 0, W = O ? captureLivePBRMaterialState(S) : createDefaultPBRMaterialSnapshot(), ve = b ? { ...b.pbr } : {
+				let S = R.node.material, O = S instanceof Ul.PBRMaterial, k = O ? captureEmbeddedPbrTextures(S) : void 0, W = O ? captureLivePBRMaterialState(S) : createDefaultPBRMaterialSnapshot(), ve = b ? { ...b.pbr } : {
 					...W,
 					...Je.pbr
 				}, Ke = normalizeMaterialType(ve.materialType);
-				if (!b && O && Ke === Ad.PBR) applyMaterialStateToRedGPUMaterial(S, ve, (g) => E.acquire(g), k, !!Je.meshRenderState?.transparent, null);
+				if (!b && O && Ke === jd.PBR) applyMaterialStateToRedGPUMaterial(S, ve, (g) => E.acquire(g), k, !!Je.meshRenderState?.transparent, null);
 				else {
 					let S = buildRuntimeMaterial(g, E, {
 						pbr: ve,
@@ -45589,7 +45589,7 @@ function applyRuntimeGltfPostLoad(g, b, S, E, O, k, R, W, q) {
 						forceTransparent: Je.meshRenderState?.transparent,
 						embeddedFallback: b ? void 0 : k
 					});
-					q && S instanceof Hl.ShaderMaterial && q.push(S), R.node.material = S;
+					q && S instanceof Ul.ShaderMaterial && q.push(S), R.node.material = S;
 				}
 			}
 			Je.meshRenderState && applyMeshRenderStateRuntime(R.node, Je.meshRenderState, Je.visible);
@@ -45618,7 +45618,7 @@ function createDefaultSprite3DSnapshot() {
 		usePixelSize: !1,
 		worldSize: 1,
 		pixelSize: 128,
-		...Td
+		...Ed
 	};
 }
 function cloneSprite3DSnapshot(g) {
@@ -45640,7 +45640,7 @@ function createDefaultSpriteSheet3DSnapshot() {
 		usePixelSize: !1,
 		worldSize: 1,
 		pixelSize: 128,
-		...Td
+		...Ed
 	};
 }
 function cloneSpriteSheet3DSnapshot(g) {
@@ -45683,7 +45683,7 @@ function createDefaultTextField3DSnapshot() {
 		useBillboard: !0,
 		usePixelSize: !1,
 		worldSize: 1,
-		...Td
+		...Ed
 	};
 }
 function normalizeTextFieldBorderRadius(g) {
@@ -45765,7 +45765,7 @@ function resolveTextFieldBackgroundCss(g, b) {
 	return `rgba(${O}, ${k}, ${R}, ${Number(S.toFixed(3))})`;
 }
 // src/editor/core/UI2DTypes.ts
-var gf = Object.freeze({
+var _f = Object.freeze({
 	TOP_LEFT: "topLeft",
 	TOP_CENTER: "topCenter",
 	TOP_RIGHT: "topRight",
@@ -45775,7 +45775,7 @@ var gf = Object.freeze({
 	BOTTOM_LEFT: "bottomLeft",
 	BOTTOM_CENTER: "bottomCenter",
 	BOTTOM_RIGHT: "bottomRight"
-}), _f = Object.freeze({
+}), vf = Object.freeze({
 	NORMAL: "NORMAL",
 	MULTIPLY: "MULTIPLY",
 	LIGHTEN: "LIGHTEN",
@@ -45784,7 +45784,7 @@ var gf = Object.freeze({
 	SUBTRACT: "SUBTRACT",
 	DIFFERENCE: "DIFFERENCE",
 	EXCLUSION: "EXCLUSION"
-}), vf = new Set(Object.values(gf)), yf = new Set(Object.values(_f));
+}), yf = new Set(Object.values(_f)), bf = new Set(Object.values(vf));
 function finiteOr(g, b) {
 	return typeof g == "number" && Number.isFinite(g) ? g : b;
 }
@@ -45797,11 +45797,11 @@ function clampInt(g, b, S, E) {
 }
 function resolveAnchoredPosition2D(g, b, S, E) {
 	let O = Math.max(0, finiteOr(b, 0)), k = Math.max(0, finiteOr(S, 0)), R = .5, W = .5, q = g.anchor;
-	q === gf.TOP_LEFT ? (R = 0, W = 0) : q === gf.TOP_CENTER ? (R = .5, W = 0) : q === gf.TOP_RIGHT ? (R = 1, W = 0) : q === gf.MIDDLE_LEFT ? (R = 0, W = .5) : q === gf.CENTER ? (R = .5, W = .5) : q === gf.MIDDLE_RIGHT ? (R = 1, W = .5) : q === gf.BOTTOM_LEFT ? (R = 0, W = 1) : q === gf.BOTTOM_CENTER ? (R = .5, W = 1) : q === gf.BOTTOM_RIGHT && (R = 1, W = 1), E[0] = O * R + g.offsetX, E[1] = k * W + g.offsetY;
+	q === _f.TOP_LEFT ? (R = 0, W = 0) : q === _f.TOP_CENTER ? (R = .5, W = 0) : q === _f.TOP_RIGHT ? (R = 1, W = 0) : q === _f.MIDDLE_LEFT ? (R = 0, W = .5) : q === _f.CENTER ? (R = .5, W = .5) : q === _f.MIDDLE_RIGHT ? (R = 1, W = .5) : q === _f.BOTTOM_LEFT ? (R = 0, W = 1) : q === _f.BOTTOM_CENTER ? (R = .5, W = 1) : q === _f.BOTTOM_RIGHT && (R = 1, W = 1), E[0] = O * R + g.offsetX, E[1] = k * W + g.offsetY;
 }
 function createDefaultTransform2DSnapshot() {
 	return {
-		anchor: gf.CENTER,
+		anchor: _f.CENTER,
 		offsetX: 0,
 		offsetY: 0,
 		rotation: 0,
@@ -45814,7 +45814,7 @@ function createDefaultTransform2DSnapshot() {
 function cloneTransform2DSnapshot(g) {
 	let b = createDefaultTransform2DSnapshot();
 	return g ? {
-		anchor: typeof g.anchor == "string" && vf.has(g.anchor) ? g.anchor : b.anchor,
+		anchor: typeof g.anchor == "string" && yf.has(g.anchor) ? g.anchor : b.anchor,
 		offsetX: finiteOr(g.offsetX, b.offsetX),
 		offsetY: finiteOr(g.offsetY, b.offsetY),
 		rotation: finiteOr(g.rotation, b.rotation),
@@ -45830,9 +45830,9 @@ function createDefaultSprite2DSnapshot() {
 		height: 160,
 		colorHex: "#3b82f6",
 		opacity: 1,
-		blendMode: _f.NORMAL,
+		blendMode: vf.NORMAL,
 		textureAssetId: null,
-		...Td
+		...Ed
 	};
 }
 function cloneSprite2DSnapshot(g) {
@@ -45842,7 +45842,7 @@ function cloneSprite2DSnapshot(g) {
 		height: clampFinite(g.height, b.height, 1, 8192),
 		colorHex: normalizeHexColor(g.colorHex ?? b.colorHex, b.colorHex),
 		opacity: clampFinite(g.opacity, b.opacity, 0, 1),
-		blendMode: typeof g.blendMode == "string" && yf.has(g.blendMode) ? g.blendMode : b.blendMode,
+		blendMode: typeof g.blendMode == "string" && bf.has(g.blendMode) ? g.blendMode : b.blendMode,
 		textureAssetId: typeof g.textureAssetId == "string" && g.textureAssetId.length > 0 ? g.textureAssetId : null,
 		...cloneTintSnapshot(g)
 	} : b;
@@ -45857,8 +45857,8 @@ function createDefaultSpriteSheet2DSnapshot() {
 		loop: !0,
 		frameRate: 12,
 		opacity: 1,
-		blendMode: _f.NORMAL,
-		...Td
+		blendMode: vf.NORMAL,
+		...Ed
 	};
 }
 function cloneSpriteSheet2DSnapshot(g) {
@@ -45874,7 +45874,7 @@ function cloneSpriteSheet2DSnapshot(g) {
 		loop: g.loop === void 0 ? b.loop : !!g.loop,
 		frameRate: clampInt(g.frameRate, b.frameRate, 0, 240),
 		opacity: clampFinite(g.opacity, b.opacity, 0, 1),
-		blendMode: typeof g.blendMode == "string" && yf.has(g.blendMode) ? g.blendMode : b.blendMode,
+		blendMode: typeof g.blendMode == "string" && bf.has(g.blendMode) ? g.blendMode : b.blendMode,
 		...cloneTintSnapshot(g)
 	};
 }
@@ -45885,8 +45885,8 @@ function createDefaultTextField2DSnapshot() {
 		text: "UI Label",
 		fontSize: 20,
 		useSmoothing: !0,
-		blendMode: _f.NORMAL,
-		...Td
+		blendMode: vf.NORMAL,
+		...Ed
 	};
 }
 function cloneTextField2DSnapshot(g) {
@@ -45899,12 +45899,12 @@ function cloneTextField2DSnapshot(g) {
 	return {
 		...k,
 		useSmoothing: g.useSmoothing === void 0 ? b.useSmoothing : !!g.useSmoothing,
-		blendMode: typeof g.blendMode == "string" && yf.has(g.blendMode) ? g.blendMode : b.blendMode,
+		blendMode: typeof g.blendMode == "string" && bf.has(g.blendMode) ? g.blendMode : b.blendMode,
 		...cloneTintSnapshot(g)
 	};
 }
 // src/editor/viewport/ParticleBuiltinTextureFactory.ts
-var bf = 128, xf = /* @__PURE__ */ new WeakMap();
+var xf = 128, Sf = /* @__PURE__ */ new WeakMap();
 function clamp01(g) {
 	return g < 0 ? 0 : g > 1 ? 1 : g;
 }
@@ -45959,13 +45959,13 @@ function sampleRingGlow(g, b) {
 	let E = smoothstep(.24, .03, Math.abs(S - .6)), O = smoothstep(.55, 0, S) * .28, k = smoothstep(1, .78, S);
 	return clamp01((E + O) * k);
 }
-function generateTextureData(g, b = bf) {
+function generateTextureData(g, b = xf) {
 	let S = new Uint8Array(b * b * 4), E = (b - 1) * .5;
 	for (let O = 0; O < b; O += 1) {
 		let k = (O - E) / E;
 		for (let R = 0; R < b; R += 1) {
 			let W = (R - E) / E, q = 0;
-			q = g === Wd.SMOKE_PUFF ? sampleSmokePuff(W, k) : g === Wd.SPARK_CORE ? sampleSparkCore(W, k) : g === Wd.DROPLET ? sampleDroplet(W, k) : g === Wd.SNOWFLAKE ? sampleSnowflake(W, k) : g === Wd.RING_GLOW ? sampleRingGlow(W, k) : sampleSoftGlow(W, k);
+			q = g === Gd.SMOKE_PUFF ? sampleSmokePuff(W, k) : g === Gd.SPARK_CORE ? sampleSparkCore(W, k) : g === Gd.DROPLET ? sampleDroplet(W, k) : g === Gd.SNOWFLAKE ? sampleSnowflake(W, k) : g === Gd.RING_GLOW ? sampleRingGlow(W, k) : sampleSoftGlow(W, k);
 			let ve = (O * b + R) * 4;
 			S[ve] = 255, S[ve + 1] = 255, S[ve + 2] = 255, S[ve + 3] = Math.round(q * 255);
 		}
@@ -45973,11 +45973,11 @@ function generateTextureData(g, b = bf) {
 	return S;
 }
 function getBuiltinParticleTexture(g, b) {
-	let S = xf.get(g);
-	S || (S = /* @__PURE__ */ new Map(), xf.set(g, S));
+	let S = Sf.get(g);
+	S || (S = /* @__PURE__ */ new Map(), Sf.set(g, S));
 	let E = S.get(b);
 	if (E) return E;
-	let O = generateTextureData(b, bf), k = new iu.DataTexture(g, O, bf, bf, {
+	let O = generateTextureData(b, xf), k = new au.DataTexture(g, O, xf, xf, {
 		format: "rgba8unorm",
 		useMipmap: !1,
 		label: `EDITOR_BUILTIN_PARTICLE_${b.toUpperCase()}`
@@ -45985,7 +45985,7 @@ function getBuiltinParticleTexture(g, b) {
 	return S.set(b, k), k;
 }
 // src/runtime/appliers/ParticleAndTextApplier.ts
-var Sf = /* @__PURE__ */ new Float32Array(2);
+var Cf = /* @__PURE__ */ new Float32Array(2);
 function areColorStopsEqual(g, b) {
 	if (!g || g.length !== b.length) return !1;
 	for (let S = 0; S < g.length; S += 1) {
@@ -45997,17 +45997,17 @@ function areColorStopsEqual(g, b) {
 function applyParticleEmitterProps(g, b, S, E, O) {
 	E && E.maxParticles !== S.maxParticles && (b.maxParticles = S.maxParticles), E && E.simulationSpace === S.simulationSpace || (b.simulationSpace = S.simulationSpace);
 	let k = !E || E.meshPrimitive !== S.meshPrimitive, R = !E || E.renderMode !== S.renderMode;
-	S.renderMode === zd.MESH && (k || R) && (b.geometry = getCachedParticlePrimitive(g, S.meshPrimitive)), R && (b.renderMode = S.renderMode), b.lifetimeRange = [S.lifetimeMin, S.lifetimeMax], b.speedRange = [S.speedMin, S.speedMax], b.startSizeRange = [S.startSizeMin, S.startSizeMax], b.endSizeRange = [S.endSizeMin, S.endSizeMax], b.startRotationRange = [S.startRotationMin, S.startRotationMax], b.angularVelocityRange = [S.angularVelocityMin, S.angularVelocityMax], b.startAlpha = S.startAlpha, b.endAlpha = S.endAlpha, b.stretchLengthScale = S.stretchLengthScale, b.stretchSpeedScale = S.stretchSpeedScale, b.gravity = [
+	S.renderMode === Bd.MESH && (k || R) && (b.geometry = getCachedParticlePrimitive(g, S.meshPrimitive)), R && (b.renderMode = S.renderMode), b.lifetimeRange = [S.lifetimeMin, S.lifetimeMax], b.speedRange = [S.speedMin, S.speedMax], b.startSizeRange = [S.startSizeMin, S.startSizeMax], b.endSizeRange = [S.endSizeMin, S.endSizeMax], b.startRotationRange = [S.startRotationMin, S.startRotationMax], b.angularVelocityRange = [S.angularVelocityMin, S.angularVelocityMax], b.startAlpha = S.startAlpha, b.endAlpha = S.endAlpha, b.stretchLengthScale = S.stretchLengthScale, b.stretchSpeedScale = S.stretchSpeedScale, b.gravity = [
 		S.gravityX,
 		S.gravityY,
 		S.gravityZ
-	], b.drag = S.drag, b.material instanceof Fl.ParticleMaterial && (E && E.textureAssetId === S.textureAssetId && E.builtinTexture === S.builtinTexture || (b.material.diffuseTexture = O(S.textureAssetId) ?? getBuiltinParticleTexture(g, S.builtinTexture)), E && E.blendMode === S.blendMode || (b.material.blendMode = S.blendMode), E && E.softParticleDistance === S.softParticleDistance || (b.softParticleDistance = S.softParticleDistance)), b.emission.rate = S.rate, b.emission.duration = S.duration, b.emission.loop = S.loop;
+	], b.drag = S.drag, b.material instanceof Il.ParticleMaterial && (E && E.textureAssetId === S.textureAssetId && E.builtinTexture === S.builtinTexture || (b.material.diffuseTexture = O(S.textureAssetId) ?? getBuiltinParticleTexture(g, S.builtinTexture)), E && E.blendMode === S.blendMode || (b.material.blendMode = S.blendMode), E && E.softParticleDistance === S.softParticleDistance || (b.softParticleDistance = S.softParticleDistance)), b.emission.rate = S.rate, b.emission.duration = S.duration, b.emission.loop = S.loop;
 	let W = !E || E.shapeType !== S.shapeType, q = !E || E.shapeMeshPrimitive !== S.shapeMeshPrimitive;
 	b.shape.type = S.shapeType, b.shape.boxSize = [
 		S.boxWidth,
 		S.boxHeight,
 		S.boxDepth
-	], b.shape.radius = S.radius, b.shape.innerRadius = S.innerRadius, b.shape.angle = S.angle, b.shape.height = S.height, b.shape.emitFromShell = S.emitFromShell, b.shape.randomizeDirection = S.randomizeDirection, S.shapeType === Vd.MESH && (W || q) ? b.shape.setSourceGeometry(getCachedParticlePrimitive(g, S.shapeMeshPrimitive)) : W && E?.shapeType === Vd.MESH && b.shape.setSourceGeometry(null);
+	], b.shape.radius = S.radius, b.shape.innerRadius = S.innerRadius, b.shape.angle = S.angle, b.shape.height = S.height, b.shape.emitFromShell = S.emitFromShell, b.shape.randomizeDirection = S.randomizeDirection, S.shapeType === Hd.MESH && (W || q) ? b.shape.setSourceGeometry(getCachedParticlePrimitive(g, S.shapeMeshPrimitive)) : W && E?.shapeType === Hd.MESH && b.shape.setSourceGeometry(null);
 	let ve = !E || !areColorStopsEqual(E.colorStops, S.colorStops), Ke = S.colorOverLifetimeEnabled && !E?.colorOverLifetimeEnabled;
 	(S.colorOverLifetimeEnabled && (ve || Ke) || E && !areColorStopsEqual(E.colorStops, S.colorStops)) && b.colorOverLifetime.setGradient(S.colorStops), b.colorOverLifetime.enabled = S.colorOverLifetimeEnabled, E && E.flipbookColumns === S.flipbookColumns && E.flipbookRows === S.flipbookRows && E.flipbookCycles === S.flipbookCycles && E.flipbookUseFrameBlend === S.flipbookUseFrameBlend || b.flipbook.set(S.flipbookColumns, S.flipbookRows, S.flipbookUseFrameBlend, S.flipbookCycles), b.forces.curlNoiseStrength = S.curlNoiseStrength, b.forces.curlNoiseFrequency = S.curlNoiseFrequency, b.forces.curlNoiseScrollSpeed = S.curlNoiseScrollSpeed, b.forces.useWind = S.useWind, b.forces.windMultiplier = S.windMultiplier, b.collision.mode = S.collisionMode, b.collision.planeY = S.collisionPlaneY, b.collision.bounce = S.collisionBounce, b.collision.friction = S.collisionFriction, b.collision.lifeLoss = S.collisionLifeLoss;
 }
@@ -46037,17 +46037,17 @@ function applyTextField2DProps(g, b, S = null) {
 	g.border = b.borderWidth > 0 ? `${b.borderWidth}px solid ${b.borderColor}` : "", g.padding = b.padding, g.borderRadius = formatBorderRadius(b.borderRadius), g.textAlign = b.textAlign, g.letterSpacing = b.letterSpacing, g.lineHeight = b.lineHeight, g.useSmoothing = b.useSmoothing, g.blendMode = b.blendMode, applyTintToRedGPUMaterial(g.material, b, S);
 }
 function applyTransform2DToNode(g, b, S, E, O) {
-	O ? (resolveAnchoredPosition2D(b, S, E, Sf), g.x = Sf[0], g.y = Sf[1]) : (g.x = b.offsetX, g.y = b.offsetY), g.rotation = b.rotation, g.scaleX = b.scaleX, g.scaleY = b.scaleY, g.pivotX = b.pivotX, g.pivotY = b.pivotY;
+	O ? (resolveAnchoredPosition2D(b, S, E, Cf), g.x = Cf[0], g.y = Cf[1]) : (g.x = b.offsetX, g.y = b.offsetY), g.rotation = b.rotation, g.scaleX = b.scaleX, g.scaleY = b.scaleY, g.pivotX = b.pivotX, g.pivotY = b.pivotY;
 }
 // src/runtime/RuntimeTextureResolver.ts
-var Cf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", wf = null, Tf = /* @__PURE__ */ new Map();
+var wf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", Tf = null, Ef = /* @__PURE__ */ new Map();
 function buildDefaultUvCheckerDataUrl() {
-	if (wf) return wf;
-	if (typeof document > "u") return Cf;
+	if (Tf) return Tf;
+	if (typeof document > "u") return wf;
 	let g = document.createElement("canvas");
 	g.width = 256, g.height = 256;
 	let b = g.getContext("2d");
-	if (!b) return Cf;
+	if (!b) return wf;
 	let S = [
 		[
 			0,
@@ -46078,16 +46078,16 @@ function buildDefaultUvCheckerDataUrl() {
 		let [E, O, k, R] = S[g];
 		for (let g = 0; g < 4; g += 1) for (let S = 0; S < 4; S += 1) b.fillStyle = (S + g) % 2 == 0 ? k : R, b.fillRect(E + S * 32, O + g * 32, 32, 32);
 	}
-	return wf = g.toDataURL("image/png"), wf;
+	return Tf = g.toDataURL("image/png"), Tf;
 }
 function buildDefaultSpriteSheetDataUrl(g, b) {
-	let S = Math.max(1, Math.min(16, Math.round(g) || 5)), E = Math.max(1, Math.min(16, Math.round(b) || 3)), O = `${S}x${E}`, k = Tf.get(O);
+	let S = Math.max(1, Math.min(16, Math.round(g) || 5)), E = Math.max(1, Math.min(16, Math.round(b) || 3)), O = `${S}x${E}`, k = Ef.get(O);
 	if (k) return k;
-	if (typeof document > "u") return Cf;
+	if (typeof document > "u") return wf;
 	let R = document.createElement("canvas");
 	R.width = S * 128, R.height = E * 128;
 	let W = R.getContext("2d");
-	if (!W) return Cf;
+	if (!W) return wf;
 	let q = S * E;
 	W.clearRect(0, 0, R.width, R.height);
 	for (let g = 0; g < q; g += 1) {
@@ -46097,7 +46097,7 @@ function buildDefaultSpriteSheetDataUrl(g, b) {
 		W.beginPath(), W.arc(O, k, R, Ke, Je), W.lineWidth = 8, W.lineCap = "round", W.strokeStyle = "#ef476f", W.stroke(), W.fillStyle = "#ffffff", W.font = "700 44px Inter, sans-serif", W.textAlign = "center", W.textBaseline = "middle", W.fillText(String(g + 1), O, k + 2);
 	}
 	let ve = R.toDataURL("image/png");
-	return Tf.set(O, ve), ve;
+	return Ef.set(O, ve), ve;
 }
 var RuntimeTextureResolver = class {
 	#e;
@@ -46116,11 +46116,11 @@ var RuntimeTextureResolver = class {
 		if (b) return b;
 		let S = this.#t.get(g);
 		if (!S) return null;
-		let E = new iu.BitmapTexture(this.#e, S);
+		let E = new au.BitmapTexture(this.#e, S);
 		return this.#n.set(g, E), E;
 	}
 	getFallbackTexture() {
-		return this.#r ||= new iu.BitmapTexture(this.#e, buildDefaultUvCheckerDataUrl()), this.#r;
+		return this.#r ||= new au.BitmapTexture(this.#e, buildDefaultUvCheckerDataUrl()), this.#r;
 	}
 	acquireOrFallback(g) {
 		return this.acquire(g) ?? this.getFallbackTexture();
@@ -46131,35 +46131,35 @@ var RuntimeTextureResolver = class {
 };
 // src/runtime/RuntimeSpecialNodeFactory.ts
 function createRuntimeSprite3D(g, b, S, E) {
-	let O = E ? cloneSprite3DSnapshot(E) : createDefaultSprite3DSnapshot(), k = b.acquireOrFallback(O.textureAssetId), R = new Hl.BitmapMaterial(g, k);
+	let O = E ? cloneSprite3DSnapshot(E) : createDefaultSprite3DSnapshot(), k = b.acquireOrFallback(O.textureAssetId), R = new Ul.BitmapMaterial(g, k);
 	applyTintToRedGPUMaterial(R, O, null);
-	let W = new Fl.Sprite3D(g, R);
+	let W = new Il.Sprite3D(g, R);
 	return W.name = S, applySprite3DBillboardProps(W, O), W;
 }
 function createRuntimeSpriteSheet3D(g, b, S, E) {
-	let O = E ? cloneSpriteSheet3DSnapshot(E) : createDefaultSpriteSheet3DSnapshot(), k = b.resolveUrl(O.textureAssetId) ?? buildDefaultSpriteSheetDataUrl(O.segmentW, O.segmentH), R = new Fl.SpriteSheetInfo(g, k, O.segmentW, O.segmentH, {
+	let O = E ? cloneSpriteSheet3DSnapshot(E) : createDefaultSpriteSheet3DSnapshot(), k = b.resolveUrl(O.textureAssetId) ?? buildDefaultSpriteSheetDataUrl(O.segmentW, O.segmentH), R = new Il.SpriteSheetInfo(g, k, O.segmentW, O.segmentH, {
 		startIndex: O.startIndex,
 		endIndex: O.endIndex,
 		loop: O.loop,
 		frameRate: O.frameRate
-	}), W = new Fl.SpriteSheet3D(g, R);
+	}), W = new Il.SpriteSheet3D(g, R);
 	return W.name = S, applySprite3DBillboardProps(W, O), applyTintToRedGPUMaterial(W.material, O, null), W.play(), W;
 }
 function createRuntimeTextField3D(g, b, S) {
-	let E = S ? cloneTextField3DSnapshot(S) : createDefaultTextField3DSnapshot(), O = new Fl.TextField3D(g, encodeTextFieldHtml(E.text));
+	let E = S ? cloneTextField3DSnapshot(S) : createDefaultTextField3DSnapshot(), O = new Il.TextField3D(g, encodeTextFieldHtml(E.text));
 	return O.name = b, applyTextField3DProps(O, E, null, !0), O;
 }
 function createRuntimeParticleEmitter(g, b, S, E) {
-	let O = E ? cloneParticleEmitterSnapshot(E) : createDefaultParticleEmitterSnapshot(), k = new Fl.ParticleEmitter(g, {
+	let O = E ? cloneParticleEmitterSnapshot(E) : createDefaultParticleEmitterSnapshot(), k = new Il.ParticleEmitter(g, {
 		maxParticles: O.maxParticles,
 		simulationSpace: O.simulationSpace
 	});
 	return k.name = S, applyParticleEmitterProps(g, k, O, null, (g) => b.acquire(g)), k.play(), k;
 }
 // src/runtime/RuntimeNodeFactory.ts
-var Ef = Math.PI / 180, Df = /* @__PURE__ */ new Float32Array(3);
+var Df = Math.PI / 180, Of = /* @__PURE__ */ new Float32Array(3);
 function computeSpotDirectionFromEulerDeg(g, b, S, E) {
-	let O = g * Ef, k = b * Ef, R = S * Ef, W = Math.cos(O), q = Math.sin(O), ve = Math.cos(k), Ke = Math.sin(k), Je = Math.cos(R), Ye = Math.sin(R), Ze = -Je, Qe = Ye, et = Ze * W - 0 * q, tt = Ze * q + 0 * W, nt = Qe * ve + tt * Ke, st = et, ct = -Qe * Ke + tt * ve, mt = Math.hypot(nt, st, ct) || 1;
+	let O = g * Df, k = b * Df, R = S * Df, W = Math.cos(O), q = Math.sin(O), ve = Math.cos(k), Ke = Math.sin(k), Je = Math.cos(R), Ye = Math.sin(R), Ze = -Je, Qe = Ye, et = Ze * W - 0 * q, tt = Ze * q + 0 * W, nt = Qe * ve + tt * Ke, st = et, ct = -Qe * Ke + tt * ve, mt = Math.hypot(nt, st, ct) || 1;
 	E[0] = nt / mt, E[1] = st / mt, E[2] = ct / mt;
 }
 function applyTransform(g, b) {
@@ -46169,112 +46169,134 @@ function applyTransform(g, b) {
 function assertNever3DNodeKind(g) {
 	throw Error(`Unhandled NodeKind in RuntimeNodeFactory: ${String(g)}`);
 }
-function hydrateRuntimeNodes(g, b, S, E, O, k, R) {
-	let W = S.sharedMaterials ?? {}, q = null, ve = [], Ke = [], Je = [], attachNode = (Ye, Ze, Qe, et, tt, nt, st, ct) => {
-		let mt = Ye.geometryId ? S.assets.geometries[Ye.geometryId] : void 0, gt = Ye.materialId ? S.assets.materials[Ye.materialId] : void 0, xt = Ye, St = Ye.meshRenderState || typeof xt.castShadow == "boolean" || typeof xt.receiveShadow == "boolean" ? {
-			...typeof xt.castShadow == "boolean" ? { castShadow: xt.castShadow } : {},
-			...typeof xt.receiveShadow == "boolean" ? { receiveShadow: xt.receiveShadow } : {},
-			...Ye.meshRenderState
-		} : void 0, Ct = Ye.modelAssetId ? Ld.GLTF_MODEL : Ye.nodeKind ?? mt?.primitiveKind ?? (Ye.type === "group" ? Ld.GROUP : Ld.BOX), Tt = Qe + Ye.transform.x, Et = et + Ye.transform.y, Dt = tt + Ye.transform.z, Ot = nt + Ye.transform.rotationX, kt = st + Ye.transform.rotationY, At = ct + Ye.transform.rotationZ, jt = null;
-		switch (Ct) {
-			case Ld.DIRECTIONAL_LIGHT: {
-				let g = Ye.light ?? createDefaultLightSnapshot("directionalLight", "#ffffff"), S = new Rl.DirectionalLight([
+function countGltfNodes(g, b) {
+	let S = 0;
+	for (let E = 0; E < g.length; E += 1) {
+		let O = g[E];
+		O.modelAssetId && b.has(O.modelAssetId) && (S += 1), Array.isArray(O.children) && O.children.length > 0 && (S += countGltfNodes(O.children, b));
+	}
+	return S;
+}
+function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
+	let q = S.sharedMaterials ?? {}, ve = null, Ke = [], Je = [], Ye = [], Ze = [], Qe = countGltfNodes(S.nodes, O), et = 0, attachNode = (tt, nt, st, ct, mt, gt, xt, St) => {
+		let Ct = tt.geometryId ? S.assets.geometries[tt.geometryId] : void 0, Tt = tt.materialId ? S.assets.materials[tt.materialId] : void 0, Et = tt, Dt = tt.meshRenderState || typeof Et.castShadow == "boolean" || typeof Et.receiveShadow == "boolean" ? {
+			...typeof Et.castShadow == "boolean" ? { castShadow: Et.castShadow } : {},
+			...typeof Et.receiveShadow == "boolean" ? { receiveShadow: Et.receiveShadow } : {},
+			...tt.meshRenderState
+		} : void 0, Ot = tt.modelAssetId ? Rd.GLTF_MODEL : tt.nodeKind ?? Ct?.primitiveKind ?? (tt.type === "group" ? Rd.GROUP : Rd.BOX), kt = st + tt.transform.x, At = ct + tt.transform.y, jt = mt + tt.transform.z, Mt = gt + tt.transform.rotationX, Nt = xt + tt.transform.rotationY, Pt = St + tt.transform.rotationZ, Ft = null;
+		switch (Ot) {
+			case Rd.DIRECTIONAL_LIGHT: {
+				let g = tt.light ?? createDefaultLightSnapshot("directionalLight", "#ffffff"), S = new zl.DirectionalLight([
 					-1,
 					-2,
 					-1
 				], g.colorHex, g.intensity);
-				applyLightSnapshotToRedGPULight("directionalLight", S, g), Ye.visible === !1 && (S.lux = 0), b.lightManager.addDirectionalLight(S), E.set(Ye.id, S);
+				applyLightSnapshotToRedGPULight("directionalLight", S, g), tt.visible === !1 && (S.lux = 0), b.lightManager.addDirectionalLight(S), E.set(tt.id, S);
 				return;
 			}
-			case Ld.POINT_LIGHT: {
-				let g = Ye.light ?? createDefaultLightSnapshot("pointLight", "#ffffff"), S = new Rl.PointLight(g.colorHex, g.intensity);
-				S.x = Tt, S.y = Et, S.z = Dt, applyLightSnapshotToRedGPULight("pointLight", S, g), Ye.visible === !1 && (S.lumen = 0), b.lightManager.addPointLight(S), E.set(Ye.id, S);
+			case Rd.POINT_LIGHT: {
+				let g = tt.light ?? createDefaultLightSnapshot("pointLight", "#ffffff"), S = new zl.PointLight(g.colorHex, g.intensity);
+				S.x = kt, S.y = At, S.z = jt, applyLightSnapshotToRedGPULight("pointLight", S, g), tt.visible === !1 && (S.lumen = 0), b.lightManager.addPointLight(S), E.set(tt.id, S);
 				return;
 			}
-			case Ld.SPOT_LIGHT: {
-				let g = Ye.light ?? createDefaultLightSnapshot("spotLight", "#ffffff"), S = new Rl.SpotLight(g.colorHex, g.intensity);
-				S.x = Tt, S.y = Et, S.z = Dt, computeSpotDirectionFromEulerDeg(Ot, kt, At, Df), S.directionX = Df[0], S.directionY = Df[1], S.directionZ = Df[2], applyLightSnapshotToRedGPULight("spotLight", S, g), Ye.visible === !1 && (S.lumen = 0), b.lightManager.addSpotLight(S), E.set(Ye.id, S);
+			case Rd.SPOT_LIGHT: {
+				let g = tt.light ?? createDefaultLightSnapshot("spotLight", "#ffffff"), S = new zl.SpotLight(g.colorHex, g.intensity);
+				S.x = kt, S.y = At, S.z = jt, computeSpotDirectionFromEulerDeg(Mt, Nt, Pt, Of), S.directionX = Of[0], S.directionY = Of[1], S.directionZ = Of[2], applyLightSnapshotToRedGPULight("spotLight", S, g), tt.visible === !1 && (S.lumen = 0), b.lightManager.addSpotLight(S), E.set(tt.id, S);
 				return;
 			}
-			case Ld.GLTF_MODEL: {
-				let b = new Fl.Mesh(g);
-				b.name = Ye.name, applyTransform(b, Ye), typeof Ye.visible == "boolean" && (b.visible = Ye.visible), Ze.addChild(b), E.set(Ye.id, b);
-				let q = Ye.modelAssetId ? O.get(Ye.modelAssetId) : void 0;
-				q && Ye.modelAssetId && new xc(g, ensureGltfExtensionUrl(q, S.assets?.gltfModels?.[Ye.modelAssetId]?.name), (S) => {
-					S.resultMesh && (b.addChild(S.resultMesh), applyRuntimeGltfPostLoad(g, Ye.id, S.resultMesh, k, W, E, St, Ye.gltfSubnodeOverrides, Ke), R?.());
-				}, void 0, (g) => {
-					console.error(`[RedGPU Runtime] Failed to load GLTF model "${Ye.name}":`, g);
-				}), jt = b;
+			case Rd.GLTF_MODEL: {
+				let b = new Il.Mesh(g);
+				b.name = tt.name, applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b);
+				let ve = tt.modelAssetId ? O.get(tt.modelAssetId) : void 0;
+				if (ve && tt.modelAssetId) {
+					let O = ensureGltfExtensionUrl(ve, S.assets?.gltfModels?.[tt.modelAssetId]?.name), Ke = new Promise((S) => {
+						let ve = !1, finish = () => {
+							ve || (ve = !0, et += 1, W?.(et, Qe, tt.name), S());
+						};
+						try {
+							new Sc(g, O, (S) => {
+								S.resultMesh && (b.addChild(S.resultMesh), applyRuntimeGltfPostLoad(g, tt.id, S.resultMesh, k, q, E, Dt, tt.gltfSubnodeOverrides, Je), R?.()), finish();
+							}, void 0, (g) => {
+								console.error(`[RedGPU Runtime] Failed to load GLTF model "${tt.name}":`, g), finish();
+							});
+						} catch (g) {
+							console.error(`[RedGPU Runtime] Failed to initialize GLTF loader "${tt.name}":`, g), finish();
+						}
+					});
+					Ze.push(Ke);
+				}
+				Ft = b;
 				break;
 			}
-			case Ld.CAMERA: {
-				let b = new Fl.Mesh(g);
-				b.name = Ye.name, applyTransform(b, Ye), typeof Ye.visible == "boolean" && (b.visible = Ye.visible), Ze.addChild(b), E.set(Ye.id, b), ve.push(Ye.id), !q && Ye.camera && (q = {
-					node: Ye,
-					camera: Ye.camera
-				}), jt = b;
+			case Rd.CAMERA: {
+				let b = new Il.Mesh(g);
+				b.name = tt.name, applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ke.push(tt.id), !ve && tt.camera && (ve = {
+					node: tt,
+					camera: tt.camera
+				}), Ft = b;
 				break;
 			}
-			case Ld.GROUP: {
-				let b = new Fl.Mesh(g);
-				b.name = Ye.name, applyTransform(b, Ye), typeof Ye.visible == "boolean" && (b.visible = Ye.visible), Ze.addChild(b), E.set(Ye.id, b), jt = b;
+			case Rd.GROUP: {
+				let b = new Il.Mesh(g);
+				b.name = tt.name, applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ft = b;
 				break;
 			}
-			case Ld.SPRITE_3D: {
-				let b = createRuntimeSprite3D(g, k, Ye.name, Ye.sprite);
-				applyTransform(b, Ye), applyMeshRenderStateRuntime(b, St, Ye.visible), Ze.addChild(b), E.set(Ye.id, b), jt = b;
+			case Rd.SPRITE_3D: {
+				let b = createRuntimeSprite3D(g, k, tt.name, tt.sprite);
+				applyTransform(b, tt), applyMeshRenderStateRuntime(b, Dt, tt.visible), nt.addChild(b), E.set(tt.id, b), Ft = b;
 				break;
 			}
-			case Ld.SPRITE_SHEET_3D: {
-				let b = createRuntimeSpriteSheet3D(g, k, Ye.name, Ye.spriteSheet);
-				applyTransform(b, Ye), applyMeshRenderStateRuntime(b, St, Ye.visible), Ze.addChild(b), E.set(Ye.id, b), jt = b;
+			case Rd.SPRITE_SHEET_3D: {
+				let b = createRuntimeSpriteSheet3D(g, k, tt.name, tt.spriteSheet);
+				applyTransform(b, tt), applyMeshRenderStateRuntime(b, Dt, tt.visible), nt.addChild(b), E.set(tt.id, b), Ft = b;
 				break;
 			}
-			case Ld.TEXT_FIELD_3D: {
-				let b = createRuntimeTextField3D(g, Ye.name, Ye.textField);
-				applyTransform(b, Ye), typeof Ye.visible == "boolean" && (b.visible = Ye.visible), Ze.addChild(b), E.set(Ye.id, b), Je.push(b), jt = b;
+			case Rd.TEXT_FIELD_3D: {
+				let b = createRuntimeTextField3D(g, tt.name, tt.textField);
+				applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ye.push(b), Ft = b;
 				break;
 			}
-			case Ld.PARTICLE_EMITTER: {
-				let b = createRuntimeParticleEmitter(g, k, Ye.name, Ye.particle);
-				applyTransform(b, Ye), typeof Ye.visible == "boolean" && (b.visible = Ye.visible), Ze.addChild(b), E.set(Ye.id, b), Je.push(b), jt = b;
+			case Rd.PARTICLE_EMITTER: {
+				let b = createRuntimeParticleEmitter(g, k, tt.name, tt.particle);
+				applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ye.push(b), Ft = b;
 				break;
 			}
-			case Ld.BOX:
-			case Ld.SPHERE:
-			case Ld.PLANE:
-			case Ld.GROUND: {
-				let b = createStandardPrimitiveGeometry(g, mt?.primitiveKind ?? Id.BOX, Ct), S = Ye.sharedMaterialId ? W[Ye.sharedMaterialId] : void 0, O = !S && xt.textureAssetId && gt?.pbr && !gt.pbr.baseColorTextureId ? {
-					...gt.pbr,
-					baseColorTextureId: xt.textureAssetId
-				} : gt?.pbr, R = buildRuntimeMaterial(g, k, {
-					colorHex: gt?.colorHex ?? Ye.colorHex ?? "#c0c8d6",
+			case Rd.BOX:
+			case Rd.SPHERE:
+			case Rd.PLANE:
+			case Rd.GROUND: {
+				let b = createStandardPrimitiveGeometry(g, Ct?.primitiveKind ?? Ld.BOX, Ot), S = tt.sharedMaterialId ? q[tt.sharedMaterialId] : void 0, O = !S && Et.textureAssetId && Tt?.pbr && !Tt.pbr.baseColorTextureId ? {
+					...Tt.pbr,
+					baseColorTextureId: Et.textureAssetId
+				} : Tt?.pbr, R = buildRuntimeMaterial(g, k, {
+					colorHex: Tt?.colorHex ?? tt.colorHex ?? "#c0c8d6",
 					pbr: O,
 					shared: S,
-					customShader: Ye.customShader,
-					forceTransparent: St?.transparent
+					customShader: tt.customShader,
+					forceTransparent: Dt?.transparent
 				});
-				R instanceof Hl.ShaderMaterial && Ke.push(R);
-				let q = new Fl.Mesh(g, b, R);
-				q.name = Ye.name, applyTransform(q, Ye), applyMeshRenderStateRuntime(q, St, Ye.visible), Ze.addChild(q), E.set(Ye.id, q), jt = q;
+				R instanceof Ul.ShaderMaterial && Je.push(R);
+				let W = new Il.Mesh(g, b, R);
+				W.name = tt.name, applyTransform(W, tt), applyMeshRenderStateRuntime(W, Dt, tt.visible), nt.addChild(W), E.set(tt.id, W), Ft = W;
 				break;
 			}
-			case Ld.GROUP_2D:
-			case Ld.SPRITE_2D:
-			case Ld.SPRITE_SHEET_2D:
-			case Ld.TEXT_FIELD_2D: return;
+			case Rd.GROUP_2D:
+			case Rd.SPRITE_2D:
+			case Rd.SPRITE_SHEET_2D:
+			case Rd.TEXT_FIELD_2D: return;
 			default:
-				assertNever3DNodeKind(Ct);
+				assertNever3DNodeKind(Ot);
 				return;
 		}
-		if (jt && Array.isArray(Ye.children)) for (let g = 0; g < Ye.children.length; g += 1) attachNode(Ye.children[g], jt, Tt, Et, Dt, Ot, kt, At);
+		if (Ft && Array.isArray(tt.children)) for (let g = 0; g < tt.children.length; g += 1) attachNode(tt.children[g], Ft, kt, At, jt, Mt, Nt, Pt);
 	};
 	for (let g = 0; g < S.nodes.length; g += 1) attachNode(S.nodes[g], b, 0, 0, 0, 0, 0, 0);
 	return {
-		firstCamera: q,
-		cameraNodeIds: ve,
-		shaderMaterials: Ke,
-		disposables: Je
+		firstCamera: ve,
+		cameraNodeIds: Ke,
+		shaderMaterials: Je,
+		disposables: Ye,
+		pendingPromises: Ze
 	};
 }
 // src/runtime/appliers/PostEffectApplier.ts
@@ -46286,30 +46308,30 @@ function assertNeverPostEffectKind(g) {
 }
 function createGeneralPostEffectInstance(g, b) {
 	switch (b) {
-		case nf.BRIGHTNESS_CONTRAST: return new Pu.BrightnessContrast(g);
-		case nf.COLOR_BALANCE: return new Pu.ColorBalance(g);
-		case nf.COLOR_TEMPERATURE_TINT: return new Pu.ColorTemperatureTint(g);
-		case nf.GRAYSCALE: return new Pu.Grayscale(g);
-		case nf.HUE_SATURATION: return new Pu.HueSaturation(g);
-		case nf.INVERT: return new Pu.Invert(g);
-		case nf.THRESHOLD: return new Pu.Threshold(g);
-		case nf.VIBRANCE: return new Pu.Vibrance(g);
-		case nf.BLUR: return new Pu.Blur(g);
-		case nf.GAUSSIAN_BLUR: return new Pu.GaussianBlur(g);
-		case nf.BLUR_X: return new Pu.BlurX(g);
-		case nf.BLUR_Y: return new Pu.BlurY(g);
-		case nf.DIRECTIONAL_BLUR: return new Pu.DirectionalBlur(g);
-		case nf.RADIAL_BLUR: return new Pu.RadialBlur(g);
-		case nf.ZOOM_BLUR: return new Pu.ZoomBlur(g);
-		case nf.SHARPEN: return new Pu.Sharpen(g);
-		case nf.CONVOLUTION: return new Pu.Convolution(g);
+		case rf.BRIGHTNESS_CONTRAST: return new Fu.BrightnessContrast(g);
+		case rf.COLOR_BALANCE: return new Fu.ColorBalance(g);
+		case rf.COLOR_TEMPERATURE_TINT: return new Fu.ColorTemperatureTint(g);
+		case rf.GRAYSCALE: return new Fu.Grayscale(g);
+		case rf.HUE_SATURATION: return new Fu.HueSaturation(g);
+		case rf.INVERT: return new Fu.Invert(g);
+		case rf.THRESHOLD: return new Fu.Threshold(g);
+		case rf.VIBRANCE: return new Fu.Vibrance(g);
+		case rf.BLUR: return new Fu.Blur(g);
+		case rf.GAUSSIAN_BLUR: return new Fu.GaussianBlur(g);
+		case rf.BLUR_X: return new Fu.BlurX(g);
+		case rf.BLUR_Y: return new Fu.BlurY(g);
+		case rf.DIRECTIONAL_BLUR: return new Fu.DirectionalBlur(g);
+		case rf.RADIAL_BLUR: return new Fu.RadialBlur(g);
+		case rf.ZOOM_BLUR: return new Fu.ZoomBlur(g);
+		case rf.SHARPEN: return new Fu.Sharpen(g);
+		case rf.CONVOLUTION: return new Fu.Convolution(g);
 		default: return assertNeverPostEffectKind(b);
 	}
 }
 function applyGeneralPostEffectParams(g, b) {
-	if (b.kind === nf.CONVOLUTION && g instanceof Pu.Convolution) {
+	if (b.kind === rf.CONVOLUTION && g instanceof Fu.Convolution) {
 		let S = b.params.preset;
-		g.kernel = S === rf.NORMAL ? Pu.Convolution.NORMAL : S === rf.SHARPEN ? Pu.Convolution.SHARPEN : S === rf.BLUR ? Pu.Convolution.BLUR : S === rf.EMBOSS ? Pu.Convolution.EMBOSS : Pu.Convolution.EDGE;
+		g.kernel = S === af.NORMAL ? Fu.Convolution.NORMAL : S === af.SHARPEN ? Fu.Convolution.SHARPEN : S === af.BLUR ? Fu.Convolution.BLUR : S === af.EMBOSS ? Fu.Convolution.EMBOSS : Fu.Convolution.EDGE;
 		return;
 	}
 	let S = asRecordHost(g), E = b.params;
@@ -46320,7 +46342,7 @@ function applyBuiltInPostEffects(g, b, S, E) {
 		...O,
 		...S
 	} : O, R = g.antialiasingManager;
-	R && (k.aaMode === of.MSAA ? R.useMSAA = !0 : (R.useMSAA &&= !1, k.aaMode === of.TAA ? R.useTAA = !0 : k.aaMode === of.FXAA ? R.useFXAA = !0 : (R.useTAA = !1, R.useFXAA = !1)));
+	R && (k.aaMode === sf.MSAA ? R.useMSAA = !0 : (R.useMSAA &&= !1, k.aaMode === sf.TAA ? R.useTAA = !0 : k.aaMode === sf.FXAA ? R.useFXAA = !0 : (R.useTAA = !1, R.useFXAA = !1)));
 	let W = b.builtInEffectManager;
 	if (!W) return k;
 	let q = b.camera;
@@ -46354,9 +46376,9 @@ function assertNever2DNodeKind(g) {
 }
 function hydrateRuntimeUI2D(g, b, S, E) {
 	if (!Array.isArray(b) || b.length === 0) return null;
-	let O = new Fl.Scene();
+	let O = new Il.Scene();
 	O.useBackgroundColor = !1;
-	let k = new Fl.View2D(g, O);
+	let k = new Il.View2D(g, O);
 	g.addView(k);
 	let R = g.htmlCanvas, getViewportSize = () => {
 		let g = R?.getBoundingClientRect();
@@ -46367,45 +46389,45 @@ function hydrateRuntimeUI2D(g, b, S, E) {
 	}, W = [], q = [], ve = getViewportSize(), attach2DNode = (b, O, k) => {
 		let R = cloneTransform2DSnapshot(b.transform2D), Ke = null, Je = b.nodeKind;
 		switch (Je) {
-			case Ld.GROUP_2D:
-				Ke = new Fl.Group2D(b.name);
+			case Rd.GROUP_2D:
+				Ke = new Il.Group2D(b.name);
 				break;
-			case Ld.SPRITE_2D: {
-				let S = cloneSprite2DSnapshot(b.sprite2D), O = E.acquire(S.textureAssetId), k = O ? new Hl.BitmapMaterial(g, O) : new Hl.ColorMaterial(g, S.colorHex);
+			case Rd.SPRITE_2D: {
+				let S = cloneSprite2DSnapshot(b.sprite2D), O = E.acquire(S.textureAssetId), k = O ? new Ul.BitmapMaterial(g, O) : new Ul.ColorMaterial(g, S.colorHex);
 				k.opacity = S.opacity, applyTintToRedGPUMaterial(k, S, null);
-				let R = new Fl.Sprite2D(g, k);
+				let R = new Il.Sprite2D(g, k);
 				R.name = b.name, R.setSize(S.width, S.height), R.blendMode = S.blendMode, apply2DLayerOrderState(R), Ke = R;
 				break;
 			}
-			case Ld.SPRITE_SHEET_2D: {
-				let S = cloneSpriteSheet2DSnapshot(b.spriteSheet2D), O = E.resolveUrl(S.textureAssetId) ?? buildDefaultSpriteSheetDataUrl(S.segmentW, S.segmentH), k = new Fl.SpriteSheetInfo(g, O, S.segmentW, S.segmentH, {
+			case Rd.SPRITE_SHEET_2D: {
+				let S = cloneSpriteSheet2DSnapshot(b.spriteSheet2D), O = E.resolveUrl(S.textureAssetId) ?? buildDefaultSpriteSheetDataUrl(S.segmentW, S.segmentH), k = new Il.SpriteSheetInfo(g, O, S.segmentW, S.segmentH, {
 					startIndex: S.startIndex,
 					endIndex: S.endIndex,
 					loop: S.loop,
 					frameRate: S.frameRate
-				}), R = new Fl.SpriteSheet2D(g, k);
+				}), R = new Il.SpriteSheet2D(g, k);
 				R.name = b.name, R.material.opacity = S.opacity, applyTintToRedGPUMaterial(R.material, S, null), R.blendMode = S.blendMode, apply2DLayerOrderState(R), R.play(), Ke = R;
 				break;
 			}
-			case Ld.TEXT_FIELD_2D: {
-				let S = cloneTextField2DSnapshot(b.textField2D), E = new Fl.TextField2D(g, S.useSmoothing);
+			case Rd.TEXT_FIELD_2D: {
+				let S = cloneTextField2DSnapshot(b.textField2D), E = new Il.TextField2D(g, S.useSmoothing);
 				E.name = b.name, applyTextField2DProps(E, S, null), apply2DLayerOrderState(E), q.push(E), Ke = E;
 				break;
 			}
-			case Ld.BOX:
-			case Ld.SPHERE:
-			case Ld.PLANE:
-			case Ld.GROUND:
-			case Ld.GROUP:
-			case Ld.CAMERA:
-			case Ld.DIRECTIONAL_LIGHT:
-			case Ld.POINT_LIGHT:
-			case Ld.SPOT_LIGHT:
-			case Ld.GLTF_MODEL:
-			case Ld.SPRITE_3D:
-			case Ld.SPRITE_SHEET_3D:
-			case Ld.TEXT_FIELD_3D:
-			case Ld.PARTICLE_EMITTER: return;
+			case Rd.BOX:
+			case Rd.SPHERE:
+			case Rd.PLANE:
+			case Rd.GROUND:
+			case Rd.GROUP:
+			case Rd.CAMERA:
+			case Rd.DIRECTIONAL_LIGHT:
+			case Rd.POINT_LIGHT:
+			case Rd.SPOT_LIGHT:
+			case Rd.GLTF_MODEL:
+			case Rd.SPRITE_3D:
+			case Rd.SPRITE_SHEET_3D:
+			case Rd.TEXT_FIELD_3D:
+			case Rd.PARTICLE_EMITTER: return;
 			default:
 				assertNever2DNodeKind(Je);
 				return;
@@ -46434,63 +46456,98 @@ function hydrateRuntimeUI2D(g, b, S, E) {
 	};
 }
 // src/runtime/loadRedGPUScene.ts
-var Of = new TextDecoder("utf-8");
+var kf = {
+	DOWNLOAD: "download",
+	DECODE: "decode",
+	NODES: "nodes",
+	MODELS: "models",
+	ENVIRONMENT: "environment",
+	FINALIZE: "finalize"
+}, Af = new TextDecoder("utf-8");
 function findSceneAssetName(g, b) {
 	return g.assets?.gltfModels?.[b]?.name ?? g.assets?.textures?.[b]?.name ?? g.assets?.hdrEnvironments?.[b]?.name;
 }
 function isZipSignature(g) {
 	return g.byteLength >= 4 && g[0] === 80 && g[1] === 75 && g[2] === 3 && g[3] === 4;
 }
-async function resolveSceneInput(g, b) {
-	let S = /* @__PURE__ */ new Map(), E = /* @__PURE__ */ new Map(), O = [];
-	if (typeof g == "object" && !(g instanceof URL) && !(g instanceof Blob)) return populateBaseAssetUrls(g, b, S), {
-		sceneData: g,
-		assetUrlMap: S,
-		assetBufferMap: E,
-		objectUrls: O
-	};
-	let k;
-	if (g instanceof Blob) k = await g.arrayBuffer();
-	else {
-		let b = await fetch(g);
-		if (!b.ok) throw Error(`Failed to fetch RedGPU scene (${b.status} ${b.statusText})`);
-		k = await b.arrayBuffer();
+function throwIfAborted(g) {
+	if (g?.aborted) throw new DOMException("RedGPU scene load aborted", "AbortError");
+}
+function formatMegabytes(g) {
+	return `${(g / 1048576).toFixed(1)} MB`;
+}
+async function fetchBufferWithProgress(g, b, S) {
+	let E = await fetch(g, b ? { signal: b } : void 0);
+	if (!E.ok) throw Error(`Failed to fetch RedGPU scene (${E.status} ${E.statusText})`);
+	let O = E.headers?.get?.("content-length"), k = O ? Number.parseInt(O, 10) : 0, R = Number.isFinite(k) && k > 0 ? k : 0;
+	if (!E.body || typeof E.body.getReader != "function") {
+		let g = await E.arrayBuffer();
+		return S?.(g.byteLength, R > 0 ? R : g.byteLength), g;
 	}
-	let R = new Uint8Array(k);
-	if (isZipSignature(R)) {
-		let g = await extractZipBuffer("scene.redgpu", k), b = g.files.find((g) => (g.relativePath ?? g.name) === "scene.redgpu.json");
+	let W = E.body.getReader(), q = [], ve = 0;
+	try {
+		for (;;) {
+			throwIfAborted(b);
+			let { done: g, value: E } = await W.read();
+			if (g) break;
+			E && E.byteLength > 0 && (q.push(E), ve += E.byteLength, S?.(ve, R));
+		}
+	} catch (g) {
+		try {
+			await W.cancel();
+		} catch {}
+		throw g;
+	}
+	if (q.length === 1 && q[0].byteOffset === 0 && q[0].byteLength === q[0].buffer.byteLength) return q[0].buffer;
+	let Ke = new Uint8Array(ve), Je = 0;
+	for (let g = 0; g < q.length; g += 1) Ke.set(q[g], Je), Je += q[g].byteLength;
+	return Ke.buffer;
+}
+async function resolveSceneInput(g, b, S, E) {
+	let O = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), R = [];
+	if (typeof g == "object" && !(g instanceof URL) && !(g instanceof Blob)) return populateBaseAssetUrls(g, b, O), {
+		sceneData: g,
+		assetUrlMap: O,
+		assetBufferMap: k,
+		objectUrls: R
+	};
+	let W;
+	W = g instanceof Blob ? await g.arrayBuffer() : await fetchBufferWithProgress(g, S, E), throwIfAborted(S);
+	let q = new Uint8Array(W);
+	if (isZipSignature(q)) {
+		let g = await extractZipBuffer("scene.redgpu", W), b = g.files.find((g) => (g.relativePath ?? g.name) === "scene.redgpu.json");
 		if (!b) throw Error("Invalid .redgpu package: missing scene.redgpu.json");
-		let R = JSON.parse(Of.decode(b.buffer)), W = g.files.find((g) => (g.relativePath ?? g.name) === "manifest.json");
-		if (W) {
-			let b = JSON.parse(Of.decode(W.buffer)), k = /* @__PURE__ */ new Map();
+		let S = JSON.parse(Af.decode(b.buffer)), E = g.files.find((g) => (g.relativePath ?? g.name) === "manifest.json");
+		if (E) {
+			let b = JSON.parse(Af.decode(E.buffer)), W = /* @__PURE__ */ new Map();
 			for (let b = 0; b < g.files.length; b += 1) {
 				let S = g.files[b];
-				k.set(S.relativePath ?? S.name, S.buffer);
+				W.set(S.relativePath ?? S.name, S.buffer);
 			}
 			let q = b.assets ?? [];
 			for (let g = 0; g < q.length; g += 1) {
-				let b = q[g], W = k.get(b.path);
-				if (!W) continue;
-				E.set(b.assetId, W);
-				let ve = URL.createObjectURL(new Blob([W], { type: b.mimeType || "application/octet-stream" }));
-				O.push(ve);
-				let Ke = detectGltfBinaryExtension(new Uint8Array(W)) || extractFileExtension(b.path || findSceneAssetName(R, b.assetId), b.mimeType);
-				S.set(b.assetId, tagUrlWithExtension(ve, Ke));
+				let b = q[g], E = W.get(b.path);
+				if (!E) continue;
+				k.set(b.assetId, E);
+				let ve = URL.createObjectURL(new Blob([E], { type: b.mimeType || "application/octet-stream" }));
+				R.push(ve);
+				let Ke = detectGltfBinaryExtension(new Uint8Array(E)) || extractFileExtension(b.path || findSceneAssetName(S, b.assetId), b.mimeType);
+				O.set(b.assetId, tagUrlWithExtension(ve, Ke));
 			}
 		}
 		return {
-			sceneData: R,
-			assetUrlMap: S,
-			assetBufferMap: E,
-			objectUrls: O
+			sceneData: S,
+			assetUrlMap: O,
+			assetBufferMap: k,
+			objectUrls: R
 		};
 	}
-	let W = JSON.parse(Of.decode(R));
-	return populateBaseAssetUrls(W, b, S), {
-		sceneData: W,
-		assetUrlMap: S,
-		assetBufferMap: E,
-		objectUrls: O
+	let ve = JSON.parse(Af.decode(q));
+	return populateBaseAssetUrls(ve, b, O), {
+		sceneData: ve,
+		assetUrlMap: O,
+		assetBufferMap: k,
+		objectUrls: R
 	};
 }
 function populateBaseAssetUrls(g, b, S) {
@@ -46510,7 +46567,7 @@ function populateBaseAssetUrls(g, b, S) {
 }
 async function applyRuntimeEnvironment(g, b, S, E, O, k) {
 	let R = cloneEnvironmentSnapshot(E.environment ?? {});
-	applyToneMappingParams(S, R), applyAmbientLightParams(b, R), applyDirectionalShadowParams(b, R), g.backgroundColor = new Rc.ColorRGBA(0, 0, 0, 0), b.backgroundColor.setColorByHEX(R.backgroundHex), b.useBackgroundColor = !0;
+	applyToneMappingParams(S, R), applyAmbientLightParams(b, R), applyDirectionalShadowParams(b, R), g.backgroundColor = new zc.ColorRGBA(0, 0, 0, 0), b.backgroundColor.setColorByHEX(R.backgroundHex), b.useBackgroundColor = !0;
 	let W = E.environmentAssetId;
 	if (W) {
 		let b = k.get(W) ?? null;
@@ -46526,76 +46583,105 @@ async function applyRuntimeEnvironment(g, b, S, E, O, k) {
 		if (b) {
 			let E = convertHdrToCubeFaceUrls(b);
 			if (E) {
-				let b = new iu.IBL(g, E);
-				if (b.luminance = R.iblLuminance, b.intensityMultiplier = R.iblIntensity, S.ibl = b, R.skyMode === jd.SKYBOX && R.showSkybox) {
-					let E = new Fl.SkyBox(g, b.environmentTexture);
+				let b = new au.IBL(g, E);
+				if (b.luminance = R.iblLuminance, b.intensityMultiplier = R.iblIntensity, S.ibl = b, R.skyMode === Md.SKYBOX && R.showSkybox) {
+					let E = new Il.SkyBox(g, b.environmentTexture);
 					applySkyBoxParams(E, R), S.skybox = E;
 				}
 			}
 		}
 	}
 	let q = null;
-	if (R.skyMode === jd.ATMOSPHERE) {
-		let b = new Fl.SkyAtmosphere(g);
+	if (R.skyMode === Md.ATMOSPHERE) {
+		let b = new Il.SkyAtmosphere(g);
 		applySkyAtmosphereParams(b, R), S.skyAtmosphere = b, q = b;
 	}
 	return q;
 }
 async function loadRedGPUScene(g, b, S) {
-	let { sceneData: E, assetUrlMap: O, assetBufferMap: k, objectUrls: R } = await resolveSceneInput(b, S?.assetBaseUrl);
-	if (S?.assetUrlOverrides) for (let [g, b] of Object.entries(S.assetUrlOverrides)) {
-		let S = findSceneAssetName(E, g);
-		if (b.startsWith("data:") && typeof URL.createObjectURL == "function") {
-			let E = dataUrlToBlob(b);
-			if (E) {
-				k.set(g, E.buffer);
-				let b = URL.createObjectURL(E.blob);
-				R.push(b);
-				let W = detectGltfBinaryExtension(E.bytes) || extractFileExtension(S, E.mimeType);
-				O.set(g, tagUrlWithExtension(b, W));
-				continue;
-			}
-		}
-		let W = extractFileExtension(S);
-		O.set(g, b.startsWith("blob:") ? tagUrlWithExtension(b, W) : b);
-	}
-	let W = S?.view?.scene ?? new Fl.Scene(), q = S?.view;
-	if (!q) {
-		let b = new Pc.OrbitController(g);
-		b.distance = 12, b.tilt = -28, b.pan = 35, q = new Fl.View3D(g, W, b);
-		let S = q.rawCamera;
-		S && (S.fieldOfView = 60, S.nearClipping = .02, S.farClipping = 2500), g.addView(q);
-	}
-	let ve = new RuntimeTextureResolver(g, O), Ke = /* @__PURE__ */ new Map(), Je = /* @__PURE__ */ new Map(), Ye = null, Ze = !1, { firstCamera: Qe, cameraNodeIds: et, shaderMaterials: tt, disposables: nt } = hydrateRuntimeNodes(g, W, E, Ke, O, ve, () => {
-		if (!Ze) {
-			for (let [g, b] of Ke.entries()) Je.has(g) || Je.set(g, b);
-			Ye?.rebindNodes();
-		}
+	let E = S?.onProgress, O = S?.signal;
+	throwIfAborted(O);
+	let k = 0, reportProgress = (g, b, S, O, R) => {
+		if (!E) return;
+		let W = Math.max(k, Math.min(100, Math.round(g)));
+		k = W, E({
+			percent: W,
+			label: b,
+			phase: S,
+			...typeof O == "number" ? { loadedBytes: O } : {},
+			...typeof R == "number" && R > 0 ? { totalBytes: R } : {}
+		});
+	};
+	reportProgress(5, "Reading scene data...", kf.DOWNLOAD);
+	let { sceneData: R, assetUrlMap: W, assetBufferMap: q, objectUrls: ve } = await resolveSceneInput(b, S?.assetBaseUrl, O, (g, b) => {
+		let S = b > 0 ? 5 + g / b * 30 : 5 + Math.min(25, Math.log10(1 + g / 65536) * 18), E = b > 0 ? `Downloading scene (${formatMegabytes(g)} / ${formatMegabytes(b)})...` : `Downloading scene (${formatMegabytes(g)})...`;
+		reportProgress(S, E, kf.DOWNLOAD, g, b);
 	});
-	if (!S?.view && Qe) {
-		let g = q.rawCamera;
-		g && (typeof Qe.camera.fov == "number" && (g.fieldOfView = Qe.camera.fov), typeof Qe.camera.near == "number" && (g.nearClipping = Qe.camera.near), typeof Qe.camera.far == "number" && (g.farClipping = Qe.camera.far));
+	if (throwIfAborted(O), S?.assetUrlOverrides) {
+		let g = Object.entries(S.assetUrlOverrides), b = g.length;
+		b > 0 && reportProgress(15, `Decoding embedded assets (0/${b})...`, kf.DECODE);
+		let k = typeof performance < "u" ? performance.now() : 0;
+		for (let S = 0; S < b; S += 1) {
+			throwIfAborted(O);
+			let [Ke, Je] = g[S], Ye = findSceneAssetName(R, Ke);
+			if (Je.startsWith("data:") && typeof URL.createObjectURL == "function") {
+				let g = dataUrlToBlob(Je);
+				if (g) {
+					q.set(Ke, g.buffer);
+					let b = URL.createObjectURL(g.blob);
+					ve.push(b);
+					let S = detectGltfBinaryExtension(g.bytes) || extractFileExtension(Ye, g.mimeType);
+					W.set(Ke, tagUrlWithExtension(b, S));
+				}
+			} else {
+				let g = extractFileExtension(Ye);
+				W.set(Ke, Je.startsWith("blob:") ? tagUrlWithExtension(Je, g) : Je);
+			}
+			let Ze = S + 1;
+			reportProgress(15 + Ze / b * 20, `Decoding embedded assets (${Ze}/${b})...`, kf.DECODE), E && typeof performance < "u" && performance.now() - k >= 16 && (await new Promise((g) => setTimeout(g, 0)), k = performance.now());
+		}
 	}
-	let st = await applyRuntimeEnvironment(g, W, q, E, O, k);
-	applyRuntimePostEffects(g, q, E.postEffect), applyWindParams(W, E.wind);
-	let ct = E.ui2d && E.ui2d.length > 0 ? hydrateRuntimeUI2D(g, E.ui2d, Ke, ve) : null;
-	for (let [g, b] of Ke.entries()) Je.set(g, b);
-	if (q.rawCamera) for (let g = 0; g < et.length; g += 1) Je.set(et[g], q.rawCamera);
-	let mt = new RuntimeAnimationPlayer(E.animations ?? [], Je, E.activeAnimationId, tt);
-	return Ye = mt, (S?.autoPlayAnimation ?? !0) && mt.clips.length > 0 && mt.play(), {
-		scene: W,
-		view: q,
-		...ct ? { view2D: ct.view2D } : {},
-		sceneData: E,
-		nodesById: Ke,
-		animation: mt,
+	let Ke = S?.view?.scene ?? new Il.Scene(), Je = S?.view;
+	if (!Je) {
+		let b = new Fc.OrbitController(g);
+		b.distance = 12, b.tilt = -28, b.pan = 35, Je = new Il.View3D(g, Ke, b);
+		let S = Je.rawCamera;
+		S && (S.fieldOfView = 60, S.nearClipping = .02, S.farClipping = 2500), g.addView(Je);
+	}
+	let Ye = new RuntimeTextureResolver(g, W), Ze = /* @__PURE__ */ new Map(), Qe = /* @__PURE__ */ new Map(), et = null, tt = !1;
+	reportProgress(40, "Building scene objects...", kf.NODES);
+	let { firstCamera: nt, cameraNodeIds: st, shaderMaterials: ct, disposables: mt, pendingPromises: gt } = hydrateRuntimeNodes(g, Ke, R, Ze, W, Ye, () => {
+		if (!tt) {
+			for (let [g, b] of Ze.entries()) Qe.has(g) || Qe.set(g, b);
+			et?.rebindNodes();
+		}
+	}, (g, b) => {
+		reportProgress(40 + g / Math.max(1, b) * 35, `Loading models (${g}/${b})...`, kf.MODELS);
+	});
+	if (gt.length > 0 && (reportProgress(42, `Loading models (0/${gt.length})...`, kf.MODELS), await Promise.allSettled(gt)), throwIfAborted(O), reportProgress(75, R.environmentAssetId ? "Building HDR environment..." : "Applying environment...", kf.ENVIRONMENT), !S?.view && nt) {
+		let g = Je.rawCamera;
+		g && (typeof nt.camera.fov == "number" && (g.fieldOfView = nt.camera.fov), typeof nt.camera.near == "number" && (g.nearClipping = nt.camera.near), typeof nt.camera.far == "number" && (g.farClipping = nt.camera.far));
+	}
+	let xt = await applyRuntimeEnvironment(g, Ke, Je, R, W, q);
+	throwIfAborted(O), reportProgress(90, "Configuring post-effects & UI...", kf.FINALIZE), applyRuntimePostEffects(g, Je, R.postEffect), applyWindParams(Ke, R.wind);
+	let St = R.ui2d && R.ui2d.length > 0 ? hydrateRuntimeUI2D(g, R.ui2d, Ze, Ye) : null;
+	for (let [g, b] of Ze.entries()) Qe.set(g, b);
+	if (Je.rawCamera) for (let g = 0; g < st.length; g += 1) Qe.set(st[g], Je.rawCamera);
+	let Ct = new RuntimeAnimationPlayer(R.animations ?? [], Qe, R.activeAnimationId, ct);
+	return et = Ct, (S?.autoPlayAnimation ?? !0) && Ct.clips.length > 0 && Ct.play(), reportProgress(100, "Ready", kf.FINALIZE), {
+		scene: Ke,
+		view: Je,
+		...St ? { view2D: St.view2D } : {},
+		sceneData: R,
+		nodesById: Ze,
+		animation: Ct,
 		dispose() {
-			if (!Ze) {
-				Ze = !0, mt.dispose(), ct?.dispose();
-				for (let g = 0; g < nt.length; g += 1) nt[g].destroy();
-				nt.length = 0, ve.dispose(), st && st.destroy();
-				for (let g = 0; g < R.length; g += 1) URL.revokeObjectURL(R[g]);
-				R.length = 0;
+			if (!tt) {
+				tt = !0, Ct.dispose(), St?.dispose();
+				for (let g = 0; g < mt.length; g += 1) mt[g].destroy();
+				mt.length = 0, Ye.dispose(), xt && xt.destroy();
+				for (let g = 0; g < ve.length; g += 1) URL.revokeObjectURL(ve[g]);
+				ve.length = 0;
 			}
 		}
 	};

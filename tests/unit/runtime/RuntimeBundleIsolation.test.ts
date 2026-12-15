@@ -87,5 +87,12 @@ describe('Runtime Bundle Isolation (Zero Editor Code Leak)', () => {
     for (const forbidden of FORBIDDEN_IMPORTS) {
       expect(content).not.toContain(forbidden);
     }
+
+    const dtsPath = 'public/runtime/redgpu-scene-loader.d.ts';
+    expect(fsMod.existsSync(dtsPath)).toBe(true);
+    const dts = fsMod.readFileSync(dtsPath, 'utf8');
+    expect(dts).toContain('export declare function loadRedGPUScene');
+    expect(dts).toContain('LoadRedGPUSceneProgress');
+    expect(dts).toContain('signal?: AbortSignal');
   });
 });

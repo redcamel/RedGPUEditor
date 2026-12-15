@@ -6,7 +6,7 @@ export interface TimelineRulerProps {
   pixelsPerSecond: number;
   scrollTime: number;
   widthPx: number;
-  onSeek: (time: number) => void;
+  onSeek: (time: number, scrubbing: boolean) => void;
   onZoomWheel: (event: ReactWheelEvent<HTMLDivElement>) => void;
 }
 
@@ -53,10 +53,12 @@ export function TimelineRuler({
     if (event.button !== 0) return;
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
-    onSeek(clientXToTime(target, event.clientX));
+    let lastTime = clientXToTime(target, event.clientX);
+    onSeek(lastTime, true);
 
     const handleMove = (moveEvent: PointerEvent) => {
-      onSeek(clientXToTime(target, moveEvent.clientX));
+      lastTime = clientXToTime(target, moveEvent.clientX);
+      onSeek(lastTime, true);
     };
     const cleanup = () => {
       if (target.hasPointerCapture(event.pointerId)) {
@@ -66,6 +68,7 @@ export function TimelineRuler({
       window.removeEventListener('pointerup', cleanup);
       window.removeEventListener('pointercancel', cleanup);
       window.removeEventListener('blur', cleanup);
+      onSeek(lastTime, false);
     };
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', cleanup);

@@ -137,9 +137,13 @@ export function applyAnimatedPropertyDirect(
       node.scaleZ = value;
       return true;
     case ANIMATION_PROPERTY.MAT_OPACITY: {
-      const mat = node.material as { opacity?: number } | null;
+      const mat = node.material as { opacity?: number; transparent?: boolean } | null;
       if (!mat || typeof mat.opacity !== 'number') return false;
-      mat.opacity = Math.max(0, Math.min(1, value));
+      const clamped = Math.max(0, Math.min(1, value));
+      mat.opacity = clamped;
+      if (clamped < 0.999 && mat.transparent === false) {
+        mat.transparent = true;
+      }
       return true;
     }
     case ANIMATION_PROPERTY.MAT_ROUGHNESS: {
@@ -169,18 +173,31 @@ export function applyAnimatedPropertyDirect(
       } else {
         (binding.light as RedGPU.Light.PointLight).lumen = safe;
       }
+      const meta = ctx.getNodeMetadata(node);
+      if (meta?.lightState) {
+        meta.lightState.intensity = safe;
+      }
       return true;
     }
     case ANIMATION_PROPERTY.LIGHT_ELEVATION: {
       const binding = ctx.getLightBinding(node);
       if (binding?.kind !== 'directionalLight') return false;
-      (binding.light as RedGPU.Light.DirectionalLight).elevation = Math.max(-90, Math.min(90, value));
+      const clamped = Math.max(-90, Math.min(90, value));
+      (binding.light as RedGPU.Light.DirectionalLight).elevation = clamped;
+      const meta = ctx.getNodeMetadata(node);
+      if (meta?.lightState) {
+        meta.lightState.elevation = clamped;
+      }
       return true;
     }
     case ANIMATION_PROPERTY.LIGHT_AZIMUTH: {
       const binding = ctx.getLightBinding(node);
       if (binding?.kind !== 'directionalLight') return false;
       (binding.light as RedGPU.Light.DirectionalLight).azimuth = value;
+      const meta = ctx.getNodeMetadata(node);
+      if (meta?.lightState) {
+        meta.lightState.azimuth = value;
+      }
       return true;
     }
     case ANIMATION_PROPERTY.CAMERA_FOV: {

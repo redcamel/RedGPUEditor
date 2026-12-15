@@ -304,7 +304,7 @@ export function cloneAnimationClip(clip: AnimationClip): AnimationClip {
   };
 }
 
-export function sortAndDedupeKeyframes(keyframes: AnimationKeyframe[]): void {
+export function sortKeyframes(keyframes: AnimationKeyframe[]): void {
   keyframes.sort((a, b) => a.time - b.time);
 }
 
@@ -410,7 +410,7 @@ export function normalizeAnimationClip(raw: unknown): AnimationClip | null {
           });
         }
       }
-      sortAndDedupeKeyframes(keyframes);
+      sortKeyframes(keyframes);
       tracks.push({
         id: typeof tr.id === 'string' && tr.id ? tr.id : createAnimationUid('trk'),
         nodeId: tr.nodeId,

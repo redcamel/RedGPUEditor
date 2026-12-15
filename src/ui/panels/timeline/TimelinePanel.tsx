@@ -212,8 +212,14 @@ export function TimelinePanel() {
   const [selectedKeyKeys, setSelectedKeyKeys] = useState<Set<string>>(() => new Set());
   const [addTrackOpen, setAddTrackOpen] = useState(false);
   const [staticTime, setStaticTime] = useState(() => app.timeline.currentTime);
+  const [durDraft, setDurDraft] = useState(() => String(app.timeline.activeClip.duration));
+  const [keyTimeDraft, setKeyTimeDraft] = useState('');
+  const [keyValDraft, setKeyValDraft] = useState('');
 
   const canvasAreaRef = useRef<HTMLDivElement | null>(null);
+  const trackListRef = useRef<HTMLDivElement | null>(null);
+  const dopeSheetScrollRef = useRef<HTMLDivElement | null>(null);
+  const syncingScrollRef = useRef(false);
   const playheadRef = useRef<HTMLDivElement | null>(null);
   const timeReadoutRef = useRef<HTMLSpanElement | null>(null);
   const ppsRef = useRef(pixelsPerSecond);
@@ -228,7 +234,7 @@ export function TimelinePanel() {
   const clips = app.timeline.clips;
 
   const syncPlayheadDom = useCallback(
-    (time: number) => {
+    (time: number, scrubbing = false) => {
       const x = (time - scrollTimeRef.current) * ppsRef.current;
       if (playheadRef.current) {
         playheadRef.current.style.transform = `translate3d(${x}px, 0, 0)`;
@@ -238,15 +244,33 @@ export function TimelinePanel() {
         const frame = Math.round(time * clip.fps);
         timeReadoutRef.current.textContent = `${time.toFixed(2)}s · F${frame}`;
       }
-      if (!app.timeline.isPlaying) {
+      if (!app.timeline.isPlaying && !scrubbing) {
         setStaticTime(time);
       }
     },
     [app, clip.fps]
   );
 
+  const handleTrackListScroll = useCallback((scrollTop: number) => {
+    if (syncingScrollRef.current) return;
+    const target = dopeSheetScrollRef.current;
+    if (!target || Math.abs(target.scrollTop - scrollTop) < 0.5) return;
+    syncingScrollRef.current = true;
+    target.scrollTop = scrollTop;
+    syncingScrollRef.current = false;
+  }, []);
+
+  const handleDopeSheetScroll = useCallback((scrollTop: number) => {
+    if (syncingScrollRef.current) return;
+    const target = trackListRef.current;
+    if (!target || Math.abs(target.scrollTop - scrollTop) < 0.5) return;
+    syncingScrollRef.current = true;
+    target.scrollTop = scrollTop;
+    syncingScrollRef.current = false;
+  }, []);
+
   useEffect(() => {
-    syncPlayheadDom(app.timeline.currentTime);
+    syncPlayheadDom(app.timeline.currentTime, false);
     return app.timeline.onTimeUpdate(syncPlayheadDom);
   }, [app, syncPlayheadDom, pixelsPerSecond, scrollTime]);
 
@@ -255,6 +279,36 @@ export function TimelinePanel() {
       setStaticTime(app.timeline.currentTime);
     }
   }, [app, playback.isPlaying]);
+
+  // Prune stale selected track/keyframe IDs after undo, track removal, or clip switch
+  useEffect(() => {
+    const validTrackIds = new Set<string>();
+    const validKeyRefs = new Set<string>();
+    for (let i = 0; i < clip.tracks.length; i += 1) {
+      const tr = clip.tracks[i];
+      validTrackIds.add(tr.id);
+      for (let k = 0; k < tr.keyframes.length; k += 1) {
+        validKeyRefs.add(`${tr.id}::${tr.keyframes[k].id}`);
+      }
+    }
+    setSelectedTrackId((prev) => (prev && validTrackIds.has(prev) ? prev : null));
+    setSelectedKeyKeys((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      for (const key of prev) {
+        if (!validKeyRefs.has(key)) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      const next = new Set<string>();
+      for (const key of prev) {
+        if (validKeyRefs.has(key)) next.add(key);
+      }
+      return next;
+    });
+  }, [clip.id, clip.tracks, timelineRev]);
 
   useEffect(() => {
     const el = canvasAreaRef.current;
@@ -324,6 +378,21 @@ export function TimelinePanel() {
     return { track, kf };
   }, [clip.tracks, selectedKeyKeys]);
 
+  useEffect(() => {
+    setDurDraft(String(Number(clip.duration.toFixed(3))));
+  }, [clip.id, clip.duration]);
+
+  useEffect(() => {
+    if (!primarySelectedKey) return;
+    setKeyTimeDraft(String(Number(primarySelectedKey.kf.time.toFixed(3))));
+    setKeyValDraft(String(Number(primarySelectedKey.kf.value.toFixed(3))));
+  }, [
+    primarySelectedKey?.track.id,
+    primarySelectedKey?.kf.id,
+    primarySelectedKey?.kf.time,
+    primarySelectedKey?.kf.value,
+  ]);
+
   const availableAddProperties = useMemo<AnimationPropertyPath[]>(() => {
     const targetId = selectedNodeIds[0];
     if (!targetId) return [];
@@ -387,6 +456,16 @@ export function TimelinePanel() {
       data-testid="timeline-panel"
       tabIndex={-1}
       onKeyDown={(event) => {
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
         if (event.key === 'Delete' || event.key === 'Backspace') {
           if (selectedKeyKeys.size > 0) {
             event.preventDefault();
@@ -401,7 +480,11 @@ export function TimelinePanel() {
           <SelectInput
             value={clip.id}
             options={clipOptions}
-            onChange={(nextId) => app.timeline.setActiveClip(nextId)}
+            onChange={(nextId) => {
+              app.timeline.setActiveClip(nextId);
+              setSelectedTrackId(null);
+              setSelectedKeyKeys(new Set());
+            }}
             ariaLabel="Animation Clip"
             variant="compact"
             menuMinWidth={150}
@@ -500,16 +583,26 @@ export function TimelinePanel() {
         <div className={styles.toolbarGroup}>
           <span className={styles.smallLabel}>Dur(s)</span>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             className={styles.numInput}
-            min={0.1}
-            max={600}
-            step={0.5}
-            value={clip.duration}
-            onChange={(event) => {
-              const v = Number(event.target.value);
+            aria-label="Clip Duration"
+            value={durDraft}
+            onChange={(event) => setDurDraft(event.target.value)}
+            onBlur={() => {
+              const v = Number(durDraft.trim());
               if (Number.isFinite(v) && v >= 0.1) {
-                app.timeline.updateClipMeta({ duration: v }, 'tl-dur');
+                app.timeline.updateClipMeta({ duration: v });
+              } else {
+                setDurDraft(String(Number(clip.duration.toFixed(3))));
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.currentTarget.blur();
+              } else if (event.key === 'Escape') {
+                setDurDraft(String(Number(clip.duration.toFixed(3))));
+                event.currentTarget.blur();
               }
             }}
           />
@@ -622,39 +715,55 @@ export function TimelinePanel() {
           </span>
           <span className={styles.smallLabel}>Time</span>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             className={styles.numInput}
-            step={0.05}
-            min={0}
-            max={clip.duration}
-            value={Number(primarySelectedKey.kf.time.toFixed(3))}
-            onChange={(event) => {
-              const v = Number(event.target.value);
+            aria-label="Keyframe Time"
+            value={keyTimeDraft}
+            onChange={(event) => setKeyTimeDraft(event.target.value)}
+            onBlur={() => {
+              const v = Number(keyTimeDraft.trim());
               if (Number.isFinite(v)) {
-                app.timeline.updateKeyframeProps(
-                  primarySelectedKey.track.id,
-                  primarySelectedKey.kf.id,
-                  { time: v },
-                  `kf-time:${primarySelectedKey.kf.id}`
-                );
+                app.timeline.updateKeyframeProps(primarySelectedKey.track.id, primarySelectedKey.kf.id, {
+                  time: v,
+                });
+              } else {
+                setKeyTimeDraft(String(Number(primarySelectedKey.kf.time.toFixed(3))));
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.currentTarget.blur();
+              } else if (event.key === 'Escape') {
+                setKeyTimeDraft(String(Number(primarySelectedKey.kf.time.toFixed(3))));
+                event.currentTarget.blur();
               }
             }}
           />
           <span className={styles.smallLabel}>Val</span>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             className={styles.numInput}
-            step={0.1}
-            value={Number(primarySelectedKey.kf.value.toFixed(3))}
-            onChange={(event) => {
-              const v = Number(event.target.value);
+            aria-label="Keyframe Value"
+            value={keyValDraft}
+            onChange={(event) => setKeyValDraft(event.target.value)}
+            onBlur={() => {
+              const v = Number(keyValDraft.trim());
               if (Number.isFinite(v)) {
-                app.timeline.updateKeyframeProps(
-                  primarySelectedKey.track.id,
-                  primarySelectedKey.kf.id,
-                  { value: v },
-                  `kf-val:${primarySelectedKey.kf.id}`
-                );
+                app.timeline.updateKeyframeProps(primarySelectedKey.track.id, primarySelectedKey.kf.id, {
+                  value: v,
+                });
+              } else {
+                setKeyValDraft(String(Number(primarySelectedKey.kf.value.toFixed(3))));
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.currentTarget.blur();
+              } else if (event.key === 'Escape') {
+                setKeyValDraft(String(Number(primarySelectedKey.kf.value.toFixed(3))));
+                event.currentTarget.blur();
               }
             }}
           />
@@ -753,7 +862,11 @@ export function TimelinePanel() {
             </Popover.Root>
           </div>
 
-          <div className={styles.trackList}>
+          <div
+            ref={trackListRef}
+            className={styles.trackList}
+            onScroll={(event) => handleTrackListScroll(event.currentTarget.scrollTop)}
+          >
             {groups.length === 0 ? (
               <div className={styles.emptyState}>
                 <span>No animation tracks yet.</span>
@@ -989,7 +1102,7 @@ export function TimelinePanel() {
             pixelsPerSecond={pixelsPerSecond}
             scrollTime={scrollTime}
             widthPx={canvasWidthPx}
-            onSeek={(t) => app.timeline.seek(t)}
+            onSeek={(t, scrubbing) => app.timeline.seek(t, { scrubbing })}
             onZoomWheel={handleZoomWheel}
           />
 
@@ -1008,12 +1121,19 @@ export function TimelinePanel() {
               selectedKeyKeys={selectedKeyKeys}
               onSelectTrack={setSelectedTrackId}
               onSelectKeys={setSelectedKeyKeys}
-              onMoveKeys={(moves, mergeKey) => app.timeline.moveKeyframes(moves, mergeKey)}
+              onMoveKeys={(moves, mergeKey, dedupe) =>
+                app.timeline.moveKeyframes(moves, mergeKey, dedupe)
+              }
+              onCommitKeyDrag={(refs, mergeKey) =>
+                app.timeline.dedupeKeyframeCollisions(refs, mergeKey)
+              }
               onDuplicateKeys={(refs, offset, mergeKey) =>
                 app.timeline.duplicateKeyframes(refs, offset, mergeKey)
               }
               onPanScrollTime={setScrollTime}
               onZoomWheel={handleZoomWheel}
+              scrollContainerRef={dopeSheetScrollRef}
+              onVerticalScroll={handleDopeSheetScroll}
             />
           ) : (
             <TimelineCurveEditor
@@ -1026,7 +1146,12 @@ export function TimelinePanel() {
               selectedKeyKeys={selectedKeyKeys}
               onSelectTrack={setSelectedTrackId}
               onSelectKeys={setSelectedKeyKeys}
-              onMoveKeys={(moves, mergeKey) => app.timeline.moveKeyframes(moves, mergeKey)}
+              onMoveKeys={(moves, mergeKey, dedupe) =>
+                app.timeline.moveKeyframes(moves, mergeKey, dedupe)
+              }
+              onCommitKeyDrag={(refs, mergeKey) =>
+                app.timeline.dedupeKeyframeCollisions(refs, mergeKey)
+              }
               onUpdateTangent={(trackId, keyframeId, patch, mergeKey) =>
                 app.timeline.updateKeyframeProps(trackId, keyframeId, patch, mergeKey)
               }

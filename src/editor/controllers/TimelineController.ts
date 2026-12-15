@@ -9,7 +9,7 @@ import {
   createDefaultKeyframe,
   normalizeAnimationClip,
   recomputeAutoTangents,
-  sortAndDedupeKeyframes,
+  sortKeyframes,
   type AnimationClip,
   type AnimationInterpolation,
   type AnimationKeyframe,
@@ -53,7 +53,7 @@ export class TimelineController {
   #isPlaying: boolean = false;
   #autoKeyEnabled: boolean = false;
   #savedBasePose: Map<string, SavedPoseEntry> = new Map();
-  #timeListeners: Set<(time: number) => void> = new Set();
+  #timeListeners: Set<(time: number, scrubbing?: boolean) => void> = new Set();
   #pendingAutoKeyMap: Map<string, { nodeId: string; prop: AnimationPropertyPath; value: number; time: number }> = new Map();
   #autoKeyFlushTimer: ReturnType<typeof setTimeout> | null = null;
   #unsubscribeHistory: Unsubscribe;
@@ -125,16 +125,32 @@ export class TimelineController {
     return false;
   }
 
-  onTimeUpdate(listener: (time: number) => void): Unsubscribe {
+  onTimeUpdate(listener: (time: number, scrubbing?: boolean) => void): Unsubscribe {
     this.#timeListeners.add(listener);
     return () => {
       this.#timeListeners.delete(listener);
     };
   }
 
-  #notifyTimeListeners(): void {
+  #notifyTimeListeners(scrubbing = false): void {
     for (const listener of this.#timeListeners) {
-      listener(this.#currentTime);
+      listener(this.#currentTime, scrubbing);
+    }
+  }
+
+  #notifyAnimatedNodesChanged(): void {
+    const tracks = this.activeClip.tracks;
+    if (tracks.length === 0) return;
+    const seen = new Set<string>();
+    for (let i = 0; i < tracks.length; i += 1) {
+      const nodeId = tracks[i].nodeId;
+      if (seen.has(nodeId)) continue;
+      seen.add(nodeId);
+      this.#ctx.eventBus.emit(EDITOR_EVENT.PROPERTY_CHANGED, {
+        targetId: nodeId,
+        property: 'transform',
+        source: 'timeline',
+      });
     }
   }
 
@@ -158,7 +174,7 @@ export class TimelineController {
     };
   }
 
-  #applySnapshot(snapshot: AnimationClipsStateSnapshot): void {
+  #applySnapshot(snapshot: AnimationClipsStateSnapshot, evaluate = true): void {
     this.#clips =
       snapshot.clips.length > 0
         ? snapshot.clips.map(cloneAnimationClip)
@@ -170,14 +186,17 @@ export class TimelineController {
       this.#currentTime = clip.duration;
       this.#notifyTimeListeners();
     }
-    this.evaluateAt(this.#currentTime);
+    if (evaluate || this.#ctx.history.isReplaying) {
+      this.evaluateAt(this.#currentTime);
+    }
     this.#emitChanged();
   }
 
   #commitMutation(
     name: string,
     mutator: (draft: AnimationClipsStateSnapshot) => boolean,
-    mergeKey?: string
+    mergeKey?: string,
+    evaluateOnApply = true
   ): boolean {
     if (this.#isPlaying) {
       this.pause();
@@ -194,7 +213,7 @@ export class TimelineController {
         name,
         before,
         draft,
-        (next) => this.#applySnapshot(next),
+        (next) => this.#applySnapshot(next, evaluateOnApply),
         mergeKey
       )
     );
@@ -227,10 +246,33 @@ export class TimelineController {
     this.#savedBasePose.clear();
   }
 
+  invalidateBasePose(nodeId?: string): void {
+    if (this.#savedBasePose.size === 0) return;
+    if (!nodeId) {
+      this.#savedBasePose.clear();
+      return;
+    }
+    const prefix = `${nodeId}::`;
+    for (const key of Array.from(this.#savedBasePose.keys())) {
+      if (key.startsWith(prefix)) {
+        this.#savedBasePose.delete(key);
+      }
+    }
+  }
+
   play(): void {
     if (this.#isPlaying) return;
     const clip = this.activeClip;
-    if (this.#currentTime >= clip.duration - TIME_EPSILON) {
+    let maxKeyTime = 0;
+    for (let i = 0; i < clip.tracks.length; i += 1) {
+      const kfs = clip.tracks[i].keyframes;
+      if (kfs.length > 0) {
+        const lastT = kfs[kfs.length - 1].time;
+        if (lastT > maxKeyTime) maxKeyTime = lastT;
+      }
+    }
+    const rewindThreshold = maxKeyTime > TIME_EPSILON ? maxKeyTime : clip.duration;
+    if (this.#currentTime >= rewindThreshold - TIME_EPSILON) {
       this.#currentTime = 0;
     }
     this.#captureBasePose();
@@ -243,6 +285,7 @@ export class TimelineController {
   pause(): void {
     if (!this.#isPlaying) return;
     this.#isPlaying = false;
+    this.#notifyAnimatedNodesChanged();
     this.#emitPlaybackChanged();
   }
 
@@ -262,18 +305,26 @@ export class TimelineController {
     if (this.#savedBasePose.size > 0) {
       this.#restoreBasePose();
     }
-    this.#notifyTimeListeners();
+    this.#notifyTimeListeners(false);
+    this.#notifyAnimatedNodesChanged();
     if (wasPlaying || this.#currentTime === 0) {
       this.#emitPlaybackChanged();
     }
   }
 
-  seek(time: number): void {
+  seek(time: number, options?: { scrubbing?: boolean }): void {
     const clip = this.activeClip;
     const clamped = Math.max(0, Math.min(clip.duration, Number.isFinite(time) ? time : 0));
+    if (clip.tracks.length > 0) {
+      this.#captureBasePose();
+    }
     this.#currentTime = clamped;
     this.evaluateAt(clamped);
-    this.#notifyTimeListeners();
+    const scrubbing = Boolean(options?.scrubbing);
+    this.#notifyTimeListeners(scrubbing);
+    if (!scrubbing) {
+      this.#notifyAnimatedNodesChanged();
+    }
   }
 
   tick(dtSec: number): void {
@@ -399,7 +450,7 @@ export class TimelineController {
       clip.tracks.push(track);
       createdId = track.id;
       return true;
-    });
+    }, undefined, false);
     return createdId;
   }
 
@@ -416,16 +467,6 @@ export class TimelineController {
       const beforeLen = clip.tracks.length;
       clip.tracks = clip.tracks.filter((t) => !idSet.has(t.id));
       return clip.tracks.length !== beforeLen;
-    });
-  }
-
-  toggleTrackEnabled(trackId: string): boolean {
-    return this.#commitMutation('Toggle Animation Track', (draft) => {
-      const clip = draft.clips.find((c) => c.id === draft.activeClipId);
-      const track = clip?.tracks.find((t) => t.id === trackId);
-      if (!track) return false;
-      track.enabled = !track.enabled;
-      return true;
     });
   }
 
@@ -483,7 +524,7 @@ export class TimelineController {
               interpolation: options?.interpolation,
             })
           );
-          sortAndDedupeKeyframes(track.keyframes);
+          sortKeyframes(track.keyframes);
         }
         recomputeAutoTangents(track.keyframes);
         if (safeTime > clip.duration) {
@@ -491,7 +532,8 @@ export class TimelineController {
         }
         return true;
       },
-      options?.mergeKey
+      options?.mergeKey,
+      false
     );
   }
 
@@ -533,7 +575,7 @@ export class TimelineController {
           existing.value = item.value;
         } else {
           track.keyframes.push(createDefaultKeyframe(safeTime, item.value));
-          sortAndDedupeKeyframes(track.keyframes);
+          sortKeyframes(track.keyframes);
         }
         recomputeAutoTangents(track.keyframes);
       }
@@ -541,20 +583,7 @@ export class TimelineController {
         clip.duration = Math.min(600, Math.ceil(safeTime));
       }
       return true;
-    });
-  }
-
-  toggleKeyframeAtCurrentTime(nodeId: string, property: AnimationPropertyPath): boolean {
-    const track = this.activeClip.tracks.find(
-      (t) => t.nodeId === nodeId && t.property === property
-    );
-    const existing = track?.keyframes.find(
-      (kf) => Math.abs(kf.time - this.#currentTime) <= TIME_EPSILON
-    );
-    if (track && existing) {
-      return this.removeKeyframes([{ trackId: track.id, keyframeId: existing.id }]);
-    }
-    return this.upsertKeyframe(nodeId, property, this.#currentTime);
+    }, undefined, false);
   }
 
   #clearPendingAutoKeys(): void {
@@ -597,7 +626,7 @@ export class TimelineController {
             existing.value = item.value;
           } else {
             track.keyframes.push(createDefaultKeyframe(safeTime, item.value));
-            sortAndDedupeKeyframes(track.keyframes);
+            sortKeyframes(track.keyframes);
           }
           recomputeAutoTangents(track.keyframes);
           if (safeTime > maxTime) maxTime = safeTime;
@@ -607,7 +636,8 @@ export class TimelineController {
         }
         return true;
       },
-      mergeKey
+      mergeKey,
+      false
     );
   }
 
@@ -616,7 +646,7 @@ export class TimelineController {
     property: string,
     source?: string
   ): boolean {
-    if (!this.#autoKeyEnabled || this.#isPlaying) return false;
+    if (this.#isPlaying) return false;
     if (this.#ctx.history.isReplaying) return false;
     if (!nodeId || source === 'undo' || source === 'redo' || source === 'timeline') {
       return false;
@@ -626,14 +656,27 @@ export class TimelineController {
     if (candidates.length === 0) return false;
 
     const currentTime = this.#currentTime;
+    const allowCreate = this.#autoKeyEnabled;
     const toRecord: Array<{ nodeId: string; prop: AnimationPropertyPath; value: number; time: number }> = [];
     for (let i = 0; i < candidates.length; i += 1) {
       const prop = candidates[i];
-      const val = this.#ctx.viewport.readAnimatedPropertyDirect(nodeId, prop);
-      if (val === null) continue;
       const existingTrack = this.activeClip.tracks.find(
         (t) => t.nodeId === nodeId && t.property === prop
       );
+      if (!allowCreate) {
+        // Auto-Key OFF: only update keyframes that already exist at currentTime
+        const existingKf = existingTrack?.keyframes.find(
+          (kf) => Math.abs(kf.time - currentTime) <= TIME_EPSILON
+        );
+        if (!existingKf) continue;
+        const val = this.#ctx.viewport.readAnimatedPropertyDirect(nodeId, prop);
+        if (val === null || Math.abs(existingKf.value - val) <= 1e-4) continue;
+        toRecord.push({ nodeId, prop, value: val, time: existingKf.time });
+        continue;
+      }
+
+      const val = this.#ctx.viewport.readAnimatedPropertyDirect(nodeId, prop);
+      if (val === null) continue;
       if (existingTrack && existingTrack.keyframes.length > 0) {
         const evaluated = evaluateTrackAtTime(existingTrack, currentTime);
         if (Math.abs(evaluated - val) <= 1e-4) continue;
@@ -691,7 +734,7 @@ export class TimelineController {
     });
   }
 
-  moveKeyframes(moves: KeyframeMoveSpec[], mergeKey?: string): boolean {
+  moveKeyframes(moves: KeyframeMoveSpec[], mergeKey?: string, dedupe = true): boolean {
     if (moves.length === 0) return false;
     return this.#commitMutation(
       'Move Keyframes',
@@ -722,26 +765,89 @@ export class TimelineController {
 
         if (touchedTracks.size === 0) return false;
 
-        // Deduplicate same-time collisions safely (moved key wins) to prevent dt === 0 NaN
         for (const track of touchedTracks) {
-          const movedIds = movedIdsByTrack.get(track);
-          sortAndDedupeKeyframes(track.keyframes);
+          sortKeyframes(track.keyframes);
+          if (dedupe) {
+            const movedIds = movedIdsByTrack.get(track);
+            const deduped: AnimationKeyframe[] = [];
+            for (let i = 0; i < track.keyframes.length; i += 1) {
+              const cur = track.keyframes[i];
+              const prev = deduped.length > 0 ? deduped[deduped.length - 1] : null;
+              if (prev && Math.abs(cur.time - prev.time) <= TIME_EPSILON) {
+                if (movedIds?.has(cur.id)) {
+                  deduped[deduped.length - 1] = cur;
+                }
+              } else {
+                deduped.push(cur);
+              }
+            }
+            track.keyframes = deduped;
+          }
+          recomputeAutoTangents(track.keyframes);
+        }
+        return true;
+      },
+      mergeKey
+    );
+  }
+
+  dedupeKeyframeCollisions(refs: KeyframeRef[], mergeKey?: string): boolean {
+    if (refs.length === 0) return false;
+    const clipNow = this.activeClip;
+    const byTrack = new Map<string, Set<string>>();
+    for (let i = 0; i < refs.length; i += 1) {
+      let set = byTrack.get(refs[i].trackId);
+      if (!set) {
+        set = new Set();
+        byTrack.set(refs[i].trackId, set);
+      }
+      set.add(refs[i].keyframeId);
+    }
+
+    // Only commit when an actual same-time collision exists (avoids extra Undo steps)
+    let hasCollision = false;
+    for (const trackId of byTrack.keys()) {
+      const tr = clipNow.tracks.find((t) => t.id === trackId);
+      if (!tr || tr.keyframes.length < 2) continue;
+      for (let i = 1; i < tr.keyframes.length; i += 1) {
+        if (Math.abs(tr.keyframes[i].time - tr.keyframes[i - 1].time) <= TIME_EPSILON) {
+          hasCollision = true;
+          break;
+        }
+      }
+      if (hasCollision) break;
+    }
+    if (!hasCollision) return false;
+
+    return this.#commitMutation(
+      'Move Keyframes',
+      (draft) => {
+        const clip = draft.clips.find((c) => c.id === draft.activeClipId);
+        if (!clip) return false;
+        let changed = false;
+        for (const [trackId, movedIds] of byTrack.entries()) {
+          const track = clip.tracks.find((t) => t.id === trackId);
+          if (!track || track.keyframes.length < 2) continue;
+          sortKeyframes(track.keyframes);
           const deduped: AnimationKeyframe[] = [];
           for (let i = 0; i < track.keyframes.length; i += 1) {
             const cur = track.keyframes[i];
             const prev = deduped.length > 0 ? deduped[deduped.length - 1] : null;
             if (prev && Math.abs(cur.time - prev.time) <= TIME_EPSILON) {
-              if (movedIds?.has(cur.id)) {
+              changed = true;
+              if (movedIds.has(cur.id)) {
                 deduped[deduped.length - 1] = cur;
               }
             } else {
               deduped.push(cur);
             }
           }
-          track.keyframes = deduped;
-          recomputeAutoTangents(track.keyframes);
+          if (changed) {
+            track.keyframes = deduped;
+            recomputeAutoTangents(track.keyframes);
+          }
         }
-        return true;
+        return changed;
       },
       mergeKey
     );
@@ -776,7 +882,7 @@ export class TimelineController {
           touched.add(track);
         }
         for (const track of touched) {
-          sortAndDedupeKeyframes(track.keyframes);
+          sortKeyframes(track.keyframes);
           recomputeAutoTangents(track.keyframes);
         }
         return createdRefs.length > 0;
@@ -804,7 +910,8 @@ export class TimelineController {
         const track = clip?.tracks.find((t) => t.id === trackId);
         const kf = track?.keyframes.find((k) => k.id === keyframeId);
         if (!clip || !track || !kf) return false;
-        if (typeof patch.time === 'number' && Number.isFinite(patch.time)) {
+        const timeChanged = typeof patch.time === 'number' && Number.isFinite(patch.time);
+        if (timeChanged && typeof patch.time === 'number') {
           kf.time = Math.max(0, Math.min(clip.duration, patch.time));
         }
         if (typeof patch.value === 'number' && Number.isFinite(patch.value)) {
@@ -822,7 +929,22 @@ export class TimelineController {
         if (patch.outTangent) {
           kf.outTangent = [patch.outTangent[0], patch.outTangent[1]];
         }
-        sortAndDedupeKeyframes(track.keyframes);
+        sortKeyframes(track.keyframes);
+        if (timeChanged) {
+          const deduped: AnimationKeyframe[] = [];
+          for (let i = 0; i < track.keyframes.length; i += 1) {
+            const cur = track.keyframes[i];
+            const prev = deduped.length > 0 ? deduped[deduped.length - 1] : null;
+            if (prev && Math.abs(cur.time - prev.time) <= TIME_EPSILON) {
+              if (cur.id === keyframeId) {
+                deduped[deduped.length - 1] = cur;
+              }
+            } else {
+              deduped.push(cur);
+            }
+          }
+          track.keyframes = deduped;
+        }
         recomputeAutoTangents(track.keyframes);
         return true;
       },
@@ -843,37 +965,39 @@ export class TimelineController {
         const idx = track.keyframes.findIndex((k) => k.id === ref.keyframeId);
         if (idx === -1) continue;
         const kf = track.keyframes[idx];
+        const prevKf = idx > 0 ? track.keyframes[idx - 1] : null;
         const nextKf = idx < track.keyframes.length - 1 ? track.keyframes[idx + 1] : null;
-        const dt = nextKf ? Math.max(0.05, nextKf.time - kf.time) : 0.3;
-        const dv = nextKf ? nextKf.value - kf.value : 0;
+        const startKf = nextKf ? kf : (prevKf ?? kf);
+        const endKf = nextKf ?? (prevKf ? kf : null);
+        const dt = endKf ? Math.max(0.05, endKf.time - startKf.time) : 0.3;
 
         if (preset === EASING_PRESET.STEP) {
-          kf.interpolation = ANIMATION_INTERPOLATION.STEP;
+          startKf.interpolation = ANIMATION_INTERPOLATION.STEP;
         } else if (preset === EASING_PRESET.LINEAR) {
-          kf.interpolation = ANIMATION_INTERPOLATION.LINEAR;
+          startKf.interpolation = ANIMATION_INTERPOLATION.LINEAR;
         } else if (preset === EASING_PRESET.EASE_IN) {
-          kf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
-          kf.tangentMode = TANGENT_MODE.BROKEN;
-          kf.outTangent = [dt * 0.42, 0];
-          if (nextKf) {
-            nextKf.tangentMode = TANGENT_MODE.BROKEN;
-            nextKf.inTangent = [0, 0];
+          startKf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
+          startKf.tangentMode = TANGENT_MODE.BROKEN;
+          startKf.outTangent = [dt * 0.42, 0];
+          if (endKf) {
+            endKf.tangentMode = TANGENT_MODE.BROKEN;
+            endKf.inTangent = [0, 0];
           }
         } else if (preset === EASING_PRESET.EASE_OUT) {
-          kf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
-          kf.tangentMode = TANGENT_MODE.BROKEN;
-          kf.outTangent = [0, 0];
-          if (nextKf) {
-            nextKf.tangentMode = TANGENT_MODE.BROKEN;
-            nextKf.inTangent = [-dt * 0.42, 0];
+          startKf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
+          startKf.tangentMode = TANGENT_MODE.BROKEN;
+          startKf.outTangent = [0, 0];
+          if (endKf) {
+            endKf.tangentMode = TANGENT_MODE.BROKEN;
+            endKf.inTangent = [-dt * 0.42, 0];
           }
         } else if (preset === EASING_PRESET.EASE_IN_OUT) {
-          kf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
-          kf.tangentMode = TANGENT_MODE.BROKEN;
-          kf.outTangent = [dt * 0.42, dv * 0];
-          if (nextKf) {
-            nextKf.tangentMode = TANGENT_MODE.BROKEN;
-            nextKf.inTangent = [-dt * 0.42, 0];
+          startKf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
+          startKf.tangentMode = TANGENT_MODE.BROKEN;
+          startKf.outTangent = [dt * 0.42, 0];
+          if (endKf) {
+            endKf.tangentMode = TANGENT_MODE.BROKEN;
+            endKf.inTangent = [-dt * 0.42, 0];
           }
         }
         changed = true;
@@ -966,6 +1090,7 @@ function resolveAutoKeyCandidates(property: string): AnimationPropertyPath[] {
   if (property === 'material') return AUTO_KEY_MATERIAL_ALL;
   if (property === 'light') return AUTO_KEY_LIGHT_ALL;
   if (property === 'camera') return [ANIMATION_PROPERTY.CAMERA_FOV];
-  if (property === 'transform2D' || property === 'ui2d') return AUTO_KEY_UI2D_ALL;
+  const lower = property.toLowerCase();
+  if (lower === 'transform2d' || lower === 'ui2d' || lower === 'sprite2d') return AUTO_KEY_UI2D_ALL;
   return AUTO_KEY_EMPTY;
 }

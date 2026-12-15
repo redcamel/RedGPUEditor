@@ -38,7 +38,8 @@ export interface TimelineCurveEditorProps {
   selectedKeyKeys: Set<string>;
   onSelectTrack: (trackId: string) => void;
   onSelectKeys: (nextKeys: Set<string>) => void;
-  onMoveKeys: (moves: KeyframeMoveSpec[], mergeKey: string) => void;
+  onMoveKeys: (moves: KeyframeMoveSpec[], mergeKey: string, dedupe?: boolean) => void;
+  onCommitKeyDrag: (refs: KeyframeRef[], mergeKey: string) => void;
   onUpdateTangent: (
     trackId: string,
     keyframeId: string,
@@ -74,6 +75,7 @@ export function TimelineCurveEditor({
   onSelectTrack,
   onSelectKeys,
   onMoveKeys,
+  onCommitKeyDrag,
   onUpdateTangent,
   onApplyEasingPreset,
   onLivePreviewSeek,
@@ -150,7 +152,15 @@ export function TimelineCurveEditor({
     const startY = event.clientY;
     const origTime = kf.time;
     const origVal = kf.value;
+    const lockedRange = { minValue: activeRange.minValue, maxValue: activeRange.maxValue };
+    setYRangeOverride(lockedRange);
+    const dragView: CurveViewportTransform = {
+      ...view,
+      minValue: lockedRange.minValue,
+      maxValue: lockedRange.maxValue,
+    };
     const mergeKey = `curve-key:${kf.id}:${Date.now()}`;
+    let movedAny = false;
 
     const handleMove = (moveEvent: PointerEvent) => {
       const dx = moveEvent.clientX - startX;
@@ -160,10 +170,15 @@ export function TimelineCurveEditor({
       const moveY = !lockAxis || Math.abs(dy) > Math.abs(dx);
       const rawTime = moveX ? origTime + dx / pixelsPerSecond : origTime;
       const nextTime = Math.max(0, Math.min(duration, Math.round(rawTime * fps) / fps));
-      const basePy = valueToCurveY(origVal, view);
-      const nextVal = moveY ? curveYToValue(basePy + dy, view) : origVal;
+      const basePy = valueToCurveY(origVal, dragView);
+      const nextVal = moveY ? curveYToValue(basePy + dy, dragView) : origVal;
 
-      onMoveKeys([{ trackId: track.id, keyframeId: kf.id, nextTime, nextValue: nextVal }], mergeKey);
+      movedAny = true;
+      onMoveKeys(
+        [{ trackId: track.id, keyframeId: kf.id, nextTime, nextValue: nextVal }],
+        mergeKey,
+        false
+      );
       onLivePreviewSeek();
     };
 
@@ -172,6 +187,9 @@ export function TimelineCurveEditor({
       window.removeEventListener('pointerup', cleanup);
       window.removeEventListener('pointercancel', cleanup);
       window.removeEventListener('blur', cleanup);
+      if (movedAny) {
+        onCommitKeyDrag([{ trackId: track.id, keyframeId: kf.id }], mergeKey);
+      }
     };
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', cleanup);
@@ -189,6 +207,18 @@ export function TimelineCurveEditor({
     event.stopPropagation();
     const container = containerRef.current;
     if (!container) return;
+    const kfIdx = track.keyframes.findIndex((k) => k.id === kf.id);
+    const prevKf = kfIdx > 0 ? track.keyframes[kfIdx - 1] : null;
+    const nextKf = kfIdx >= 0 && kfIdx < track.keyframes.length - 1 ? track.keyframes[kfIdx + 1] : null;
+    const maxInSpan = prevKf ? Math.max(0, kf.time - prevKf.time) : Number.POSITIVE_INFINITY;
+    const maxOutSpan = nextKf ? Math.max(0, nextKf.time - kf.time) : Number.POSITIVE_INFINITY;
+    const lockedRange = { minValue: activeRange.minValue, maxValue: activeRange.maxValue };
+    setYRangeOverride(lockedRange);
+    const dragView: CurveViewportTransform = {
+      ...view,
+      minValue: lockedRange.minValue,
+      maxValue: lockedRange.maxValue,
+    };
     const mergeKey = `curve-tan:${kf.id}:${side}:${Date.now()}`;
 
     const handleMove = (moveEvent: PointerEvent) => {
@@ -196,10 +226,13 @@ export function TimelineCurveEditor({
       const px = moveEvent.clientX - rect.left;
       const py = moveEvent.clientY - rect.top;
       const handleTime = scrollTime + px / pixelsPerSecond;
-      const handleVal = curveYToValue(py, view);
+      const handleVal = curveYToValue(py, dragView);
       const rawDt = handleTime - kf.time;
       const rawDv = handleVal - kf.value;
-      const clampedDt = side === 'in' ? Math.min(0, rawDt) : Math.max(0, rawDt);
+      const clampedDt =
+        side === 'in'
+          ? Math.max(-maxInSpan, Math.min(0, rawDt))
+          : Math.min(maxOutSpan, Math.max(0, rawDt));
       const nextMode =
         kf.tangentMode === TANGENT_MODE.BROKEN ? TANGENT_MODE.BROKEN : TANGENT_MODE.ALIGNED;
 
@@ -213,7 +246,8 @@ export function TimelineCurveEditor({
           tangentMode: nextMode,
         };
         if (nextMode === TANGENT_MODE.ALIGNED) {
-          patch.outTangent = computeAlignedOppositeTangent(clampedDt, rawDv, kf.outTangent, 1);
+          const opp = computeAlignedOppositeTangent(clampedDt, rawDv, kf.outTangent, 1);
+          patch.outTangent = [Math.min(maxOutSpan, opp[0]), opp[1]];
         }
         onUpdateTangent(track.id, kf.id, patch, mergeKey);
       } else {
@@ -226,7 +260,8 @@ export function TimelineCurveEditor({
           tangentMode: nextMode,
         };
         if (nextMode === TANGENT_MODE.ALIGNED) {
-          patch.inTangent = computeAlignedOppositeTangent(clampedDt, rawDv, kf.inTangent, -1);
+          const opp = computeAlignedOppositeTangent(clampedDt, rawDv, kf.inTangent, -1);
+          patch.inTangent = [Math.max(-maxInSpan, opp[0]), opp[1]];
         }
         onUpdateTangent(track.id, kf.id, patch, mergeKey);
       }
@@ -288,6 +323,10 @@ export function TimelineCurveEditor({
         data-testid="timeline-curve-editor"
         onWheel={onZoomWheel}
         onPointerDown={(event) => {
+          if (event.button === 0 && !event.ctrlKey && !event.shiftKey) {
+            onSelectKeys(new Set());
+            return;
+          }
           if (event.button === 1) {
             event.preventDefault();
             const startX = event.clientX;
@@ -351,13 +390,15 @@ export function TimelineCurveEditor({
                     stroke={meta.channelColor}
                     strokeWidth={isFocused ? 2 : 1.2}
                   />
-                  {track.keyframes.map((kf) => {
+                  {track.keyframes.map((kf, kfIdx) => {
                     const kx = timeToCurveX(kf.time, view);
                     const ky = valueToCurveY(kf.value, view);
                     const refKey = makeKeyRefKey(track.id, kf.id);
                     const isSelected = selectedKeyKeys.has(refKey);
                     const showTangents =
                       isSelected && kf.interpolation === ANIMATION_INTERPOLATION.BEZIER;
+                    const showInHandle = showTangents && kfIdx > 0;
+                    const showOutHandle = showTangents && kfIdx < track.keyframes.length - 1;
                     const inX = timeToCurveX(kf.time + kf.inTangent[0], view);
                     const inY = valueToCurveY(kf.value + kf.inTangent[1], view);
                     const outX = timeToCurveX(kf.time + kf.outTangent[0], view);
@@ -365,7 +406,7 @@ export function TimelineCurveEditor({
 
                     return (
                       <g key={kf.id}>
-                        {showTangents ? (
+                        {showInHandle ? (
                           <>
                             <line
                               x1={kx}
@@ -386,6 +427,10 @@ export function TimelineCurveEditor({
                               style={{ cursor: 'grab' }}
                               onPointerDown={(e) => startTangentDrag(e, track, kf, 'in')}
                             />
+                          </>
+                        ) : null}
+                        {showOutHandle ? (
+                          <>
                             <line
                               x1={kx}
                               y1={ky}

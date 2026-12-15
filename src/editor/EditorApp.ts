@@ -1635,7 +1635,8 @@ export class EditorApp {
         if (property === 'environment' || property === 'environmentAsset') {
           scheduleEnvThumbRefresh();
         }
-        if (this.#timeline.autoKeyEnabled) {
+        if (source !== 'timeline' && targetId) {
+          this.#timeline.invalidateBasePose(targetId);
           this.#timeline.recordAutoKeyFromPropertyChange(targetId, property, source);
         }
       }),

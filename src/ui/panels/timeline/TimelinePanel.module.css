@@ -513,6 +513,22 @@
   background: var(--ed-accent-secondary);
 }
 
+.summaryDiamondPartial {
+  background: var(--ed-bg-0);
+  border: 1.5px solid var(--ed-text-secondary);
+}
+
+.summaryDiamondPartial:hover {
+  background: var(--ed-bg-1);
+  border-color: var(--ed-accent-secondary);
+}
+
+.summaryDiamondSelected {
+  box-shadow: 0 0 0 2px #f5c451;
+  border-color: #f5c451;
+  z-index: 3;
+}
+
 .playheadLine {
   position: absolute;
   top: 0;
@@ -606,6 +622,8 @@
 }
 
 .curveToolbar {
+  position: relative;
+  z-index: 9;
   display: flex;
   align-items: center;
   gap: 6px;

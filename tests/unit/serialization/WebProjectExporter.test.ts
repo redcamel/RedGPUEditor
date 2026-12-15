@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { extractZipBuffer } from '../../../src/editor/assets/ZipArchiveExtractor';
-import {
-  EXPORT_LANGUAGE,
-  generateRuntimeCodeSnippet,
-} from '../../../src/editor/serialization/CodeSnippetGenerator';
-import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
 import { collectReferencedAssetIdsFromSceneJson } from '../../../src/editor/serialization/SceneAssetRefCollector';
-import {
-  buildStandaloneHtmlBlob,
-  buildWebProjectZipBlob,
-} from '../../../src/editor/serialization/WebProjectExporter';
+import { SCENE_SCHEMA_VERSION } from '../../../src/editor/serialization/SceneSchema';
+import { buildStandaloneHtmlBlob } from '../../../src/editor/serialization/WebProjectExporter';
 import {
   dataUrlToBlob,
   detectGltfBinaryExtension,
@@ -17,77 +9,7 @@ import {
   extractFileExtension,
 } from '../../../src/runtime/RuntimeAssetUrlUtils';
 
-const textDecoder = new TextDecoder('utf-8');
-
-describe('WebProjectExporter & CodeSnippetGenerator', () => {
-  it('generates runnable TS and JS snippets referencing loadRedGPUScene', () => {
-    const jsSnippet = generateRuntimeCodeSnippet({
-      language: EXPORT_LANGUAGE.JS,
-      autoPlayAnimation: true,
-    });
-    expect(jsSnippet).toContain("import * as RedGPU from 'redgpu'");
-    expect(jsSnippet).toContain("import { loadRedGPUScene } from './redgpu-scene-loader.js'");
-    expect(jsSnippet).toContain('autoPlayAnimation: true');
-
-    const tsSnippet = generateRuntimeCodeSnippet({
-      language: EXPORT_LANGUAGE.TS,
-      autoPlayAnimation: false,
-    });
-    expect(tsSnippet).toContain('HTMLCanvasElement | null');
-    expect(tsSnippet).toContain('autoPlayAnimation: false');
-  });
-
-  it('packs standalone Vite web project .zip with embedded runtime loader and zero file:../RedGPU leaks', async () => {
-    const sceneJson = JSON.stringify({
-      schemaVersion: SCENE_SCHEMA_VERSION,
-      sceneId: 'export-scene-1',
-      sceneName: 'Hero Studio',
-      nodes: [],
-      assets: { geometries: {}, materials: {} },
-    });
-    const dummyTex = new Uint8Array([1, 2, 3, 4]);
-
-    const zipBlob = buildWebProjectZipBlob({
-      sceneName: 'Hero Studio',
-      sceneJson,
-      runtimeLoaderSource: 'export async function loadRedGPUScene() { return {}; }\n',
-      language: EXPORT_LANGUAGE.TS,
-      autoPlayAnimation: true,
-      assets: [
-        {
-          assetId: 'tex-a',
-          kind: 'texture',
-          name: 'wood.png',
-          extension: 'png',
-          mimeType: 'image/png',
-          byteLength: 4,
-          contentKey: 'sha-wood',
-          thumbnailDataUrl: null,
-          createdAt: 1,
-          buffer: dummyTex.buffer.slice(0),
-        },
-      ],
-    });
-
-    const extracted = await extractZipBuffer('Hero_Studio_web.zip', await zipBlob.arrayBuffer());
-    const paths = extracted.files.map((f) => f.relativePath ?? f.name).sort();
-    expect(paths).toEqual([
-      'README.md',
-      'index.html',
-      'package.json',
-      'public/assets/tex-a_wood.png',
-      'public/scene.redgpu.json',
-      'src/main.ts',
-      'src/redgpu-scene-loader.js',
-    ]);
-
-    const pkgEntry = extracted.files.find((f) => f.name === 'package.json');
-    const pkgText = pkgEntry ? textDecoder.decode(pkgEntry.buffer) : '';
-    expect(pkgText).not.toContain('file:../RedGPU');
-    const pkg = JSON.parse(pkgText) as { dependencies: Record<string, string> };
-    expect(pkg.dependencies.redgpu).toBe('latest');
-  });
-
+describe('Standalone HTML Exporter & Runtime Asset URL Utils', () => {
   it('builds a 100% offline self-contained single HTML file with zero CDN dependencies', async () => {
     const sceneJson = JSON.stringify({
       schemaVersion: SCENE_SCHEMA_VERSION,

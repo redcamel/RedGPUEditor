@@ -88,7 +88,6 @@ import { TimelineController } from './controllers/TimelineController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
 import type { RecentFileRecord } from './serialization/AutoSaveStore';
-import type { ExportLanguage } from './serialization/CodeSnippetGenerator';
 import type { LocalFileHandleLike } from './serialization/LocalSceneFileBridge';
 import {
   loadViewportPrefs,
@@ -1403,13 +1402,6 @@ export class EditorApp {
 
   async exportProjectPackageBlob(): Promise<Blob> {
     return this.#persistence.exportProjectPackageBlob();
-  }
-
-  async exportWebProjectZipBlob(options?: {
-    language?: ExportLanguage;
-    autoPlayAnimation?: boolean;
-  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    return this.#persistence.exportWebProjectZipBlob(options);
   }
 
   async exportStandaloneHtmlBlob(options?: {

@@ -205,7 +205,7 @@ export function buildWorkspaceTopBarSchema(
           },
           {
             id: 'export-web-project',
-            label: 'Export Web Project...',
+            label: 'Export Standalone HTML...',
             icon: MENU_ICON_SVG.exportWeb,
             dividerBefore: true,
             action: onRequestExportWebProject,

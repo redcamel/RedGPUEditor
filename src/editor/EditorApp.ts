@@ -81,10 +81,13 @@ import {
   ScenePersistenceController,
   type ImportSceneJsonOptions,
   type OpenLocalSceneResult,
-  type PublishWebOptions,
   type SaveSceneAsResult,
   type SaveSceneResult,
 } from './controllers/ScenePersistenceController';
+import {
+  SceneWebPublishController,
+  type PublishWebOptions,
+} from './controllers/SceneWebPublishController';
 import { TimelineController } from './controllers/TimelineController';
 import { UI2DController } from './controllers/UI2DController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
@@ -120,6 +123,7 @@ export class EditorApp {
   #materials: MaterialAssetController;
   #assetLibrary: AssetLibraryController;
   #persistence: ScenePersistenceController;
+  #webPublish: SceneWebPublishController;
   #timeline: TimelineController;
 
   #viewportPrefs: ViewportPrefsSnapshot;
@@ -256,6 +260,13 @@ export class EditorApp {
     this.#timeline = new TimelineController(controllerCtx);
     this.#viewport.setOnBeforeRender((dtSec) => {
       this.#timeline.tick(dtSec);
+    });
+
+    this.#webPublish = new SceneWebPublishController({
+      exportSceneJson: () => this.#persistence.exportSceneJson(),
+      getSceneName: () => this.#state.sceneName,
+      getCameraPose: () => this.#viewport.getCameraPose(),
+      exportAssetForPackage: (assetId) => this.#assetImporter.exportAssetForPackage(assetId),
     });
 
     this.#viewport.setBatchTransformHandler((items, mergeKey) => {
@@ -1408,13 +1419,13 @@ export class EditorApp {
   async exportStandaloneHtmlBlob(
     options?: PublishWebOptions
   ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    return this.#persistence.exportStandaloneHtmlBlob(options);
+    return this.#webPublish.exportStandaloneHtmlBlob(options);
   }
 
   async exportStaticWebBundleZipBlob(
     options?: PublishWebOptions
   ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    return this.#persistence.exportStaticWebBundleZipBlob(options);
+    return this.#webPublish.exportStaticWebBundleZipBlob(options);
   }
 
   async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {

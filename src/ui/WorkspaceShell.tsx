@@ -8,7 +8,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
   type RedDokiaController,
@@ -17,16 +17,7 @@ import {
   type RedDokiaViewSchema,
 } from 'reddokia/react';
 import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
-import { isZipMagicBytes } from '../editor/assets/ZipArchivePacker';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
-import type { RecentFileRecord } from '../editor/serialization/AutoSaveStore';
-import {
-  isLocalFileHandleLike,
-  stripSceneFileExtension,
-  type LocalFileHandleLike,
-  type LocalFileWritableData,
-} from '../editor/serialization/LocalSceneFileBridge';
-import { attachPwaLaunchQueue } from '../editor/serialization/PwaLaunchQueueBridge';
 import { collectInputAssetSources } from './utils/droppedFilesCollector';
 import { useEditorApp } from './EditorAppContext';
 import {
@@ -34,6 +25,8 @@ import {
   useLocalFileState,
   useSceneName,
 } from './hooks/useEditorState';
+import { useRuntimePreview } from './hooks/useRuntimePreview';
+import { useWorkspaceFileActions } from './hooks/useWorkspaceFileActions';
 import {
   RIGHT_PANEL_MAX_WIDTH,
   RIGHT_PANEL_MIN_WIDTH,
@@ -81,17 +74,6 @@ const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   shader: Code2,
 });
 
-function downloadSceneFile(filename: string, payload: LocalFileWritableData): void {
-  const blob =
-    payload instanceof Blob ? payload : new Blob([payload], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 function hasLayoutNodeId(node: RedDokiaLayoutNode, targetId: string): boolean {
   if (node.id === targetId) return true;
   if (node.type === 'split') {
@@ -112,22 +94,10 @@ function hasLayoutViewId(node: RedDokiaLayoutNode, targetViewId: string): boolea
   return false;
 }
 
-type PendingOpenIntent =
-  | { kind: 'picker' }
-  | { kind: 'handle'; handle: LocalFileHandleLike }
-  | { kind: 'file'; file: File };
-
 export function WorkspaceShell() {
   const app = useEditorApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const assetInputRef = useRef<HTMLInputElement | null>(null);
-  const previewingRef = useRef(false);
-  const previewBlobRef = useRef<Blob | null>(null);
-  const overlayPreviewUrlRef = useRef<string | null>(null);
-  const detachedPreviewUrlRef = useRef<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewBuilding, setPreviewBuilding] = useState(false);
-  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const dokiaControllerRef = useRef<RedDokiaController | null>(null);
   const preSplitLayoutJsonRef = useRef<string | null>(null);
   const closingShaderGuardRef = useRef(false);
@@ -135,114 +105,31 @@ export function WorkspaceShell() {
   const [newSceneOpen, setNewSceneOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [recentFiles, setRecentFiles] = useState<RecentFileRecord[]>([]);
-  const [pendingOpenIntent, setPendingOpenIntent] = useState<PendingOpenIntent | null>(null);
   const isDirty = useIsDirty();
   const sceneName = useSceneName();
   const localFile = useLocalFileState();
 
-  const openRawSceneFile = useCallback(
-    (file: File) => {
-      void file.arrayBuffer().then((buffer) => {
-        void app.clearLocalFileHandle();
-        const loadPromise = isZipMagicBytes(buffer)
-          ? app.importProjectPackageAsync(buffer, file.name)
-          : app.importSceneJsonAsync(new TextDecoder('utf-8').decode(buffer), {
-              fallbackSceneName: stripSceneFileExtension(file.name),
-              saveSnapshotAfterRestore: true,
-            });
-        void loadPromise
-          .then(() => {
-            app.notify('success', `Opened "${file.name}"`, 'File');
-          })
-          .catch((err) => {
-            const msg = err instanceof Error ? err.message : String(err);
-            app.notify('error', `Failed to load "${file.name}": ${msg}`, 'File');
-          });
-      });
-    },
-    [app]
-  );
+  const {
+    previewOpen,
+    previewBuilding,
+    previewBlobUrl,
+    handlePreviewScene,
+    handleClosePreview,
+    handleOpenPreviewInNewTab,
+  } = useRuntimePreview(app);
 
-  const executeOpenIntent = useCallback(
-    (intent: PendingOpenIntent) => {
-      if (intent.kind === 'picker') {
-        void app.openLocalSceneFile().then((result) => {
-          if (result.status === 'opened') {
-            app.notify('success', `Opened "${result.fileName}"`, 'File');
-          } else if (result.status === 'unsupported') {
-            fileInputRef.current?.click();
-          } else if (result.status === 'error') {
-            app.notify('error', `Failed to open scene: ${result.message}`, 'File');
-          }
-        });
-        return;
-      }
-      if (intent.kind === 'handle') {
-        void app.enqueueLaunchFileHandle(intent.handle).then((result) => {
-          if (!result) return;
-          if (result.status === 'opened') {
-            app.notify('success', `Opened "${result.fileName}"`, 'File');
-          } else if (result.status === 'error') {
-            app.notify(
-              'error',
-              `Failed to open "${intent.handle.name}": ${result.message}`,
-              'File'
-            );
-          }
-        });
-        return;
-      }
-      openRawSceneFile(intent.file);
-    },
-    [app, openRawSceneFile]
-  );
-
-  const requestOpenIntent = useCallback(
-    (intent: PendingOpenIntent) => {
-      if (!app.isDirty) {
-        executeOpenIntent(intent);
-        return;
-      }
-      setPendingOpenIntent(intent);
-    },
-    [app, executeOpenIntent]
-  );
-
-  const handleOpenScene = useCallback(() => {
-    requestOpenIntent({ kind: 'picker' });
-  }, [requestOpenIntent]);
-
-  const handleSaveScene = useCallback(() => {
-    void app.saveScene().then((result) => {
-      if (result.status === 'saved-file') {
-        app.notify('success', `Saved "${result.fileName}"`, 'Save');
-      } else if (result.status === 'saved-autosave') {
-        app.notify('success', 'Scene saved to browser storage', 'Save');
-      } else if (result.status === 'fallback-autosave') {
-        app.notify(
-          'warn',
-          `Backed up in browser (${result.reason}). Use Save As to write "${result.fileName}".`,
-          'Save'
-        );
-      } else if (result.status === 'error') {
-        app.notify('error', `Save failed: ${result.message}`, 'Save');
-      }
-    });
-  }, [app]);
-
-  const handleSaveSceneAs = useCallback(() => {
-    void app.saveSceneAs().then((result) => {
-      if (result.status === 'saved-file') {
-        app.notify('success', `Saved as "${result.fileName}"`, 'Save');
-      } else if (result.status === 'unsupported') {
-        downloadSceneFile(result.suggestedName, result.payload);
-        app.notify('success', `Downloaded "${result.suggestedName}"`, 'Save');
-      } else if (result.status === 'error') {
-        app.notify('error', `Save As failed: ${result.message}`, 'Save');
-      }
-    });
-  }, [app]);
+  const {
+    recentFiles,
+    pendingOpenIntent,
+    clearRecentFiles,
+    clearPendingOpenIntent,
+    openRawSceneFile,
+    executeOpenIntent,
+    requestOpenIntent,
+    handleOpenScene,
+    handleSaveScene,
+    handleSaveSceneAs,
+  } = useWorkspaceFileActions(app, fileInputRef);
 
   useEffect(() => {
     const displayLabel = localFile.fileName ?? sceneName;
@@ -250,83 +137,6 @@ export function WorkspaceShell() {
       ? `*${displayLabel} — RedGPU Editor`
       : `${displayLabel} — RedGPU Editor`;
   }, [isDirty, localFile.fileName, sceneName]);
-
-  useEffect(() => {
-    return () => {
-      if (overlayPreviewUrlRef.current) {
-        URL.revokeObjectURL(overlayPreviewUrlRef.current);
-        overlayPreviewUrlRef.current = null;
-      }
-      if (detachedPreviewUrlRef.current) {
-        URL.revokeObjectURL(detachedPreviewUrlRef.current);
-        detachedPreviewUrlRef.current = null;
-      }
-      previewBlobRef.current = null;
-    };
-  }, []);
-
-  const handleClosePreview = useCallback(() => {
-    setPreviewOpen(false);
-    setPreviewBuilding(false);
-    setPreviewBlobUrl(null);
-    if (overlayPreviewUrlRef.current) {
-      URL.revokeObjectURL(overlayPreviewUrlRef.current);
-      overlayPreviewUrlRef.current = null;
-    }
-  }, []);
-
-  const handleOpenPreviewInNewTab = useCallback(() => {
-    const blob = previewBlobRef.current;
-    if (!blob) return;
-    if (detachedPreviewUrlRef.current) {
-      URL.revokeObjectURL(detachedPreviewUrlRef.current);
-    }
-    const nextUrl = URL.createObjectURL(blob);
-    detachedPreviewUrlRef.current = nextUrl;
-    const opened = window.open(nextUrl, '_blank');
-    if (!opened) {
-      app.notify(
-        'warn',
-        'Popup blocked. Allow popups for this site to open in a new tab.',
-        'Preview'
-      );
-    }
-  }, [app]);
-
-  const handlePreviewScene = useCallback(() => {
-    if (previewingRef.current) return;
-    previewingRef.current = true;
-    setPreviewOpen(true);
-    setPreviewBuilding(true);
-    if (overlayPreviewUrlRef.current) {
-      URL.revokeObjectURL(overlayPreviewUrlRef.current);
-      overlayPreviewUrlRef.current = null;
-    }
-    setPreviewBlobUrl(null);
-
-    void app
-      .exportStandaloneHtmlBlob({
-        autoPlayAnimation: true,
-        useCurrentCameraView: true,
-        preventUnderFloor: true,
-      })
-      .then(({ blob }) => {
-        previewBlobRef.current = blob;
-        const blobUrl = URL.createObjectURL(blob);
-        overlayPreviewUrlRef.current = blobUrl;
-        setPreviewBlobUrl(blobUrl);
-        setPreviewBuilding(false);
-      })
-      .catch((err) => {
-        setPreviewOpen(false);
-        setPreviewBuilding(false);
-        const msg = err instanceof Error ? err.message : String(err);
-        app.notify('error', `Preview failed: ${msg}`, 'Preview');
-      })
-      .finally(() => {
-        previewingRef.current = false;
-      });
-  }, [app]);
 
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.LOCAL_FILE_ACTION_REQUESTED, ({ action }) => {
@@ -345,42 +155,10 @@ export function WorkspaceShell() {
   }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs, handlePreviewScene]);
 
   useEffect(() => {
-    attachPwaLaunchQueue((handle) => {
-      if (app.viewport.isReady && app.isDirty) {
-        setPendingOpenIntent({ kind: 'handle', handle });
-        return;
-      }
-      executeOpenIntent({ kind: 'handle', handle });
-    });
-  }, [app, executeOpenIntent]);
-
-  useEffect(() => {
-    const unsubDrop = app.eventBus.on(
-      EDITOR_EVENT.SCENE_FILE_DROP_REQUESTED,
-      ({ file, handle }) => {
-        if (isLocalFileHandleLike(handle)) {
-          requestOpenIntent({ kind: 'handle', handle });
-        } else {
-          requestOpenIntent({ kind: 'file', file });
-        }
-      }
-    );
-    const unsubShortcuts = app.eventBus.on(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, () => {
+    return app.eventBus.on(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, () => {
       setShortcutsOpen((prev) => !prev);
     });
-    const refreshRecentFiles = () => {
-      void app.listRecentFiles().then(setRecentFiles);
-    };
-    refreshRecentFiles();
-    const unsubLocalFile = app.eventBus.on(EDITOR_EVENT.LOCAL_FILE_CHANGED, refreshRecentFiles);
-    const unsubScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, refreshRecentFiles);
-    return () => {
-      unsubDrop();
-      unsubShortcuts();
-      unsubLocalFile();
-      unsubScene();
-    };
-  }, [app, requestOpenIntent]);
+  }, [app]);
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -505,9 +283,7 @@ export function WorkspaceShell() {
       onRequestNewScene: () => setNewSceneOpen(true),
       onRequestOpenScene: handleOpenScene,
       onRequestOpenRecentFile: (handle) => requestOpenIntent({ kind: 'handle', handle }),
-      onRequestClearRecentFiles: () => {
-        void app.clearRecentFiles().then(() => setRecentFiles([]));
-      },
+      onRequestClearRecentFiles: clearRecentFiles,
       onRequestSaveScene: handleSaveScene,
       onRequestSaveSceneAs: handleSaveSceneAs,
       onRequestExportWebProject: () => setExportDialogOpen(true),
@@ -525,7 +301,15 @@ export function WorkspaceShell() {
         nextStatusBar
       ) as RedDokiaLayoutSchema,
     };
-  }, [app, recentFiles, handleOpenScene, handleSaveScene, handleSaveSceneAs, requestOpenIntent]);
+  }, [
+    app,
+    recentFiles,
+    clearRecentFiles,
+    handleOpenScene,
+    handleSaveScene,
+    handleSaveSceneAs,
+    requestOpenIntent,
+  ]);
 
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId, openViewId }) => {
@@ -667,14 +451,14 @@ export function WorkspaceShell() {
               ? pendingOpenIntent.file.name
               : null
         }
-        onCancel={() => setPendingOpenIntent(null)}
+        onCancel={clearPendingOpenIntent}
         onSaveCurrent={() => {
-          setPendingOpenIntent(null);
+          clearPendingOpenIntent();
           handleSaveScene();
         }}
         onDiscardAndContinue={() => {
           const intent = pendingOpenIntent;
-          setPendingOpenIntent(null);
+          clearPendingOpenIntent();
           if (intent) {
             executeOpenIntent(intent);
           }

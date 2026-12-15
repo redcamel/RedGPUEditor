@@ -35,12 +35,6 @@ import {
   type LocalSceneFileContent,
 } from '../serialization/LocalSceneFileBridge';
 import {
-  arrayBufferToBase64,
-  buildStandaloneHtmlBlob,
-  buildStaticWebBundleZipBlob,
-} from '../serialization/WebProjectExporter';
-import type { RuntimeCameraConfig, SerializedScene } from '../serialization/SceneSchema';
-import {
   packRedgpuProjectPackage,
   unpackRedgpuProjectPackage,
   type PackableProjectAsset,
@@ -70,15 +64,6 @@ export interface ScenePersistenceDeps {
   exportAnimations?: () => { animations: AnimationClip[]; activeAnimationId: string };
   restoreAnimations?: (animations: AnimationClip[], activeAnimationId?: string) => void;
   resetAnimations?: () => void;
-}
-
-export interface PublishWebOptions {
-  autoPlayAnimation?: boolean;
-  useCurrentCameraView?: boolean;
-  preventUnderFloor?: boolean;
-  lockCameraControls?: boolean;
-  minDistance?: number;
-  maxDistance?: number;
 }
 
 export interface ImportSceneJsonOptions {
@@ -471,127 +456,6 @@ export class ScenePersistenceController {
         this.#ctx.tasks.end(taskId);
       }
     }
-  }
-
-  async #collectWebExportPayload(options?: PublishWebOptions): Promise<{
-    sceneName: string;
-    sceneJson: string;
-    packedAssets: PackableProjectAsset[];
-    standaloneBundleSource: string;
-    logoBuffer: ArrayBuffer | null;
-  }> {
-    const rawSceneJson = this.exportSceneJson();
-    const sceneJson = this.#injectRuntimeCameraConfig(rawSceneJson, options);
-    const assetIds = collectReferencedAssetIdsFromSceneJson(sceneJson);
-    const packedAssets: PackableProjectAsset[] = [];
-
-    for (let i = 0; i < assetIds.length; i += 1) {
-      const exported = await this.#ctx.assetImporter.exportAssetForPackage(assetIds[i]);
-      if (exported) packedAssets.push(exported);
-    }
-
-    let standaloneBundleSource = '';
-    let logoBuffer: ArrayBuffer | null = null;
-    await Promise.all([
-      fetch('/runtime/redgpu-standalone-bundle.js', { cache: 'no-store' })
-        .then(async (res) => {
-          if (res.ok) standaloneBundleSource = await res.text();
-        })
-        .catch(() => {
-          standaloneBundleSource = '// Build standalone runtime via `npm run build:runtime`\n';
-        }),
-      fetch('/icons/logo-512.webp')
-        .then(async (res) => {
-          if (!res.ok) return;
-          const buf = await res.arrayBuffer();
-          if (buf.byteLength > 0) logoBuffer = buf;
-        })
-        .catch(() => undefined),
-    ]);
-
-    return {
-      sceneName: this.#ctx.state.sceneName,
-      sceneJson,
-      packedAssets,
-      standaloneBundleSource,
-      logoBuffer,
-    };
-  }
-
-  #injectRuntimeCameraConfig(rawSceneJson: string, options?: PublishWebOptions): string {
-    const useCurrentView = options?.useCurrentCameraView ?? true;
-    const pose = useCurrentView ? this.#ctx.viewport.getCameraPose() : null;
-    const minDistance =
-      typeof options?.minDistance === 'number' && Number.isFinite(options.minDistance)
-        ? Math.max(0.1, options.minDistance)
-        : 0.5;
-    const maxDistance =
-      typeof options?.maxDistance === 'number' && Number.isFinite(options.maxDistance)
-        ? Math.max(minDistance, options.maxDistance)
-        : 500;
-    const preventUnderFloor = options?.preventUnderFloor ?? true;
-    const minTilt = -89;
-    const maxTilt = preventUnderFloor ? -2 : 89;
-
-    const rawDistance = pose ? pose.distance : 12;
-    const rawTilt = pose ? pose.tilt : -28;
-    const runtimeCamera: RuntimeCameraConfig = {
-      centerX: pose ? pose.centerX : 0,
-      centerY: pose ? pose.centerY : 0,
-      centerZ: pose ? pose.centerZ : 0,
-      distance: Math.max(minDistance, Math.min(maxDistance, rawDistance)),
-      pan: pose ? pose.pan : 35,
-      tilt: Math.max(minTilt, Math.min(maxTilt, rawTilt)),
-      minDistance,
-      maxDistance,
-      minTilt,
-      maxTilt,
-      ...(options?.lockCameraControls ? { lockControls: true } : {}),
-    };
-
-    try {
-      const parsed = JSON.parse(rawSceneJson) as SerializedScene;
-      parsed.runtimeCamera = runtimeCamera;
-      return JSON.stringify(parsed);
-    } catch {
-      return rawSceneJson;
-    }
-  }
-
-  async exportStandaloneHtmlBlob(
-    options?: PublishWebOptions
-  ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    const payload = await this.#collectWebExportPayload(options);
-    const logoDataUrl = payload.logoBuffer
-      ? `data:image/webp;base64,${arrayBufferToBase64(payload.logoBuffer)}`
-      : undefined;
-
-    const blob = buildStandaloneHtmlBlob({
-      sceneName: payload.sceneName,
-      sceneJson: payload.sceneJson,
-      assets: payload.packedAssets,
-      standaloneBundleSource: payload.standaloneBundleSource,
-      autoPlayAnimation: options?.autoPlayAnimation,
-      logoDataUrl,
-    });
-    const filename = `${sanitizeSceneFilename(payload.sceneName)}.html`;
-    return { blob, filename, assetCount: payload.packedAssets.length };
-  }
-
-  async exportStaticWebBundleZipBlob(
-    options?: PublishWebOptions
-  ): Promise<{ blob: Blob; filename: string; assetCount: number }> {
-    const payload = await this.#collectWebExportPayload(options);
-    const blob = await buildStaticWebBundleZipBlob({
-      sceneName: payload.sceneName,
-      sceneJson: payload.sceneJson,
-      assets: payload.packedAssets,
-      standaloneBundleSource: payload.standaloneBundleSource,
-      autoPlayAnimation: options?.autoPlayAnimation,
-      logoBuffer: payload.logoBuffer,
-    });
-    const filename = `${sanitizeSceneFilename(payload.sceneName)}-web.zip`;
-    return { blob, filename, assetCount: payload.packedAssets.length };
   }
 
   async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {

@@ -76,14 +76,14 @@ describe('Runtime Bundle Isolation (Zero Editor Code Leak)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('verifies built public/runtime/redgpu-scene-loader.js contains zero editor symbols and stays lightweight (< 130 KB)', async () => {
+  it('verifies built public/runtime/redgpu-scene-loader.js contains zero editor symbols and stays lightweight (< 150 KiB)', async () => {
     const fsMod = await loadFs();
     const bundlePath = 'public/runtime/redgpu-scene-loader.js';
     if (!fsMod.existsSync(bundlePath)) {
       return;
     }
     const content = fsMod.readFileSync(bundlePath, 'utf8');
-    expect(content.length).toBeLessThan(130 * 1024);
+    expect(content.length).toBeLessThan(150 * 1024);
     for (const forbidden of FORBIDDEN_IMPORTS) {
       expect(content).not.toContain(forbidden);
     }

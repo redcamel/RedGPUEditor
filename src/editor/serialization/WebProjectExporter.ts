@@ -151,6 +151,21 @@ const showLoaderError = (reason) => {
   }
 };`;
 
+function buildRuntimeRendererStartScript(redgpuIdent: string): string {
+  return `      const renderer = new ${redgpuIdent}.Renderer();
+      let lastTime = performance.now();
+      let firstFrameRendered = false;
+      renderer.start(redGPUContext, (now) => {
+        const dt = (now - lastTime) * 0.001;
+        lastTime = now;
+        handle.animation.tick(dt);
+        if (!firstFrameRendered) {
+          firstFrameRendered = true;
+          requestAnimationFrame(hideLoader);
+        }
+      });`;
+}
+
 function buildLoaderOverlayMarkup(safeTitle: string, logoHref: string, initialStatus: string): string {
   const logoTag = logoHref
     ? `\n        <img id="redgpu-loader-logo" src="${logoHref}" alt="RedGPU" width="44" height="44" />`
@@ -302,18 +317,7 @@ __RedGPU.init(
           setLoaderProgress(12 + percent * 0.86, label);
         },
       });
-      const renderer = new __RedGPU.Renderer();
-      let lastTime = performance.now();
-      let firstFrameRendered = false;
-      renderer.start(redGPUContext, (now) => {
-        const dt = (now - lastTime) * 0.001;
-        lastTime = now;
-        handle.animation.tick(dt);
-        if (!firstFrameRendered) {
-          firstFrameRendered = true;
-          requestAnimationFrame(hideLoader);
-        }
-      });
+${buildRuntimeRendererStartScript('__RedGPU')}
     } catch (err) {
       console.error('RedGPU scene load failed:', err);
       showLoaderError(err);
@@ -392,18 +396,7 @@ RedGPU.init(
           setLoaderProgress(5 + percent * 0.93, label);
         },
       });
-      const renderer = new RedGPU.Renderer();
-      let lastTime = performance.now();
-      let firstFrameRendered = false;
-      renderer.start(redGPUContext, (now) => {
-        const dt = (now - lastTime) * 0.001;
-        lastTime = now;
-        handle.animation.tick(dt);
-        if (!firstFrameRendered) {
-          firstFrameRendered = true;
-          requestAnimationFrame(hideLoader);
-        }
-      });
+${buildRuntimeRendererStartScript('RedGPU')}
     } catch (err) {
       console.error('RedGPU scene load failed:', err);
       showLoaderError(err);

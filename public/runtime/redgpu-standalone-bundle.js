@@ -43217,129 +43217,14 @@ function convertHdrToCubeFaceUrls(g, b = 128) {
 	}
 	return E.width = 0, E.height = 0, Je;
 }
-// src/editor/assets/ZipArchiveExtractor.ts
-var ud = 0x6054b50, dd = 33639248, fd = 67324752, pd = 0, md = 8, hd = 65535, gd = 268435456, _d = new TextDecoder("utf-8");
-function normalizeZipPath(g) {
-	return g.replace(/\\/g, "/").replace(/^\/+/, "");
-}
-function shouldIgnoreZipEntry(g) {
-	if (!g || g.endsWith("/")) return !0;
-	let b = g.split("/");
-	for (let g = 0; g < b.length; g += 1) {
-		let S = b[g];
-		if (S === "__MACOSX" || S === ".DS_Store") return !0;
-	}
-	let S = b[b.length - 1] ?? "";
-	return !!(S.startsWith("._") || S.toLowerCase() === "thumbs.db");
-}
-function hasPathTraversal(g) {
-	let b = g.split("/");
-	for (let g = 0; g < b.length; g += 1) if (b[g] === "..") return !0;
-	return !1;
-}
-function findEocdOffset(g, b) {
-	let S = Math.max(0, b - 22 - hd);
-	for (let E = b - 22; E >= S; --E) if (g.getUint32(E, !0) === ud) {
-		let S = g.getUint16(E + 20, !0);
-		if (E + 22 + S === b) return E;
-	}
-	return -1;
-}
-async function inflateRawBytes(g, b) {
-	if (typeof DecompressionStream > "u") return null;
-	let S = new DecompressionStream("deflate-raw"), E = S.writable.getWriter(), O = S.readable.getReader(), k = (async () => {
-		let b = new Uint8Array(g.byteLength);
-		b.set(g), await E.write(b), await E.close();
-	})(), R = [], W = 0;
-	try {
-		for (;;) {
-			let { value: g, done: S } = await O.read();
-			if (S) break;
-			if (g) {
-				if (W += g.byteLength, W > b) return await O.cancel(), null;
-				R.push(g);
-			}
-		}
-		await k;
-	} catch {
-		return null;
-	}
-	let q = new Uint8Array(W), ve = 0;
-	for (let g = 0; g < R.length; g += 1) q.set(R[g], ve), ve += R[g].byteLength;
-	return q.buffer;
-}
-async function extractSingleZip(g, b, S) {
-	let E = new Uint8Array(b);
-	if (E.byteLength < 22) return S.push(`"${g}" is not a valid ZIP archive (file too small).`), [];
-	let O = new DataView(b), k = findEocdOffset(O, E.byteLength);
-	if (k < 0) return S.push(`"${g}" is not a valid ZIP archive (EOCD record not found).`), [];
-	let R = O.getUint16(k + 10, !0), W = O.getUint32(k + 12, !0), q = O.getUint32(k + 16, !0);
-	if (R === 65535 || W === 0xffffffff || q === 0xffffffff) return S.push(`"${g}" uses ZIP64 format, which is not supported.`), [];
-	if (q + W > E.byteLength) return S.push(`"${g}" has a corrupted Central Directory.`), [];
-	let ve = [], Ke = 0, Je = q;
-	for (let b = 0; b < R && !(Je + 46 > E.byteLength); b += 1) {
-		if (O.getUint32(Je, !0) !== dd) {
-			S.push(`"${g}" encountered invalid Central Directory entry #${b}.`);
-			break;
-		}
-		let k = O.getUint16(Je + 10, !0), R = O.getUint32(Je + 20, !0), W = O.getUint32(Je + 24, !0), q = O.getUint16(Je + 28, !0), Ye = O.getUint16(Je + 30, !0), Ze = O.getUint16(Je + 32, !0), Qe = O.getUint32(Je + 42, !0), et = Je + 46, tt = et + q;
-		if (Je = tt + Ye + Ze, tt > E.byteLength) break;
-		let nt = _d.decode(E.subarray(et, tt)), st = normalizeZipPath(nt);
-		if (shouldIgnoreZipEntry(st)) continue;
-		if (hasPathTraversal(st)) {
-			S.push(`Skipped unsafe ZIP entry "${nt}" in "${g}".`);
-			continue;
-		}
-		if (W === 0xffffffff || R === 0xffffffff) {
-			S.push(`Skipped ZIP64 entry "${st}" in "${g}".`);
-			continue;
-		}
-		let ct = gd - Ke;
-		if (W > ct) {
-			S.push(`Stopped extracting "${g}": exceeded 256 MB uncompressed safety limit.`);
-			break;
-		}
-		if (Qe + 30 > E.byteLength || O.getUint32(Qe, !0) !== fd) continue;
-		let mt = O.getUint16(Qe + 26, !0), gt = O.getUint16(Qe + 28, !0), xt = Qe + 30 + mt + gt, St = xt + R;
-		if (St > E.byteLength) continue;
-		let Ct = E.subarray(xt, St), Tt = null;
-		if (k === pd) {
-			let g = new Uint8Array(Ct.byteLength);
-			g.set(Ct), Tt = g.buffer;
-		} else if (k === md) {
-			if (Tt = await inflateRawBytes(Ct, ct), !Tt) {
-				S.push(`Failed to inflate "${st}" from "${g}".`);
-				continue;
-			}
-		} else {
-			S.push(`Skipped "${st}" in "${g}": unsupported compression method (${k}).`);
-			continue;
-		}
-		Ke += Tt.byteLength;
-		let Et = st.lastIndexOf("/"), Dt = Et >= 0 ? st.slice(Et + 1) : st;
-		ve.push({
-			name: Dt,
-			buffer: Tt,
-			relativePath: st
-		});
-	}
-	return ve;
-}
-async function extractZipBuffer(g, b) {
-	let S = [];
-	return {
-		files: await extractSingleZip(g, b, S),
-		warnings: S
-	};
-}
 // src/editor/core/ShaderTypes.ts
-var vd = Object.freeze({
+var ud = Object.freeze({
 	PLASMA_WAVE: "plasmaWave",
 	FRESNEL_RIM: "fresnelRim",
 	GRID_HOLOGRAM: "gridHologram"
-}), yd = Object.freeze({
+}), dd = Object.freeze({
 	plasmaWave: {
-		id: vd.PLASMA_WAVE,
+		id: ud.PLASMA_WAVE,
 		label: "Plasma Wave",
 		helpers: "",
 		fragmentBody: "let uv = inputData.uv;\nlet wave = sin(uv.x * 14.0 + uniforms.uTime * uniforms.uSpeed) * cos(uv.y * 14.0 - uniforms.uTime * uniforms.uSpeed);\nlet glow = 0.5 + 0.5 * wave;\nreturn vec4<f32>(uniforms.uColor.rgb * (0.35 + glow * 0.9), 1.0);",
@@ -43368,7 +43253,7 @@ var vd = Object.freeze({
 		transparent: !1
 	},
 	fresnelRim: {
-		id: vd.FRESNEL_RIM,
+		id: ud.FRESNEL_RIM,
 		label: "Fresnel Rim",
 		helpers: "",
 		fragmentBody: "let n = normalize(inputData.vertexNormal);\nlet fresnel = pow(1.0 - abs(n.z), max(0.5, uniforms.uPower));\nlet pulse = 0.75 + 0.25 * sin(uniforms.uTime * 3.0);\nreturn vec4<f32>(uniforms.uColor.rgb * fresnel * pulse + vec3<f32>(0.08, 0.1, 0.14), 1.0);",
@@ -43397,7 +43282,7 @@ var vd = Object.freeze({
 		transparent: !1
 	},
 	gridHologram: {
-		id: vd.GRID_HOLOGRAM,
+		id: ud.GRID_HOLOGRAM,
 		label: "Grid Hologram",
 		helpers: "",
 		fragmentBody: "let scaled = inputData.uv * uniforms.uScale;\nlet gx = abs(fract(scaled.x - 0.5) - 0.5) / max(fwidth(scaled.x), 0.001);\nlet gy = abs(fract(scaled.y - 0.5) - 0.5) / max(fwidth(scaled.y), 0.001);\nlet lineMask = 1.0 - min(min(gx, gy), 1.0);\nlet scan = 0.65 + 0.35 * sin(inputData.uv.y * 24.0 - uniforms.uTime * 5.0);\nlet alpha = clamp(lineMask * 0.85 + 0.18, 0.18, 0.95);\nreturn vec4<f32>(uniforms.uColor.rgb * scan * (0.4 + lineMask), alpha);",
@@ -43426,8 +43311,8 @@ var vd = Object.freeze({
 		transparent: !0
 	}
 });
-function createDefaultCustomShaderSnapshot(g = vd.PLASMA_WAVE, b = !1) {
-	let S = yd[g];
+function createDefaultCustomShaderSnapshot(g = ud.PLASMA_WAVE, b = !1) {
+	let S = dd[g];
 	return {
 		enabled: b,
 		label: S.label,
@@ -43441,26 +43326,26 @@ function createDefaultCustomShaderSnapshot(g = vd.PLASMA_WAVE, b = !1) {
 	};
 }
 // src/editor/core/LookDevTypes.ts
-var bd = Object.freeze({
+var fd = Object.freeze({
 	BACK: "back",
 	FRONT: "front",
 	NONE: "none"
-}), xd = Object.freeze({
+}), pd = Object.freeze({
 	transparent: !1,
 	castShadow: !0,
 	receiveShadow: !0,
-	cullMode: bd.BACK,
+	cullMode: fd.BACK,
 	ignoreFrustumCulling: !1
-}), Sd = Object.freeze({
+}), md = Object.freeze({
 	LINEAR: "linear",
 	KHRONOS_PBR_NEUTRAL: "khronosPBRNeutral",
 	ACES_FILMIC_HILL: "ACESFilmicHill",
 	ACES_FILMIC_NARKOWICZ: "ACESFilmicNarkowicz"
-}), Cd = "__none__";
+}), hd = "__none__";
 function isClearedTextureId(g) {
-	return g === Cd;
+	return g === hd;
 }
-var wd = [
+var gd = [
 	"NORMAL",
 	"MULTIPLY",
 	"LIGHTEN",
@@ -43484,42 +43369,42 @@ var wd = [
 	"LUMINOSITY",
 	"COLOR",
 	"NEGATION"
-], Td = new Set(wd), Ed = Object.freeze({
+], _d = new Set(gd), vd = Object.freeze({
 	useTint: !1,
 	tintHex: "#ff0000",
 	tintAlpha: 1,
 	tintBlendMode: "MULTIPLY"
 });
 function cloneTintSnapshot(g) {
-	if (!g) return { ...Ed };
-	let b = g.tintAlpha, S = typeof b == "number" && Number.isFinite(b) ? Math.max(0, Math.min(1, b)) : Ed.tintAlpha;
+	if (!g) return { ...vd };
+	let b = g.tintAlpha, S = typeof b == "number" && Number.isFinite(b) ? Math.max(0, Math.min(1, b)) : vd.tintAlpha;
 	return {
-		useTint: g.useTint === void 0 ? Ed.useTint : !!g.useTint,
-		tintHex: normalizeHexColor(g.tintHex ?? Ed.tintHex, Ed.tintHex),
+		useTint: g.useTint === void 0 ? vd.useTint : !!g.useTint,
+		tintHex: normalizeHexColor(g.tintHex ?? vd.tintHex, vd.tintHex),
 		tintAlpha: S,
-		tintBlendMode: typeof g.tintBlendMode == "string" && Td.has(g.tintBlendMode) ? g.tintBlendMode : Ed.tintBlendMode
+		tintBlendMode: typeof g.tintBlendMode == "string" && _d.has(g.tintBlendMode) ? g.tintBlendMode : vd.tintBlendMode
 	};
 }
-var Dd = Object.freeze({
+var yd = Object.freeze({
 	CLAMP_TO_EDGE: "clamp-to-edge",
 	REPEAT: "repeat",
 	MIRROR_REPEAT: "mirror-repeat"
-}), Od = Object.freeze({
+}), bd = Object.freeze({
 	LINEAR: "linear",
 	NEAREST: "nearest"
-}), kd = Object.freeze({
+}), xd = Object.freeze({
 	BASE_COLOR: "baseColor",
 	NORMAL: "normal",
 	EMISSIVE: "emissive",
 	SPECULAR: "specular",
 	SPECULAR_COLOR: "specularColor"
-}), Ad = Object.freeze({
-	addressModeU: Dd.CLAMP_TO_EDGE,
-	addressModeV: Dd.CLAMP_TO_EDGE,
-	filter: Od.LINEAR,
-	mipmapFilter: Od.LINEAR,
+}), Sd = Object.freeze({
+	addressModeU: yd.CLAMP_TO_EDGE,
+	addressModeV: yd.CLAMP_TO_EDGE,
+	filter: bd.LINEAR,
+	mipmapFilter: bd.LINEAR,
 	maxAnisotropy: 1
-}), jd = Object.freeze({
+}), Cd = Object.freeze({
 	PBR: "pbr",
 	PHONG: "phong",
 	COLOR: "color",
@@ -43527,9 +43412,9 @@ var Dd = Object.freeze({
 	SHADER: "shader"
 });
 function normalizeMaterialType(g) {
-	return g === jd.PHONG || g === jd.COLOR || g === jd.BITMAP || g === jd.SHADER ? g : jd.PBR;
+	return g === Cd.PHONG || g === Cd.COLOR || g === Cd.BITMAP || g === Cd.SHADER ? g : Cd.PBR;
 }
-var Md = Object.freeze({
+var wd = Object.freeze({
 	SOLID: "solid",
 	SKYBOX: "skybox",
 	ATMOSPHERE: "atmosphere"
@@ -43562,7 +43447,7 @@ function linearRgb01ToSrgbHex(g) {
 		linearChannelToSrgb(g[2] ?? 1)
 	]);
 }
-function createDefaultPBRMaterialSnapshot(g = "#5b8def", b = jd.PBR) {
+function createDefaultPBRMaterialSnapshot(g = "#5b8def", b = Cd.PBR) {
 	return {
 		materialType: normalizeMaterialType(b),
 		shininess: 32,
@@ -43680,7 +43565,7 @@ function normalizeShadowMapSize(g, b) {
 }
 function createDefaultEnvironmentSnapshot() {
 	return {
-		skyMode: Md.SKYBOX,
+		skyMode: wd.SKYBOX,
 		useCustomBackground: !1,
 		backgroundHex: "#12151c",
 		showSkybox: !0,
@@ -43701,7 +43586,7 @@ function createDefaultEnvironmentSnapshot() {
 		multiScatteringFactor: 1,
 		aerialPerspectiveDistanceScale: 100,
 		aerialPerspectiveStartDepth: 0,
-		toneMappingMode: Sd.ACES_FILMIC_HILL,
+		toneMappingMode: md.ACES_FILMIC_HILL,
 		toneMappingContrast: 1,
 		toneMappingBrightness: 0,
 		useAmbientLight: !1,
@@ -43716,9 +43601,9 @@ function createDefaultEnvironmentSnapshot() {
 }
 Object.freeze(createDefaultEnvironmentSnapshot());
 function cloneEnvironmentSnapshot(g) {
-	let b = createDefaultEnvironmentSnapshot(), S = g.skyMode === Md.SOLID || g.skyMode === Md.SKYBOX || g.skyMode === Md.ATMOSPHERE ? g.skyMode : void 0, E;
-	E = g.useSkyAtmosphere === !0 && (!S || S === b.skyMode) ? Md.ATMOSPHERE : S || b.skyMode;
-	let O = E === Md.ATMOSPHERE;
+	let b = createDefaultEnvironmentSnapshot(), S = g.skyMode === wd.SOLID || g.skyMode === wd.SKYBOX || g.skyMode === wd.ATMOSPHERE ? g.skyMode : void 0, E;
+	E = g.useSkyAtmosphere === !0 && (!S || S === b.skyMode) ? wd.ATMOSPHERE : S || b.skyMode;
+	let O = E === wd.ATMOSPHERE;
 	return {
 		...b,
 		...g,
@@ -43794,7 +43679,7 @@ function applyWindParams(g, b) {
 	typeof b.enabled == "boolean" && (S.enabled = b.enabled), typeof b.directionAngle == "number" && (S.directionAngle = b.directionAngle), typeof b.speed == "number" && (S.speed = Math.max(0, b.speed)), typeof b.strength == "number" && (S.strength = Math.max(0, b.strength));
 }
 // src/editor/core/AnimationTypes.ts
-var Nd = Object.freeze({
+var Td = Object.freeze({
 	BEZIER: "bezier",
 	LINEAR: "linear",
 	STEP: "step"
@@ -43804,7 +43689,7 @@ Object.freeze({
 	ALIGNED: "aligned",
 	BROKEN: "broken"
 });
-var Pd = Object.freeze({
+var Ed = Object.freeze({
 	POS_X: "transform.x",
 	POS_Y: "transform.y",
 	POS_Z: "transform.z",
@@ -43830,139 +43715,139 @@ var Pd = Object.freeze({
 	UI2D_OPACITY: "transform2D.opacity"
 });
 Object.freeze({
-	[Pd.POS_X]: {
+	[Ed.POS_X]: {
 		label: "Position X",
 		shortLabel: "Pos X",
 		channelColor: "#f87171",
 		group: "Transform"
 	},
-	[Pd.POS_Y]: {
+	[Ed.POS_Y]: {
 		label: "Position Y",
 		shortLabel: "Pos Y",
 		channelColor: "#4ade80",
 		group: "Transform"
 	},
-	[Pd.POS_Z]: {
+	[Ed.POS_Z]: {
 		label: "Position Z",
 		shortLabel: "Pos Z",
 		channelColor: "#60a5fa",
 		group: "Transform"
 	},
-	[Pd.ROT_X]: {
+	[Ed.ROT_X]: {
 		label: "Rotation X",
 		shortLabel: "Rot X",
 		channelColor: "#f87171",
 		group: "Transform"
 	},
-	[Pd.ROT_Y]: {
+	[Ed.ROT_Y]: {
 		label: "Rotation Y",
 		shortLabel: "Rot Y",
 		channelColor: "#4ade80",
 		group: "Transform"
 	},
-	[Pd.ROT_Z]: {
+	[Ed.ROT_Z]: {
 		label: "Rotation Z",
 		shortLabel: "Rot Z",
 		channelColor: "#60a5fa",
 		group: "Transform"
 	},
-	[Pd.SCALE_X]: {
+	[Ed.SCALE_X]: {
 		label: "Scale X",
 		shortLabel: "Scale X",
 		channelColor: "#f87171",
 		group: "Transform"
 	},
-	[Pd.SCALE_Y]: {
+	[Ed.SCALE_Y]: {
 		label: "Scale Y",
 		shortLabel: "Scale Y",
 		channelColor: "#4ade80",
 		group: "Transform"
 	},
-	[Pd.SCALE_Z]: {
+	[Ed.SCALE_Z]: {
 		label: "Scale Z",
 		shortLabel: "Scale Z",
 		channelColor: "#60a5fa",
 		group: "Transform"
 	},
-	[Pd.MAT_OPACITY]: {
+	[Ed.MAT_OPACITY]: {
 		label: "Material Opacity",
 		shortLabel: "Opacity",
 		channelColor: "#c084fc",
 		group: "Material"
 	},
-	[Pd.MAT_ROUGHNESS]: {
+	[Ed.MAT_ROUGHNESS]: {
 		label: "Material Roughness",
 		shortLabel: "Roughness",
 		channelColor: "#a78bfa",
 		group: "Material"
 	},
-	[Pd.MAT_METALLIC]: {
+	[Ed.MAT_METALLIC]: {
 		label: "Material Metallic",
 		shortLabel: "Metallic",
 		channelColor: "#818cf8",
 		group: "Material"
 	},
-	[Pd.MAT_EMISSIVE_STRENGTH]: {
+	[Ed.MAT_EMISSIVE_STRENGTH]: {
 		label: "Emissive Strength",
 		shortLabel: "Emissive",
 		channelColor: "#f472b6",
 		group: "Material"
 	},
-	[Pd.LIGHT_INTENSITY]: {
+	[Ed.LIGHT_INTENSITY]: {
 		label: "Light Intensity",
 		shortLabel: "Intensity",
 		channelColor: "#fbbf24",
 		group: "Light"
 	},
-	[Pd.LIGHT_ELEVATION]: {
+	[Ed.LIGHT_ELEVATION]: {
 		label: "Sun Elevation",
 		shortLabel: "Elevation",
 		channelColor: "#f59e0b",
 		group: "Light"
 	},
-	[Pd.LIGHT_AZIMUTH]: {
+	[Ed.LIGHT_AZIMUTH]: {
 		label: "Sun Azimuth",
 		shortLabel: "Azimuth",
 		channelColor: "#fcd34d",
 		group: "Light"
 	},
-	[Pd.CAMERA_FOV]: {
+	[Ed.CAMERA_FOV]: {
 		label: "Camera FOV",
 		shortLabel: "FOV",
 		channelColor: "#38bdf8",
 		group: "Camera"
 	},
-	[Pd.UI2D_X]: {
+	[Ed.UI2D_X]: {
 		label: "2D Position X",
 		shortLabel: "2D X",
 		channelColor: "#f87171",
 		group: "UI 2D"
 	},
-	[Pd.UI2D_Y]: {
+	[Ed.UI2D_Y]: {
 		label: "2D Position Y",
 		shortLabel: "2D Y",
 		channelColor: "#4ade80",
 		group: "UI 2D"
 	},
-	[Pd.UI2D_ROT]: {
+	[Ed.UI2D_ROT]: {
 		label: "2D Rotation",
 		shortLabel: "2D Rot",
 		channelColor: "#60a5fa",
 		group: "UI 2D"
 	},
-	[Pd.UI2D_SCALE_X]: {
+	[Ed.UI2D_SCALE_X]: {
 		label: "2D Scale X",
 		shortLabel: "2D Sx",
 		channelColor: "#f87171",
 		group: "UI 2D"
 	},
-	[Pd.UI2D_SCALE_Y]: {
+	[Ed.UI2D_SCALE_Y]: {
 		label: "2D Scale Y",
 		shortLabel: "2D Sy",
 		channelColor: "#4ade80",
 		group: "UI 2D"
 	},
-	[Pd.UI2D_OPACITY]: {
+	[Ed.UI2D_OPACITY]: {
 		label: "2D Opacity",
 		shortLabel: "2D Opacity",
 		channelColor: "#c084fc",
@@ -44035,8 +43920,8 @@ function evaluateKeyframesAtTime(g, b) {
 		g[S].time <= b ? E = S : O = S;
 	}
 	let k = g[E], R = g[E + 1], W = R.time - k.time;
-	if (W <= 1e-6 || k.interpolation === Nd.STEP) return k.value;
-	if (k.interpolation === Nd.LINEAR) {
+	if (W <= 1e-6 || k.interpolation === Td.STEP) return k.value;
+	if (k.interpolation === Td.LINEAR) {
 		let g = (b - k.time) / W;
 		return k.value + (R.value - k.value) * g;
 	}
@@ -44047,106 +43932,106 @@ function evaluateTrackAtTime(g, b) {
 	return !g.enabled || g.keyframes.length === 0 ? NaN : evaluateKeyframesAtTime(g.keyframes, b);
 }
 // src/runtime/RuntimeAnimationPlayer.ts
-var Fd = Math.PI / 180;
+var Dd = Math.PI / 180;
 function assertNeverAnimationProperty(g) {
 	throw Error(`Unhandled AnimationPropertyPath in RuntimeAnimationPlayer: ${String(g)}`);
 }
 function applyTrackValueDirect(g, b, S) {
 	switch (b) {
-		case Pd.POS_X:
+		case Ed.POS_X:
 			g.x = S;
 			return;
-		case Pd.POS_Y:
+		case Ed.POS_Y:
 			g.y = S;
 			return;
-		case Pd.POS_Z:
+		case Ed.POS_Z:
 			g.z = S;
 			return;
-		case Pd.ROT_X:
+		case Ed.ROT_X:
 			g.rotationX = S;
 			return;
-		case Pd.ROT_Y:
+		case Ed.ROT_Y:
 			g.rotationY = S;
 			return;
-		case Pd.ROT_Z:
+		case Ed.ROT_Z:
 			g.rotationZ = S;
 			return;
-		case Pd.SCALE_X:
+		case Ed.SCALE_X:
 			g.scaleX = S;
 			return;
-		case Pd.SCALE_Y:
+		case Ed.SCALE_Y:
 			g.scaleY = S;
 			return;
-		case Pd.SCALE_Z:
+		case Ed.SCALE_Z:
 			g.scaleZ = S;
 			return;
-		case Pd.MAT_OPACITY:
+		case Ed.MAT_OPACITY:
 			if (g.material) {
 				let b = Math.max(0, Math.min(1, S));
 				g.material.opacity = b, b < .999 && g.material.transparent === !1 && (g.material.transparent = !0);
 			}
 			return;
-		case Pd.MAT_ROUGHNESS:
+		case Ed.MAT_ROUGHNESS:
 			if (g.material) {
 				let b = Math.max(0, Math.min(1, S));
 				"roughnessFactor" in g.material ? g.material.roughnessFactor = b : g.material.roughness = b;
 			}
 			return;
-		case Pd.MAT_METALLIC:
+		case Ed.MAT_METALLIC:
 			if (g.material) {
 				let b = Math.max(0, Math.min(1, S));
 				"metallicFactor" in g.material ? g.material.metallicFactor = b : g.material.metallic = b;
 			}
 			return;
-		case Pd.MAT_EMISSIVE_STRENGTH:
+		case Ed.MAT_EMISSIVE_STRENGTH:
 			g.material && (g.material.emissiveStrength = Math.max(0, S));
 			return;
-		case Pd.LIGHT_INTENSITY: {
+		case Ed.LIGHT_INTENSITY: {
 			let b = Math.max(0, S);
 			"lux" in g ? g.lux = b : "lumen" in g ? g.lumen = b : g.intensity = b;
 			return;
 		}
-		case Pd.LIGHT_ELEVATION: {
+		case Ed.LIGHT_ELEVATION: {
 			let b = Math.max(-89, Math.min(89, S));
 			if ("elevation" in g) {
 				g.elevation = b;
 				return;
 			}
-			let E = b * Fd, O = Math.cos(E) * 10;
+			let E = b * Dd, O = Math.cos(E) * 10;
 			if (g.y = Math.sin(E) * 10, typeof g.x == "number" && typeof g.z == "number") {
 				let b = Math.atan2(g.z, g.x);
 				g.x = Math.cos(b) * O, g.z = Math.sin(b) * O;
 			}
 			return;
 		}
-		case Pd.LIGHT_AZIMUTH: {
+		case Ed.LIGHT_AZIMUTH: {
 			if ("azimuth" in g) {
 				g.azimuth = S;
 				return;
 			}
-			let b = S * Fd, E = typeof g.y == "number" ? g.y : 5, O = Math.hypot(g.x ?? 5, g.z ?? 5) || 5;
+			let b = S * Dd, E = typeof g.y == "number" ? g.y : 5, O = Math.hypot(g.x ?? 5, g.z ?? 5) || 5;
 			g.x = Math.cos(b) * O, g.z = Math.sin(b) * O, g.y = E;
 			return;
 		}
-		case Pd.CAMERA_FOV:
+		case Ed.CAMERA_FOV:
 			g.fieldOfView = Math.max(10, Math.min(140, S));
 			return;
-		case Pd.UI2D_X:
+		case Ed.UI2D_X:
 			g.x = S;
 			return;
-		case Pd.UI2D_Y:
+		case Ed.UI2D_Y:
 			g.y = S;
 			return;
-		case Pd.UI2D_ROT:
+		case Ed.UI2D_ROT:
 			"rotationZ" in g ? g.rotationZ = S : g.rotation = S;
 			return;
-		case Pd.UI2D_SCALE_X:
+		case Ed.UI2D_SCALE_X:
 			g.scaleX = S;
 			return;
-		case Pd.UI2D_SCALE_Y:
+		case Ed.UI2D_SCALE_Y:
 			g.scaleY = S;
 			return;
-		case Pd.UI2D_OPACITY: {
+		case Ed.UI2D_OPACITY: {
 			let b = Math.max(0, Math.min(1, S));
 			g.material && typeof g.material.opacity == "number" ? g.material.opacity = b : g.opacity = b;
 			return;
@@ -44240,7 +44125,7 @@ var RuntimeAnimationPlayer = class {
 			});
 		}
 	}
-}, Id = Object.freeze({
+}, Od = Object.freeze({
 	"model/gltf-binary": "glb",
 	"model/gltf+json": "gltf",
 	"image/png": "png",
@@ -44256,7 +44141,7 @@ function extractFileExtension(g, b) {
 	}
 	if (b) {
 		let g = b.split(";")[0].trim().toLowerCase();
-		if (Id[g]) return Id[g];
+		if (Od[g]) return Od[g];
 	}
 	return "";
 }
@@ -44299,12 +44184,12 @@ function ensureGltfExtensionUrl(g, b) {
 	return k === "glb" || k === "gltf" ? g : `${g}#.${(b ?? "").toLowerCase().endsWith(".gltf") ? "gltf" : "glb"}`;
 }
 // src/editor/core/PrimitiveTypes.ts
-var Ld = Object.freeze({
+var kd = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
 	GROUND: "ground"
-}), Rd = Object.freeze({
+}), Ad = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
@@ -44330,18 +44215,18 @@ Object.freeze({
 	JOINT: "joint"
 });
 // src/editor/core/ParticleTypes.ts
-var zd = Object.freeze({
+var jd = Object.freeze({
 	ADDITIVE: "additive",
 	ALPHA: "alpha",
 	PREMULTIPLIED: "premultiplied"
-}), Bd = Object.freeze({
+}), Md = Object.freeze({
 	BILLBOARD: "billboard",
 	STRETCHED_BILLBOARD: "stretchedBillboard",
 	MESH: "mesh"
-}), Vd = Object.freeze({
+}), Nd = Object.freeze({
 	WORLD: "world",
 	LOCAL: "local"
-}), Hd = Object.freeze({
+}), Pd = Object.freeze({
 	POINT: "point",
 	BOX: "box",
 	SPHERE: "sphere",
@@ -44350,22 +44235,22 @@ var zd = Object.freeze({
 	CIRCLE: "circle",
 	CYLINDER: "cylinder",
 	MESH: "mesh"
-}), Ud = Object.freeze({
+}), Fd = Object.freeze({
 	NONE: "none",
 	PLANE: "plane"
-}), Wd = Object.freeze({
+}), Id = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	CYLINDER: "cylinder",
 	TORUS: "torus"
-}), Gd = Object.freeze({
+}), Ld = Object.freeze({
 	SOFT_GLOW: "softGlow",
 	SMOKE_PUFF: "smokePuff",
 	SPARK_CORE: "sparkCore",
 	DROPLET: "droplet",
 	SNOWFLAKE: "snowflake",
 	RING_GLOW: "ringGlow"
-}), Kd = new Set(Object.values(zd)), qd = new Set(Object.values(Bd)), Jd = new Set(Object.values(Vd)), Yd = new Set(Object.values(Hd)), Xd = new Set(Object.values(Ud)), Zd = new Set(Object.values(Wd)), Qd = new Set(Object.values(Gd));
+}), Rd = new Set(Object.values(jd)), zd = new Set(Object.values(Md)), Bd = new Set(Object.values(Nd)), Vd = new Set(Object.values(Pd)), Hd = new Set(Object.values(Fd)), Ud = new Set(Object.values(Id)), Wd = new Set(Object.values(Ld));
 function clampFinite$1(g, b, S, E) {
 	return Number.isFinite(g) ? Math.max(S, Math.min(E, g)) : b;
 }
@@ -44427,9 +44312,9 @@ function cloneColorStops(g) {
 function createDefaultParticleEmitterSnapshot() {
 	return {
 		maxParticles: 2e3,
-		simulationSpace: Vd.WORLD,
-		renderMode: Bd.BILLBOARD,
-		meshPrimitive: Wd.BOX,
+		simulationSpace: Nd.WORLD,
+		renderMode: Md.BILLBOARD,
+		meshPrimitive: Id.BOX,
 		lifetimeMin: 1.5,
 		lifetimeMax: 3,
 		speedMin: 2,
@@ -44451,13 +44336,13 @@ function createDefaultParticleEmitterSnapshot() {
 		gravityZ: 0,
 		drag: .2,
 		textureAssetId: null,
-		builtinTexture: Gd.SOFT_GLOW,
-		blendMode: zd.ADDITIVE,
+		builtinTexture: Ld.SOFT_GLOW,
+		blendMode: jd.ADDITIVE,
 		softParticleDistance: 0,
 		rate: 120,
 		duration: 5,
 		loop: !0,
-		shapeType: Hd.POINT,
+		shapeType: Pd.POINT,
 		boxWidth: 4,
 		boxHeight: 4,
 		boxDepth: 4,
@@ -44467,7 +44352,7 @@ function createDefaultParticleEmitterSnapshot() {
 		height: 3,
 		emitFromShell: !1,
 		randomizeDirection: 0,
-		shapeMeshPrimitive: Wd.SPHERE,
+		shapeMeshPrimitive: Id.SPHERE,
 		colorOverLifetimeEnabled: !1,
 		colorStops: [{
 			time: 0,
@@ -44495,7 +44380,7 @@ function createDefaultParticleEmitterSnapshot() {
 		curlNoiseScrollSpeed: .4,
 		useWind: !1,
 		windMultiplier: 1,
-		collisionMode: Ud.NONE,
+		collisionMode: Fd.NONE,
 		collisionPlaneY: 0,
 		collisionBounce: .5,
 		collisionFriction: .2,
@@ -44506,9 +44391,9 @@ function cloneParticleEmitterSnapshot(g) {
 	let b = createDefaultParticleEmitterSnapshot(), S = clampFiniteMin(g.lifetimeMin ?? b.lifetimeMin, b.lifetimeMin, .001), E = Math.max(S, clampFiniteMin(g.lifetimeMax ?? b.lifetimeMax, b.lifetimeMax, .001)), O = finiteOr$1(g.speedMin ?? b.speedMin, b.speedMin), k = Math.max(O, finiteOr$1(g.speedMax ?? b.speedMax, b.speedMax)), R = clampFiniteMin(g.startSizeMin ?? b.startSizeMin, b.startSizeMin, 0), W = Math.max(R, clampFiniteMin(g.startSizeMax ?? b.startSizeMax, b.startSizeMax, 0)), q = clampFiniteMin(g.endSizeMin ?? b.endSizeMin, b.endSizeMin, 0), ve = Math.max(q, clampFiniteMin(g.endSizeMax ?? b.endSizeMax, b.endSizeMax, 0)), Ke = finiteOr$1(g.startRotationMin ?? b.startRotationMin, b.startRotationMin), Je = Math.max(Ke, finiteOr$1(g.startRotationMax ?? b.startRotationMax, b.startRotationMax)), Ye = finiteOr$1(g.angularVelocityMin ?? b.angularVelocityMin, b.angularVelocityMin), Ze = Math.max(Ye, finiteOr$1(g.angularVelocityMax ?? b.angularVelocityMax, b.angularVelocityMax)), Qe = clampFiniteMin(g.radius ?? b.radius, b.radius, 0);
 	return {
 		maxParticles: Math.round(clampFinite$1(g.maxParticles ?? b.maxParticles, b.maxParticles, 1, 5e5)),
-		simulationSpace: typeof g.simulationSpace == "string" && Jd.has(g.simulationSpace) ? g.simulationSpace : b.simulationSpace,
-		renderMode: typeof g.renderMode == "string" && qd.has(g.renderMode) ? g.renderMode : b.renderMode,
-		meshPrimitive: typeof g.meshPrimitive == "string" && Zd.has(g.meshPrimitive) ? g.meshPrimitive : b.meshPrimitive,
+		simulationSpace: typeof g.simulationSpace == "string" && Bd.has(g.simulationSpace) ? g.simulationSpace : b.simulationSpace,
+		renderMode: typeof g.renderMode == "string" && zd.has(g.renderMode) ? g.renderMode : b.renderMode,
+		meshPrimitive: typeof g.meshPrimitive == "string" && Ud.has(g.meshPrimitive) ? g.meshPrimitive : b.meshPrimitive,
 		lifetimeMin: S,
 		lifetimeMax: E,
 		speedMin: O,
@@ -44530,13 +44415,13 @@ function cloneParticleEmitterSnapshot(g) {
 		gravityZ: finiteOr$1(g.gravityZ ?? b.gravityZ, b.gravityZ),
 		drag: clampFiniteMin(g.drag ?? b.drag, b.drag, 0),
 		textureAssetId: typeof g.textureAssetId == "string" && g.textureAssetId.length > 0 ? g.textureAssetId : null,
-		builtinTexture: typeof g.builtinTexture == "string" && Qd.has(g.builtinTexture) ? g.builtinTexture : b.builtinTexture,
-		blendMode: typeof g.blendMode == "string" && Kd.has(g.blendMode) ? g.blendMode : b.blendMode,
+		builtinTexture: typeof g.builtinTexture == "string" && Wd.has(g.builtinTexture) ? g.builtinTexture : b.builtinTexture,
+		blendMode: typeof g.blendMode == "string" && Rd.has(g.blendMode) ? g.blendMode : b.blendMode,
 		softParticleDistance: clampFiniteMin(g.softParticleDistance ?? b.softParticleDistance, b.softParticleDistance, 0),
 		rate: clampFiniteMin(g.rate ?? b.rate, b.rate, 0),
 		duration: clampFiniteMin(g.duration ?? b.duration, b.duration, .001),
 		loop: g.loop === void 0 ? b.loop : !!g.loop,
-		shapeType: typeof g.shapeType == "string" && Yd.has(g.shapeType) ? g.shapeType : b.shapeType,
+		shapeType: typeof g.shapeType == "string" && Vd.has(g.shapeType) ? g.shapeType : b.shapeType,
 		boxWidth: clampFiniteMin(g.boxWidth ?? b.boxWidth, b.boxWidth, 0),
 		boxHeight: clampFiniteMin(g.boxHeight ?? b.boxHeight, b.boxHeight, 0),
 		boxDepth: clampFiniteMin(g.boxDepth ?? b.boxDepth, b.boxDepth, 0),
@@ -44546,7 +44431,7 @@ function cloneParticleEmitterSnapshot(g) {
 		height: clampFiniteMin(g.height ?? b.height, b.height, 0),
 		emitFromShell: g.emitFromShell === void 0 ? b.emitFromShell : !!g.emitFromShell,
 		randomizeDirection: clampFinite$1(g.randomizeDirection ?? b.randomizeDirection, b.randomizeDirection, 0, 1),
-		shapeMeshPrimitive: typeof g.shapeMeshPrimitive == "string" && Zd.has(g.shapeMeshPrimitive) ? g.shapeMeshPrimitive : b.shapeMeshPrimitive,
+		shapeMeshPrimitive: typeof g.shapeMeshPrimitive == "string" && Ud.has(g.shapeMeshPrimitive) ? g.shapeMeshPrimitive : b.shapeMeshPrimitive,
 		colorOverLifetimeEnabled: g.colorOverLifetimeEnabled === void 0 ? b.colorOverLifetimeEnabled : !!g.colorOverLifetimeEnabled,
 		colorStops: cloneColorStops(g.colorStops),
 		flipbookColumns: Math.round(clampFinite$1(g.flipbookColumns ?? b.flipbookColumns, b.flipbookColumns, 1, 64)),
@@ -44558,7 +44443,7 @@ function cloneParticleEmitterSnapshot(g) {
 		curlNoiseScrollSpeed: finiteOr$1(g.curlNoiseScrollSpeed ?? b.curlNoiseScrollSpeed, b.curlNoiseScrollSpeed),
 		useWind: g.useWind === void 0 ? b.useWind : !!g.useWind,
 		windMultiplier: clampFiniteMin(g.windMultiplier ?? b.windMultiplier, b.windMultiplier, 0),
-		collisionMode: typeof g.collisionMode == "string" && Xd.has(g.collisionMode) ? g.collisionMode : b.collisionMode,
+		collisionMode: typeof g.collisionMode == "string" && Hd.has(g.collisionMode) ? g.collisionMode : b.collisionMode,
 		collisionPlaneY: finiteOr$1(g.collisionPlaneY ?? b.collisionPlaneY, b.collisionPlaneY),
 		collisionBounce: clampFinite$1(g.collisionBounce ?? b.collisionBounce, b.collisionBounce, 0, 1),
 		collisionFriction: clampFinite$1(g.collisionFriction ?? b.collisionFriction, b.collisionFriction, 0, 1),
@@ -44566,28 +44451,28 @@ function cloneParticleEmitterSnapshot(g) {
 	};
 }
 // src/runtime/appliers/PrimitiveGeometryFactory.ts
-var $d = /* @__PURE__ */ new WeakMap();
+var Gd = /* @__PURE__ */ new WeakMap();
 function createStandardPrimitiveGeometry(g, b, S) {
-	if (S === Rd.GROUND || b === Ld.GROUND) return new Hl.Ground(g, 10, 10, 1, 1);
+	if (S === Ad.GROUND || b === kd.GROUND) return new Hl.Ground(g, 10, 10, 1, 1);
 	switch (b) {
-		case Ld.SPHERE: return new Hl.Sphere(g, .75, 24, 16);
-		case Ld.PLANE: return new Hl.Plane(g, 2, 2);
-		case Ld.BOX:
+		case kd.SPHERE: return new Hl.Sphere(g, .75, 24, 16);
+		case kd.PLANE: return new Hl.Plane(g, 2, 2);
+		case kd.BOX:
 		default: return new Hl.Box(g, 1, 1, 1);
 	}
 }
 function getCachedParticlePrimitive(g, b) {
-	let S = $d.get(g);
-	S || (S = /* @__PURE__ */ new Map(), $d.set(g, S));
+	let S = Gd.get(g);
+	S || (S = /* @__PURE__ */ new Map(), Gd.set(g, S));
 	let E = S.get(b);
 	if (E) return E;
 	let O;
-	return O = b === Wd.SPHERE ? new Hl.Sphere(g, .5, 16, 12) : b === Wd.CYLINDER ? new Hl.Cylinder(g, .35, .35, .8, 14, 1) : b === Wd.TORUS ? new Hl.Torus(g, .45, .16, 14, 10) : new Hl.Box(g, .7, .7, .7), S.set(b, O), O;
+	return O = b === Id.SPHERE ? new Hl.Sphere(g, .5, 16, 12) : b === Id.CYLINDER ? new Hl.Cylinder(g, .35, .35, .8, 14, 1) : b === Id.TORUS ? new Hl.Torus(g, .45, .16, 14, 10) : new Hl.Box(g, .7, .7, .7), S.set(b, O), O;
 }
 // src/editor/core/GltfHierarchyUtils.ts
-var ef = "::gltf::";
+var Kd = "::gltf::";
 function buildGltfSubnodeId(g, b) {
-	return `${g}${ef}${b}`;
+	return `${g}${Kd}${b}`;
 }
 function assignGltfNodePaths(g) {
 	let b = [], visitChildren = (g, S, E) => {
@@ -44610,10 +44495,10 @@ function assignGltfNodePaths(g) {
 	return visitChildren(g, null, 1), b;
 }
 // src/editor/shader/ShaderUniformUtils.ts
-var tf = /\buniforms\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
+var qd = /\buniforms\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
 function extractUniformReferences(g) {
 	let b = /* @__PURE__ */ new Set(), S = [], E = null;
-	for (tf.lastIndex = 0; (E = tf.exec(g)) !== null;) {
+	for (qd.lastIndex = 0; (E = qd.exec(g)) !== null;) {
 		let g = E[1];
 		g !== "opacity" && !b.has(g) && (b.add(g), S.push(g));
 	}
@@ -44638,11 +44523,11 @@ function buildRedGpuUniformMap(g, b) {
 	return S;
 }
 // src/editor/core/PostEffectCatalog.ts
-var nf = Object.freeze({
+var Jd = Object.freeze({
 	ADJUSTMENTS: "adjustments",
 	BLUR: "blur",
 	FILTER: "filter"
-}), rf = Object.freeze({
+}), Yd = Object.freeze({
 	BRIGHTNESS_CONTRAST: "brightnessContrast",
 	COLOR_BALANCE: "colorBalance",
 	COLOR_TEMPERATURE_TINT: "colorTemperatureTint",
@@ -44660,17 +44545,17 @@ var nf = Object.freeze({
 	ZOOM_BLUR: "zoomBlur",
 	SHARPEN: "sharpen",
 	CONVOLUTION: "convolution"
-}), af = Object.freeze({
+}), Xd = Object.freeze({
 	NORMAL: "normal",
 	SHARPEN: "sharpen",
 	BLUR: "blur",
 	EDGE: "edge",
 	EMBOSS: "emboss"
-}), of = [
+}), Zd = [
 	{
-		kind: rf.BRIGHTNESS_CONTRAST,
+		kind: Yd.BRIGHTNESS_CONTRAST,
 		label: "Brightness / Contrast",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [{
 			key: "brightness",
 			label: "Brightness",
@@ -44690,9 +44575,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.COLOR_BALANCE,
+		kind: Yd.COLOR_BALANCE,
 		label: "Color Balance",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [
 			{
 				key: "shadowCyanRed",
@@ -44784,9 +44669,9 @@ var nf = Object.freeze({
 		]
 	},
 	{
-		kind: rf.COLOR_TEMPERATURE_TINT,
+		kind: Yd.COLOR_TEMPERATURE_TINT,
 		label: "Color Temp & Tint",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [
 			{
 				key: "amount",
@@ -44818,9 +44703,9 @@ var nf = Object.freeze({
 		]
 	},
 	{
-		kind: rf.GRAYSCALE,
+		kind: Yd.GRAYSCALE,
 		label: "Grayscale",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [{
 			key: "amount",
 			label: "Amount",
@@ -44832,9 +44717,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.HUE_SATURATION,
+		kind: Yd.HUE_SATURATION,
 		label: "Hue / Saturation",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [{
 			key: "hue",
 			label: "Hue",
@@ -44854,9 +44739,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.INVERT,
+		kind: Yd.INVERT,
 		label: "Invert",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [{
 			key: "amount",
 			label: "Amount",
@@ -44868,9 +44753,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.THRESHOLD,
+		kind: Yd.THRESHOLD,
 		label: "Threshold",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [{
 			key: "threshold",
 			label: "Threshold",
@@ -44882,9 +44767,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.VIBRANCE,
+		kind: Yd.VIBRANCE,
 		label: "Vibrance",
-		category: nf.ADJUSTMENTS,
+		category: Jd.ADJUSTMENTS,
 		params: [{
 			key: "vibrance",
 			label: "Vibrance",
@@ -44904,15 +44789,15 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.BLUR,
+		kind: Yd.BLUR,
 		label: "Blur (Box)",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: []
 	},
 	{
-		kind: rf.GAUSSIAN_BLUR,
+		kind: Yd.GAUSSIAN_BLUR,
 		label: "Gaussian Blur",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: [{
 			key: "size",
 			label: "Size",
@@ -44924,9 +44809,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.BLUR_X,
+		kind: Yd.BLUR_X,
 		label: "Blur X",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: [{
 			key: "size",
 			label: "Size",
@@ -44938,9 +44823,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.BLUR_Y,
+		kind: Yd.BLUR_Y,
 		label: "Blur Y",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: [{
 			key: "size",
 			label: "Size",
@@ -44952,9 +44837,9 @@ var nf = Object.freeze({
 		}]
 	},
 	{
-		kind: rf.DIRECTIONAL_BLUR,
+		kind: Yd.DIRECTIONAL_BLUR,
 		label: "Directional Blur",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: [
 			{
 				key: "amount",
@@ -44986,9 +44871,9 @@ var nf = Object.freeze({
 		]
 	},
 	{
-		kind: rf.RADIAL_BLUR,
+		kind: Yd.RADIAL_BLUR,
 		label: "Radial Blur",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: [
 			{
 				key: "amount",
@@ -45029,9 +44914,9 @@ var nf = Object.freeze({
 		]
 	},
 	{
-		kind: rf.ZOOM_BLUR,
+		kind: Yd.ZOOM_BLUR,
 		label: "Zoom Blur",
-		category: nf.BLUR,
+		category: Jd.BLUR,
 		params: [
 			{
 				key: "amount",
@@ -45072,57 +44957,57 @@ var nf = Object.freeze({
 		]
 	},
 	{
-		kind: rf.SHARPEN,
+		kind: Yd.SHARPEN,
 		label: "Sharpen",
-		category: nf.FILTER,
+		category: Jd.FILTER,
 		params: []
 	},
 	{
-		kind: rf.CONVOLUTION,
+		kind: Yd.CONVOLUTION,
 		label: "Convolution",
-		category: nf.FILTER,
+		category: Jd.FILTER,
 		params: [{
 			key: "preset",
 			label: "Kernel",
 			control: "select",
-			defaultValue: af.EDGE,
+			defaultValue: Xd.EDGE,
 			options: [
 				{
-					value: af.EDGE,
+					value: Xd.EDGE,
 					label: "Edge"
 				},
 				{
-					value: af.SHARPEN,
+					value: Xd.SHARPEN,
 					label: "Sharpen"
 				},
 				{
-					value: af.BLUR,
+					value: Xd.BLUR,
 					label: "Blur"
 				},
 				{
-					value: af.EMBOSS,
+					value: Xd.EMBOSS,
 					label: "Emboss"
 				},
 				{
-					value: af.NORMAL,
+					value: Xd.NORMAL,
 					label: "Normal (Identity)"
 				}
 			]
 		}]
 	}
 ];
-new Map(of.map((g) => [g.kind, g]));
+new Map(Zd.map((g) => [g.kind, g]));
 // src/editor/core/RenderDiagnosticsTypes.ts
-var sf = Object.freeze({
+var Qd = Object.freeze({
 	NONE: "none",
 	MSAA: "msaa",
 	FXAA: "fxaa",
 	TAA: "taa"
-}), cf = Object.freeze({
+}), $d = Object.freeze({
 	AVERAGE: 0,
 	CENTER_WEIGHTED: 1,
 	SPOT: 2
-}), lf = Object.freeze({
+}), ef = Object.freeze({
 	EXPONENTIAL: 0,
 	EXPONENTIAL_SQUARED: 1
 });
@@ -45143,10 +45028,10 @@ Object.freeze({
 });
 function createDefaultPostEffectSnapshot() {
 	return {
-		aaMode: sf.MSAA,
+		aaMode: Qd.MSAA,
 		useAutoExposure: !0,
 		autoExposureCompensation: 0,
-		autoExposureMeteringMode: cf.CENTER_WEIGHTED,
+		autoExposureMeteringMode: $d.CENTER_WEIGHTED,
 		autoExposureMinEV100: -2,
 		autoExposureMaxEV100: 16,
 		autoExposureSpeedUp: 3,
@@ -45184,14 +45069,14 @@ function createDefaultPostEffectSnapshot() {
 		dofBladeCount: 6,
 		dofBokehBrightness: 1.5,
 		useFog: !1,
-		fogType: lf.EXPONENTIAL,
+		fogType: ef.EXPONENTIAL,
 		fogDensity: .03,
 		fogNear: 5,
 		fogFar: 40,
 		fogMaxOpacity: 1,
 		fogColorHex: "#c8d2ff",
 		useHeightFog: !1,
-		heightFogType: lf.EXPONENTIAL,
+		heightFogType: ef.EXPONENTIAL,
 		heightFogDensity: .02,
 		heightFogBaseHeight: 0,
 		heightFogHeight: 20,
@@ -45251,44 +45136,44 @@ function asRecordHost(g) {
 	return g;
 }
 // src/editor/viewport/ViewportSamplerBridge.ts
-var uf = new Set(Object.values(Dd)), df = new Set(Object.values(Od)), ff = [
-	[kd.BASE_COLOR, "baseColorTextureSampler"],
-	[kd.NORMAL, "normalTextureSampler"],
-	[kd.EMISSIVE, "emissiveTextureSampler"],
-	[kd.SPECULAR, "KHR_specularTextureSampler"],
-	[kd.SPECULAR_COLOR, "KHR_specularColorTextureSampler"]
+var tf = new Set(Object.values(yd)), nf = new Set(Object.values(bd)), rf = [
+	[xd.BASE_COLOR, "baseColorTextureSampler"],
+	[xd.NORMAL, "normalTextureSampler"],
+	[xd.EMISSIVE, "emissiveTextureSampler"],
+	[xd.SPECULAR, "KHR_specularTextureSampler"],
+	[xd.SPECULAR_COLOR, "KHR_specularColorTextureSampler"]
 ];
 function readSamplerConfig(g) {
 	return {
-		addressModeU: typeof g?.addressModeU == "string" && uf.has(g.addressModeU) ? g.addressModeU : Ad.addressModeU,
-		addressModeV: typeof g?.addressModeV == "string" && uf.has(g.addressModeV) ? g.addressModeV : Ad.addressModeV,
-		filter: typeof g?.magFilter == "string" && df.has(g.magFilter) ? g.magFilter : Ad.filter,
-		mipmapFilter: typeof g?.mipmapFilter == "string" && df.has(g.mipmapFilter) ? g.mipmapFilter : Ad.mipmapFilter,
-		maxAnisotropy: typeof g?.maxAnisotropy == "number" && Number.isFinite(g.maxAnisotropy) ? Math.max(1, Math.min(16, Math.round(g.maxAnisotropy))) : Ad.maxAnisotropy
+		addressModeU: typeof g?.addressModeU == "string" && tf.has(g.addressModeU) ? g.addressModeU : Sd.addressModeU,
+		addressModeV: typeof g?.addressModeV == "string" && tf.has(g.addressModeV) ? g.addressModeV : Sd.addressModeV,
+		filter: typeof g?.magFilter == "string" && nf.has(g.magFilter) ? g.magFilter : Sd.filter,
+		mipmapFilter: typeof g?.mipmapFilter == "string" && nf.has(g.mipmapFilter) ? g.mipmapFilter : Sd.mipmapFilter,
+		maxAnisotropy: typeof g?.maxAnisotropy == "number" && Number.isFinite(g.maxAnisotropy) ? Math.max(1, Math.min(16, Math.round(g.maxAnisotropy))) : Sd.maxAnisotropy
 	};
 }
 function isSameSamplerConfig(g, b) {
 	return g.addressModeU === b.addressModeU && g.addressModeV === b.addressModeV && g.filter === b.filter && g.mipmapFilter === b.mipmapFilter && g.maxAnisotropy === b.maxAnisotropy;
 }
 function writeSamplerConfig(g, b) {
-	let S = uf.has(b.addressModeU) ? b.addressModeU : Dd.CLAMP_TO_EDGE, E = uf.has(b.addressModeV) ? b.addressModeV : Dd.CLAMP_TO_EDGE, O = df.has(b.filter) ? b.filter : Od.LINEAR, k = df.has(b.mipmapFilter) ? b.mipmapFilter : Od.LINEAR, R = O === Od.LINEAR && k === Od.LINEAR ? Math.max(1, Math.min(16, Math.round(b.maxAnisotropy))) : 1;
+	let S = tf.has(b.addressModeU) ? b.addressModeU : yd.CLAMP_TO_EDGE, E = tf.has(b.addressModeV) ? b.addressModeV : yd.CLAMP_TO_EDGE, O = nf.has(b.filter) ? b.filter : bd.LINEAR, k = nf.has(b.mipmapFilter) ? b.mipmapFilter : bd.LINEAR, R = O === bd.LINEAR && k === bd.LINEAR ? Math.max(1, Math.min(16, Math.round(b.maxAnisotropy))) : 1;
 	R === 1 && g.maxAnisotropy !== 1 && (g.maxAnisotropy = 1), g.addressModeU !== S && (g.addressModeU = S), g.addressModeV !== E && (g.addressModeV = E), g.magFilter !== O && (g.magFilter = O), g.minFilter !== O && (g.minFilter = O), g.mipmapFilter !== k && (g.mipmapFilter = k), R > 1 && g.maxAnisotropy !== R && (g.maxAnisotropy = R);
 }
 function readPbrSamplerState(g) {
 	let b = asRecordHost(g), S;
-	for (let g = 0; g < ff.length; g += 1) {
-		let [E, O] = ff[g], k = b[O];
+	for (let g = 0; g < rf.length; g += 1) {
+		let [E, O] = rf[g], k = b[O];
 		if (!k) continue;
 		let R = readSamplerConfig(k);
-		isSameSamplerConfig(R, Ad) || (S ||= {}, S[E] = R);
+		isSameSamplerConfig(R, Sd) || (S ||= {}, S[E] = R);
 	}
 	return S;
 }
 function applyPbrSamplerProps(g, b, S) {
 	if (S && b.samplerOverrides === S.samplerOverrides) return;
 	let E = asRecordHost(g), O = E.redGPUContext;
-	for (let g = 0; g < ff.length; g += 1) {
-		let [S, k] = ff[g], R = b.samplerOverrides?.[S];
+	for (let g = 0; g < rf.length; g += 1) {
+		let [S, k] = rf[g], R = b.samplerOverrides?.[S];
 		if (R) {
 			let g = E[k];
 			if (!g) {
@@ -45296,7 +45181,7 @@ function applyPbrSamplerProps(g, b, S) {
 				g = asRecordHost(new au.Sampler(O)), E[k] = g;
 			}
 			writeSamplerConfig(g, R);
-		} else E[k] && writeSamplerConfig(E[k], Ad);
+		} else E[k] && writeSamplerConfig(E[k], Sd);
 	}
 }
 // src/editor/viewport/ViewportMaterialExtractor.ts
@@ -45323,13 +45208,13 @@ function captureEmbeddedPbrTextures(g) {
 		anisotropyTexture: g.KHR_anisotropyTexture ?? null
 	};
 }
-var pf = new Set(wd);
+var af = new Set(gd);
 function extractPbrTintState(g, b) {
 	let S = typeof g.tint?.hex == "string" ? normalizeHexColor(g.tint.hex, b.tintHex) : typeof g.tint?.r == "number" && typeof g.tint?.g == "number" && typeof g.tint?.b == "number" ? rgb01ToHex([
 		g.tint.r / 255,
 		g.tint.g / 255,
 		g.tint.b / 255
-	]) : b.tintHex, E = typeof g.tint?.a == "number" && Number.isFinite(g.tint.a) ? Math.max(0, Math.min(1, g.tint.a)) : b.tintAlpha, O = typeof g.tintBlendMode == "string" && pf.has(g.tintBlendMode) ? g.tintBlendMode : b.tintBlendMode;
+	]) : b.tintHex, E = typeof g.tint?.a == "number" && Number.isFinite(g.tint.a) ? Math.max(0, Math.min(1, g.tint.a)) : b.tintAlpha, O = typeof g.tintBlendMode == "string" && af.has(g.tintBlendMode) ? g.tintBlendMode : b.tintBlendMode;
 	return {
 		useTint: typeof g.useTint == "boolean" ? g.useTint : b.useTint,
 		tintHex: S,
@@ -45400,17 +45285,17 @@ function captureLivePBRMaterialState(g) {
 	};
 }
 // src/editor/viewport/ViewportMaterialBridge.ts
-var mf = null, hf = "/textures/default_bitmap_uv.png", gf = /* @__PURE__ */ new WeakMap();
+var of = null, sf = "/textures/default_bitmap_uv.png", cf = /* @__PURE__ */ new WeakMap();
 function applyTintToRedGPUMaterial(g, b, S) {
 	g && (S && b.useTint === S.useTint || (g.useTint = b.useTint), g.tint && (!S || b.tintHex !== S.tintHex || b.tintAlpha !== S.tintAlpha) && (g.tint.setColorByHEX(b.tintHex), g.tint.a = Math.max(0, Math.min(1, b.tintAlpha))), S && b.tintBlendMode === S.tintBlendMode || (g.tintBlendMode = b.tintBlendMode));
 }
 function getDefaultBitmapTexture(g) {
-	let b = gf.get(g);
-	return b || (b = new au.BitmapTexture(g, hf), gf.set(g, b)), b;
+	let b = cf.get(g);
+	return b || (b = new au.BitmapTexture(g, sf), cf.set(g, b)), b;
 }
 function hexToRedGPULinear3(g, b = "#ffffff") {
-	mf ||= new zc.ColorRGB(), mf.setColorByHEX(normalizeHexColor(g, b));
-	let S = mf.rgbNormalLinear;
+	of ||= new zc.ColorRGB(), of.setColorByHEX(normalizeHexColor(g, b));
+	let S = of.rgbNormalLinear;
 	return [
 		S[0],
 		S[1],
@@ -45453,7 +45338,7 @@ function applyPbrTextureChannels(g, b, S, E, O) {
 	(et || tt) && (et && (g.KHR_iridescenceTexture = resolveTex(b.iridescenceTextureId, O?.iridescenceTexture)), tt && (g.KHR_iridescenceThicknessTexture = resolveTex(b.iridescenceThicknessTextureId, O?.iridescenceThicknessTexture)), (g.KHR_iridescenceTexture || g.KHR_iridescenceThicknessTexture) && g.setupPackedKHR_iridescence().catch(() => {})), S && b.specularTextureId === S.specularTextureId || (g.KHR_specularTexture = resolveTex(b.specularTextureId, O?.specularTexture)), S && b.specularColorTextureId === S.specularColorTextureId || (g.KHR_specularColorTexture = resolveTex(b.specularColorTextureId, O?.specularColorTexture)), S && b.anisotropyTextureId === S.anisotropyTextureId || (g.KHR_anisotropyTexture = resolveTex(b.anisotropyTextureId, O?.anisotropyTexture));
 }
 function createShaderMaterialFromSnapshot(g, b, S) {
-	let E = b ?? createDefaultCustomShaderSnapshot(vd.PLASMA_WAVE, !0), buildFrom = (b) => {
+	let E = b ?? createDefaultCustomShaderSnapshot(ud.PLASMA_WAVE, !0), buildFrom = (b) => {
 		let E = buildRedGpuUniformMap(b.uniforms, b.fragmentBody), O = {}, k = !1;
 		for (let E = 0; E < b.uniforms.length; E += 1) {
 			let R = b.uniforms[E];
@@ -45475,7 +45360,7 @@ function createShaderMaterialFromSnapshot(g, b, S) {
 	try {
 		return buildFrom(E);
 	} catch {
-		return buildFrom(createDefaultCustomShaderSnapshot(vd.PLASMA_WAVE, !0));
+		return buildFrom(createDefaultCustomShaderSnapshot(ud.PLASMA_WAVE, !0));
 	}
 }
 function assertNeverMaterialType(g) {
@@ -45483,11 +45368,11 @@ function assertNeverMaterialType(g) {
 }
 function createRedGPUMaterialForType(g, b, S = "#5b8def", E, O) {
 	switch (b) {
-		case jd.PBR: return new Ul.PBRMaterial(g);
-		case jd.PHONG: return new Ul.PhongMaterial(g, normalizeHexColor(S, "#60a5fa"));
-		case jd.COLOR: return new Ul.ColorMaterial(g, normalizeHexColor(S, "#f59e0b"));
-		case jd.BITMAP: return new Ul.BitmapMaterial(g);
-		case jd.SHADER: return createShaderMaterialFromSnapshot(g, E, O);
+		case Cd.PBR: return new Ul.PBRMaterial(g);
+		case Cd.PHONG: return new Ul.PhongMaterial(g, normalizeHexColor(S, "#60a5fa"));
+		case Cd.COLOR: return new Ul.ColorMaterial(g, normalizeHexColor(S, "#f59e0b"));
+		case Cd.BITMAP: return new Ul.BitmapMaterial(g);
+		case Cd.SHADER: return createShaderMaterialFromSnapshot(g, E, O);
 		default: return assertNeverMaterialType(b);
 	}
 }
@@ -45534,22 +45419,22 @@ function buildRuntimeMaterial(g, b, S) {
 	let E = S.shared?.pbr ?? S.pbr, O = S.customShader?.enabled ? S.customShader : void 0, k = E ? {
 		...E,
 		...O ? {
-			materialType: jd.SHADER,
+			materialType: Cd.SHADER,
 			customShader: O
 		} : {}
 	} : {
 		...createDefaultPBRMaterialSnapshot(S.colorHex ?? "#c0c8d6"),
 		...O ? {
-			materialType: jd.SHADER,
+			materialType: Cd.SHADER,
 			customShader: O
 		} : {}
-	}, R = normalizeMaterialType(k.materialType), acquireTex = (g) => b.acquire(g) || (R === jd.BITMAP || R === jd.SHADER ? b.getFallbackTexture() : null), W = createRedGPUMaterialForType(g, R, k.baseColorHex, k.customShader, acquireTex);
+	}, R = normalizeMaterialType(k.materialType), acquireTex = (g) => b.acquire(g) || (R === Cd.BITMAP || R === Cd.SHADER ? b.getFallbackTexture() : null), W = createRedGPUMaterialForType(g, R, k.baseColorHex, k.customShader, acquireTex);
 	return applyMaterialStateToRedGPUMaterial(W, k, acquireTex, S.embeddedFallback, !!S.forceTransparent, null), W;
 }
 function applyMeshRenderStateRuntime(g, b, S, E = !1) {
 	typeof S == "boolean" && (g.visible = S);
-	let O = asMeshRenderStateHost(g), k = b?.castShadow ?? xd.castShadow, R = b?.receiveShadow ?? xd.receiveShadow, W = b?.ignoreFrustumCulling ?? xd.ignoreFrustumCulling;
-	O.castShadow = k, O.receiveShadow = R, O.ignoreFrustumCulling = W, O.material && typeof b?.transparent == "boolean" && (O.material.transparent = b.transparent), O.primitiveState && (typeof b?.cullMode == "string" ? O.primitiveState.cullMode = b.cullMode : E || (O.primitiveState.cullMode = xd.cullMode));
+	let O = asMeshRenderStateHost(g), k = b?.castShadow ?? pd.castShadow, R = b?.receiveShadow ?? pd.receiveShadow, W = b?.ignoreFrustumCulling ?? pd.ignoreFrustumCulling;
+	O.castShadow = k, O.receiveShadow = R, O.ignoreFrustumCulling = W, O.material && typeof b?.transparent == "boolean" && (O.material.transparent = b.transparent), O.primitiveState && (typeof b?.cullMode == "string" ? O.primitiveState.cullMode = b.cullMode : E || (O.primitiveState.cullMode = pd.cullMode));
 }
 // src/runtime/RuntimeGltfOverrideApplier.ts
 function applyRootRenderStateToSubtree(g, b) {
@@ -45587,7 +45472,7 @@ function applyRuntimeGltfPostLoad(g, b, S, E, O, k, R, W, q) {
 						...W,
 						...Je.pbr
 					}, Ke = normalizeMaterialType(ve.materialType);
-					if (!b && O && Ke === jd.PBR) applyMaterialStateToRedGPUMaterial(S, ve, (g) => E.acquire(g), k, !!Je.meshRenderState?.transparent, null);
+					if (!b && O && Ke === Cd.PBR) applyMaterialStateToRedGPUMaterial(S, ve, (g) => E.acquire(g), k, !!Je.meshRenderState?.transparent, null);
 					else {
 						let S = buildRuntimeMaterial(g, E, {
 							pbr: ve,
@@ -45625,7 +45510,7 @@ function createDefaultSprite3DSnapshot() {
 		usePixelSize: !1,
 		worldSize: 1,
 		pixelSize: 128,
-		...Ed
+		...vd
 	};
 }
 function cloneSprite3DSnapshot(g) {
@@ -45647,7 +45532,7 @@ function createDefaultSpriteSheet3DSnapshot() {
 		usePixelSize: !1,
 		worldSize: 1,
 		pixelSize: 128,
-		...Ed
+		...vd
 	};
 }
 function cloneSpriteSheet3DSnapshot(g) {
@@ -45690,7 +45575,7 @@ function createDefaultTextField3DSnapshot() {
 		useBillboard: !0,
 		usePixelSize: !1,
 		worldSize: 1,
-		...Ed
+		...vd
 	};
 }
 function normalizeTextFieldBorderRadius(g) {
@@ -45772,7 +45657,7 @@ function resolveTextFieldBackgroundCss(g, b) {
 	return `rgba(${O}, ${k}, ${R}, ${Number(S.toFixed(3))})`;
 }
 // src/editor/core/UI2DTypes.ts
-var _f = Object.freeze({
+var lf = Object.freeze({
 	TOP_LEFT: "topLeft",
 	TOP_CENTER: "topCenter",
 	TOP_RIGHT: "topRight",
@@ -45782,7 +45667,7 @@ var _f = Object.freeze({
 	BOTTOM_LEFT: "bottomLeft",
 	BOTTOM_CENTER: "bottomCenter",
 	BOTTOM_RIGHT: "bottomRight"
-}), vf = Object.freeze({
+}), uf = Object.freeze({
 	NORMAL: "NORMAL",
 	MULTIPLY: "MULTIPLY",
 	LIGHTEN: "LIGHTEN",
@@ -45791,7 +45676,7 @@ var _f = Object.freeze({
 	SUBTRACT: "SUBTRACT",
 	DIFFERENCE: "DIFFERENCE",
 	EXCLUSION: "EXCLUSION"
-}), yf = new Set(Object.values(_f)), bf = new Set(Object.values(vf));
+}), df = new Set(Object.values(lf)), ff = new Set(Object.values(uf));
 function finiteOr(g, b) {
 	return typeof g == "number" && Number.isFinite(g) ? g : b;
 }
@@ -45804,11 +45689,11 @@ function clampInt(g, b, S, E) {
 }
 function resolveAnchoredPosition2D(g, b, S, E) {
 	let O = Math.max(0, finiteOr(b, 0)), k = Math.max(0, finiteOr(S, 0)), R = .5, W = .5, q = g.anchor;
-	q === _f.TOP_LEFT ? (R = 0, W = 0) : q === _f.TOP_CENTER ? (R = .5, W = 0) : q === _f.TOP_RIGHT ? (R = 1, W = 0) : q === _f.MIDDLE_LEFT ? (R = 0, W = .5) : q === _f.CENTER ? (R = .5, W = .5) : q === _f.MIDDLE_RIGHT ? (R = 1, W = .5) : q === _f.BOTTOM_LEFT ? (R = 0, W = 1) : q === _f.BOTTOM_CENTER ? (R = .5, W = 1) : q === _f.BOTTOM_RIGHT && (R = 1, W = 1), E[0] = O * R + g.offsetX, E[1] = k * W + g.offsetY;
+	q === lf.TOP_LEFT ? (R = 0, W = 0) : q === lf.TOP_CENTER ? (R = .5, W = 0) : q === lf.TOP_RIGHT ? (R = 1, W = 0) : q === lf.MIDDLE_LEFT ? (R = 0, W = .5) : q === lf.CENTER ? (R = .5, W = .5) : q === lf.MIDDLE_RIGHT ? (R = 1, W = .5) : q === lf.BOTTOM_LEFT ? (R = 0, W = 1) : q === lf.BOTTOM_CENTER ? (R = .5, W = 1) : q === lf.BOTTOM_RIGHT && (R = 1, W = 1), E[0] = O * R + g.offsetX, E[1] = k * W + g.offsetY;
 }
 function createDefaultTransform2DSnapshot() {
 	return {
-		anchor: _f.CENTER,
+		anchor: lf.CENTER,
 		offsetX: 0,
 		offsetY: 0,
 		rotation: 0,
@@ -45821,7 +45706,7 @@ function createDefaultTransform2DSnapshot() {
 function cloneTransform2DSnapshot(g) {
 	let b = createDefaultTransform2DSnapshot();
 	return g ? {
-		anchor: typeof g.anchor == "string" && yf.has(g.anchor) ? g.anchor : b.anchor,
+		anchor: typeof g.anchor == "string" && df.has(g.anchor) ? g.anchor : b.anchor,
 		offsetX: finiteOr(g.offsetX, b.offsetX),
 		offsetY: finiteOr(g.offsetY, b.offsetY),
 		rotation: finiteOr(g.rotation, b.rotation),
@@ -45837,9 +45722,9 @@ function createDefaultSprite2DSnapshot() {
 		height: 160,
 		colorHex: "#3b82f6",
 		opacity: 1,
-		blendMode: vf.NORMAL,
+		blendMode: uf.NORMAL,
 		textureAssetId: null,
-		...Ed
+		...vd
 	};
 }
 function cloneSprite2DSnapshot(g) {
@@ -45849,7 +45734,7 @@ function cloneSprite2DSnapshot(g) {
 		height: clampFinite(g.height, b.height, 1, 8192),
 		colorHex: normalizeHexColor(g.colorHex ?? b.colorHex, b.colorHex),
 		opacity: clampFinite(g.opacity, b.opacity, 0, 1),
-		blendMode: typeof g.blendMode == "string" && bf.has(g.blendMode) ? g.blendMode : b.blendMode,
+		blendMode: typeof g.blendMode == "string" && ff.has(g.blendMode) ? g.blendMode : b.blendMode,
 		textureAssetId: typeof g.textureAssetId == "string" && g.textureAssetId.length > 0 ? g.textureAssetId : null,
 		...cloneTintSnapshot(g)
 	} : b;
@@ -45864,8 +45749,8 @@ function createDefaultSpriteSheet2DSnapshot() {
 		loop: !0,
 		frameRate: 12,
 		opacity: 1,
-		blendMode: vf.NORMAL,
-		...Ed
+		blendMode: uf.NORMAL,
+		...vd
 	};
 }
 function cloneSpriteSheet2DSnapshot(g) {
@@ -45881,7 +45766,7 @@ function cloneSpriteSheet2DSnapshot(g) {
 		loop: g.loop === void 0 ? b.loop : !!g.loop,
 		frameRate: clampInt(g.frameRate, b.frameRate, 0, 240),
 		opacity: clampFinite(g.opacity, b.opacity, 0, 1),
-		blendMode: typeof g.blendMode == "string" && bf.has(g.blendMode) ? g.blendMode : b.blendMode,
+		blendMode: typeof g.blendMode == "string" && ff.has(g.blendMode) ? g.blendMode : b.blendMode,
 		...cloneTintSnapshot(g)
 	};
 }
@@ -45892,8 +45777,8 @@ function createDefaultTextField2DSnapshot() {
 		text: "UI Label",
 		fontSize: 20,
 		useSmoothing: !0,
-		blendMode: vf.NORMAL,
-		...Ed
+		blendMode: uf.NORMAL,
+		...vd
 	};
 }
 function cloneTextField2DSnapshot(g) {
@@ -45906,12 +45791,12 @@ function cloneTextField2DSnapshot(g) {
 	return {
 		...k,
 		useSmoothing: g.useSmoothing === void 0 ? b.useSmoothing : !!g.useSmoothing,
-		blendMode: typeof g.blendMode == "string" && bf.has(g.blendMode) ? g.blendMode : b.blendMode,
+		blendMode: typeof g.blendMode == "string" && ff.has(g.blendMode) ? g.blendMode : b.blendMode,
 		...cloneTintSnapshot(g)
 	};
 }
 // src/editor/viewport/ParticleBuiltinTextureFactory.ts
-var xf = 128, Sf = /* @__PURE__ */ new WeakMap();
+var pf = 128, mf = /* @__PURE__ */ new WeakMap();
 function clamp01(g) {
 	return g < 0 ? 0 : g > 1 ? 1 : g;
 }
@@ -45966,13 +45851,13 @@ function sampleRingGlow(g, b) {
 	let E = smoothstep(.24, .03, Math.abs(S - .6)), O = smoothstep(.55, 0, S) * .28, k = smoothstep(1, .78, S);
 	return clamp01((E + O) * k);
 }
-function generateTextureData(g, b = xf) {
+function generateTextureData(g, b = pf) {
 	let S = new Uint8Array(b * b * 4), E = (b - 1) * .5;
 	for (let O = 0; O < b; O += 1) {
 		let k = (O - E) / E;
 		for (let R = 0; R < b; R += 1) {
 			let W = (R - E) / E, q = 0;
-			q = g === Gd.SMOKE_PUFF ? sampleSmokePuff(W, k) : g === Gd.SPARK_CORE ? sampleSparkCore(W, k) : g === Gd.DROPLET ? sampleDroplet(W, k) : g === Gd.SNOWFLAKE ? sampleSnowflake(W, k) : g === Gd.RING_GLOW ? sampleRingGlow(W, k) : sampleSoftGlow(W, k);
+			q = g === Ld.SMOKE_PUFF ? sampleSmokePuff(W, k) : g === Ld.SPARK_CORE ? sampleSparkCore(W, k) : g === Ld.DROPLET ? sampleDroplet(W, k) : g === Ld.SNOWFLAKE ? sampleSnowflake(W, k) : g === Ld.RING_GLOW ? sampleRingGlow(W, k) : sampleSoftGlow(W, k);
 			let ve = (O * b + R) * 4;
 			S[ve] = 255, S[ve + 1] = 255, S[ve + 2] = 255, S[ve + 3] = Math.round(q * 255);
 		}
@@ -45980,11 +45865,11 @@ function generateTextureData(g, b = xf) {
 	return S;
 }
 function getBuiltinParticleTexture(g, b) {
-	let S = Sf.get(g);
-	S || (S = /* @__PURE__ */ new Map(), Sf.set(g, S));
+	let S = mf.get(g);
+	S || (S = /* @__PURE__ */ new Map(), mf.set(g, S));
 	let E = S.get(b);
 	if (E) return E;
-	let O = generateTextureData(b, xf), k = new au.DataTexture(g, O, xf, xf, {
+	let O = generateTextureData(b, pf), k = new au.DataTexture(g, O, pf, pf, {
 		format: "rgba8unorm",
 		useMipmap: !1,
 		label: `EDITOR_BUILTIN_PARTICLE_${b.toUpperCase()}`
@@ -45992,7 +45877,7 @@ function getBuiltinParticleTexture(g, b) {
 	return S.set(b, k), k;
 }
 // src/runtime/appliers/ParticleAndTextApplier.ts
-var Cf = /* @__PURE__ */ new Float32Array(2);
+var hf = /* @__PURE__ */ new Float32Array(2);
 function areColorStopsEqual(g, b) {
 	if (!g || g.length !== b.length) return !1;
 	for (let S = 0; S < g.length; S += 1) {
@@ -46004,7 +45889,7 @@ function areColorStopsEqual(g, b) {
 function applyParticleEmitterProps(g, b, S, E, O) {
 	E && E.maxParticles !== S.maxParticles && (b.maxParticles = S.maxParticles), E && E.simulationSpace === S.simulationSpace || (b.simulationSpace = S.simulationSpace);
 	let k = !E || E.meshPrimitive !== S.meshPrimitive, R = !E || E.renderMode !== S.renderMode;
-	S.renderMode === Bd.MESH && (k || R) && (b.geometry = getCachedParticlePrimitive(g, S.meshPrimitive)), R && (b.renderMode = S.renderMode), b.lifetimeRange = [S.lifetimeMin, S.lifetimeMax], b.speedRange = [S.speedMin, S.speedMax], b.startSizeRange = [S.startSizeMin, S.startSizeMax], b.endSizeRange = [S.endSizeMin, S.endSizeMax], b.startRotationRange = [S.startRotationMin, S.startRotationMax], b.angularVelocityRange = [S.angularVelocityMin, S.angularVelocityMax], b.startAlpha = S.startAlpha, b.endAlpha = S.endAlpha, b.stretchLengthScale = S.stretchLengthScale, b.stretchSpeedScale = S.stretchSpeedScale, b.gravity = [
+	S.renderMode === Md.MESH && (k || R) && (b.geometry = getCachedParticlePrimitive(g, S.meshPrimitive)), R && (b.renderMode = S.renderMode), b.lifetimeRange = [S.lifetimeMin, S.lifetimeMax], b.speedRange = [S.speedMin, S.speedMax], b.startSizeRange = [S.startSizeMin, S.startSizeMax], b.endSizeRange = [S.endSizeMin, S.endSizeMax], b.startRotationRange = [S.startRotationMin, S.startRotationMax], b.angularVelocityRange = [S.angularVelocityMin, S.angularVelocityMax], b.startAlpha = S.startAlpha, b.endAlpha = S.endAlpha, b.stretchLengthScale = S.stretchLengthScale, b.stretchSpeedScale = S.stretchSpeedScale, b.gravity = [
 		S.gravityX,
 		S.gravityY,
 		S.gravityZ
@@ -46014,7 +45899,7 @@ function applyParticleEmitterProps(g, b, S, E, O) {
 		S.boxWidth,
 		S.boxHeight,
 		S.boxDepth
-	], b.shape.radius = S.radius, b.shape.innerRadius = S.innerRadius, b.shape.angle = S.angle, b.shape.height = S.height, b.shape.emitFromShell = S.emitFromShell, b.shape.randomizeDirection = S.randomizeDirection, S.shapeType === Hd.MESH && (W || q) ? b.shape.setSourceGeometry(getCachedParticlePrimitive(g, S.shapeMeshPrimitive)) : W && E?.shapeType === Hd.MESH && b.shape.setSourceGeometry(null);
+	], b.shape.radius = S.radius, b.shape.innerRadius = S.innerRadius, b.shape.angle = S.angle, b.shape.height = S.height, b.shape.emitFromShell = S.emitFromShell, b.shape.randomizeDirection = S.randomizeDirection, S.shapeType === Pd.MESH && (W || q) ? b.shape.setSourceGeometry(getCachedParticlePrimitive(g, S.shapeMeshPrimitive)) : W && E?.shapeType === Pd.MESH && b.shape.setSourceGeometry(null);
 	let ve = !E || !areColorStopsEqual(E.colorStops, S.colorStops), Ke = S.colorOverLifetimeEnabled && !E?.colorOverLifetimeEnabled;
 	(S.colorOverLifetimeEnabled && (ve || Ke) || E && !areColorStopsEqual(E.colorStops, S.colorStops)) && b.colorOverLifetime.setGradient(S.colorStops), b.colorOverLifetime.enabled = S.colorOverLifetimeEnabled, E && E.flipbookColumns === S.flipbookColumns && E.flipbookRows === S.flipbookRows && E.flipbookCycles === S.flipbookCycles && E.flipbookUseFrameBlend === S.flipbookUseFrameBlend || b.flipbook.set(S.flipbookColumns, S.flipbookRows, S.flipbookUseFrameBlend, S.flipbookCycles), b.forces.curlNoiseStrength = S.curlNoiseStrength, b.forces.curlNoiseFrequency = S.curlNoiseFrequency, b.forces.curlNoiseScrollSpeed = S.curlNoiseScrollSpeed, b.forces.useWind = S.useWind, b.forces.windMultiplier = S.windMultiplier, b.collision.mode = S.collisionMode, b.collision.planeY = S.collisionPlaneY, b.collision.bounce = S.collisionBounce, b.collision.friction = S.collisionFriction, b.collision.lifeLoss = S.collisionLifeLoss;
 }
@@ -46044,17 +45929,17 @@ function applyTextField2DProps(g, b, S = null) {
 	g.border = b.borderWidth > 0 ? `${b.borderWidth}px solid ${b.borderColor}` : "", g.padding = b.padding, g.borderRadius = formatBorderRadius(b.borderRadius), g.textAlign = b.textAlign, g.letterSpacing = b.letterSpacing, g.lineHeight = b.lineHeight, g.useSmoothing = b.useSmoothing, g.blendMode = b.blendMode, applyTintToRedGPUMaterial(g.material, b, S);
 }
 function applyTransform2DToNode(g, b, S, E, O) {
-	O ? (resolveAnchoredPosition2D(b, S, E, Cf), g.x = Cf[0], g.y = Cf[1]) : (g.x = b.offsetX, g.y = b.offsetY), g.rotation = b.rotation, g.scaleX = b.scaleX, g.scaleY = b.scaleY, g.pivotX = b.pivotX, g.pivotY = b.pivotY;
+	O ? (resolveAnchoredPosition2D(b, S, E, hf), g.x = hf[0], g.y = hf[1]) : (g.x = b.offsetX, g.y = b.offsetY), g.rotation = b.rotation, g.scaleX = b.scaleX, g.scaleY = b.scaleY, g.pivotX = b.pivotX, g.pivotY = b.pivotY;
 }
 // src/runtime/RuntimeTextureResolver.ts
-var wf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", Tf = null, Ef = /* @__PURE__ */ new Map();
+var gf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=", _f = null, vf = /* @__PURE__ */ new Map();
 function buildDefaultUvCheckerDataUrl() {
-	if (Tf) return Tf;
-	if (typeof document > "u") return wf;
+	if (_f) return _f;
+	if (typeof document > "u") return gf;
 	let g = document.createElement("canvas");
 	g.width = 256, g.height = 256;
 	let b = g.getContext("2d");
-	if (!b) return wf;
+	if (!b) return gf;
 	let S = [
 		[
 			0,
@@ -46085,16 +45970,16 @@ function buildDefaultUvCheckerDataUrl() {
 		let [E, O, k, R] = S[g];
 		for (let g = 0; g < 4; g += 1) for (let S = 0; S < 4; S += 1) b.fillStyle = (S + g) % 2 == 0 ? k : R, b.fillRect(E + S * 32, O + g * 32, 32, 32);
 	}
-	return Tf = g.toDataURL("image/png"), Tf;
+	return _f = g.toDataURL("image/png"), _f;
 }
 function buildDefaultSpriteSheetDataUrl(g, b) {
-	let S = Math.max(1, Math.min(16, Math.round(g) || 5)), E = Math.max(1, Math.min(16, Math.round(b) || 3)), O = `${S}x${E}`, k = Ef.get(O);
+	let S = Math.max(1, Math.min(16, Math.round(g) || 5)), E = Math.max(1, Math.min(16, Math.round(b) || 3)), O = `${S}x${E}`, k = vf.get(O);
 	if (k) return k;
-	if (typeof document > "u") return wf;
+	if (typeof document > "u") return gf;
 	let R = document.createElement("canvas");
 	R.width = S * 128, R.height = E * 128;
 	let W = R.getContext("2d");
-	if (!W) return wf;
+	if (!W) return gf;
 	let q = S * E;
 	W.clearRect(0, 0, R.width, R.height);
 	for (let g = 0; g < q; g += 1) {
@@ -46104,7 +45989,7 @@ function buildDefaultSpriteSheetDataUrl(g, b) {
 		W.beginPath(), W.arc(O, k, R, Ke, Je), W.lineWidth = 8, W.lineCap = "round", W.strokeStyle = "#ef476f", W.stroke(), W.fillStyle = "#ffffff", W.font = "700 44px Inter, sans-serif", W.textAlign = "center", W.textBaseline = "middle", W.fillText(String(g + 1), O, k + 2);
 	}
 	let ve = R.toDataURL("image/png");
-	return Ef.set(O, ve), ve;
+	return vf.set(O, ve), ve;
 }
 var RuntimeTextureResolver = class {
 	#e;
@@ -46164,9 +46049,9 @@ function createRuntimeParticleEmitter(g, b, S, E) {
 	return k.name = S, applyParticleEmitterProps(g, k, O, null, (g) => b.acquire(g)), k.play(), k;
 }
 // src/runtime/RuntimeNodeFactory.ts
-var Df = Math.PI / 180, Of = /* @__PURE__ */ new Float32Array(3);
+var yf = Math.PI / 180, bf = /* @__PURE__ */ new Float32Array(3);
 function computeSpotDirectionFromEulerDeg(g, b, S, E) {
-	let O = g * Df, k = b * Df, R = S * Df, W = Math.cos(O), q = Math.sin(O), ve = Math.cos(k), Ke = Math.sin(k), Je = Math.cos(R), Ye = Math.sin(R), Ze = -Je, Qe = Ye, et = Ze * W - 0 * q, tt = Ze * q + 0 * W, nt = Qe * ve + tt * Ke, st = et, ct = -Qe * Ke + tt * ve, mt = Math.hypot(nt, st, ct) || 1;
+	let O = g * yf, k = b * yf, R = S * yf, W = Math.cos(O), q = Math.sin(O), ve = Math.cos(k), Ke = Math.sin(k), Je = Math.cos(R), Ye = Math.sin(R), Ze = -Je, Qe = Ye, et = Ze * W - 0 * q, tt = Ze * q + 0 * W, nt = Qe * ve + tt * Ke, st = et, ct = -Qe * Ke + tt * ve, mt = Math.hypot(nt, st, ct) || 1;
 	E[0] = nt / mt, E[1] = st / mt, E[2] = ct / mt;
 }
 function applyTransform(g, b) {
@@ -46190,9 +46075,9 @@ function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
 			...typeof Et.castShadow == "boolean" ? { castShadow: Et.castShadow } : {},
 			...typeof Et.receiveShadow == "boolean" ? { receiveShadow: Et.receiveShadow } : {},
 			...tt.meshRenderState
-		} : void 0, Ot = tt.modelAssetId ? Rd.GLTF_MODEL : tt.nodeKind ?? Ct?.primitiveKind ?? (tt.type === "group" ? Rd.GROUP : Rd.BOX), kt = st + tt.transform.x, At = ct + tt.transform.y, jt = mt + tt.transform.z, Mt = gt + tt.transform.rotationX, Nt = xt + tt.transform.rotationY, Pt = St + tt.transform.rotationZ, Ft = null;
+		} : void 0, Ot = tt.modelAssetId ? Ad.GLTF_MODEL : tt.nodeKind ?? Ct?.primitiveKind ?? (tt.type === "group" ? Ad.GROUP : Ad.BOX), kt = st + tt.transform.x, At = ct + tt.transform.y, jt = mt + tt.transform.z, Mt = gt + tt.transform.rotationX, Nt = xt + tt.transform.rotationY, Pt = St + tt.transform.rotationZ, Ft = null;
 		switch (Ot) {
-			case Rd.DIRECTIONAL_LIGHT: {
+			case Ad.DIRECTIONAL_LIGHT: {
 				let g = tt.light ?? createDefaultLightSnapshot("directionalLight", "#ffffff"), S = new zl.DirectionalLight([
 					-1,
 					-2,
@@ -46201,17 +46086,17 @@ function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
 				applyLightSnapshotToRedGPULight("directionalLight", S, g), tt.visible === !1 && (S.lux = 0), b.lightManager.addDirectionalLight(S), E.set(tt.id, S);
 				return;
 			}
-			case Rd.POINT_LIGHT: {
+			case Ad.POINT_LIGHT: {
 				let g = tt.light ?? createDefaultLightSnapshot("pointLight", "#ffffff"), S = new zl.PointLight(g.colorHex, g.intensity);
 				S.x = kt, S.y = At, S.z = jt, applyLightSnapshotToRedGPULight("pointLight", S, g), tt.visible === !1 && (S.lumen = 0), b.lightManager.addPointLight(S), E.set(tt.id, S);
 				return;
 			}
-			case Rd.SPOT_LIGHT: {
+			case Ad.SPOT_LIGHT: {
 				let g = tt.light ?? createDefaultLightSnapshot("spotLight", "#ffffff"), S = new zl.SpotLight(g.colorHex, g.intensity);
-				S.x = kt, S.y = At, S.z = jt, computeSpotDirectionFromEulerDeg(Mt, Nt, Pt, Of), S.directionX = Of[0], S.directionY = Of[1], S.directionZ = Of[2], applyLightSnapshotToRedGPULight("spotLight", S, g), tt.visible === !1 && (S.lumen = 0), b.lightManager.addSpotLight(S), E.set(tt.id, S);
+				S.x = kt, S.y = At, S.z = jt, computeSpotDirectionFromEulerDeg(Mt, Nt, Pt, bf), S.directionX = bf[0], S.directionY = bf[1], S.directionZ = bf[2], applyLightSnapshotToRedGPULight("spotLight", S, g), tt.visible === !1 && (S.lumen = 0), b.lightManager.addSpotLight(S), E.set(tt.id, S);
 				return;
 			}
-			case Rd.GLTF_MODEL: {
+			case Ad.GLTF_MODEL: {
 				let b = new Il.Mesh(g);
 				b.name = tt.name, applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b);
 				let ve = tt.modelAssetId ? O.get(tt.modelAssetId) : void 0;
@@ -46235,7 +46120,7 @@ function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
 				Ft = b;
 				break;
 			}
-			case Rd.CAMERA: {
+			case Ad.CAMERA: {
 				let b = new Il.Mesh(g);
 				b.name = tt.name, applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ke.push(tt.id), !ve && tt.camera && (ve = {
 					node: tt,
@@ -46243,36 +46128,36 @@ function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
 				}), Ft = b;
 				break;
 			}
-			case Rd.GROUP: {
+			case Ad.GROUP: {
 				let b = new Il.Mesh(g);
 				b.name = tt.name, applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ft = b;
 				break;
 			}
-			case Rd.SPRITE_3D: {
+			case Ad.SPRITE_3D: {
 				let b = createRuntimeSprite3D(g, k, tt.name, tt.sprite);
 				applyTransform(b, tt), applyMeshRenderStateRuntime(b, Dt, tt.visible), nt.addChild(b), E.set(tt.id, b), Ft = b;
 				break;
 			}
-			case Rd.SPRITE_SHEET_3D: {
+			case Ad.SPRITE_SHEET_3D: {
 				let b = createRuntimeSpriteSheet3D(g, k, tt.name, tt.spriteSheet);
 				applyTransform(b, tt), applyMeshRenderStateRuntime(b, Dt, tt.visible), nt.addChild(b), E.set(tt.id, b), Ft = b;
 				break;
 			}
-			case Rd.TEXT_FIELD_3D: {
+			case Ad.TEXT_FIELD_3D: {
 				let b = createRuntimeTextField3D(g, tt.name, tt.textField);
 				applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ye.push(b), Ft = b;
 				break;
 			}
-			case Rd.PARTICLE_EMITTER: {
+			case Ad.PARTICLE_EMITTER: {
 				let b = createRuntimeParticleEmitter(g, k, tt.name, tt.particle);
 				applyTransform(b, tt), typeof tt.visible == "boolean" && (b.visible = tt.visible), nt.addChild(b), E.set(tt.id, b), Ye.push(b), Ft = b;
 				break;
 			}
-			case Rd.BOX:
-			case Rd.SPHERE:
-			case Rd.PLANE:
-			case Rd.GROUND: {
-				let b = createStandardPrimitiveGeometry(g, Ct?.primitiveKind ?? Ld.BOX, Ot), S = tt.sharedMaterialId ? q[tt.sharedMaterialId] : void 0, O = !S && Et.textureAssetId && Tt?.pbr && !Tt.pbr.baseColorTextureId ? {
+			case Ad.BOX:
+			case Ad.SPHERE:
+			case Ad.PLANE:
+			case Ad.GROUND: {
+				let b = createStandardPrimitiveGeometry(g, Ct?.primitiveKind ?? kd.BOX, Ot), S = tt.sharedMaterialId ? q[tt.sharedMaterialId] : void 0, O = !S && Et.textureAssetId && Tt?.pbr && !Tt.pbr.baseColorTextureId ? {
 					...Tt.pbr,
 					baseColorTextureId: Et.textureAssetId
 				} : Tt?.pbr, R = buildRuntimeMaterial(g, k, {
@@ -46287,10 +46172,10 @@ function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
 				W.name = tt.name, applyTransform(W, tt), applyMeshRenderStateRuntime(W, Dt, tt.visible), nt.addChild(W), E.set(tt.id, W), Ft = W;
 				break;
 			}
-			case Rd.GROUP_2D:
-			case Rd.SPRITE_2D:
-			case Rd.SPRITE_SHEET_2D:
-			case Rd.TEXT_FIELD_2D: return;
+			case Ad.GROUP_2D:
+			case Ad.SPRITE_2D:
+			case Ad.SPRITE_SHEET_2D:
+			case Ad.TEXT_FIELD_2D: return;
 			default:
 				assertNever3DNodeKind(Ot);
 				return;
@@ -46315,30 +46200,30 @@ function assertNeverPostEffectKind(g) {
 }
 function createGeneralPostEffectInstance(g, b) {
 	switch (b) {
-		case rf.BRIGHTNESS_CONTRAST: return new Fu.BrightnessContrast(g);
-		case rf.COLOR_BALANCE: return new Fu.ColorBalance(g);
-		case rf.COLOR_TEMPERATURE_TINT: return new Fu.ColorTemperatureTint(g);
-		case rf.GRAYSCALE: return new Fu.Grayscale(g);
-		case rf.HUE_SATURATION: return new Fu.HueSaturation(g);
-		case rf.INVERT: return new Fu.Invert(g);
-		case rf.THRESHOLD: return new Fu.Threshold(g);
-		case rf.VIBRANCE: return new Fu.Vibrance(g);
-		case rf.BLUR: return new Fu.Blur(g);
-		case rf.GAUSSIAN_BLUR: return new Fu.GaussianBlur(g);
-		case rf.BLUR_X: return new Fu.BlurX(g);
-		case rf.BLUR_Y: return new Fu.BlurY(g);
-		case rf.DIRECTIONAL_BLUR: return new Fu.DirectionalBlur(g);
-		case rf.RADIAL_BLUR: return new Fu.RadialBlur(g);
-		case rf.ZOOM_BLUR: return new Fu.ZoomBlur(g);
-		case rf.SHARPEN: return new Fu.Sharpen(g);
-		case rf.CONVOLUTION: return new Fu.Convolution(g);
+		case Yd.BRIGHTNESS_CONTRAST: return new Fu.BrightnessContrast(g);
+		case Yd.COLOR_BALANCE: return new Fu.ColorBalance(g);
+		case Yd.COLOR_TEMPERATURE_TINT: return new Fu.ColorTemperatureTint(g);
+		case Yd.GRAYSCALE: return new Fu.Grayscale(g);
+		case Yd.HUE_SATURATION: return new Fu.HueSaturation(g);
+		case Yd.INVERT: return new Fu.Invert(g);
+		case Yd.THRESHOLD: return new Fu.Threshold(g);
+		case Yd.VIBRANCE: return new Fu.Vibrance(g);
+		case Yd.BLUR: return new Fu.Blur(g);
+		case Yd.GAUSSIAN_BLUR: return new Fu.GaussianBlur(g);
+		case Yd.BLUR_X: return new Fu.BlurX(g);
+		case Yd.BLUR_Y: return new Fu.BlurY(g);
+		case Yd.DIRECTIONAL_BLUR: return new Fu.DirectionalBlur(g);
+		case Yd.RADIAL_BLUR: return new Fu.RadialBlur(g);
+		case Yd.ZOOM_BLUR: return new Fu.ZoomBlur(g);
+		case Yd.SHARPEN: return new Fu.Sharpen(g);
+		case Yd.CONVOLUTION: return new Fu.Convolution(g);
 		default: return assertNeverPostEffectKind(b);
 	}
 }
 function applyGeneralPostEffectParams(g, b) {
-	if (b.kind === rf.CONVOLUTION && g instanceof Fu.Convolution) {
+	if (b.kind === Yd.CONVOLUTION && g instanceof Fu.Convolution) {
 		let S = b.params.preset;
-		g.kernel = S === af.NORMAL ? Fu.Convolution.NORMAL : S === af.SHARPEN ? Fu.Convolution.SHARPEN : S === af.BLUR ? Fu.Convolution.BLUR : S === af.EMBOSS ? Fu.Convolution.EMBOSS : Fu.Convolution.EDGE;
+		g.kernel = S === Xd.NORMAL ? Fu.Convolution.NORMAL : S === Xd.SHARPEN ? Fu.Convolution.SHARPEN : S === Xd.BLUR ? Fu.Convolution.BLUR : S === Xd.EMBOSS ? Fu.Convolution.EMBOSS : Fu.Convolution.EDGE;
 		return;
 	}
 	let S = asRecordHost(g), E = b.params;
@@ -46349,7 +46234,7 @@ function applyBuiltInPostEffects(g, b, S, E) {
 		...O,
 		...S
 	} : O, R = g.antialiasingManager;
-	R && (k.aaMode === sf.MSAA ? R.useMSAA = !0 : (R.useMSAA &&= !1, k.aaMode === sf.TAA ? R.useTAA = !0 : k.aaMode === sf.FXAA ? R.useFXAA = !0 : (R.useTAA = !1, R.useFXAA = !1)));
+	R && (k.aaMode === Qd.MSAA ? R.useMSAA = !0 : (R.useMSAA &&= !1, k.aaMode === Qd.TAA ? R.useTAA = !0 : k.aaMode === Qd.FXAA ? R.useFXAA = !0 : (R.useTAA = !1, R.useFXAA = !1)));
 	let W = b.builtInEffectManager;
 	if (!W) return k;
 	let q = b.camera;
@@ -46377,100 +46262,123 @@ function applyRuntimePostEffects(g, b, S) {
 		}
 	}
 }
-// src/runtime/RuntimeUI2DFactory.ts
-function assertNever2DNodeKind(g) {
-	throw Error(`Unhandled NodeKind in RuntimeUI2DFactory: ${String(g)}`);
+// src/editor/assets/ZipArchiveExtractor.ts
+var xf = 0x6054b50, Sf = 33639248, Cf = 67324752, wf = 0, Tf = 8, Ef = 65535, Df = 268435456, Of = new TextDecoder("utf-8");
+function normalizeZipPath(g) {
+	return g.replace(/\\/g, "/").replace(/^\/+/, "");
 }
-function hydrateRuntimeUI2D(g, b, S, E) {
-	if (!Array.isArray(b) || b.length === 0) return null;
-	let O = new Il.Scene();
-	O.useBackgroundColor = !1;
-	let k = new Il.View2D(g, O);
-	g.addView(k);
-	let R = g.htmlCanvas, getViewportSize = () => {
-		let g = R?.getBoundingClientRect();
-		return {
-			w: g && g.width > 0 ? g.width : window.innerWidth || 1280,
-			h: g && g.height > 0 ? g.height : window.innerHeight || 720
-		};
-	}, W = [], q = [], ve = getViewportSize(), attach2DNode = (b, O, k) => {
-		let R = cloneTransform2DSnapshot(b.transform2D), Ke = null, Je = b.nodeKind;
-		switch (Je) {
-			case Rd.GROUP_2D:
-				Ke = new Il.Group2D(b.name);
-				break;
-			case Rd.SPRITE_2D: {
-				let S = cloneSprite2DSnapshot(b.sprite2D), O = E.acquire(S.textureAssetId), k = O ? new Ul.BitmapMaterial(g, O) : new Ul.ColorMaterial(g, S.colorHex);
-				k.opacity = S.opacity, applyTintToRedGPUMaterial(k, S, null);
-				let R = new Il.Sprite2D(g, k);
-				R.name = b.name, R.setSize(S.width, S.height), R.blendMode = S.blendMode, apply2DLayerOrderState(R), Ke = R;
-				break;
+function shouldIgnoreZipEntry(g) {
+	if (!g || g.endsWith("/")) return !0;
+	let b = g.split("/");
+	for (let g = 0; g < b.length; g += 1) {
+		let S = b[g];
+		if (S === "__MACOSX" || S === ".DS_Store") return !0;
+	}
+	let S = b[b.length - 1] ?? "";
+	return !!(S.startsWith("._") || S.toLowerCase() === "thumbs.db");
+}
+function hasPathTraversal(g) {
+	let b = g.split("/");
+	for (let g = 0; g < b.length; g += 1) if (b[g] === "..") return !0;
+	return !1;
+}
+function findEocdOffset(g, b) {
+	let S = Math.max(0, b - 22 - Ef);
+	for (let E = b - 22; E >= S; --E) if (g.getUint32(E, !0) === xf) {
+		let S = g.getUint16(E + 20, !0);
+		if (E + 22 + S === b) return E;
+	}
+	return -1;
+}
+async function inflateRawBytes(g, b) {
+	if (typeof DecompressionStream > "u") return null;
+	let S = new DecompressionStream("deflate-raw"), E = S.writable.getWriter(), O = S.readable.getReader(), k = (async () => {
+		let b = new Uint8Array(g.byteLength);
+		b.set(g), await E.write(b), await E.close();
+	})(), R = [], W = 0;
+	try {
+		for (;;) {
+			let { value: g, done: S } = await O.read();
+			if (S) break;
+			if (g) {
+				if (W += g.byteLength, W > b) return await O.cancel(), null;
+				R.push(g);
 			}
-			case Rd.SPRITE_SHEET_2D: {
-				let S = cloneSpriteSheet2DSnapshot(b.spriteSheet2D), O = E.resolveUrl(S.textureAssetId) ?? buildDefaultSpriteSheetDataUrl(S.segmentW, S.segmentH), k = new Il.SpriteSheetInfo(g, O, S.segmentW, S.segmentH, {
-					startIndex: S.startIndex,
-					endIndex: S.endIndex,
-					loop: S.loop,
-					frameRate: S.frameRate
-				}), R = new Il.SpriteSheet2D(g, k);
-				R.name = b.name, R.material.opacity = S.opacity, applyTintToRedGPUMaterial(R.material, S, null), R.blendMode = S.blendMode, apply2DLayerOrderState(R), R.play(), Ke = R;
-				break;
+		}
+		await k;
+	} catch {
+		return null;
+	}
+	let q = new Uint8Array(W), ve = 0;
+	for (let g = 0; g < R.length; g += 1) q.set(R[g], ve), ve += R[g].byteLength;
+	return q.buffer;
+}
+async function extractSingleZip(g, b, S) {
+	let E = new Uint8Array(b);
+	if (E.byteLength < 22) return S.push(`"${g}" is not a valid ZIP archive (file too small).`), [];
+	let O = new DataView(b), k = findEocdOffset(O, E.byteLength);
+	if (k < 0) return S.push(`"${g}" is not a valid ZIP archive (EOCD record not found).`), [];
+	let R = O.getUint16(k + 10, !0), W = O.getUint32(k + 12, !0), q = O.getUint32(k + 16, !0);
+	if (R === 65535 || W === 0xffffffff || q === 0xffffffff) return S.push(`"${g}" uses ZIP64 format, which is not supported.`), [];
+	if (q + W > E.byteLength) return S.push(`"${g}" has a corrupted Central Directory.`), [];
+	let ve = [], Ke = 0, Je = q;
+	for (let b = 0; b < R && !(Je + 46 > E.byteLength); b += 1) {
+		if (O.getUint32(Je, !0) !== Sf) {
+			S.push(`"${g}" encountered invalid Central Directory entry #${b}.`);
+			break;
+		}
+		let k = O.getUint16(Je + 10, !0), R = O.getUint32(Je + 20, !0), W = O.getUint32(Je + 24, !0), q = O.getUint16(Je + 28, !0), Ye = O.getUint16(Je + 30, !0), Ze = O.getUint16(Je + 32, !0), Qe = O.getUint32(Je + 42, !0), et = Je + 46, tt = et + q;
+		if (Je = tt + Ye + Ze, tt > E.byteLength) break;
+		let nt = Of.decode(E.subarray(et, tt)), st = normalizeZipPath(nt);
+		if (shouldIgnoreZipEntry(st)) continue;
+		if (hasPathTraversal(st)) {
+			S.push(`Skipped unsafe ZIP entry "${nt}" in "${g}".`);
+			continue;
+		}
+		if (W === 0xffffffff || R === 0xffffffff) {
+			S.push(`Skipped ZIP64 entry "${st}" in "${g}".`);
+			continue;
+		}
+		let ct = Df - Ke;
+		if (W > ct) {
+			S.push(`Stopped extracting "${g}": exceeded 256 MB uncompressed safety limit.`);
+			break;
+		}
+		if (Qe + 30 > E.byteLength || O.getUint32(Qe, !0) !== Cf) continue;
+		let mt = O.getUint16(Qe + 26, !0), gt = O.getUint16(Qe + 28, !0), xt = Qe + 30 + mt + gt, St = xt + R;
+		if (St > E.byteLength) continue;
+		let Ct = E.subarray(xt, St), Tt = null;
+		if (k === wf) {
+			let g = new Uint8Array(Ct.byteLength);
+			g.set(Ct), Tt = g.buffer;
+		} else if (k === Tf) {
+			if (Tt = await inflateRawBytes(Ct, ct), !Tt) {
+				S.push(`Failed to inflate "${st}" from "${g}".`);
+				continue;
 			}
-			case Rd.TEXT_FIELD_2D: {
-				let S = cloneTextField2DSnapshot(b.textField2D), E = new Il.TextField2D(g, S.useSmoothing);
-				E.name = b.name, applyTextField2DProps(E, S, null), apply2DLayerOrderState(E), q.push(E), Ke = E;
-				break;
-			}
-			case Rd.BOX:
-			case Rd.SPHERE:
-			case Rd.PLANE:
-			case Rd.GROUND:
-			case Rd.GROUP:
-			case Rd.CAMERA:
-			case Rd.DIRECTIONAL_LIGHT:
-			case Rd.POINT_LIGHT:
-			case Rd.SPOT_LIGHT:
-			case Rd.GLTF_MODEL:
-			case Rd.SPRITE_3D:
-			case Rd.SPRITE_SHEET_3D:
-			case Rd.TEXT_FIELD_3D:
-			case Rd.PARTICLE_EMITTER: return;
-			default:
-				assertNever2DNodeKind(Je);
-				return;
+		} else {
+			S.push(`Skipped "${st}" in "${g}": unsupported compression method (${k}).`);
+			continue;
 		}
-		if (Ke && (applyTransform2DToNode(Ke, R, ve.w, ve.h, k), k && W.push({
-			node: Ke,
-			transform: R
-		}), typeof b.visible == "boolean" && (Ke.visible = b.visible), asSceneContainerLike(O).addChild(Ke), S.set(b.id, Ke), Array.isArray(b.children))) for (let g = 0; g < b.children.length; g += 1) attach2DNode(b.children[g], Ke, !1);
-	};
-	for (let g = 0; g < b.length; g += 1) attach2DNode(b[g], O, !0);
-	let Ke = null;
-	return typeof ResizeObserver == "function" && R && W.length > 0 && (Ke = new ResizeObserver(() => {
-		let g = getViewportSize();
-		for (let b = 0; b < W.length; b += 1) {
-			let S = W[b];
-			applyTransform2DToNode(S.node, S.transform, g.w, g.h, !0);
-		}
-	}), Ke.observe(R)), {
-		view2D: k,
-		scene2D: O,
-		dispose() {
-			Ke &&= (Ke.disconnect(), null);
-			for (let g = 0; g < q.length; g += 1) q[g].destroy();
-			q.length = 0, W.length = 0, g.removeView(k);
-		}
+		Ke += Tt.byteLength;
+		let Et = st.lastIndexOf("/"), Dt = Et >= 0 ? st.slice(Et + 1) : st;
+		ve.push({
+			name: Dt,
+			buffer: Tt,
+			relativePath: st
+		});
+	}
+	return ve;
+}
+async function extractZipBuffer(g, b) {
+	let S = [];
+	return {
+		files: await extractSingleZip(g, b, S),
+		warnings: S
 	};
 }
-// src/runtime/loadRedGPUScene.ts
-var kf = {
-	DOWNLOAD: "download",
-	DECODE: "decode",
-	NODES: "nodes",
-	MODELS: "models",
-	ENVIRONMENT: "environment",
-	FINALIZE: "finalize"
-}, Af = new TextDecoder("utf-8");
+// src/runtime/RuntimeSceneInputResolver.ts
+var kf = new TextDecoder("utf-8");
 function findSceneAssetName(g, b) {
 	return g.assets?.gltfModels?.[b]?.name ?? g.assets?.textures?.[b]?.name ?? g.assets?.hdrEnvironments?.[b]?.name;
 }
@@ -46510,6 +46418,21 @@ async function fetchBufferWithProgress(g, b, S) {
 	for (let g = 0; g < q.length; g += 1) Ke.set(q[g], Je), Je += q[g].byteLength;
 	return Ke.buffer;
 }
+function populateBaseAssetUrls(g, b, S) {
+	if (!b) return;
+	let E = b.endsWith("/") ? b : `${b}/`, O = [
+		g.assets?.textures,
+		g.assets?.gltfModels,
+		g.assets?.hdrEnvironments
+	];
+	for (let g = 0; g < O.length; g += 1) {
+		let b = O[g];
+		if (b) for (let [g, O] of Object.entries(b)) {
+			let b = sanitizeRuntimeAssetName(O.name);
+			S.set(g, `${E}${g}_${b}`);
+		}
+	}
+}
 async function resolveSceneInput(g, b, S, E) {
 	let O = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), R = [];
 	if (typeof g == "object" && !(g instanceof URL) && !(g instanceof Blob)) return populateBaseAssetUrls(g, b, O), {
@@ -46524,9 +46447,9 @@ async function resolveSceneInput(g, b, S, E) {
 	if (isZipSignature(q)) {
 		let g = await extractZipBuffer("scene.redgpu", W), b = g.files.find((g) => (g.relativePath ?? g.name) === "scene.redgpu.json");
 		if (!b) throw Error("Invalid .redgpu package: missing scene.redgpu.json");
-		let S = JSON.parse(Af.decode(b.buffer)), E = g.files.find((g) => (g.relativePath ?? g.name) === "manifest.json");
+		let S = JSON.parse(kf.decode(b.buffer)), E = g.files.find((g) => (g.relativePath ?? g.name) === "manifest.json");
 		if (E) {
-			let b = JSON.parse(Af.decode(E.buffer)), W = /* @__PURE__ */ new Map();
+			let b = JSON.parse(kf.decode(E.buffer)), W = /* @__PURE__ */ new Map();
 			for (let b = 0; b < g.files.length; b += 1) {
 				let S = g.files[b];
 				W.set(S.relativePath ?? S.name, S.buffer);
@@ -46549,7 +46472,7 @@ async function resolveSceneInput(g, b, S, E) {
 			objectUrls: R
 		};
 	}
-	let ve = JSON.parse(Af.decode(q));
+	let ve = JSON.parse(kf.decode(q));
 	return populateBaseAssetUrls(ve, b, O), {
 		sceneData: ve,
 		assetUrlMap: O,
@@ -46557,21 +46480,100 @@ async function resolveSceneInput(g, b, S, E) {
 		objectUrls: R
 	};
 }
-function populateBaseAssetUrls(g, b, S) {
-	if (!b) return;
-	let E = b.endsWith("/") ? b : `${b}/`, O = [
-		g.assets?.textures,
-		g.assets?.gltfModels,
-		g.assets?.hdrEnvironments
-	];
-	for (let g = 0; g < O.length; g += 1) {
-		let b = O[g];
-		if (b) for (let [g, O] of Object.entries(b)) {
-			let b = sanitizeRuntimeAssetName(O.name);
-			S.set(g, `${E}${g}_${b}`);
-		}
-	}
+// src/runtime/RuntimeUI2DFactory.ts
+function assertNever2DNodeKind(g) {
+	throw Error(`Unhandled NodeKind in RuntimeUI2DFactory: ${String(g)}`);
 }
+function hydrateRuntimeUI2D(g, b, S, E) {
+	if (!Array.isArray(b) || b.length === 0) return null;
+	let O = new Il.Scene();
+	O.useBackgroundColor = !1;
+	let k = new Il.View2D(g, O);
+	g.addView(k);
+	let R = g.htmlCanvas, getViewportSize = () => {
+		let g = R?.getBoundingClientRect();
+		return {
+			w: g && g.width > 0 ? g.width : window.innerWidth || 1280,
+			h: g && g.height > 0 ? g.height : window.innerHeight || 720
+		};
+	}, W = [], q = [], ve = getViewportSize(), attach2DNode = (b, O, k) => {
+		let R = cloneTransform2DSnapshot(b.transform2D), Ke = null, Je = b.nodeKind;
+		switch (Je) {
+			case Ad.GROUP_2D:
+				Ke = new Il.Group2D(b.name);
+				break;
+			case Ad.SPRITE_2D: {
+				let S = cloneSprite2DSnapshot(b.sprite2D), O = E.acquire(S.textureAssetId), k = O ? new Ul.BitmapMaterial(g, O) : new Ul.ColorMaterial(g, S.colorHex);
+				k.opacity = S.opacity, applyTintToRedGPUMaterial(k, S, null);
+				let R = new Il.Sprite2D(g, k);
+				R.name = b.name, R.setSize(S.width, S.height), R.blendMode = S.blendMode, apply2DLayerOrderState(R), Ke = R;
+				break;
+			}
+			case Ad.SPRITE_SHEET_2D: {
+				let S = cloneSpriteSheet2DSnapshot(b.spriteSheet2D), O = E.resolveUrl(S.textureAssetId) ?? buildDefaultSpriteSheetDataUrl(S.segmentW, S.segmentH), k = new Il.SpriteSheetInfo(g, O, S.segmentW, S.segmentH, {
+					startIndex: S.startIndex,
+					endIndex: S.endIndex,
+					loop: S.loop,
+					frameRate: S.frameRate
+				}), R = new Il.SpriteSheet2D(g, k);
+				R.name = b.name, R.material.opacity = S.opacity, applyTintToRedGPUMaterial(R.material, S, null), R.blendMode = S.blendMode, apply2DLayerOrderState(R), R.play(), Ke = R;
+				break;
+			}
+			case Ad.TEXT_FIELD_2D: {
+				let S = cloneTextField2DSnapshot(b.textField2D), E = new Il.TextField2D(g, S.useSmoothing);
+				E.name = b.name, applyTextField2DProps(E, S, null), apply2DLayerOrderState(E), q.push(E), Ke = E;
+				break;
+			}
+			case Ad.BOX:
+			case Ad.SPHERE:
+			case Ad.PLANE:
+			case Ad.GROUND:
+			case Ad.GROUP:
+			case Ad.CAMERA:
+			case Ad.DIRECTIONAL_LIGHT:
+			case Ad.POINT_LIGHT:
+			case Ad.SPOT_LIGHT:
+			case Ad.GLTF_MODEL:
+			case Ad.SPRITE_3D:
+			case Ad.SPRITE_SHEET_3D:
+			case Ad.TEXT_FIELD_3D:
+			case Ad.PARTICLE_EMITTER: return;
+			default:
+				assertNever2DNodeKind(Je);
+				return;
+		}
+		if (Ke && (applyTransform2DToNode(Ke, R, ve.w, ve.h, k), k && W.push({
+			node: Ke,
+			transform: R
+		}), typeof b.visible == "boolean" && (Ke.visible = b.visible), asSceneContainerLike(O).addChild(Ke), S.set(b.id, Ke), Array.isArray(b.children))) for (let g = 0; g < b.children.length; g += 1) attach2DNode(b.children[g], Ke, !1);
+	};
+	for (let g = 0; g < b.length; g += 1) attach2DNode(b[g], O, !0);
+	let Ke = null;
+	return typeof ResizeObserver == "function" && R && W.length > 0 && (Ke = new ResizeObserver(() => {
+		let g = getViewportSize();
+		for (let b = 0; b < W.length; b += 1) {
+			let S = W[b];
+			applyTransform2DToNode(S.node, S.transform, g.w, g.h, !0);
+		}
+	}), Ke.observe(R)), {
+		view2D: k,
+		scene2D: O,
+		dispose() {
+			Ke &&= (Ke.disconnect(), null);
+			for (let g = 0; g < q.length; g += 1) q[g].destroy();
+			q.length = 0, W.length = 0, g.removeView(k);
+		}
+	};
+}
+// src/runtime/loadRedGPUScene.ts
+var Af = {
+	DOWNLOAD: "download",
+	DECODE: "decode",
+	NODES: "nodes",
+	MODELS: "models",
+	ENVIRONMENT: "environment",
+	FINALIZE: "finalize"
+};
 async function applyRuntimeEnvironment(g, b, S, E, O, k) {
 	let R = cloneEnvironmentSnapshot(E.environment ?? {});
 	applyToneMappingParams(S, R), applyAmbientLightParams(b, R), applyDirectionalShadowParams(b, R), g.backgroundColor = new zc.ColorRGBA(0, 0, 0, 0), b.backgroundColor.setColorByHEX(R.backgroundHex), b.useBackgroundColor = !0;
@@ -46591,7 +46593,7 @@ async function applyRuntimeEnvironment(g, b, S, E, O, k) {
 			let E = convertHdrToCubeFaceUrls(b);
 			if (E) {
 				let b = new au.IBL(g, E);
-				if (b.luminance = R.iblLuminance, b.intensityMultiplier = R.iblIntensity, S.ibl = b, R.skyMode === Md.SKYBOX && R.showSkybox) {
+				if (b.luminance = R.iblLuminance, b.intensityMultiplier = R.iblIntensity, S.ibl = b, R.skyMode === wd.SKYBOX && R.showSkybox) {
 					let E = new Il.SkyBox(g, b.environmentTexture);
 					applySkyBoxParams(E, R), S.skybox = E;
 				}
@@ -46599,7 +46601,7 @@ async function applyRuntimeEnvironment(g, b, S, E, O, k) {
 		}
 	}
 	let q = null;
-	if (R.skyMode === Md.ATMOSPHERE) {
+	if (R.skyMode === wd.ATMOSPHERE) {
 		let b = new Il.SkyAtmosphere(g);
 		applySkyAtmosphereParams(b, R), S.skyAtmosphere = b, q = b;
 	}
@@ -46619,14 +46621,14 @@ async function loadRedGPUScene(g, b, S) {
 			...typeof R == "number" && R > 0 ? { totalBytes: R } : {}
 		});
 	};
-	reportProgress(5, "Reading scene data...", kf.DOWNLOAD);
+	reportProgress(5, "Reading scene data...", Af.DOWNLOAD);
 	let { sceneData: R, assetUrlMap: W, assetBufferMap: q, objectUrls: ve } = await resolveSceneInput(b, S?.assetBaseUrl, O, (g, b) => {
 		let S = b > 0 ? 5 + g / b * 30 : 5 + Math.min(25, Math.log10(1 + g / 65536) * 18), E = b > 0 ? `Downloading scene (${formatMegabytes(g)} / ${formatMegabytes(b)})...` : `Downloading scene (${formatMegabytes(g)})...`;
-		reportProgress(S, E, kf.DOWNLOAD, g, b);
+		reportProgress(S, E, Af.DOWNLOAD, g, b);
 	});
 	if (throwIfAborted(O), S?.assetUrlOverrides) {
 		let g = Object.entries(S.assetUrlOverrides), b = g.length;
-		b > 0 && reportProgress(15, `Decoding embedded assets (0/${b})...`, kf.DECODE);
+		b > 0 && reportProgress(15, `Decoding embedded assets (0/${b})...`, Af.DECODE);
 		let k = typeof performance < "u" ? performance.now() : 0;
 		for (let S = 0; S < b; S += 1) {
 			throwIfAborted(O);
@@ -46645,7 +46647,7 @@ async function loadRedGPUScene(g, b, S) {
 				W.set(Ke, Je.startsWith("blob:") ? tagUrlWithExtension(Je, g) : Je);
 			}
 			let Ze = S + 1;
-			reportProgress(15 + Ze / b * 20, `Decoding embedded assets (${Ze}/${b})...`, kf.DECODE), E && typeof performance < "u" && performance.now() - k >= 16 && (await new Promise((g) => setTimeout(g, 0)), k = performance.now());
+			reportProgress(15 + Ze / b * 20, `Decoding embedded assets (${Ze}/${b})...`, Af.DECODE), E && typeof performance < "u" && performance.now() - k >= 16 && (await new Promise((g) => setTimeout(g, 0)), k = performance.now());
 		}
 	}
 	let Ke = S?.view?.scene ?? new Il.Scene(), Je = S?.view;
@@ -46656,26 +46658,26 @@ async function loadRedGPUScene(g, b, S) {
 		E && (E.fieldOfView = 60, E.nearClipping = .02, E.farClipping = 2500), g.addView(Je);
 	}
 	let Ye = new RuntimeTextureResolver(g, W), Ze = /* @__PURE__ */ new Map(), Qe = /* @__PURE__ */ new Map(), et = null, tt = !1;
-	reportProgress(40, "Building scene objects...", kf.NODES);
+	reportProgress(40, "Building scene objects...", Af.NODES);
 	let { firstCamera: nt, cameraNodeIds: st, shaderMaterials: ct, disposables: mt, pendingPromises: gt } = hydrateRuntimeNodes(g, Ke, R, Ze, W, Ye, () => {
 		if (!tt) {
 			for (let [g, b] of Ze.entries()) Qe.has(g) || Qe.set(g, b);
 			et?.rebindNodes();
 		}
 	}, (g, b) => {
-		reportProgress(40 + g / Math.max(1, b) * 35, `Loading models (${g}/${b})...`, kf.MODELS);
+		reportProgress(40 + g / Math.max(1, b) * 35, `Loading models (${g}/${b})...`, Af.MODELS);
 	});
-	if (gt.length > 0 && (reportProgress(42, `Loading models (0/${gt.length})...`, kf.MODELS), await Promise.allSettled(gt)), throwIfAborted(O), reportProgress(75, R.environmentAssetId ? "Building HDR environment..." : "Applying environment...", kf.ENVIRONMENT), !S?.view && nt) {
+	if (gt.length > 0 && (reportProgress(42, `Loading models (0/${gt.length})...`, Af.MODELS), await Promise.allSettled(gt)), throwIfAborted(O), reportProgress(75, R.environmentAssetId ? "Building HDR environment..." : "Applying environment...", Af.ENVIRONMENT), !S?.view && nt) {
 		let g = Je.rawCamera;
 		g && (typeof nt.camera.fov == "number" && (g.fieldOfView = nt.camera.fov), typeof nt.camera.near == "number" && (g.nearClipping = nt.camera.near), typeof nt.camera.far == "number" && (g.farClipping = nt.camera.far));
 	}
 	let xt = await applyRuntimeEnvironment(g, Ke, Je, R, W, q);
-	throwIfAborted(O), reportProgress(90, "Configuring post-effects & UI...", kf.FINALIZE), applyRuntimePostEffects(g, Je, R.postEffect), applyWindParams(Ke, R.wind);
+	throwIfAborted(O), reportProgress(90, "Configuring post-effects & UI...", Af.FINALIZE), applyRuntimePostEffects(g, Je, R.postEffect), applyWindParams(Ke, R.wind);
 	let St = R.ui2d && R.ui2d.length > 0 ? hydrateRuntimeUI2D(g, R.ui2d, Ze, Ye) : null;
 	for (let [g, b] of Ze.entries()) Qe.set(g, b);
 	if (Je.rawCamera) for (let g = 0; g < st.length; g += 1) Qe.set(st[g], Je.rawCamera);
 	let Ct = new RuntimeAnimationPlayer(R.animations ?? [], Qe, R.activeAnimationId, ct);
-	return et = Ct, (S?.autoPlayAnimation ?? !0) && Ct.clips.length > 0 && Ct.play(), reportProgress(100, "Ready", kf.FINALIZE), {
+	return et = Ct, (S?.autoPlayAnimation ?? !0) && Ct.clips.length > 0 && Ct.play(), reportProgress(100, "Ready", Af.FINALIZE), {
 		scene: Ke,
 		view: Je,
 		...St ? { view2D: St.view2D } : {},

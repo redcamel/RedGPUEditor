@@ -1,5 +1,6 @@
-import { AlertTriangle, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { AlertTriangle } from 'lucide-react';
+import { ICON_SIZE } from '../iconSizes';
+import { DIALOG_SIZE, EditorDialogShell, dialogShellStyles } from './EditorDialogShell';
 import styles from './UnsavedChangesDialog.module.css';
 
 export interface UnsavedChangesDialogProps {
@@ -22,69 +23,46 @@ export function UnsavedChangesDialog({
     : 'Current scene has unsaved changes. Opening another scene will discard them.';
 
   return (
-    <Dialog.Root
+    <EditorDialogShell
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
-          onCancel();
-        }
+        if (!nextOpen) onCancel();
       }}
+      title="Unsaved Changes"
+      icon={<AlertTriangle size={ICON_SIZE.MD} className={styles.warnIcon} aria-hidden="true" />}
+      role="alertdialog"
+      size={DIALOG_SIZE.SM}
+      dataTestId="unsaved-changes-dialog"
+      footerRight={
+        <>
+          <button
+            type="button"
+            className={dialogShellStyles.btnSecondary}
+            data-testid="unsaved-cancel-btn"
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={dialogShellStyles.btnPrimary}
+            data-testid="unsaved-save-btn"
+            onClick={onSaveCurrent}
+          >
+            Save Current
+          </button>
+          <button
+            type="button"
+            className={dialogShellStyles.btnDanger}
+            data-testid="unsaved-discard-btn"
+            onClick={onDiscardAndContinue}
+          >
+            Discard &amp; Open
+          </button>
+        </>
+      }
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content
-          className={styles.content}
-          role="alertdialog"
-          data-testid="unsaved-changes-dialog"
-        >
-          <div className={styles.header}>
-            <div className={styles.titleRow}>
-              <AlertTriangle size={16} className={styles.warnIcon} aria-hidden="true" />
-              <Dialog.Title className={styles.title}>Unsaved Changes</Dialog.Title>
-            </div>
-            <Dialog.Close asChild>
-              <button
-                type="button"
-                className={styles.closeBtn}
-                aria-label="Close dialog"
-              >
-                <X size={14} />
-              </button>
-            </Dialog.Close>
-          </div>
-
-          <Dialog.Description className={styles.description}>
-            {description}
-          </Dialog.Description>
-
-          <div className={styles.footer}>
-            <button
-              type="button"
-              className={styles.cancelBtn}
-              data-testid="unsaved-cancel-btn"
-              onClick={onCancel}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={styles.saveBtn}
-              data-testid="unsaved-save-btn"
-              onClick={onSaveCurrent}
-            >
-              Save Current
-            </button>
-            <button
-              type="button"
-              className={styles.discardBtn}
-              data-testid="unsaved-discard-btn"
-              onClick={onDiscardAndContinue}
-            >
-              Discard &amp; Open
-            </button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <p className={styles.description}>{description}</p>
+    </EditorDialogShell>
   );
 }

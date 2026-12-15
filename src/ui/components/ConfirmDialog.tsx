@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
-import { AlertDialog } from 'radix-ui';
+import { ICON_SIZE } from '../iconSizes';
+import { DIALOG_SIZE, EditorDialogShell, dialogShellStyles } from './EditorDialogShell';
 import styles from './ConfirmDialog.module.css';
 
 export interface ConfirmDialogProps {
@@ -32,81 +33,64 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog.Root
+    <EditorDialogShell
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
-          onCancel();
-        }
+        if (!nextOpen) onCancel();
       }}
-    >
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className={styles.overlay} />
-        <AlertDialog.Content
-          className={styles.content}
-          data-testid="confirm-dialog"
-        >
-          <div className={styles.header}>
-            {danger ? (
-              <span className={styles.dangerIcon} aria-hidden="true">
-                <AlertTriangle size={14} />
-              </span>
-            ) : null}
-            <AlertDialog.Title className={styles.title}>{title}</AlertDialog.Title>
-          </div>
-
-          <AlertDialog.Description className={styles.description}>
-            {description}
-          </AlertDialog.Description>
-
-          {items && items.length > 0 ? (
-            <ul className={styles.itemList}>
-              {items.map((name, index) => (
-                <li key={`${name}-${index}`} className={styles.itemRow} title={name}>
-                  {name}
-                </li>
-              ))}
-              {overflowCount > 0 ? (
-                <li className={styles.itemMore}>...and {overflowCount} more</li>
-              ) : null}
-            </ul>
+      title={title}
+      icon={
+        danger ? (
+          <AlertTriangle size={ICON_SIZE.MD} className={styles.dangerIcon} aria-hidden="true" />
+        ) : undefined
+      }
+      role="alertdialog"
+      size={DIALOG_SIZE.SM}
+      dataTestId="confirm-dialog"
+      footerRight={
+        <>
+          <button
+            type="button"
+            className={dialogShellStyles.btnSecondary}
+            data-testid="confirm-dialog-cancel-btn"
+            onClick={onCancel}
+          >
+            {cancelLabel}
+          </button>
+          {secondaryLabel && onSecondary ? (
+            <button
+              type="button"
+              className={dialogShellStyles.btnSecondary}
+              data-testid="confirm-dialog-secondary-btn"
+              onClick={onSecondary}
+            >
+              {secondaryLabel}
+            </button>
           ) : null}
-
-          <div className={styles.footer}>
-            <AlertDialog.Cancel asChild>
-              <button
-                type="button"
-                className={styles.cancelBtn}
-                data-testid="confirm-dialog-cancel-btn"
-              >
-                {cancelLabel}
-              </button>
-            </AlertDialog.Cancel>
-            {secondaryLabel && onSecondary ? (
-              <AlertDialog.Action asChild>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  data-testid="confirm-dialog-secondary-btn"
-                  onClick={onSecondary}
-                >
-                  {secondaryLabel}
-                </button>
-              </AlertDialog.Action>
-            ) : null}
-            <AlertDialog.Action asChild>
-              <button
-                type="button"
-                className={`${styles.confirmBtn} ${danger ? styles.confirmBtnDanger : ''}`}
-                data-testid="confirm-dialog-confirm-btn"
-                onClick={onConfirm}
-              >
-                {confirmLabel}
-              </button>
-            </AlertDialog.Action>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+          <button
+            type="button"
+            className={danger ? dialogShellStyles.btnDanger : dialogShellStyles.btnPrimary}
+            data-testid="confirm-dialog-confirm-btn"
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p className={styles.description}>{description}</p>
+      {items && items.length > 0 ? (
+        <ul className={styles.itemList}>
+          {items.map((name, index) => (
+            <li key={`${name}-${index}`} className={styles.itemRow} title={name}>
+              {name}
+            </li>
+          ))}
+          {overflowCount > 0 ? (
+            <li className={styles.itemMore}>...and {overflowCount} more</li>
+          ) : null}
+        </ul>
+      ) : null}
+    </EditorDialogShell>
   );
 }

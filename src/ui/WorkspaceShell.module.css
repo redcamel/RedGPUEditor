@@ -14,10 +14,6 @@
   color: var(--ed-text-secondary);
 }
 
-.statusAccent {
-  color: var(--ed-accent-secondary);
-}
-
 .statusSceneName {
   color: var(--ed-text-primary);
   font-weight: 600;

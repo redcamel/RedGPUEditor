@@ -1,5 +1,6 @@
-import { Keyboard, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { Keyboard } from 'lucide-react';
+import { ICON_SIZE } from '../iconSizes';
+import { DIALOG_SIZE, EditorDialogShell, dialogShellStyles } from './EditorDialogShell';
 import styles from './KeyboardShortcutsDialog.module.css';
 
 interface ShortcutItem {
@@ -81,56 +82,41 @@ export interface KeyboardShortcutsDialogProps {
 
 export function KeyboardShortcutsDialog({ open, onClose }: KeyboardShortcutsDialogProps) {
   return (
-    <Dialog.Root
+    <EditorDialogShell
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
+      title="Keyboard Shortcuts"
+      subtitle="Use Cmd instead of Ctrl on macOS. Shortcuts pause automatically while typing."
+      icon={<Keyboard size={ICON_SIZE.MD} />}
+      size={DIALOG_SIZE.LG}
+      dataTestId="keyboard-shortcuts-dialog"
+      footerRight={
+        <button type="button" className={dialogShellStyles.btnSecondary} onClick={onClose}>
+          Close
+        </button>
+      }
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content
-          className={styles.content}
-          data-testid="keyboard-shortcuts-dialog"
-        >
-          <div className={styles.header}>
-            <div>
-              <div className={styles.titleRow}>
-                <Keyboard size={16} className={styles.icon} aria-hidden="true" />
-                <Dialog.Title className={styles.title}>Keyboard Shortcuts</Dialog.Title>
+      <div className={styles.grid}>
+        {SHORTCUT_GROUPS.map((group) => (
+          <section key={group.title} className={styles.group}>
+            <div className={styles.groupTitle}>{group.title}</div>
+            {group.items.map((item) => (
+              <div key={item.label} className={styles.row}>
+                <span className={styles.actionLabel}>{item.label}</span>
+                <span className={styles.keys}>
+                  {item.keys.map((key) => (
+                    <kbd key={key} className={styles.kbd}>
+                      {key}
+                    </kbd>
+                  ))}
+                </span>
               </div>
-              <Dialog.Description className={styles.description}>
-                Use Cmd instead of Ctrl on macOS. Shortcuts pause automatically while typing.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <button type="button" className={styles.closeBtn} aria-label="Close dialog">
-                <X size={14} />
-              </button>
-            </Dialog.Close>
-          </div>
-
-          <div className={styles.grid}>
-            {SHORTCUT_GROUPS.map((group) => (
-              <section key={group.title} className={styles.group}>
-                <div className={styles.groupTitle}>{group.title}</div>
-                {group.items.map((item) => (
-                  <div key={item.label} className={styles.row}>
-                    <span className={styles.actionLabel}>{item.label}</span>
-                    <span className={styles.keys}>
-                      {item.keys.map((keyLabel) => (
-                        <kbd key={keyLabel} className={styles.kbd}>
-                          {keyLabel}
-                        </kbd>
-                      ))}
-                    </span>
-                  </div>
-                ))}
-              </section>
             ))}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </section>
+        ))}
+      </div>
+    </EditorDialogShell>
   );
 }

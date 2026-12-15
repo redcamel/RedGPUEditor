@@ -1,3 +1,6 @@
+import { TONE_MAPPING_MODES, type ToneMappingModeValue } from './LookDevTypes';
+import { AA_MODE, type AAMode } from './RenderDiagnosticsTypes';
+
 export const DEFAULT_SCENE_NAME = 'Untitled Scene';
 
 export const SCENE_TEMPLATE_ID = Object.freeze({
@@ -5,6 +8,8 @@ export const SCENE_TEMPLATE_ID = Object.freeze({
   EMPTY_3D: 'empty-3d',
   PRODUCT_TURNTABLE: 'product-turntable',
   OUTDOOR_DAYLIGHT: 'outdoor-daylight',
+  UI_2D_OVERLAY: 'ui-2d-overlay',
+  ANIMATION_STARTER: 'animation-starter',
 } as const);
 
 export type SceneTemplateId = (typeof SCENE_TEMPLATE_ID)[keyof typeof SCENE_TEMPLATE_ID];
@@ -15,9 +20,13 @@ export interface SceneTemplateDefinition {
   description: string;
   defaultEnvironmentPresetId: string;
   defaultRenderingPresetId: string;
+  defaultToneMappingMode: ToneMappingModeValue;
+  defaultAAMode: AAMode;
   defaultIncludeGroundPlane: boolean;
   includeSampleBox: boolean;
   includeRimLight: boolean;
+  includeUI2DStarter: boolean;
+  includeStarterAnimation: boolean;
 }
 
 export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
@@ -27,9 +36,13 @@ export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
     description: 'Directional light and a starter cube in a dark studio.',
     defaultEnvironmentPresetId: 'studio',
     defaultRenderingPresetId: 'studio-lookdev',
+    defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
+    defaultAAMode: AA_MODE.MSAA,
     defaultIncludeGroundPlane: false,
     includeSampleBox: true,
     includeRimLight: false,
+    includeUI2DStarter: false,
+    includeStarterAnimation: false,
   },
   {
     id: SCENE_TEMPLATE_ID.EMPTY_3D,
@@ -37,9 +50,13 @@ export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
     description: 'Clean blank scene with a single neutral directional light.',
     defaultEnvironmentPresetId: 'neutral',
     defaultRenderingPresetId: 'clean-neutral',
+    defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
+    defaultAAMode: AA_MODE.MSAA,
     defaultIncludeGroundPlane: false,
     includeSampleBox: false,
     includeRimLight: false,
+    includeUI2DStarter: false,
+    includeStarterAnimation: false,
   },
   {
     id: SCENE_TEMPLATE_ID.PRODUCT_TURNTABLE,
@@ -47,9 +64,13 @@ export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
     description: 'Matte ground stage with studio key and rim lighting.',
     defaultEnvironmentPresetId: 'studio-bright',
     defaultRenderingPresetId: 'studio-lookdev',
+    defaultToneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
+    defaultAAMode: AA_MODE.MSAA,
     defaultIncludeGroundPlane: true,
     includeSampleBox: false,
     includeRimLight: true,
+    includeUI2DStarter: false,
+    includeStarterAnimation: false,
   },
   {
     id: SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT,
@@ -57,9 +78,41 @@ export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
     description: 'SkyAtmosphere sunlight with shadow-receiving ground plane.',
     defaultEnvironmentPresetId: 'outdoor-day',
     defaultRenderingPresetId: 'clean-neutral',
+    defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
+    defaultAAMode: AA_MODE.TAA,
     defaultIncludeGroundPlane: true,
     includeSampleBox: false,
     includeRimLight: false,
+    includeUI2DStarter: false,
+    includeStarterAnimation: false,
+  },
+  {
+    id: SCENE_TEMPLATE_ID.UI_2D_OVERLAY,
+    label: 'UI 2D Overlay',
+    description: 'Starter 3D stage paired with a 2D HUD text overlay layer.',
+    defaultEnvironmentPresetId: 'studio',
+    defaultRenderingPresetId: 'clean-neutral',
+    defaultToneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
+    defaultAAMode: AA_MODE.FXAA,
+    defaultIncludeGroundPlane: false,
+    includeSampleBox: true,
+    includeRimLight: false,
+    includeUI2DStarter: true,
+    includeStarterAnimation: false,
+  },
+  {
+    id: SCENE_TEMPLATE_ID.ANIMATION_STARTER,
+    label: 'Animation Starter',
+    description: 'Animated hero cube with 2s loop bounce and spin keyframes.',
+    defaultEnvironmentPresetId: 'studio',
+    defaultRenderingPresetId: 'studio-lookdev',
+    defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
+    defaultAAMode: AA_MODE.MSAA,
+    defaultIncludeGroundPlane: true,
+    includeSampleBox: true,
+    includeRimLight: true,
+    includeUI2DStarter: false,
+    includeStarterAnimation: true,
   },
 ];
 
@@ -68,7 +121,20 @@ export interface NewSceneOptions {
   templateId: SceneTemplateId;
   environmentPresetId: string;
   renderingPresetId: string;
+  toneMappingMode: ToneMappingModeValue;
+  aaMode: AAMode;
   includeGroundPlane: boolean;
+}
+
+const VALID_TONE_MAPPING_MODES = new Set<string>(Object.values(TONE_MAPPING_MODES));
+const VALID_AA_MODES = new Set<string>(Object.values(AA_MODE));
+
+function isToneMappingMode(value: unknown): value is ToneMappingModeValue {
+  return typeof value === 'string' && VALID_TONE_MAPPING_MODES.has(value);
+}
+
+function isAAMode(value: unknown): value is AAMode {
+  return typeof value === 'string' && VALID_AA_MODES.has(value);
 }
 
 export function getSceneTemplateById(id: string | null | undefined): SceneTemplateDefinition {
@@ -108,6 +174,10 @@ export function resolveNewSceneOptions(partial?: Partial<NewSceneOptions>): NewS
       typeof partial?.renderingPresetId === 'string' && partial.renderingPresetId.trim()
         ? partial.renderingPresetId.trim()
         : template.defaultRenderingPresetId,
+    toneMappingMode: isToneMappingMode(partial?.toneMappingMode)
+      ? partial.toneMappingMode
+      : template.defaultToneMappingMode,
+    aaMode: isAAMode(partial?.aaMode) ? partial.aaMode : template.defaultAAMode,
     includeGroundPlane:
       typeof partial?.includeGroundPlane === 'boolean'
         ? partial.includeGroundPlane

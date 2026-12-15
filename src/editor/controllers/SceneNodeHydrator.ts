@@ -148,7 +148,8 @@ export class SceneNodeHydrator {
     scene: RedGPU.Display.Scene,
     template: SceneTemplateDefinition,
     resolved: NewSceneOptions
-  ): void {
+  ): string | null {
+    let starterNodeId: string | null = null;
     const dirCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
       name: 'Directional Light',
       colorHex: '#ffffff',
@@ -208,8 +209,10 @@ export class SceneNodeHydrator {
         boxCreated.node.y = resolved.includeGroundPlane ? 0.5 : 0;
         scene.addChild(boxCreated.node);
         this.#ctx.state.setSelection([boxCreated.id]);
+        starterNodeId = boxCreated.id;
       }
     }
+    return starterNodeId;
   }
 
   async #replacePlaceholderWithGltfAsync(

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EDITOR_EVENT, EditorEventBus } from '../../../src/editor/core/EditorEventBus';
 import { EditorState } from '../../../src/editor/core/EditorState';
+import { TONE_MAPPING_MODES } from '../../../src/editor/core/LookDevTypes';
+import { AA_MODE } from '../../../src/editor/core/RenderDiagnosticsTypes';
 import {
   DEFAULT_SCENE_NAME,
   SCENE_TEMPLATE_ID,
@@ -14,11 +16,19 @@ import { deserializeScene } from '../../../src/editor/serialization/SceneDeseria
 import { serializeScene } from '../../../src/editor/serialization/SceneSerializer';
 
 describe('SceneTemplateCatalog & sceneName Round-Trip', () => {
-  it('provides 4 distinct templates with valid preset defaults', () => {
-    expect(SCENE_TEMPLATES).toHaveLength(4);
+  it('provides 6 distinct templates with valid preset, AA, and tone-mapping defaults', () => {
+    expect(SCENE_TEMPLATES).toHaveLength(6);
     const ids = new Set(SCENE_TEMPLATES.map((t) => t.id));
-    expect(ids.size).toBe(4);
-    expect(getSceneTemplateById(SCENE_TEMPLATE_ID.PRODUCT_TURNTABLE).defaultIncludeGroundPlane).toBe(
+    expect(ids.size).toBe(6);
+    const turntable = getSceneTemplateById(SCENE_TEMPLATE_ID.PRODUCT_TURNTABLE);
+    expect(turntable.defaultIncludeGroundPlane).toBe(true);
+    expect(turntable.defaultToneMappingMode).toBe(TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL);
+    expect(turntable.defaultAAMode).toBe(AA_MODE.MSAA);
+    expect(getSceneTemplateById(SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT).defaultAAMode).toBe(
+      AA_MODE.TAA
+    );
+    expect(getSceneTemplateById(SCENE_TEMPLATE_ID.UI_2D_OVERLAY).includeUI2DStarter).toBe(true);
+    expect(getSceneTemplateById(SCENE_TEMPLATE_ID.ANIMATION_STARTER).includeStarterAnimation).toBe(
       true
     );
     expect(getSceneTemplateById('unknown-id').id).toBe(SCENE_TEMPLATE_ID.STUDIO_SHOWCASE);
@@ -39,12 +49,16 @@ describe('SceneTemplateCatalog & sceneName Round-Trip', () => {
       sceneName: 'Outdoor Demo',
       templateId: SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT,
       renderingPresetId: 'warm-cinema',
+      toneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
+      aaMode: AA_MODE.FXAA,
     });
     expect(resolved).toEqual({
       sceneName: 'Outdoor Demo',
       templateId: SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT,
       environmentPresetId: 'outdoor-day',
       renderingPresetId: 'warm-cinema',
+      toneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
+      aaMode: AA_MODE.FXAA,
       includeGroundPlane: true,
     });
   });

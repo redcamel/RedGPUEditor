@@ -152,7 +152,6 @@ export function StatusBarRight() {
       <span>DC: {metrics.drawCalls}</span>
       <span>Tri: {metrics.triangles.toLocaleString()}</span>
       <span>VRAM: {formatBytesToMB(metrics.vramTotalBytes)}</span>
-      <span className={styles.statusAccent}>WebGPU</span>
       <span>{`RedGPU Editor v${EDITOR_VERSION}`}</span>
     </div>
   );

@@ -1,88 +1,3 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--ed-z-modal);
-  background: rgba(0, 0, 0, 0.58);
-  backdrop-filter: blur(2px);
-}
-
-.content {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: var(--ed-z-modal);
-  width: min(640px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  padding: var(--ed-space-4);
-  border: 1px solid var(--ed-border-strong);
-  border-radius: var(--ed-radius-md);
-  background: var(--ed-bg-1);
-  color: var(--ed-text-primary);
-  box-shadow: var(--ed-shadow-dropdown);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ed-space-3);
-  font-family: var(--ed-font-sans);
-}
-
-.content:focus {
-  outline: none;
-}
-
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ed-space-2);
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: var(--ed-space-2);
-}
-
-.icon {
-  color: var(--ed-accent-secondary);
-  flex-shrink: 0;
-}
-
-.title {
-  margin: 0;
-  font-size: var(--ed-text-md);
-  font-weight: 600;
-  color: var(--ed-text-primary);
-  line-height: var(--ed-leading-tight);
-}
-
-.description {
-  margin: 2px 0 0;
-  font-size: var(--ed-text-xs);
-  color: var(--ed-text-secondary);
-}
-
-.closeBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--ed-radius-sm);
-  background: transparent;
-  color: var(--ed-text-muted);
-  cursor: pointer;
-}
-
-.closeBtn:hover {
-  border-color: var(--ed-border);
-  background: var(--ed-bg-2);
-  color: var(--ed-text-primary);
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -102,7 +17,7 @@
   padding: var(--ed-space-2) var(--ed-space-3);
   border: 1px solid var(--ed-border-subtle);
   border-radius: var(--ed-radius-sm);
-  background: var(--ed-bg-0);
+  background: var(--ed-bg-2);
 }
 
 .groupTitle {
@@ -144,7 +59,7 @@
   padding: 0 5px;
   border: 1px solid var(--ed-border-strong);
   border-radius: var(--ed-radius-xs);
-  background: var(--ed-bg-2);
+  background: var(--ed-bg-1);
   color: var(--ed-text-primary);
   font-family: var(--ed-font-mono);
   font-size: var(--ed-text-3xs);

@@ -2,7 +2,10 @@ import type * as RedGPU from 'redgpu';
 import type { AnimationClip } from '../core/AnimationTypes';
 import { ASSET_KIND } from '../core/AssetRegistry';
 import { EDITOR_EVENT } from '../core/EditorEventBus';
-import { createDefaultEnvironmentSnapshot } from '../core/LookDevTypes';
+import {
+  createDefaultEnvironmentSnapshot,
+  type ToneMappingModeValue,
+} from '../core/LookDevTypes';
 import {
   DEFAULT_SCENE_NAME,
   SCENE_TEMPLATE_ID,
@@ -11,7 +14,10 @@ import {
   sanitizeSceneFilename,
   type NewSceneOptions,
 } from '../core/SceneTemplateCatalog';
-import { createDefaultPostEffectSnapshot } from '../core/RenderDiagnosticsTypes';
+import {
+  createDefaultPostEffectSnapshot,
+  type AAMode,
+} from '../core/RenderDiagnosticsTypes';
 import { createDefaultWindSnapshot } from '../core/RuntimeSimulationTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import { AutoSaveStore, type RecentFileRecord } from '../serialization/AutoSaveStore';
@@ -48,6 +54,10 @@ export interface ScenePersistenceDeps {
   applyEnvironmentInternal: (assetId: string | null) => boolean;
   applyEnvironmentPreset: (presetId: string) => boolean;
   applyRenderingPreset: (presetId: string) => boolean;
+  applyToneMappingMode?: (mode: ToneMappingModeValue) => void;
+  applyAAMode?: (mode: AAMode) => void;
+  seedUI2DStarter?: () => void;
+  seedStarterAnimation?: (nodeId: string) => void;
   applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
   getSharedMaterialInfo: (id: string) => SerializedSharedMaterial | null;
   restoreSharedMaterial: (material: SerializedSharedMaterial) => void;
@@ -372,10 +382,18 @@ export class ScenePersistenceController {
 
       const scene = this.#ctx.viewport.scene;
       if (scene) {
-        this.#hydrator.populateTemplateSceneNodes(scene, template, resolved);
+        const starterNodeId = this.#hydrator.populateTemplateSceneNodes(scene, template, resolved);
         if (options) {
           this.#deps.applyEnvironmentPreset(resolved.environmentPresetId);
           this.#deps.applyRenderingPreset(resolved.renderingPresetId);
+          this.#deps.applyToneMappingMode?.(resolved.toneMappingMode);
+          this.#deps.applyAAMode?.(resolved.aaMode);
+          if (template.includeUI2DStarter) {
+            this.#deps.seedUI2DStarter?.();
+          }
+          if (template.includeStarterAnimation && starterNodeId) {
+            this.#deps.seedStarterAnimation?.(starterNodeId);
+          }
           this.#ctx.history.clear();
         }
       }

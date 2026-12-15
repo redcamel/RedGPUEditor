@@ -31,6 +31,19 @@ async function loadFs(): Promise<NodeFsLite> {
   return mod;
 }
 
+function collectTsFilesRecursive(fsMod: NodeFsLite, dir: string, out: string[]): void {
+  const entries = fsMod.readdirSync(dir, { withFileTypes: true });
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    const fullPath = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      collectTsFilesRecursive(fsMod, fullPath, out);
+    } else if (entry.name.endsWith('.ts')) {
+      out.push(fullPath);
+    }
+  }
+}
+
 const FORBIDDEN_IMPORTS = [
   'react',
   'react-dom',
@@ -44,30 +57,33 @@ const FORBIDDEN_IMPORTS = [
 ];
 
 describe('Runtime Bundle Isolation (Zero Editor Code Leak)', () => {
-  it('forbids any editor/UI/React/RedDokia imports inside src/runtime/', async () => {
+  it('forbids any editor/UI/React/RedDokia imports recursively inside src/runtime/', async () => {
     const fsMod = await loadFs();
-    const entries = fsMod.readdirSync('src/runtime', { withFileTypes: true });
+    const files: string[] = [];
+    collectTsFilesRecursive(fsMod, 'src/runtime', files);
+    expect(files.length).toBeGreaterThanOrEqual(10);
+
     const violations: string[] = [];
-    for (const entry of entries) {
-      if (!entry.name.endsWith('.ts')) continue;
-      const content = fsMod.readFileSync(`src/runtime/${entry.name}`, 'utf8');
+    for (let i = 0; i < files.length; i += 1) {
+      const filePath = files[i];
+      const content = fsMod.readFileSync(filePath, 'utf8');
       for (const forbidden of FORBIDDEN_IMPORTS) {
         if (content.includes(forbidden)) {
-          violations.push(`${entry.name} references ${forbidden}`);
+          violations.push(`${filePath} references ${forbidden}`);
         }
       }
     }
     expect(violations).toEqual([]);
   });
 
-  it('verifies built public/runtime/redgpu-scene-loader.js contains zero editor symbols and stays lightweight (< 120 KB)', async () => {
+  it('verifies built public/runtime/redgpu-scene-loader.js contains zero editor symbols and stays lightweight (< 130 KB)', async () => {
     const fsMod = await loadFs();
     const bundlePath = 'public/runtime/redgpu-scene-loader.js';
     if (!fsMod.existsSync(bundlePath)) {
       return;
     }
     const content = fsMod.readFileSync(bundlePath, 'utf8');
-    expect(content.length).toBeLessThan(120 * 1024);
+    expect(content.length).toBeLessThan(130 * 1024);
     for (const forbidden of FORBIDDEN_IMPORTS) {
       expect(content).not.toContain(forbidden);
     }

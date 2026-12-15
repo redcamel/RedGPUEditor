@@ -1,3 +1,4 @@
+import { sanitizeRuntimeAssetName } from '../../runtime/RuntimeAssetUrlUtils';
 import { packZipStoreBlob, type ZipStoreEntry } from '../assets/ZipArchivePacker';
 import { sanitizeSceneFilename } from '../core/SceneTemplateCatalog';
 import {
@@ -16,13 +17,6 @@ export interface WebProjectExportOptions {
   runtimeLoaderSource: string;
   language?: ExportLanguage;
   autoPlayAnimation?: boolean;
-}
-
-function sanitizeAssetName(name: string): string {
-  const cleaned = name
-    .replace(/[<>:"/\\|?*\u0000-\u001f\s]+/g, '_')
-    .slice(0, 80);
-  return cleaned.length > 0 ? cleaned : 'asset.bin';
 }
 
 export function buildWebProjectZipBlob(options: WebProjectExportOptions): Blob {
@@ -116,7 +110,7 @@ npm run preview
 
   for (let i = 0; i < options.assets.length; i += 1) {
     const asset = options.assets[i];
-    const safeName = sanitizeAssetName(asset.name);
+    const safeName = sanitizeRuntimeAssetName(asset.name);
     entries.push({
       path: `public/assets/${asset.assetId}_${safeName}`,
       data: new Uint8Array(asset.buffer),

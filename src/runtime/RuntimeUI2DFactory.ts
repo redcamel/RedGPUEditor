@@ -5,8 +5,6 @@ import {
   cloneSpriteSheet2DSnapshot,
   cloneTextField2DSnapshot,
   cloneTransform2DSnapshot,
-  resolveAnchoredPosition2D,
-  type TextField2DSnapshot,
   type Transform2DSnapshot,
 } from '../editor/core/UI2DTypes';
 import type { SerializedNode2D } from '../editor/serialization/SceneSchema';
@@ -16,11 +14,14 @@ import {
 } from '../editor/viewport/ViewportMaterialBridge';
 import { asSceneContainerLike } from '../editor/viewport/redgpuInternalTypes';
 import {
+  apply2DLayerOrderState,
+  applyTextField2DProps,
+  applyTransform2DToNode,
+} from './appliers/ParticleAndTextApplier';
+import {
   buildDefaultSpriteSheetDataUrl,
   type RuntimeTextureResolver,
 } from './RuntimeTextureResolver';
-
-const SCRATCH_ANCHOR_POS = new Float32Array(2);
 
 type RuntimeUI2DNode =
   | RedGPU.Display.Group2D
@@ -28,64 +29,8 @@ type RuntimeUI2DNode =
   | RedGPU.Display.SpriteSheet2D
   | RedGPU.Display.TextField2D;
 
-function escapeTextToHtml(plain: string): string {
-  return plain
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\r?\n/g, '<br/>');
-}
-
-function formatBorderRadius(radius: number | [number, number, number, number]): string {
-  if (Array.isArray(radius)) {
-    return `${radius[0]}px ${radius[1]}px ${radius[2]}px ${radius[3]}px`;
-  }
-  return `${radius}px`;
-}
-
-function apply2DLayerOrderState(node: {
-  material?: { transparent: boolean } | null;
-  depthStencilState?: {
-    depthWriteEnabled: boolean;
-    depthCompare: GPUCompareFunction;
-  };
-}): void {
-  if (node.material) {
-    node.material.transparent = false;
-  }
-  if (node.depthStencilState) {
-    node.depthStencilState.depthWriteEnabled = false;
-    node.depthStencilState.depthCompare = RedGPU.GPU_COMPARE_FUNCTION.ALWAYS;
-  }
-}
-
-function applyTextField2DProps(tf: RedGPU.Display.TextField2D, state: TextField2DSnapshot): void {
-  tf.text = escapeTextToHtml(state.text);
-  tf.fontFamily = state.fontFamily;
-  tf.fontSize = state.fontSize;
-  tf.fontWeight = state.fontWeight;
-  tf.fontStyle = state.fontStyle;
-  tf.color = state.color;
-  const bgAlpha = Math.max(0, Math.min(1, state.backgroundOpacity));
-  if (bgAlpha <= 0 || state.background === 'transparent') {
-    tf.background = 'transparent';
-  } else {
-    const hex = state.background.replace('#', '');
-    const r = parseInt(hex.slice(0, 2), 16) || 0;
-    const g = parseInt(hex.slice(2, 4), 16) || 0;
-    const b = parseInt(hex.slice(4, 6), 16) || 0;
-    tf.background =
-      bgAlpha >= 0.999 ? state.background : `rgba(${r}, ${g}, ${b}, ${bgAlpha.toFixed(2)})`;
-  }
-  tf.border = state.borderWidth > 0 ? `${state.borderWidth}px solid ${state.borderColor}` : '';
-  tf.padding = state.padding;
-  tf.borderRadius = formatBorderRadius(state.borderRadius);
-  tf.textAlign = state.textAlign;
-  tf.letterSpacing = state.letterSpacing;
-  tf.lineHeight = state.lineHeight;
-  tf.useSmoothing = state.useSmoothing;
-  tf.blendMode = state.blendMode;
-  applyTintToRedGPUMaterial(tf.material as TintableRedGPUMaterial, state, null);
+function assertNever2DNodeKind(kind: never): null {
+  throw new Error(`Unhandled NodeKind in RuntimeUI2DFactory: ${String(kind)}`);
 }
 
 export interface RuntimeUI2DHandle {
@@ -128,74 +73,92 @@ export function hydrateRuntimeUI2D(
   ): void => {
     const transform2D = cloneTransform2DSnapshot(item.transform2D);
     let created: RuntimeUI2DNode | null = null;
+    const kind = item.nodeKind;
 
-    if (item.nodeKind === NODE_KIND.GROUP_2D) {
-      created = new RedGPU.Display.Group2D(item.name);
-    } else if (item.nodeKind === NODE_KIND.SPRITE_2D) {
-      const spriteState = cloneSprite2DSnapshot(item.sprite2D);
-      const tex = textureResolver.acquire(spriteState.textureAssetId);
-      const material = tex
-        ? new RedGPU.Material.BitmapMaterial(ctx, tex)
-        : new RedGPU.Material.ColorMaterial(ctx, spriteState.colorHex);
-      material.opacity = spriteState.opacity;
-      applyTintToRedGPUMaterial(material as TintableRedGPUMaterial, spriteState, null);
-      const sprite = new RedGPU.Display.Sprite2D(ctx, material);
-      sprite.name = item.name;
-      sprite.setSize(spriteState.width, spriteState.height);
-      sprite.blendMode = spriteState.blendMode;
-      apply2DLayerOrderState(sprite);
-      created = sprite;
-    } else if (item.nodeKind === NODE_KIND.SPRITE_SHEET_2D) {
-      const sheetState = cloneSpriteSheet2DSnapshot(item.spriteSheet2D);
-      const url =
-        textureResolver.resolveUrl(sheetState.textureAssetId) ??
-        buildDefaultSpriteSheetDataUrl(sheetState.segmentW, sheetState.segmentH);
-      const info = new RedGPU.Display.SpriteSheetInfo(
-        ctx,
-        url,
-        sheetState.segmentW,
-        sheetState.segmentH,
-        {
-          startIndex: sheetState.startIndex,
-          endIndex: sheetState.endIndex,
-          loop: sheetState.loop,
-          frameRate: sheetState.frameRate,
-        }
-      );
-      const sheet = new RedGPU.Display.SpriteSheet2D(ctx, info);
-      sheet.name = item.name;
-      sheet.material.opacity = sheetState.opacity;
-      applyTintToRedGPUMaterial(sheet.material as TintableRedGPUMaterial, sheetState, null);
-      sheet.blendMode = sheetState.blendMode;
-      apply2DLayerOrderState(sheet);
-      sheet.play();
-      created = sheet;
-    } else if (item.nodeKind === NODE_KIND.TEXT_FIELD_2D) {
-      const textState = cloneTextField2DSnapshot(item.textField2D);
-      const tf = new RedGPU.Display.TextField2D(ctx, textState.useSmoothing);
-      tf.name = item.name;
-      applyTextField2DProps(tf, textState);
-      apply2DLayerOrderState(tf);
-      textFieldsToDestroy.push(tf);
-      created = tf;
+    switch (kind) {
+      case NODE_KIND.GROUP_2D: {
+        created = new RedGPU.Display.Group2D(item.name);
+        break;
+      }
+      case NODE_KIND.SPRITE_2D: {
+        const spriteState = cloneSprite2DSnapshot(item.sprite2D);
+        const tex = textureResolver.acquire(spriteState.textureAssetId);
+        const material = tex
+          ? new RedGPU.Material.BitmapMaterial(ctx, tex)
+          : new RedGPU.Material.ColorMaterial(ctx, spriteState.colorHex);
+        material.opacity = spriteState.opacity;
+        applyTintToRedGPUMaterial(material as TintableRedGPUMaterial, spriteState, null);
+        const sprite = new RedGPU.Display.Sprite2D(ctx, material);
+        sprite.name = item.name;
+        sprite.setSize(spriteState.width, spriteState.height);
+        sprite.blendMode = spriteState.blendMode;
+        apply2DLayerOrderState(sprite);
+        created = sprite;
+        break;
+      }
+      case NODE_KIND.SPRITE_SHEET_2D: {
+        const sheetState = cloneSpriteSheet2DSnapshot(item.spriteSheet2D);
+        const url =
+          textureResolver.resolveUrl(sheetState.textureAssetId) ??
+          buildDefaultSpriteSheetDataUrl(sheetState.segmentW, sheetState.segmentH);
+        const info = new RedGPU.Display.SpriteSheetInfo(
+          ctx,
+          url,
+          sheetState.segmentW,
+          sheetState.segmentH,
+          {
+            startIndex: sheetState.startIndex,
+            endIndex: sheetState.endIndex,
+            loop: sheetState.loop,
+            frameRate: sheetState.frameRate,
+          }
+        );
+        const sheet = new RedGPU.Display.SpriteSheet2D(ctx, info);
+        sheet.name = item.name;
+        sheet.material.opacity = sheetState.opacity;
+        applyTintToRedGPUMaterial(sheet.material as TintableRedGPUMaterial, sheetState, null);
+        sheet.blendMode = sheetState.blendMode;
+        apply2DLayerOrderState(sheet);
+        sheet.play();
+        created = sheet;
+        break;
+      }
+      case NODE_KIND.TEXT_FIELD_2D: {
+        const textState = cloneTextField2DSnapshot(item.textField2D);
+        const tf = new RedGPU.Display.TextField2D(ctx, textState.useSmoothing);
+        tf.name = item.name;
+        applyTextField2DProps(tf, textState, null);
+        apply2DLayerOrderState(tf);
+        textFieldsToDestroy.push(tf);
+        created = tf;
+        break;
+      }
+      case NODE_KIND.BOX:
+      case NODE_KIND.SPHERE:
+      case NODE_KIND.PLANE:
+      case NODE_KIND.GROUND:
+      case NODE_KIND.GROUP:
+      case NODE_KIND.CAMERA:
+      case NODE_KIND.DIRECTIONAL_LIGHT:
+      case NODE_KIND.POINT_LIGHT:
+      case NODE_KIND.SPOT_LIGHT:
+      case NODE_KIND.GLTF_MODEL:
+      case NODE_KIND.SPRITE_3D:
+      case NODE_KIND.SPRITE_SHEET_3D:
+      case NODE_KIND.TEXT_FIELD_3D:
+      case NODE_KIND.PARTICLE_EMITTER:
+        return;
+      default:
+        assertNever2DNodeKind(kind);
+        return;
     }
 
     if (!created) return;
 
+    applyTransform2DToNode(created, transform2D, initialSize.w, initialSize.h, isRoot);
     if (isRoot) {
-      resolveAnchoredPosition2D(transform2D, initialSize.w, initialSize.h, SCRATCH_ANCHOR_POS);
-      created.x = SCRATCH_ANCHOR_POS[0];
-      created.y = SCRATCH_ANCHOR_POS[1];
       rootAnchored.push({ node: created, transform: transform2D });
-    } else {
-      created.x = transform2D.offsetX;
-      created.y = transform2D.offsetY;
     }
-    created.rotation = transform2D.rotation;
-    created.scaleX = transform2D.scaleX;
-    created.scaleY = transform2D.scaleY;
-    created.pivotX = transform2D.pivotX;
-    created.pivotY = transform2D.pivotY;
     if (typeof item.visible === 'boolean') {
       created.visible = item.visible;
     }
@@ -220,9 +183,7 @@ export function hydrateRuntimeUI2D(
       const size = getViewportSize();
       for (let i = 0; i < rootAnchored.length; i += 1) {
         const entry = rootAnchored[i];
-        resolveAnchoredPosition2D(entry.transform, size.w, size.h, SCRATCH_ANCHOR_POS);
-        entry.node.x = SCRATCH_ANCHOR_POS[0];
-        entry.node.y = SCRATCH_ANCHOR_POS[1];
+        applyTransform2DToNode(entry.node, entry.transform, size.w, size.h, true);
       }
     });
     resizeObserver.observe(canvas);

@@ -578,6 +578,10 @@ export function createShaderMaterialFromSnapshot(
   }
 }
 
+function assertNeverMaterialType(materialType: never): never {
+  throw new Error(`Unhandled MaterialType: ${String(materialType)}`);
+}
+
 export function createRedGPUMaterialForType(
   ctx: RedGPU.Context.RedGPUContext,
   materialType: MaterialType,
@@ -586,6 +590,8 @@ export function createRedGPUMaterialForType(
   acquireBitmapTexture?: (assetId: string | null) => RedGPU.Resource.BitmapTexture | null
 ): EditableRedGPUMaterial {
   switch (materialType) {
+    case MATERIAL_TYPE.PBR:
+      return new RedGPU.Material.PBRMaterial(ctx);
     case MATERIAL_TYPE.PHONG:
       return new RedGPU.Material.PhongMaterial(
         ctx,
@@ -601,7 +607,7 @@ export function createRedGPUMaterialForType(
     case MATERIAL_TYPE.SHADER:
       return createShaderMaterialFromSnapshot(ctx, customShader, acquireBitmapTexture);
     default:
-      return new RedGPU.Material.PBRMaterial(ctx);
+      return assertNeverMaterialType(materialType);
   }
 }
 

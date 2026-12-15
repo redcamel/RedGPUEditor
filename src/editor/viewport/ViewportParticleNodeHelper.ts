@@ -1,17 +1,12 @@
 import * as RedGPU from 'redgpu';
+import { applyParticleEmitterProps } from '../../runtime/appliers/ParticleAndTextApplier';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import {
-  PARTICLE_MESH_PRIMITIVE,
-  PARTICLE_RENDER_MODE,
-  PARTICLE_SHAPE_TYPE,
   cloneParticleEmitterSnapshot,
   createDefaultParticleEmitterSnapshot,
-  type ParticleColorStopSnapshot,
   type ParticleEmitterSnapshot,
-  type ParticleMeshPrimitive,
 } from '../core/ParticleTypes';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
-import { getBuiltinParticleTexture } from './ParticleBuiltinTextureFactory';
 import { GIZMO_ICON_KIND, type ViewportGizmoIconManager } from './ViewportGizmoIconManager';
 import type { ViewportTextureCache } from './ViewportTextureCache';
 
@@ -36,68 +31,6 @@ export interface ViewportParticleNodeHelperDeps {
   applyInitialFlags: (node: object, options?: CreateParticleNodeOptions) => void;
 }
 
-const primitiveCacheByCtx = new WeakMap<
-  RedGPU.Context.RedGPUContext,
-  Map<ParticleMeshPrimitive, RedGPU.Geometry | RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder | RedGPU.Primitive.Torus>
->();
-
-function getCachedParticlePrimitive(
-  ctx: RedGPU.Context.RedGPUContext,
-  kind: ParticleMeshPrimitive
-): RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Cylinder | RedGPU.Primitive.Torus {
-  let map = primitiveCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    primitiveCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(kind);
-  if (existing) {
-    return existing as
-      | RedGPU.Primitive.Box
-      | RedGPU.Primitive.Sphere
-      | RedGPU.Primitive.Cylinder
-      | RedGPU.Primitive.Torus;
-  }
-
-  let geom:
-    | RedGPU.Primitive.Box
-    | RedGPU.Primitive.Sphere
-    | RedGPU.Primitive.Cylinder
-    | RedGPU.Primitive.Torus;
-  if (kind === PARTICLE_MESH_PRIMITIVE.SPHERE) {
-    geom = new RedGPU.Primitive.Sphere(ctx, 0.5, 16, 12);
-  } else if (kind === PARTICLE_MESH_PRIMITIVE.CYLINDER) {
-    geom = new RedGPU.Primitive.Cylinder(ctx, 0.35, 0.35, 0.8, 14, 1);
-  } else if (kind === PARTICLE_MESH_PRIMITIVE.TORUS) {
-    geom = new RedGPU.Primitive.Torus(ctx, 0.45, 0.16, 14, 10);
-  } else {
-    geom = new RedGPU.Primitive.Box(ctx, 0.7, 0.7, 0.7);
-  }
-  map.set(kind, geom);
-  return geom;
-}
-
-function areColorStopsEqual(
-  a: ParticleColorStopSnapshot[] | undefined,
-  b: ParticleColorStopSnapshot[]
-): boolean {
-  if (!a || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    const sa = a[i];
-    const sb = b[i];
-    if (
-      sa.time !== sb.time ||
-      sa.color[0] !== sb.color[0] ||
-      sa.color[1] !== sb.color[1] ||
-      sa.color[2] !== sb.color[2] ||
-      sa.color[3] !== sb.color[3]
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
 export class ViewportParticleNodeHelper {
   #deps: ViewportParticleNodeHelperDeps;
 
@@ -118,7 +51,9 @@ export class ViewportParticleNodeHelper {
       simulationSpace: particleState.simulationSpace,
     });
     emitter.name = options?.name ?? `ParticleEmitter_${this.#deps.idMap.size + 1}`;
-    this.#applyParticleProps(ctx, emitter, particleState, null);
+    applyParticleEmitterProps(ctx, emitter, particleState, null, (id) =>
+      this.#deps.textureCache.acquire(id)
+    );
 
     const id = this.#deps.idMap.register(emitter, options?.id);
     const metadata: EditorNodeMetadata = {
@@ -159,7 +94,9 @@ export class ViewportParticleNodeHelper {
 
     const prev = meta.particleState ?? null;
     const normalized = cloneParticleEmitterSnapshot(nextState);
-    this.#applyParticleProps(ctx, mesh, normalized, prev);
+    applyParticleEmitterProps(ctx, mesh, normalized, prev, (id) =>
+      this.#deps.textureCache.acquire(id)
+    );
     meta.particleState = normalized;
     return true;
   }
@@ -201,123 +138,5 @@ export class ViewportParticleNodeHelper {
       this.#deps.gizmoIcons.detachIcon(mesh);
       mesh.destroy();
     }
-  }
-
-  #applyParticleProps(
-    ctx: RedGPU.Context.RedGPUContext,
-    emitter: RedGPU.Display.ParticleEmitter,
-    next: ParticleEmitterSnapshot,
-    prev: ParticleEmitterSnapshot | null
-  ): void {
-    if (prev && prev.maxParticles !== next.maxParticles) {
-      emitter.maxParticles = next.maxParticles;
-    }
-    if (!prev || prev.simulationSpace !== next.simulationSpace) {
-      emitter.simulationSpace = next.simulationSpace;
-    }
-
-    const meshPrimChanged = !prev || prev.meshPrimitive !== next.meshPrimitive;
-    const renderModeChanged = !prev || prev.renderMode !== next.renderMode;
-    if (next.renderMode === PARTICLE_RENDER_MODE.MESH && (meshPrimChanged || renderModeChanged)) {
-      emitter.geometry = getCachedParticlePrimitive(ctx, next.meshPrimitive);
-    }
-    if (renderModeChanged) {
-      emitter.renderMode = next.renderMode;
-    }
-
-    emitter.lifetimeRange = [next.lifetimeMin, next.lifetimeMax];
-    emitter.speedRange = [next.speedMin, next.speedMax];
-    emitter.startSizeRange = [next.startSizeMin, next.startSizeMax];
-    emitter.endSizeRange = [next.endSizeMin, next.endSizeMax];
-    emitter.startRotationRange = [next.startRotationMin, next.startRotationMax];
-    emitter.angularVelocityRange = [next.angularVelocityMin, next.angularVelocityMax];
-    emitter.startAlpha = next.startAlpha;
-    emitter.endAlpha = next.endAlpha;
-    emitter.stretchLengthScale = next.stretchLengthScale;
-    emitter.stretchSpeedScale = next.stretchSpeedScale;
-    emitter.gravity = [next.gravityX, next.gravityY, next.gravityZ];
-    emitter.drag = next.drag;
-
-    // Material
-    if (emitter.material instanceof RedGPU.Display.ParticleMaterial) {
-      const textureChanged =
-        !prev ||
-        prev.textureAssetId !== next.textureAssetId ||
-        prev.builtinTexture !== next.builtinTexture;
-      if (textureChanged) {
-        emitter.material.diffuseTexture =
-          this.#deps.textureCache.acquire(next.textureAssetId) ??
-          getBuiltinParticleTexture(ctx, next.builtinTexture);
-      }
-      if (!prev || prev.blendMode !== next.blendMode) {
-        emitter.material.blendMode = next.blendMode;
-      }
-      if (!prev || prev.softParticleDistance !== next.softParticleDistance) {
-        emitter.softParticleDistance = next.softParticleDistance;
-      }
-    }
-
-    // Emission
-    emitter.emission.rate = next.rate;
-    emitter.emission.duration = next.duration;
-    emitter.emission.loop = next.loop;
-
-    // Shape
-    const shapeTypeChanged = !prev || prev.shapeType !== next.shapeType;
-    const shapeMeshChanged = !prev || prev.shapeMeshPrimitive !== next.shapeMeshPrimitive;
-    emitter.shape.type = next.shapeType;
-    emitter.shape.boxSize = [next.boxWidth, next.boxHeight, next.boxDepth];
-    emitter.shape.radius = next.radius;
-    emitter.shape.innerRadius = next.innerRadius;
-    emitter.shape.angle = next.angle;
-    emitter.shape.height = next.height;
-    emitter.shape.emitFromShell = next.emitFromShell;
-    emitter.shape.randomizeDirection = next.randomizeDirection;
-    if (next.shapeType === PARTICLE_SHAPE_TYPE.MESH && (shapeTypeChanged || shapeMeshChanged)) {
-      emitter.shape.setSourceGeometry(getCachedParticlePrimitive(ctx, next.shapeMeshPrimitive));
-    } else if (shapeTypeChanged && prev?.shapeType === PARTICLE_SHAPE_TYPE.MESH) {
-      emitter.shape.setSourceGeometry(null);
-    }
-
-    // Color over Lifetime (1D LUT)
-    // Lazy-bake only when enabled or stops changed; restore enabled after setGradient() side-effect.
-    const stopsChanged = !prev || !areColorStopsEqual(prev.colorStops, next.colorStops);
-    const turnedOn = next.colorOverLifetimeEnabled && !prev?.colorOverLifetimeEnabled;
-    if (next.colorOverLifetimeEnabled && (stopsChanged || turnedOn)) {
-      emitter.colorOverLifetime.setGradient(next.colorStops);
-    } else if (prev && !areColorStopsEqual(prev.colorStops, next.colorStops)) {
-      emitter.colorOverLifetime.setGradient(next.colorStops);
-    }
-    emitter.colorOverLifetime.enabled = next.colorOverLifetimeEnabled;
-
-    // Flipbook
-    if (
-      !prev ||
-      prev.flipbookColumns !== next.flipbookColumns ||
-      prev.flipbookRows !== next.flipbookRows ||
-      prev.flipbookCycles !== next.flipbookCycles ||
-      prev.flipbookUseFrameBlend !== next.flipbookUseFrameBlend
-    ) {
-      emitter.flipbook.set(
-        next.flipbookColumns,
-        next.flipbookRows,
-        next.flipbookUseFrameBlend,
-        next.flipbookCycles
-      );
-    }
-
-    // Forces
-    emitter.forces.curlNoiseStrength = next.curlNoiseStrength;
-    emitter.forces.curlNoiseFrequency = next.curlNoiseFrequency;
-    emitter.forces.curlNoiseScrollSpeed = next.curlNoiseScrollSpeed;
-    emitter.forces.useWind = next.useWind;
-    emitter.forces.windMultiplier = next.windMultiplier;
-
-    // Collision
-    emitter.collision.mode = next.collisionMode;
-    emitter.collision.planeY = next.collisionPlaneY;
-    emitter.collision.bounce = next.collisionBounce;
-    emitter.collision.friction = next.collisionFriction;
-    emitter.collision.lifeLoss = next.collisionLifeLoss;
   }
 }

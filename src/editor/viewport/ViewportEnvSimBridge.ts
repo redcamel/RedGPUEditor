@@ -1,5 +1,14 @@
 import * as RedGPU from 'redgpu';
 import {
+  applyAmbientLightParams,
+  applyDirectionalShadowParams,
+  applyLightSnapshotToRedGPULight,
+  applySkyAtmosphereParams,
+  applySkyBoxParams,
+  applyToneMappingParams,
+  applyWindParams,
+} from '../../runtime/appliers/LightAndEnvApplier';
+import {
   SKY_MODE,
   cloneEnvironmentSnapshot,
   cloneLightSnapshot,
@@ -262,29 +271,12 @@ export class ViewportEnvSimBridge {
     binding: LightBinding,
     state: LightSnapshot
   ): void {
-    binding.light.color.setColorByHEX(state.colorHex);
+    applyLightSnapshotToRedGPULight(binding.kind, binding.light, state);
     // Keep engine runtime debugger off in editor viewport; editor LightVisualizer owns all light wireframes.
     binding.light.enableDebugger = false;
 
     if (proxyMesh.material instanceof RedGPU.Material.ColorMaterial) {
       proxyMesh.material.color.setColorByHEX(state.colorHex);
-    }
-
-    if (binding.kind === 'directionalLight') {
-      const dirLight = binding.light as RedGPU.Light.DirectionalLight;
-      dirLight.lux = state.intensity;
-      dirLight.elevation = state.elevation;
-      dirLight.azimuth = state.azimuth;
-    } else if (binding.kind === 'pointLight') {
-      const pointLight = binding.light as RedGPU.Light.PointLight;
-      pointLight.lumen = state.intensity;
-      pointLight.radius = state.radius;
-    } else if (binding.kind === 'spotLight') {
-      const spotLight = binding.light as RedGPU.Light.SpotLight;
-      spotLight.lumen = state.intensity;
-      spotLight.radius = state.radius;
-      spotLight.innerCutoff = state.innerCutoff;
-      spotLight.outerCutoff = Math.max(state.innerCutoff, state.outerCutoff);
     }
   }
 
@@ -301,39 +293,9 @@ export class ViewportEnvSimBridge {
     const normalized = cloneEnvironmentSnapshot(nextState);
     this.#environmentState = normalized;
 
-    view.toneMappingManager.mode = normalized.toneMappingMode;
-    view.toneMappingManager.contrast = normalized.toneMappingContrast;
-    view.toneMappingManager.brightness = normalized.toneMappingBrightness;
-
-    const effectiveAmbientLux = normalized.useAmbientLight ? normalized.ambientLux : 0;
-    const ambientMultiplier = normalized.useAmbientLight ? 1 : 0;
-    if (!scene.lightManager.ambientLight) {
-      const ambientLight = new RedGPU.Light.AmbientLight(
-        normalized.ambientColorHex,
-        effectiveAmbientLux
-      );
-      ambientLight.intensityMultiplier = ambientMultiplier;
-      scene.lightManager.ambientLight = ambientLight;
-    } else {
-      scene.lightManager.ambientLight.color.setColorByHEX(normalized.ambientColorHex);
-      scene.lightManager.ambientLight.lux = effectiveAmbientLux;
-      scene.lightManager.ambientLight.intensityMultiplier = ambientMultiplier;
-    }
-
-    const dirShadow = scene.shadowManager.directionalShadowManager;
-    if (dirShadow) {
-      dirShadow.bias = normalized.shadowBias;
-      dirShadow.strength = normalized.shadowStrength;
-      if (dirShadow.shadowDepthTextureSize !== normalized.shadowMapSize) {
-        dirShadow.shadowDepthTextureSize = normalized.shadowMapSize;
-      }
-      if (dirShadow.cascadeCount !== normalized.shadowCascadeCount) {
-        dirShadow.cascadeCount = normalized.shadowCascadeCount;
-      }
-      if (dirShadow.maxShadowDistance !== normalized.shadowMaxDistance) {
-        dirShadow.maxShadowDistance = normalized.shadowMaxDistance;
-      }
-    }
+    applyToneMappingParams(view, normalized);
+    applyAmbientLightParams(scene, normalized);
+    applyDirectionalShadowParams(scene, normalized);
 
     this.#deps.applyBackgroundColorOverride(
       normalized.useCustomBackground ? normalized.backgroundHex : null
@@ -349,7 +311,7 @@ export class ViewportEnvSimBridge {
       : null;
 
     if (normalized.skyMode === SKY_MODE.SKYBOX && activeCached && normalized.showSkybox) {
-      this.#applySkyboxParams(activeCached.skybox, normalized);
+      applySkyBoxParams(activeCached.skybox, normalized);
       view.skybox = activeCached.skybox;
     } else if (view.skybox) {
       clearViewSkybox(view);
@@ -360,7 +322,7 @@ export class ViewportEnvSimBridge {
         this.#skyAtmosphere = new RedGPU.Display.SkyAtmosphere(ctx);
         view.skyAtmosphere = this.#skyAtmosphere;
       }
-      this.#applySkyAtmosphereParams(this.#skyAtmosphere, normalized);
+      applySkyAtmosphereParams(this.#skyAtmosphere, normalized);
     } else if (this.#skyAtmosphere) {
       clearViewSkyAtmosphere(view);
       this.#skyAtmosphere.destroy();
@@ -381,37 +343,12 @@ export class ViewportEnvSimBridge {
     return true;
   }
 
-  #applySkyboxParams(skybox: RedGPU.Display.SkyBox, state: EnvironmentSnapshot): void {
-    skybox.luminance = state.skyboxLuminance;
-    skybox.blur = state.skyboxBlur;
-    skybox.opacity = state.skyboxOpacity;
-    skybox.intensityMultiplier = state.skyboxIntensity;
-  }
-
-  #applySkyAtmosphereParams(
-    atmosphere: RedGPU.Display.SkyAtmosphere,
-    state: EnvironmentSnapshot
-  ): void {
-    atmosphere.cloudCoverage = state.cloudCoverage;
-    atmosphere.cloudDensity = state.cloudDensity;
-    atmosphere.cloudHeight = state.cloudHeight;
-    atmosphere.cloudTimeMultiplier = state.cloudTimeMultiplier;
-    atmosphere.sunSize = state.sunSize;
-    atmosphere.sunLimbDarkening = state.sunLimbDarkening;
-    atmosphere.mieAnisotropy = state.mieAnisotropy;
-    atmosphere.multiScatteringFactor = state.multiScatteringFactor;
-    atmosphere.aerialPerspectiveDistanceScale = state.aerialPerspectiveDistanceScale;
-    atmosphere.aerialPerspectiveStartDepth = state.aerialPerspectiveStartDepth;
-  }
-
   syncPipViewEnvironment(pipView: RedGPU.Display.View3D, isOrthographic: boolean): void {
     const ctx = this.#deps.getRedGPUContext();
     if (!ctx) return;
 
     const state = this.#environmentState;
-    pipView.toneMappingManager.mode = state.toneMappingMode;
-    pipView.toneMappingManager.contrast = state.toneMappingContrast;
-    pipView.toneMappingManager.brightness = state.toneMappingBrightness;
+    applyToneMappingParams(pipView, state);
 
     if (this.#activeIbl) {
       pipView.ibl = this.#activeIbl;
@@ -435,7 +372,7 @@ export class ViewportEnvSimBridge {
           activeCached.ibl.environmentTexture
         );
       }
-      this.#applySkyboxParams(activeCached.pipSkybox, state);
+      applySkyBoxParams(activeCached.pipSkybox, state);
       pipView.skybox = activeCached.pipSkybox;
     } else if (pipView.skybox) {
       clearViewSkybox(pipView);
@@ -445,7 +382,7 @@ export class ViewportEnvSimBridge {
       if (!this.#pipSkyAtmosphere) {
         this.#pipSkyAtmosphere = new RedGPU.Display.SkyAtmosphere(ctx);
       }
-      this.#applySkyAtmosphereParams(this.#pipSkyAtmosphere, state);
+      applySkyAtmosphereParams(this.#pipSkyAtmosphere, state);
       pipView.skyAtmosphere = this.#pipSkyAtmosphere;
     } else {
       if (pipView.skyAtmosphere) {
@@ -476,9 +413,7 @@ export class ViewportEnvSimBridge {
 
   syncOrthoViewEnvironment(auxView: RedGPU.Display.View3D): void {
     const state = this.#environmentState;
-    auxView.toneMappingManager.mode = state.toneMappingMode;
-    auxView.toneMappingManager.contrast = state.toneMappingContrast;
-    auxView.toneMappingManager.brightness = state.toneMappingBrightness;
+    applyToneMappingParams(auxView, state);
     if (this.#activeIbl) {
       auxView.ibl = this.#activeIbl;
     } else if (auxView.ibl) {
@@ -534,7 +469,7 @@ export class ViewportEnvSimBridge {
 
     cached.ibl.luminance = this.#environmentState.iblLuminance;
     cached.ibl.intensityMultiplier = this.#environmentState.iblIntensity;
-    this.#applySkyboxParams(cached.skybox, this.#environmentState);
+    applySkyBoxParams(cached.skybox, this.#environmentState);
     view.ibl = cached.ibl;
     if (
       this.#environmentState.skyMode === SKY_MODE.SKYBOX &&
@@ -601,12 +536,7 @@ export class ViewportEnvSimBridge {
     this.#windState = normalized;
     const scene = this.#deps.getScene();
     if (!scene) return false;
-
-    const wm = scene.windManager;
-    wm.enabled = normalized.enabled;
-    wm.directionAngle = normalized.directionAngle;
-    wm.speed = Math.max(0, normalized.speed);
-    wm.strength = Math.max(0, normalized.strength);
+    applyWindParams(scene, normalized);
     return true;
   }
 

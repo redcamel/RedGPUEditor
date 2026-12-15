@@ -4,26 +4,34 @@ import {
   GENERAL_POST_EFFECT_KIND,
   type GeneralPostEffectEntry,
   type GeneralPostEffectKind,
-} from '../editor/core/PostEffectCatalog';
+} from '../../editor/core/PostEffectCatalog';
 import {
   AA_MODE,
   createDefaultPostEffectSnapshot,
   type PostEffectSnapshot,
-} from '../editor/core/RenderDiagnosticsTypes';
-import type { WindSnapshot } from '../editor/core/RuntimeSimulationTypes';
-import { asRecordHost } from '../editor/viewport/redgpuInternalTypes';
+} from '../../editor/core/RenderDiagnosticsTypes';
+import { asRecordHost } from '../../editor/viewport/redgpuInternalTypes';
 
-type RedGPUGeneralPostEffect =
+export type RedGPUGeneralPostEffect =
   | RedGPU.PostEffect.Core.ASingleComputePassPostEffect
   | RedGPU.PostEffect.Core.ASingleRenderPassPostEffect
   | RedGPU.PostEffect.Core.AMultiPassPostEffect;
+
+export interface ApplyBuiltInPostEffectsOptions {
+  forceNormalGBuffer?: boolean;
+  forceMotionGBuffer?: boolean;
+}
 
 function clampRange(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return value < min ? min : value > max ? max : value;
 }
 
-function createGeneralEffectInstance(
+function assertNeverPostEffectKind(kind: never): null {
+  throw new Error(`Unhandled GeneralPostEffectKind: ${String(kind)}`);
+}
+
+export function createGeneralPostEffectInstance(
   ctx: RedGPU.Context.RedGPUContext,
   kind: GeneralPostEffectKind
 ): RedGPUGeneralPostEffect | null {
@@ -63,11 +71,11 @@ function createGeneralEffectInstance(
     case GENERAL_POST_EFFECT_KIND.CONVOLUTION:
       return new RedGPU.PostEffect.Convolution(ctx);
     default:
-      return null;
+      return assertNeverPostEffectKind(kind);
   }
 }
 
-function applyGeneralEffectParams(
+export function applyGeneralPostEffectParams(
   instance: RedGPUGeneralPostEffect,
   entry: GeneralPostEffectEntry
 ): void {
@@ -98,11 +106,12 @@ function applyGeneralEffectParams(
   }
 }
 
-export function applyRuntimePostEffects(
+export function applyBuiltInPostEffects(
   ctx: RedGPU.Context.RedGPUContext,
   view: RedGPU.Display.View3D,
-  rawState?: Partial<PostEffectSnapshot>
-): void {
+  rawState?: Partial<PostEffectSnapshot>,
+  options?: ApplyBuiltInPostEffectsOptions
+): PostEffectSnapshot {
   const defaults = createDefaultPostEffectSnapshot();
   const state: PostEffectSnapshot = rawState ? { ...defaults, ...rawState } : defaults;
 
@@ -124,7 +133,7 @@ export function applyRuntimePostEffects(
   }
 
   const bem = view.builtInEffectManager;
-  if (!bem) return;
+  if (!bem) return state;
 
   // AutoExposure keeps physical Lux / SkyAtmosphere / IBL exposure consistent with Editor.
   const camera = view.camera as { useAutoExposure?: boolean } | null;
@@ -154,7 +163,8 @@ export function applyRuntimePostEffects(
     bem.bloom.tint.setColorByHEX(state.bloomTintHex);
   }
 
-  bem.useSSAO = state.useSSAO;
+  const forceNormalGBuffer = Boolean(options?.forceNormalGBuffer);
+  bem.useSSAO = state.useSSAO || forceNormalGBuffer;
   if (state.useSSAO && bem.ssao) {
     bem.ssao.radius = clampRange(state.ssaoRadius, 0.01, 5);
     bem.ssao.intensity = clampRange(state.ssaoIntensity, 0, 10);
@@ -165,6 +175,8 @@ export function applyRuntimePostEffects(
     bem.ssao.fadeDistanceRange = clampRange(state.ssaoFadeDistanceRange, 1, 100);
     bem.ssao.useBlur = state.ssaoUseBlur;
     bem.ssao.useMultiBounce = state.ssaoUseMultiBounce;
+  } else if (forceNormalGBuffer && bem.ssao) {
+    bem.ssao.intensity = 0;
   }
 
   bem.useSSR = state.useSSR;
@@ -177,7 +189,8 @@ export function applyRuntimePostEffects(
     bem.ssr.edgeFade = clampRange(state.ssrEdgeFade, 0, 0.5);
   }
 
-  bem.useDOF = state.useDOF;
+  const forceMotionGBuffer = Boolean(options?.forceMotionGBuffer);
+  bem.useDOF = state.useDOF || forceMotionGBuffer;
   if (state.useDOF && bem.dof) {
     bem.dof.useAutoFocus = state.dofUseAutoFocus;
     bem.dof.focusDistance = clampRange(state.dofFocusDistance, 0.1, 10000);
@@ -252,28 +265,25 @@ export function applyRuntimePostEffects(
     bem.filmGrain.grainSaturation = Math.max(0, state.filmGrainSaturation);
   }
 
+  return state;
+}
+
+export function applyRuntimePostEffects(
+  ctx: RedGPU.Context.RedGPUContext,
+  view: RedGPU.Display.View3D,
+  rawState?: Partial<PostEffectSnapshot>
+): void {
+  const state = applyBuiltInPostEffects(ctx, view, rawState);
   const manager = view.postEffectManager;
   if (manager && Array.isArray(state.generalEffects)) {
     manager.removeAllEffect();
     for (let i = 0; i < state.generalEffects.length; i += 1) {
       const entry = state.generalEffects[i];
       if (!entry.enabled) continue;
-      const instance = createGeneralEffectInstance(ctx, entry.kind);
+      const instance = createGeneralPostEffectInstance(ctx, entry.kind);
       if (!instance) continue;
-      applyGeneralEffectParams(instance, entry);
+      applyGeneralPostEffectParams(instance, entry);
       manager.addEffect(instance);
     }
   }
-}
-
-export function applyRuntimeWind(
-  scene: RedGPU.Display.Scene,
-  wind?: Partial<WindSnapshot>
-): void {
-  if (!wind || !scene.windManager) return;
-  const wm = scene.windManager;
-  if (typeof wind.enabled === 'boolean') wm.enabled = wind.enabled;
-  if (typeof wind.directionAngle === 'number') wm.directionAngle = wind.directionAngle;
-  if (typeof wind.speed === 'number') wm.speed = Math.max(0, wind.speed);
-  if (typeof wind.strength === 'number') wm.strength = Math.max(0, wind.strength);
 }

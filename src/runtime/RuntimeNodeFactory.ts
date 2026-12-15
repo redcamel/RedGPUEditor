@@ -1,7 +1,10 @@
 import * as RedGPU from 'redgpu';
-import { NODE_KIND, PRIMITIVE_KIND, type NodeKind, type PrimitiveKind } from '../editor/core/PrimitiveTypes';
+import { createDefaultLightSnapshot } from '../editor/core/LookDevTypes';
+import { NODE_KIND, PRIMITIVE_KIND, type NodeKind } from '../editor/core/PrimitiveTypes';
 import type { CameraSnapshot } from '../editor/core/RenderDiagnosticsTypes';
 import type { SerializedNode, SerializedScene } from '../editor/serialization/SceneSchema';
+import { applyLightSnapshotToRedGPULight } from './appliers/LightAndEnvApplier';
+import { createStandardPrimitiveGeometry } from './appliers/PrimitiveGeometryFactory';
 import { ensureGltfExtensionUrl } from './RuntimeAssetUrlUtils';
 import { applyRuntimeGltfPostLoad } from './RuntimeGltfOverrideApplier';
 import { applyMeshRenderStateRuntime, buildRuntimeMaterial } from './RuntimeMaterialFactory';
@@ -52,25 +55,6 @@ function computeSpotDirectionFromEulerDeg(
   out[2] = dz / len;
 }
 
-function createPrimitiveGeometry(
-  ctx: RedGPU.Context.RedGPUContext,
-  primitiveKind: PrimitiveKind,
-  nodeKind: NodeKind
-): RedGPU.Primitive.Box | RedGPU.Primitive.Sphere | RedGPU.Primitive.Plane | RedGPU.Primitive.Ground {
-  if (nodeKind === NODE_KIND.GROUND || primitiveKind === PRIMITIVE_KIND.GROUND) {
-    return new RedGPU.Primitive.Ground(ctx, 10, 10, 1, 1);
-  }
-  switch (primitiveKind) {
-    case PRIMITIVE_KIND.SPHERE:
-      return new RedGPU.Primitive.Sphere(ctx, 0.75, 24, 16);
-    case PRIMITIVE_KIND.PLANE:
-      return new RedGPU.Primitive.Plane(ctx, 2, 2);
-    case PRIMITIVE_KIND.BOX:
-    default:
-      return new RedGPU.Primitive.Box(ctx, 1, 1, 1);
-  }
-}
-
 function applyTransform(
   target: {
     x: number;
@@ -95,6 +79,10 @@ function applyTransform(
   target.scaleX = t.scaleX;
   target.scaleY = t.scaleY;
   target.scaleZ = t.scaleZ;
+}
+
+function assertNever3DNodeKind(kind: never): void {
+  throw new Error(`Unhandled NodeKind in RuntimeNodeFactory: ${String(kind)}`);
 }
 
 export interface HydrateRuntimeNodesResult {
@@ -153,10 +141,11 @@ export function hydrateRuntimeNodes(
             ...node.meshRenderState,
           }
         : undefined;
-    const kind: NodeKind =
-      node.nodeKind ??
-      geomAsset?.primitiveKind ??
-      (node.type === 'group' ? NODE_KIND.GROUP : NODE_KIND.BOX);
+    const kind: NodeKind = node.modelAssetId
+      ? NODE_KIND.GLTF_MODEL
+      : (node.nodeKind ??
+          geomAsset?.primitiveKind ??
+          (node.type === 'group' ? NODE_KIND.GROUP : NODE_KIND.BOX));
 
     const worldPosX = parentPosX + node.transform.x;
     const worldPosY = parentPosY + node.transform.y;
@@ -167,199 +156,204 @@ export function hydrateRuntimeNodes(
 
     let created: RedGPU.Display.Mesh | null = null;
 
-    if (kind === NODE_KIND.DIRECTIONAL_LIGHT) {
-      const colorHex = node.light?.colorHex ?? '#ffffff';
-      const light = new RedGPU.Light.DirectionalLight(
-        [-1, -2, -1],
-        colorHex,
-        node.light?.intensity ?? 1.5
-      );
-      light.color.setColorByHEX(colorHex);
-      if (node.light) {
-        if (typeof node.light.intensity === 'number') light.lux = node.light.intensity;
-        if (typeof node.light.elevation === 'number') light.elevation = node.light.elevation;
-        if (typeof node.light.azimuth === 'number') light.azimuth = node.light.azimuth;
+    switch (kind) {
+      case NODE_KIND.DIRECTIONAL_LIGHT: {
+        const lightState = node.light ?? createDefaultLightSnapshot('directionalLight', '#ffffff');
+        const light = new RedGPU.Light.DirectionalLight(
+          [-1, -2, -1],
+          lightState.colorHex,
+          lightState.intensity
+        );
+        applyLightSnapshotToRedGPULight('directionalLight', light, lightState);
+        if (node.visible === false) {
+          light.lux = 0;
+        }
+        scene.lightManager.addDirectionalLight(light);
+        nodesById.set(node.id, light);
+        return;
       }
-      if (node.visible === false) {
-        light.lux = 0;
+      case NODE_KIND.POINT_LIGHT: {
+        const lightState = node.light ?? createDefaultLightSnapshot('pointLight', '#ffffff');
+        const light = new RedGPU.Light.PointLight(lightState.colorHex, lightState.intensity);
+        light.x = worldPosX;
+        light.y = worldPosY;
+        light.z = worldPosZ;
+        applyLightSnapshotToRedGPULight('pointLight', light, lightState);
+        if (node.visible === false) {
+          light.lumen = 0;
+        }
+        scene.lightManager.addPointLight(light);
+        nodesById.set(node.id, light);
+        return;
       }
-      scene.lightManager.addDirectionalLight(light);
-      nodesById.set(node.id, light);
-      return;
-    }
-
-    if (kind === NODE_KIND.POINT_LIGHT) {
-      const colorHex = node.light?.colorHex ?? '#ffffff';
-      const light = new RedGPU.Light.PointLight(colorHex, node.light?.intensity ?? 2.0);
-      light.color.setColorByHEX(colorHex);
-      light.x = worldPosX;
-      light.y = worldPosY;
-      light.z = worldPosZ;
-      if (node.light) {
-        if (typeof node.light.intensity === 'number') light.lumen = node.light.intensity;
-        if (typeof node.light.radius === 'number') light.radius = node.light.radius;
+      case NODE_KIND.SPOT_LIGHT: {
+        const lightState = node.light ?? createDefaultLightSnapshot('spotLight', '#ffffff');
+        const light = new RedGPU.Light.SpotLight(lightState.colorHex, lightState.intensity);
+        light.x = worldPosX;
+        light.y = worldPosY;
+        light.z = worldPosZ;
+        computeSpotDirectionFromEulerDeg(worldRotX, worldRotY, worldRotZ, SCRATCH_SPOT_DIR);
+        light.directionX = SCRATCH_SPOT_DIR[0];
+        light.directionY = SCRATCH_SPOT_DIR[1];
+        light.directionZ = SCRATCH_SPOT_DIR[2];
+        applyLightSnapshotToRedGPULight('spotLight', light, lightState);
+        if (node.visible === false) {
+          light.lumen = 0;
+        }
+        scene.lightManager.addSpotLight(light);
+        nodesById.set(node.id, light);
+        return;
       }
-      if (node.visible === false) {
-        light.lumen = 0;
-      }
-      scene.lightManager.addPointLight(light);
-      nodesById.set(node.id, light);
-      return;
-    }
-
-    if (kind === NODE_KIND.SPOT_LIGHT) {
-      const colorHex = node.light?.colorHex ?? '#ffffff';
-      const light = new RedGPU.Light.SpotLight(colorHex, node.light?.intensity ?? 3.0);
-      light.color.setColorByHEX(colorHex);
-      light.x = worldPosX;
-      light.y = worldPosY;
-      light.z = worldPosZ;
-      computeSpotDirectionFromEulerDeg(worldRotX, worldRotY, worldRotZ, SCRATCH_SPOT_DIR);
-      light.directionX = SCRATCH_SPOT_DIR[0];
-      light.directionY = SCRATCH_SPOT_DIR[1];
-      light.directionZ = SCRATCH_SPOT_DIR[2];
-      if (node.light) {
-        if (typeof node.light.intensity === 'number') light.lumen = node.light.intensity;
-        if (typeof node.light.radius === 'number') light.radius = node.light.radius;
-        if (typeof node.light.innerCutoff === 'number') light.innerCutoff = node.light.innerCutoff;
-        if (typeof node.light.outerCutoff === 'number') {
-          light.outerCutoff = Math.max(
-            typeof node.light.innerCutoff === 'number' ? node.light.innerCutoff : 0,
-            node.light.outerCutoff
+      case NODE_KIND.GLTF_MODEL: {
+        const group = new RedGPU.Display.Mesh(ctx);
+        group.name = node.name;
+        applyTransform(group, node);
+        if (typeof node.visible === 'boolean') {
+          group.visible = node.visible;
+        }
+        parent.addChild(group);
+        nodesById.set(node.id, group);
+        const rawGltfUrl = node.modelAssetId ? assetUrlMap.get(node.modelAssetId) : undefined;
+        if (rawGltfUrl && node.modelAssetId) {
+          const modelMeta = serialized.assets?.gltfModels?.[node.modelAssetId];
+          const gltfUrl = ensureGltfExtensionUrl(rawGltfUrl, modelMeta?.name);
+          new RedGPU.GLTFLoader(
+            ctx,
+            gltfUrl,
+            (loader) => {
+              if (loader.resultMesh) {
+                group.addChild(loader.resultMesh);
+                applyRuntimeGltfPostLoad(
+                  ctx,
+                  node.id,
+                  loader.resultMesh,
+                  textureResolver,
+                  sharedMats,
+                  nodesById,
+                  effectiveRenderState,
+                  node.gltfSubnodeOverrides,
+                  shaderMaterials
+                );
+                onGltfLoaded?.();
+              }
+            },
+            undefined,
+            (error) => {
+              console.error(`[RedGPU Runtime] Failed to load GLTF model "${node.name}":`, error);
+            }
           );
         }
+        created = group;
+        break;
       }
-      if (node.visible === false) {
-        light.lumen = 0;
+      case NODE_KIND.CAMERA: {
+        const group = new RedGPU.Display.Mesh(ctx);
+        group.name = node.name;
+        applyTransform(group, node);
+        if (typeof node.visible === 'boolean') {
+          group.visible = node.visible;
+        }
+        parent.addChild(group);
+        nodesById.set(node.id, group);
+        cameraNodeIds.push(node.id);
+        if (!firstCamera && node.camera) {
+          firstCamera = { node, camera: node.camera };
+        }
+        created = group;
+        break;
       }
-      scene.lightManager.addSpotLight(light);
-      nodesById.set(node.id, light);
-      return;
-    }
-
-    if (node.modelAssetId) {
-      const group = new RedGPU.Display.Mesh(ctx);
-      group.name = node.name;
-      applyTransform(group, node);
-      if (typeof node.visible === 'boolean') {
-        group.visible = node.visible;
+      case NODE_KIND.GROUP: {
+        const group = new RedGPU.Display.Mesh(ctx);
+        group.name = node.name;
+        applyTransform(group, node);
+        if (typeof node.visible === 'boolean') {
+          group.visible = node.visible;
+        }
+        parent.addChild(group);
+        nodesById.set(node.id, group);
+        created = group;
+        break;
       }
-      parent.addChild(group);
-      nodesById.set(node.id, group);
-      const rawGltfUrl = assetUrlMap.get(node.modelAssetId);
-      if (rawGltfUrl) {
-        const modelMeta = serialized.assets?.gltfModels?.[node.modelAssetId];
-        const gltfUrl = ensureGltfExtensionUrl(rawGltfUrl, modelMeta?.name);
-        new RedGPU.GLTFLoader(
-          ctx,
-          gltfUrl,
-          (loader) => {
-            if (loader.resultMesh) {
-              group.addChild(loader.resultMesh);
-              applyRuntimeGltfPostLoad(
-                ctx,
-                node.id,
-                loader.resultMesh,
-                textureResolver,
-                sharedMats,
-                nodesById,
-                effectiveRenderState,
-                node.gltfSubnodeOverrides,
-                shaderMaterials
-              );
-              onGltfLoaded?.();
-            }
-          },
-          undefined,
-          (error) => {
-            console.error(`[RedGPU Runtime] Failed to load GLTF model "${node.name}":`, error);
-          }
-        );
+      case NODE_KIND.SPRITE_3D: {
+        const sprite = createRuntimeSprite3D(ctx, textureResolver, node.name, node.sprite);
+        applyTransform(sprite, node);
+        applyMeshRenderStateRuntime(sprite, effectiveRenderState, node.visible);
+        parent.addChild(sprite);
+        nodesById.set(node.id, sprite);
+        created = sprite;
+        break;
       }
-      created = group;
-    } else if (kind === NODE_KIND.CAMERA) {
-      const group = new RedGPU.Display.Mesh(ctx);
-      group.name = node.name;
-      applyTransform(group, node);
-      if (typeof node.visible === 'boolean') {
-        group.visible = node.visible;
+      case NODE_KIND.SPRITE_SHEET_3D: {
+        const sheet = createRuntimeSpriteSheet3D(ctx, textureResolver, node.name, node.spriteSheet);
+        applyTransform(sheet, node);
+        applyMeshRenderStateRuntime(sheet, effectiveRenderState, node.visible);
+        parent.addChild(sheet);
+        nodesById.set(node.id, sheet);
+        created = sheet;
+        break;
       }
-      parent.addChild(group);
-      nodesById.set(node.id, group);
-      cameraNodeIds.push(node.id);
-      if (!firstCamera && node.camera) {
-        firstCamera = { node, camera: node.camera };
+      case NODE_KIND.TEXT_FIELD_3D: {
+        const tf = createRuntimeTextField3D(ctx, node.name, node.textField);
+        applyTransform(tf, node);
+        if (typeof node.visible === 'boolean') {
+          tf.visible = node.visible;
+        }
+        parent.addChild(tf);
+        nodesById.set(node.id, tf);
+        disposables.push(tf);
+        created = tf;
+        break;
       }
-      created = group;
-    } else if (kind === NODE_KIND.GROUP) {
-      const group = new RedGPU.Display.Mesh(ctx);
-      group.name = node.name;
-      applyTransform(group, node);
-      if (typeof node.visible === 'boolean') {
-        group.visible = node.visible;
+      case NODE_KIND.PARTICLE_EMITTER: {
+        const emitter = createRuntimeParticleEmitter(ctx, textureResolver, node.name, node.particle);
+        applyTransform(emitter, node);
+        if (typeof node.visible === 'boolean') {
+          emitter.visible = node.visible;
+        }
+        parent.addChild(emitter);
+        nodesById.set(node.id, emitter);
+        disposables.push(emitter);
+        created = emitter;
+        break;
       }
-      parent.addChild(group);
-      nodesById.set(node.id, group);
-      created = group;
-    } else if (kind === NODE_KIND.SPRITE_3D) {
-      const sprite = createRuntimeSprite3D(ctx, textureResolver, node.name, node.sprite);
-      applyTransform(sprite, node);
-      applyMeshRenderStateRuntime(sprite, effectiveRenderState, node.visible);
-      parent.addChild(sprite);
-      nodesById.set(node.id, sprite);
-      created = sprite;
-    } else if (kind === NODE_KIND.SPRITE_SHEET_3D) {
-      const sheet = createRuntimeSpriteSheet3D(ctx, textureResolver, node.name, node.spriteSheet);
-      applyTransform(sheet, node);
-      applyMeshRenderStateRuntime(sheet, effectiveRenderState, node.visible);
-      parent.addChild(sheet);
-      nodesById.set(node.id, sheet);
-      created = sheet;
-    } else if (kind === NODE_KIND.TEXT_FIELD_3D) {
-      const tf = createRuntimeTextField3D(ctx, node.name, node.textField);
-      applyTransform(tf, node);
-      if (typeof node.visible === 'boolean') {
-        tf.visible = node.visible;
+      case NODE_KIND.BOX:
+      case NODE_KIND.SPHERE:
+      case NODE_KIND.PLANE:
+      case NODE_KIND.GROUND: {
+        const primKind = geomAsset?.primitiveKind ?? PRIMITIVE_KIND.BOX;
+        const geometry = createStandardPrimitiveGeometry(ctx, primKind, kind);
+        const shared = node.sharedMaterialId ? sharedMats[node.sharedMaterialId] : undefined;
+        const pbrWithLegacyTex =
+          !shared && legacy.textureAssetId && matAsset?.pbr && !matAsset.pbr.baseColorTextureId
+            ? { ...matAsset.pbr, baseColorTextureId: legacy.textureAssetId }
+            : matAsset?.pbr;
+        const material = buildRuntimeMaterial(ctx, textureResolver, {
+          colorHex: matAsset?.colorHex ?? node.colorHex ?? '#c0c8d6',
+          pbr: pbrWithLegacyTex,
+          shared,
+          customShader: node.customShader,
+          forceTransparent: effectiveRenderState?.transparent,
+        });
+        if (material instanceof RedGPU.Material.ShaderMaterial) {
+          shaderMaterials.push(material);
+        }
+        const mesh = new RedGPU.Display.Mesh(ctx, geometry, material);
+        mesh.name = node.name;
+        applyTransform(mesh, node);
+        applyMeshRenderStateRuntime(mesh, effectiveRenderState, node.visible);
+        parent.addChild(mesh);
+        nodesById.set(node.id, mesh);
+        created = mesh;
+        break;
       }
-      parent.addChild(tf);
-      nodesById.set(node.id, tf);
-      disposables.push(tf);
-      created = tf;
-    } else if (kind === NODE_KIND.PARTICLE_EMITTER) {
-      const emitter = createRuntimeParticleEmitter(ctx, textureResolver, node.name, node.particle);
-      applyTransform(emitter, node);
-      if (typeof node.visible === 'boolean') {
-        emitter.visible = node.visible;
-      }
-      parent.addChild(emitter);
-      nodesById.set(node.id, emitter);
-      disposables.push(emitter);
-      created = emitter;
-    } else {
-      const primKind = geomAsset?.primitiveKind ?? PRIMITIVE_KIND.BOX;
-      const geometry = createPrimitiveGeometry(ctx, primKind, kind);
-      const shared = node.sharedMaterialId ? sharedMats[node.sharedMaterialId] : undefined;
-      const pbrWithLegacyTex =
-        !shared && legacy.textureAssetId && matAsset?.pbr && !matAsset.pbr.baseColorTextureId
-          ? { ...matAsset.pbr, baseColorTextureId: legacy.textureAssetId }
-          : matAsset?.pbr;
-      const material = buildRuntimeMaterial(ctx, textureResolver, {
-        colorHex: matAsset?.colorHex ?? node.colorHex ?? '#c0c8d6',
-        pbr: pbrWithLegacyTex,
-        shared,
-        customShader: node.customShader,
-        forceTransparent: effectiveRenderState?.transparent,
-      });
-      if (material instanceof RedGPU.Material.ShaderMaterial) {
-        shaderMaterials.push(material);
-      }
-      const mesh = new RedGPU.Display.Mesh(ctx, geometry, material);
-      mesh.name = node.name;
-      applyTransform(mesh, node);
-      applyMeshRenderStateRuntime(mesh, effectiveRenderState, node.visible);
-      parent.addChild(mesh);
-      nodesById.set(node.id, mesh);
-      created = mesh;
+      case NODE_KIND.GROUP_2D:
+      case NODE_KIND.SPRITE_2D:
+      case NODE_KIND.SPRITE_SHEET_2D:
+      case NODE_KIND.TEXT_FIELD_2D:
+        return;
+      default:
+        assertNever3DNodeKind(kind);
+        return;
     }
 
     if (created && Array.isArray(node.children)) {

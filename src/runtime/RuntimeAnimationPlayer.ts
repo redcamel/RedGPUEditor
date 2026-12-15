@@ -47,6 +47,10 @@ interface BoundRuntimeTrack {
 
 const DEG_TO_RAD = Math.PI / 180;
 
+function assertNeverAnimationProperty(property: never): void {
+  throw new Error(`Unhandled AnimationPropertyPath in RuntimeAnimationPlayer: ${String(property)}`);
+}
+
 function applyTrackValueDirect(
   target: RuntimeAnimatedTarget,
   property: AnimationTrack['property'],
@@ -184,6 +188,7 @@ function applyTrackValueDirect(
       return;
     }
     default:
+      assertNeverAnimationProperty(property);
       return;
   }
 }

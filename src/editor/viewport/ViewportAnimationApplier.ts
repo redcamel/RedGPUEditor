@@ -14,6 +14,10 @@ export interface AnimatedPropertyContext {
   ui2d: Viewport2DBridge;
 }
 
+function assertNeverAnimationProperty(property: never): never {
+  throw new Error(`Unhandled AnimationPropertyPath in ViewportAnimationApplier: ${String(property)}`);
+}
+
 export function readAnimatedPropertyDirect(
   ctx: AnimatedPropertyContext,
   nodeId: string,
@@ -90,11 +94,15 @@ export function readAnimatedPropertyDirect(
     case ANIMATION_PROPERTY.UI2D_SCALE_Y:
       return node.scaleY;
     case ANIMATION_PROPERTY.UI2D_OPACITY: {
+      const mat = node.material as { opacity?: number } | null;
+      if (mat && typeof mat.opacity === 'number') {
+        return mat.opacity;
+      }
       const target = asRecordHost(node);
       return typeof target.opacity === 'number' ? target.opacity : null;
     }
     default:
-      return null;
+      return assertNeverAnimationProperty(property);
   }
 }
 
@@ -224,12 +232,18 @@ export function applyAnimatedPropertyDirect(
       node.scaleY = value;
       return true;
     case ANIMATION_PROPERTY.UI2D_OPACITY: {
+      const clamped = Math.max(0, Math.min(1, value));
+      const mat = node.material as { opacity?: number } | null;
+      if (mat && typeof mat.opacity === 'number') {
+        mat.opacity = clamped;
+        return true;
+      }
       const target = asRecordHost(node);
       if (typeof target.opacity !== 'number') return false;
-      target.opacity = Math.max(0, Math.min(1, value));
+      target.opacity = clamped;
       return true;
     }
     default:
-      return false;
+      return assertNeverAnimationProperty(property);
   }
 }

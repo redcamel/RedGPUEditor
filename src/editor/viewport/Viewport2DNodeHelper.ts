@@ -1,4 +1,9 @@
 import * as RedGPU from 'redgpu';
+import {
+  apply2DLayerOrderState,
+  applyTextField2DProps,
+  applyTransform2DToNode,
+} from '../../runtime/appliers/ParticleAndTextApplier';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { NODE_KIND, type EditorNodeMetadata, type NodeKind } from '../core/PrimitiveTypes';
 import {
@@ -9,7 +14,6 @@ import {
   createDefaultSprite2DSnapshot,
   createDefaultSpriteSheet2DSnapshot,
   createDefaultTextField2DSnapshot,
-  resolveAnchoredPosition2D,
   type Sprite2DSnapshot,
   type SpriteSheet2DSnapshot,
   type TextField2DSnapshot,
@@ -21,8 +25,6 @@ import {
   type TintableRedGPUMaterial,
 } from './ViewportMaterialBridge';
 import type { ViewportTextureCache } from './ViewportTextureCache';
-
-const SCRATCH_ANCHOR_POS = new Float32Array(2);
 
 export type UI2DNodeObject =
   | RedGPU.Display.Group2D
@@ -47,39 +49,6 @@ export interface Viewport2DNodeHelperDeps {
   textureCache: ViewportTextureCache;
   getRedGPUContext: () => RedGPU.Context.RedGPUContext | null;
   applyInitialFlags: (node: object, options?: { visible?: boolean; locked?: boolean }) => void;
-}
-
-function escapeTextToHtml(plain: string): string {
-  return plain
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\r?\n/g, '<br/>');
-}
-
-function formatBorderRadius(radius: number | [number, number, number, number]): string {
-  if (Array.isArray(radius)) {
-    return `${radius[0]}px ${radius[1]}px ${radius[2]}px ${radius[3]}px`;
-  }
-  return `${radius}px`;
-}
-
-function apply2DLayerOrderState(node: {
-  material?: { transparent: boolean } | null;
-  depthStencilState?: {
-    depthWriteEnabled: boolean;
-    depthCompare: GPUCompareFunction;
-  };
-}): void {
-  // Route all user 2D visual nodes into RedGPU's `bundleListAlphaLayer` (never distance-sorted)
-  // so 2D render order strictly matches the scene2D hierarchy order (children[0] back -> children[last] front).
-  if (node.material) {
-    node.material.transparent = false;
-  }
-  if (node.depthStencilState) {
-    node.depthStencilState.depthWriteEnabled = false;
-    node.depthStencilState.depthCompare = RedGPU.GPU_COMPARE_FUNCTION.ALWAYS;
-  }
 }
 
 export class Viewport2DNodeHelper {
@@ -155,7 +124,7 @@ export class Viewport2DNodeHelper {
       const textState = cloneTextField2DSnapshot(options?.textField2D);
       const tf = new RedGPU.Display.TextField2D(ctx, textState.useSmoothing);
       tf.name = options?.name ?? `TextField2D_${this.#deps.idMap.size + 1}`;
-      this.#applyTextField2DProps(tf, textState);
+      applyTextField2DProps(tf, textState, null);
       apply2DLayerOrderState(tf);
       node = tf;
       metadata = {
@@ -190,20 +159,7 @@ export class Viewport2DNodeHelper {
     if (!meta) return false;
     const normalized = cloneTransform2DSnapshot(state);
     meta.transform2DState = normalized;
-
-    if (isRoot) {
-      resolveAnchoredPosition2D(normalized, viewportW, viewportH, SCRATCH_ANCHOR_POS);
-      node.x = SCRATCH_ANCHOR_POS[0];
-      node.y = SCRATCH_ANCHOR_POS[1];
-    } else {
-      node.x = normalized.offsetX;
-      node.y = normalized.offsetY;
-    }
-    node.rotation = normalized.rotation;
-    node.scaleX = normalized.scaleX;
-    node.scaleY = normalized.scaleY;
-    node.pivotX = normalized.pivotX;
-    node.pivotY = normalized.pivotY;
+    applyTransform2DToNode(node, normalized, viewportW, viewportH, isRoot);
     return true;
   }
 
@@ -339,7 +295,7 @@ export class Viewport2DNodeHelper {
 
     const prev = meta.textField2DState ?? null;
     const normalized = cloneTextField2DSnapshot(next);
-    this.#applyTextField2DProps(node, normalized, prev);
+    applyTextField2DProps(node, normalized, prev);
     meta.textField2DState = normalized;
     return true;
   }
@@ -349,37 +305,5 @@ export class Viewport2DNodeHelper {
       this.#destroyedTextFields.add(node);
       node.destroy();
     }
-  }
-
-  #applyTextField2DProps(
-    tf: RedGPU.Display.TextField2D,
-    state: TextField2DSnapshot,
-    prev: TextField2DSnapshot | null = null
-  ): void {
-    tf.text = escapeTextToHtml(state.text);
-    tf.fontFamily = state.fontFamily;
-    tf.fontSize = state.fontSize;
-    tf.fontWeight = state.fontWeight;
-    tf.fontStyle = state.fontStyle;
-    tf.color = state.color;
-    const bgAlpha = Math.max(0, Math.min(1, state.backgroundOpacity));
-    if (bgAlpha <= 0 || state.background === 'transparent') {
-      tf.background = 'transparent';
-    } else {
-      const hex = state.background.replace('#', '');
-      const r = parseInt(hex.slice(0, 2), 16) || 0;
-      const g = parseInt(hex.slice(2, 4), 16) || 0;
-      const b = parseInt(hex.slice(4, 6), 16) || 0;
-      tf.background = bgAlpha >= 0.999 ? state.background : `rgba(${r}, ${g}, ${b}, ${bgAlpha.toFixed(2)})`;
-    }
-    tf.border = state.borderWidth > 0 ? `${state.borderWidth}px solid ${state.borderColor}` : '';
-    tf.padding = state.padding;
-    tf.borderRadius = formatBorderRadius(state.borderRadius);
-    tf.textAlign = state.textAlign;
-    tf.letterSpacing = state.letterSpacing;
-    tf.lineHeight = state.lineHeight;
-    tf.useSmoothing = state.useSmoothing;
-    tf.blendMode = state.blendMode;
-    applyTintToRedGPUMaterial(tf.material as TintableRedGPUMaterial, state, prev);
   }
 }

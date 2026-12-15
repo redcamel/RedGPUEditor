@@ -1,4 +1,8 @@
 import * as RedGPU from 'redgpu';
+import {
+  applySprite3DBillboardProps,
+  applyTextField3DProps,
+} from '../../runtime/appliers/ParticleAndTextApplier';
 import { ASSET_KIND, type AssetRegistry } from '../core/AssetRegistry';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
@@ -11,10 +15,6 @@ import {
   createDefaultSpriteSheet3DSnapshot,
   createDefaultTextField3DSnapshot,
   encodeTextFieldHtml,
-  isSameTextFieldBorderRadius,
-  resolveTextFieldBackgroundCss,
-  resolveTextFieldBorderCss,
-  resolveTextFieldBorderRadiusCss,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
   type TextField3DSnapshot,
@@ -79,10 +79,7 @@ export class ViewportBillboardNodeHelper {
     });
     const sprite = new RedGPU.Display.Sprite3D(ctx, material);
     sprite.name = options?.name ?? `Sprite3D_${this.#deps.idMap.size + 1}`;
-    sprite.useBillboard = spriteState.useBillboard;
-    sprite.usePixelSize = spriteState.usePixelSize;
-    sprite.worldSize = spriteState.worldSize;
-    sprite.pixelSize = spriteState.pixelSize;
+    applySprite3DBillboardProps(sprite, spriteState);
     const id = this.#deps.idMap.register(sprite, options?.id);
     const metadata: EditorNodeMetadata = {
       nodeKind: NODE_KIND.SPRITE_3D,
@@ -157,7 +154,7 @@ export class ViewportBillboardNodeHelper {
       : createDefaultTextField3DSnapshot();
     const textField = new RedGPU.Display.TextField3D(ctx, encodeTextFieldHtml(textFieldState.text));
     textField.name = options?.name ?? `TextField3D_${this.#deps.idMap.size + 1}`;
-    this.#applyTextFieldProps(textField, textFieldState, null, true);
+    applyTextField3DProps(textField, textFieldState, null, true);
     const id = this.#deps.idMap.register(textField, options?.id);
     const metadata: EditorNodeMetadata = {
       nodeKind: NODE_KIND.TEXT_FIELD_3D,
@@ -190,10 +187,7 @@ export class ViewportBillboardNodeHelper {
 
     const prev = meta.spriteState ?? null;
     const normalized = cloneSprite3DSnapshot(nextState);
-    mesh.useBillboard = normalized.useBillboard;
-    mesh.usePixelSize = normalized.usePixelSize;
-    mesh.worldSize = normalized.worldSize;
-    mesh.pixelSize = normalized.pixelSize;
+    applySprite3DBillboardProps(mesh, normalized);
 
     const textureChanged = !prev || prev.textureAssetId !== normalized.textureAssetId;
     if (textureChanged && mesh.material instanceof RedGPU.Material.BitmapMaterial) {
@@ -342,7 +336,7 @@ export class ViewportBillboardNodeHelper {
 
     const prev = meta.textFieldState ?? null;
     const normalized = cloneTextField3DSnapshot(nextState);
-    this.#applyTextFieldProps(mesh, normalized, prev, false);
+    applyTextField3DProps(mesh, normalized, prev, false);
     meta.textFieldState = normalized;
     return true;
   }
@@ -363,62 +357,5 @@ export class ViewportBillboardNodeHelper {
       this.#destroyedTextFields.add(mesh);
       mesh.destroy();
     }
-  }
-
-  #applyTextFieldProps(
-    tf: RedGPU.Display.TextField3D,
-    next: TextField3DSnapshot,
-    prev: TextField3DSnapshot | null,
-    skipTextSetter: boolean
-  ): void {
-    if (!skipTextSetter && (!prev || prev.text !== next.text)) {
-      tf.text = encodeTextFieldHtml(next.text);
-    }
-    if (!prev || prev.fontFamily !== next.fontFamily) {
-      tf.fontFamily = next.fontFamily;
-    }
-    if (!prev || prev.fontSize !== next.fontSize) {
-      tf.fontSize = next.fontSize;
-    }
-    if (!prev || prev.fontWeight !== next.fontWeight) {
-      tf.fontWeight = next.fontWeight;
-    }
-    if (!prev || prev.fontStyle !== next.fontStyle) {
-      tf.fontStyle = next.fontStyle;
-    }
-    if (!prev || prev.color !== next.color) {
-      tf.color = next.color;
-    }
-    if (!prev || prev.background !== next.background || prev.backgroundOpacity !== next.backgroundOpacity) {
-      tf.background = resolveTextFieldBackgroundCss(next.background, next.backgroundOpacity);
-    }
-    if (!prev || prev.borderWidth !== next.borderWidth || prev.borderColor !== next.borderColor) {
-      tf.border = resolveTextFieldBorderCss(next.borderWidth, next.borderColor);
-    }
-    if (!prev || prev.padding !== next.padding) {
-      tf.padding = next.padding;
-    }
-    if (!prev || !isSameTextFieldBorderRadius(prev.borderRadius, next.borderRadius)) {
-      tf.borderRadius = resolveTextFieldBorderRadiusCss(next.borderRadius);
-    }
-    if (!prev || prev.letterSpacing !== next.letterSpacing) {
-      tf.letterSpacing = next.letterSpacing;
-    }
-    if (!prev || prev.lineHeight !== next.lineHeight) {
-      tf.lineHeight = next.lineHeight;
-    }
-    if (!prev || prev.textAlign !== next.textAlign) {
-      tf.textAlign = next.textAlign;
-    }
-    if (!prev || prev.useBillboard !== next.useBillboard) {
-      tf.useBillboard = next.useBillboard;
-    }
-    if (!prev || prev.usePixelSize !== next.usePixelSize) {
-      tf.usePixelSize = next.usePixelSize;
-    }
-    if (!prev || prev.worldSize !== next.worldSize) {
-      tf.worldSize = next.worldSize;
-    }
-    applyTintToRedGPUMaterial(tf.material as TintableRedGPUMaterial, next, prev);
   }
 }

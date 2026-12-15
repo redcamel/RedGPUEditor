@@ -1,17 +1,26 @@
 import * as RedGPU from 'redgpu';
 import { convertHdrToCubeFaceUrls } from '../editor/assets/HdrEquirectConverter';
 import { extractZipBuffer } from '../editor/assets/ZipArchiveExtractor';
-import { SKY_MODE, type EnvironmentSnapshot } from '../editor/core/LookDevTypes';
+import { SKY_MODE, cloneEnvironmentSnapshot } from '../editor/core/LookDevTypes';
 import type { SerializedScene } from '../editor/serialization/SceneSchema';
+import {
+  applyAmbientLightParams,
+  applyDirectionalShadowParams,
+  applySkyAtmosphereParams,
+  applySkyBoxParams,
+  applyToneMappingParams,
+  applyWindParams,
+} from './appliers/LightAndEnvApplier';
 import { RuntimeAnimationPlayer, type RuntimeAnimatedTarget } from './RuntimeAnimationPlayer';
 import {
   dataUrlToBlob,
   detectGltfBinaryExtension,
   extractFileExtension,
+  sanitizeRuntimeAssetName,
   tagUrlWithExtension,
 } from './RuntimeAssetUrlUtils';
 import { hydrateRuntimeNodes } from './RuntimeNodeFactory';
-import { applyRuntimePostEffects, applyRuntimeWind } from './RuntimePostEffectApplier';
+import { applyRuntimePostEffects } from './appliers/PostEffectApplier';
 import { RuntimeTextureResolver } from './RuntimeTextureResolver';
 import { hydrateRuntimeUI2D } from './RuntimeUI2DFactory';
 
@@ -146,8 +155,7 @@ function populateBaseAssetUrls(
     const table = tables[t];
     if (!table) continue;
     for (const [id, entry] of Object.entries(table)) {
-      const cleaned = entry.name.replace(/[<>:"/\\|?*\u0000-\u001f\s]+/g, '_').slice(0, 80);
-      const safeName = cleaned.length > 0 ? cleaned : 'asset.bin';
+      const safeName = sanitizeRuntimeAssetName(entry.name);
       assetUrlMap.set(id, `${base}${id}_${safeName}`);
     }
   }
@@ -161,57 +169,15 @@ async function applyRuntimeEnvironment(
   assetUrlMap: Map<string, string>,
   assetBufferMap: Map<string, ArrayBuffer>
 ): Promise<RedGPU.Display.SkyAtmosphere | null> {
-  const env: Partial<EnvironmentSnapshot> | undefined = sceneData.environment;
+  const env = cloneEnvironmentSnapshot(sceneData.environment ?? {});
 
-  // Tone Mapping
-  if (env && view.toneMappingManager) {
-    if (env.toneMappingMode) view.toneMappingManager.mode = env.toneMappingMode;
-    if (typeof env.toneMappingContrast === 'number') {
-      view.toneMappingManager.contrast = env.toneMappingContrast;
-    }
-    if (typeof env.toneMappingBrightness === 'number') {
-      view.toneMappingManager.brightness = env.toneMappingBrightness;
-    }
-  }
-
-  // Ambient Light
-  if (env && scene.lightManager) {
-    const useAmbient = env.useAmbientLight ?? true;
-    const effectiveLux = useAmbient ? (env.ambientLux ?? 0.35) : 0;
-    const multiplier = useAmbient ? 1 : 0;
-    const colorHex = env.ambientColorHex ?? '#ffffff';
-    if (!scene.lightManager.ambientLight) {
-      const ambient = new RedGPU.Light.AmbientLight(colorHex, effectiveLux);
-      ambient.intensityMultiplier = multiplier;
-      scene.lightManager.ambientLight = ambient;
-    } else {
-      scene.lightManager.ambientLight.color.setColorByHEX(colorHex);
-      scene.lightManager.ambientLight.lux = effectiveLux;
-      scene.lightManager.ambientLight.intensityMultiplier = multiplier;
-    }
-  }
-
-  // Directional Shadow settings
-  const dirShadow = scene.shadowManager?.directionalShadowManager;
-  if (env && dirShadow) {
-    if (typeof env.shadowBias === 'number') dirShadow.bias = env.shadowBias;
-    if (typeof env.shadowStrength === 'number') dirShadow.strength = env.shadowStrength;
-    if (typeof env.shadowMapSize === 'number') {
-      dirShadow.shadowDepthTextureSize = env.shadowMapSize;
-    }
-    if (typeof env.shadowCascadeCount === 'number') {
-      dirShadow.cascadeCount = env.shadowCascadeCount;
-    }
-    if (typeof env.shadowMaxDistance === 'number') {
-      dirShadow.maxShadowDistance = env.shadowMaxDistance;
-    }
-  }
+  applyToneMappingParams(view, env);
+  applyAmbientLightParams(scene, env);
+  applyDirectionalShadowParams(scene, env);
 
   // Custom / Default Scene Background Color (Context stays transparent alpha=0 so View2D composites over View3D)
   redGPUContext.backgroundColor = new RedGPU.Color.ColorRGBA(0, 0, 0, 0);
-  const bgHex =
-    env?.useCustomBackground && env.backgroundHex ? env.backgroundHex : '#11151d';
-  scene.backgroundColor.setColorByHEX(bgHex);
+  scene.backgroundColor.setColorByHEX(env.backgroundHex);
   scene.useBackgroundColor = true;
 
   // HDR IBL & SkyBox
@@ -235,20 +201,13 @@ async function applyRuntimeEnvironment(
       const faceUrls = convertHdrToCubeFaceUrls(hdrBuffer);
       if (faceUrls) {
         const ibl = new RedGPU.Resource.IBL(redGPUContext, faceUrls);
-        if (typeof env?.iblLuminance === 'number') ibl.luminance = env.iblLuminance;
-        if (typeof env?.iblIntensity === 'number') ibl.intensityMultiplier = env.iblIntensity;
+        ibl.luminance = env.iblLuminance;
+        ibl.intensityMultiplier = env.iblIntensity;
         view.ibl = ibl;
 
-        const skyMode = env?.skyMode ?? SKY_MODE.SKYBOX;
-        const showSkybox = env?.showSkybox ?? true;
-        if (skyMode === SKY_MODE.SKYBOX && showSkybox) {
+        if (env.skyMode === SKY_MODE.SKYBOX && env.showSkybox) {
           const skybox = new RedGPU.Display.SkyBox(redGPUContext, ibl.environmentTexture);
-          if (typeof env?.skyboxLuminance === 'number') skybox.luminance = env.skyboxLuminance;
-          if (typeof env?.skyboxBlur === 'number') skybox.blur = env.skyboxBlur;
-          if (typeof env?.skyboxOpacity === 'number') skybox.opacity = env.skyboxOpacity;
-          if (typeof env?.skyboxIntensity === 'number') {
-            skybox.intensityMultiplier = env.skyboxIntensity;
-          }
+          applySkyBoxParams(skybox, env);
           view.skybox = skybox;
         }
       }
@@ -257,28 +216,9 @@ async function applyRuntimeEnvironment(
 
   // SkyAtmosphere
   let createdAtmosphere: RedGPU.Display.SkyAtmosphere | null = null;
-  if (env?.skyMode === SKY_MODE.ATMOSPHERE) {
+  if (env.skyMode === SKY_MODE.ATMOSPHERE) {
     const atmosphere = new RedGPU.Display.SkyAtmosphere(redGPUContext);
-    if (typeof env.cloudCoverage === 'number') atmosphere.cloudCoverage = env.cloudCoverage;
-    if (typeof env.cloudDensity === 'number') atmosphere.cloudDensity = env.cloudDensity;
-    if (typeof env.cloudHeight === 'number') atmosphere.cloudHeight = env.cloudHeight;
-    if (typeof env.cloudTimeMultiplier === 'number') {
-      atmosphere.cloudTimeMultiplier = env.cloudTimeMultiplier;
-    }
-    if (typeof env.sunSize === 'number') atmosphere.sunSize = env.sunSize;
-    if (typeof env.sunLimbDarkening === 'number') {
-      atmosphere.sunLimbDarkening = env.sunLimbDarkening;
-    }
-    if (typeof env.mieAnisotropy === 'number') atmosphere.mieAnisotropy = env.mieAnisotropy;
-    if (typeof env.multiScatteringFactor === 'number') {
-      atmosphere.multiScatteringFactor = env.multiScatteringFactor;
-    }
-    if (typeof env.aerialPerspectiveDistanceScale === 'number') {
-      atmosphere.aerialPerspectiveDistanceScale = env.aerialPerspectiveDistanceScale;
-    }
-    if (typeof env.aerialPerspectiveStartDepth === 'number') {
-      atmosphere.aerialPerspectiveStartDepth = env.aerialPerspectiveStartDepth;
-    }
+    applySkyAtmosphereParams(atmosphere, env);
     view.skyAtmosphere = atmosphere;
     createdAtmosphere = atmosphere;
   }
@@ -387,7 +327,7 @@ export async function loadRedGPUScene(
 
   // Apply PostEffect (AA, AutoExposure, Bloom, SSAO, SSR, DOF, Fog, General FX Stack) & Wind
   applyRuntimePostEffects(redGPUContext, view, sceneData.postEffect);
-  applyRuntimeWind(scene, sceneData.wind);
+  applyWindParams(scene, sceneData.wind);
 
   // Hydrate 2D UI Overlay (View2D + 9-point Anchor + ResizeObserver)
   const ui2dHandle =

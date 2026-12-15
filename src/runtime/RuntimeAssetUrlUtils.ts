@@ -78,6 +78,13 @@ export function tagUrlWithExtension(url: string, ext: string): string {
   return `${url}#.${ext}`;
 }
 
+export function sanitizeRuntimeAssetName(name: string): string {
+  const cleaned = name
+    .replace(/[<>:"/\\|?*\u0000-\u001f\s]+/g, '_')
+    .slice(0, 80);
+  return cleaned.length > 0 ? cleaned : 'asset.bin';
+}
+
 export function ensureGltfExtensionUrl(url: string, modelName?: string): string {
   const slashIdx = url.lastIndexOf('/');
   const tail = slashIdx >= 0 ? url.slice(slashIdx + 1) : url;

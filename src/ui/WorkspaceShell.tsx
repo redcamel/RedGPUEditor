@@ -257,7 +257,7 @@ export function WorkspaceShell() {
   useEffect(() => {
     const displayLabel = localFile.fileName ?? sceneName;
     document.title = isDirty
-      ? `● ${displayLabel} — RedGPU Editor`
+      ? `*${displayLabel} — RedGPU Editor`
       : `${displayLabel} — RedGPU Editor`;
   }, [isDirty, localFile.fileName, sceneName]);
 

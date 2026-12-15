@@ -1,4 +1,5 @@
 import * as RedGPU from 'redgpu';
+import { createStandardPrimitiveGeometry } from '../../runtime/appliers/PrimitiveGeometryFactory';
 import { ASSET_KIND, type AssetRegistry } from '../core/AssetRegistry';
 import { asRedGPUMesh } from './redgpuInternalTypes';
 import type { EditorObjectIdMap } from '../core/EditorObjectIdMap';
@@ -650,28 +651,20 @@ export class ViewportNodeFactory {
     const ctx = this.#deps.getRedGPUContext();
     if (!ctx) return null;
 
-    let geometry:
-      | RedGPU.Primitive.Box
-      | RedGPU.Primitive.Sphere
-      | RedGPU.Primitive.Plane
-      | RedGPU.Primitive.Ground;
+    const geometry = createStandardPrimitiveGeometry(ctx, kind);
     let defaultName = 'Box';
     let defaultColor = '#5b8def';
 
     if (kind === PRIMITIVE_KIND.SPHERE) {
-      geometry = new RedGPU.Primitive.Sphere(ctx, 0.75, 24, 16);
       defaultName = 'Sphere';
       defaultColor = '#e03e52';
     } else if (kind === PRIMITIVE_KIND.PLANE) {
-      geometry = new RedGPU.Primitive.Plane(ctx, 2, 2);
       defaultName = 'Plane';
       defaultColor = '#5b8af0';
     } else if (kind === PRIMITIVE_KIND.GROUND) {
-      geometry = new RedGPU.Primitive.Ground(ctx, 10, 10, 1, 1);
       defaultName = 'Ground';
       defaultColor = '#c8cfd8';
     } else {
-      geometry = new RedGPU.Primitive.Box(ctx, 1, 1, 1);
       defaultName = 'Box';
       defaultColor = '#5b8def';
     }

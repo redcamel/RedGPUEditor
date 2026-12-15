@@ -1,7 +1,6 @@
-import { ClipboardPaste, Copy, Diamond, Link2, RotateCcw, Unlink2 } from 'lucide-react';
+import { ClipboardPaste, Copy, Link2, RotateCcw, Unlink2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
-import { ANIMATION_PROPERTY } from '../../../../editor/core/AnimationTypes';
 import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
 import { EditorTooltip } from '../../../components/EditorTooltip';
@@ -357,42 +356,6 @@ export function InspectorTransformSection({
       headerActions={
         hideHeaderActions ? undefined : (
           <>
-            {!isMultiSelect ? (
-              <EditorTooltip content="Set Transform Keyframes at Current Timeline Time">
-                <button
-                  type="button"
-                  className={styles.sectionActionButton}
-                  data-testid="transform-keyframe-btn"
-                  aria-label="Keyframe Transform"
-                  onClick={() => {
-                    const t = app.timeline.currentTime;
-                    const props = [
-                      ANIMATION_PROPERTY.POS_X,
-                      ANIMATION_PROPERTY.POS_Y,
-                      ANIMATION_PROPERTY.POS_Z,
-                      ...(!hideRotation
-                        ? [
-                            ANIMATION_PROPERTY.ROT_X,
-                            ANIMATION_PROPERTY.ROT_Y,
-                            ANIMATION_PROPERTY.ROT_Z,
-                          ]
-                        : []),
-                      ...(!hideScale
-                        ? [
-                            ANIMATION_PROPERTY.SCALE_X,
-                            ANIMATION_PROPERTY.SCALE_Y,
-                            ANIMATION_PROPERTY.SCALE_Z,
-                          ]
-                        : []),
-                    ];
-                    app.timeline.upsertKeyframesBatch(targetId, props, t);
-                    app.notify('info', `Keyframed Transform @ ${t.toFixed(2)}s`, 'Timeline');
-                  }}
-                >
-                  <Diamond size={11} />
-                </button>
-              </EditorTooltip>
-            ) : null}
             <EditorTooltip content="Copy Transform">
               <button
                 type="button"

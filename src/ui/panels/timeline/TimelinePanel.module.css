@@ -215,11 +215,13 @@
   justify-content: space-between;
   gap: 4px;
   height: 30px;
-  padding: 0 6px;
-  border-bottom: 1px solid var(--ed-border-subtle);
-  background: var(--ed-bg-2);
-  font-size: var(--ed-text-xs);
-  font-weight: 600;
+  padding: 0 6px 0 8px;
+  border-top: 1px solid var(--ed-border-strong);
+  border-bottom: 1px solid var(--ed-border);
+  border-left: 3px solid var(--ed-accent-secondary);
+  background: color-mix(in srgb, var(--ed-accent-secondary) 13%, var(--ed-bg-2));
+  font-size: 12px;
+  font-weight: 700;
   color: var(--ed-text-primary);
 }
 
@@ -250,6 +252,35 @@
   white-space: nowrap;
 }
 
+.nodeKindIcon {
+  flex-shrink: 0;
+  color: var(--ed-text-muted);
+}
+
+.nodeKindIcon_light {
+  color: var(--ed-status-warn);
+}
+
+.nodeKindIcon_particle {
+  color: var(--ed-node-particle);
+}
+
+.nodeKindIcon_camera {
+  color: var(--ed-node-camera);
+}
+
+.nodeKindIcon_display {
+  color: var(--ed-node-display);
+}
+
+.nodeKindIcon_text {
+  color: var(--ed-node-text);
+}
+
+.nodeKindIcon_gltf {
+  color: var(--ed-accent-secondary);
+}
+
 .missingTag {
   font-size: 10px;
   color: var(--ed-status-warn);
@@ -262,35 +293,68 @@
 }
 
 .subGroupRow {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
   height: 28px;
-  padding: 0 6px 0 14px;
+  padding: 0 6px 0 22px;
   border-bottom: 1px solid var(--ed-border-subtle);
-  background: color-mix(in srgb, var(--ed-bg-2) 55%, var(--ed-bg-1));
-  font-size: var(--ed-text-xs);
+  background: color-mix(in srgb, var(--ed-bg-1) 55%, var(--ed-bg-0));
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--ed-text-secondary);
 }
 
+.subGroupRow::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ed-border-subtle);
+}
+
 .subGroupRow:hover {
-  background: var(--ed-bg-2);
+  background: color-mix(in srgb, var(--ed-bg-2) 65%, var(--ed-bg-1));
   color: var(--ed-text-primary);
 }
 
 .trackRow {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
   height: 28px;
-  padding: 0 6px 0 28px;
+  padding: 0 6px 0 36px;
   border-bottom: 1px solid var(--ed-border-subtle);
+  background: var(--ed-bg-0);
   font-size: var(--ed-text-xs);
   color: var(--ed-text-secondary);
   cursor: pointer;
+}
+
+.trackRow::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ed-border-subtle);
+}
+
+.trackRow::after {
+  content: '';
+  position: absolute;
+  left: 25px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ed-border-subtle);
 }
 
 .trackRow:hover {
@@ -452,8 +516,9 @@
 .sheetGroupRow {
   position: relative;
   height: 30px;
-  border-bottom: 1px solid var(--ed-border-subtle);
-  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid var(--ed-border-strong);
+  border-bottom: 1px solid var(--ed-border);
+  background: color-mix(in srgb, var(--ed-accent-secondary) 8%, transparent);
 }
 
 .sheetSubGroupRow {
@@ -573,38 +638,61 @@
 }
 
 .addTrackPopover {
-  z-index: var(--ed-z-popover);
-  min-width: 190px;
-  max-height: 260px;
+  z-index: var(--ed-z-dropdown);
+  min-width: 220px;
+  max-height: 320px;
   overflow-y: auto;
-  padding: 4px;
+  padding: 6px;
   border: 1px solid var(--ed-border-strong);
-  border-radius: var(--ed-radius-md);
+  border-radius: 10px;
   background: var(--ed-bg-1);
   box-shadow: var(--ed-shadow-dropdown);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+  font-family: var(--ed-font-sans);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-border-strong) transparent;
+}
+
+.addTrackPopover::-webkit-scrollbar {
+  width: 5px;
+}
+
+.addTrackPopover::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.addTrackPopover::-webkit-scrollbar-thumb {
+  background: var(--ed-border-strong);
+  border-radius: 999px;
 }
 
 .addTrackItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   padding: 5px 8px;
   border: none;
-  border-radius: var(--ed-radius-sm);
+  border-radius: 6px;
   background: transparent;
   color: var(--ed-text-primary);
-  font-size: var(--ed-text-xs);
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
+  outline: none;
+  transition: background-color 0.12s ease;
+}
+
+.addTrackItem:focus,
+.addTrackItem:focus-visible {
+  outline: none;
 }
 
 .addTrackItem:hover {
-  background: var(--ed-bg-2);
+  background: color-mix(in srgb, var(--ed-accent-secondary) 14%, transparent);
 }
 
 .addTrackGroupLabel {
@@ -612,6 +700,7 @@
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--ed-text-muted);
 }
 
@@ -649,4 +738,88 @@
 .presetChip:hover {
   border-color: var(--ed-accent-secondary);
   color: var(--ed-text-primary);
+}
+
+.addTrackTriggerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-2);
+  color: var(--ed-text-primary);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.addTrackTriggerBtn:hover:not(:disabled) {
+  border-color: var(--ed-accent-secondary);
+  color: var(--ed-accent-secondary);
+}
+
+.addTrackTriggerBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.addTrackPrimaryItem {
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--ed-accent-secondary) 12%, transparent);
+  font-weight: 600;
+  color: var(--ed-accent-secondary);
+}
+
+.addTrackPrimaryItem:hover {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 22%, transparent);
+}
+
+.addTrackDivider {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--ed-border);
+  flex-shrink: 0;
+}
+
+.emptyCtaBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ed-accent-secondary);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-drop-bg-subtle);
+  color: var(--ed-accent-secondary);
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.emptyCtaBtn:hover {
+  background: color-mix(in srgb, var(--ed-accent-secondary) 22%, transparent);
+}
+
+.bodyDropActive {
+  position: relative;
+}
+
+.dropOverlay {
+  position: absolute;
+  inset: 6px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--ed-accent-secondary);
+  border-radius: var(--ed-radius-md);
+  background: color-mix(in srgb, var(--ed-bg-0) 80%, transparent);
+  color: var(--ed-accent-secondary);
+  font-size: var(--ed-text-sm);
+  font-weight: 600;
+  pointer-events: none;
 }

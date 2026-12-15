@@ -9,6 +9,7 @@ import {
   ANIMATION_PROPERTY_META,
   type AnimationTrack,
 } from '../../../editor/core/AnimationTypes';
+import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
 import type { KeyframeMoveSpec, KeyframeRef } from '../../../editor/controllers/TimelineController';
 import styles from './TimelinePanel.module.css';
 
@@ -22,6 +23,7 @@ export interface TimelinePropertySubGroupView {
 export interface TimelineNodeGroupView {
   nodeId: string;
   nodeName: string;
+  nodeKind?: NodeKind;
   missing: boolean;
   collapsed: boolean;
   tracks: AnimationTrack[];

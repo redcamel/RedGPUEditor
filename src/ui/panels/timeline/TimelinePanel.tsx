@@ -23,6 +23,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent as ReactDragEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react';
 import {
@@ -46,6 +47,9 @@ import {
   useTimelinePlayback,
   useTimelineRevision,
 } from '../../hooks/useEditorState';
+import { getNodeKindUiMeta, NODE_KIND_ICON_TONE } from '../../nodeKindMeta';
+import { SCENE_NODE_DRAG_MIME } from '../hierarchy/useHierarchyDragDrop';
+import { UI2D_DRAG_MIME } from '../hierarchy/useHierarchyUI2DDragDrop';
 import { TimelineCurveEditor } from './TimelineCurveEditor';
 import {
   TimelineDopeSheet,
@@ -211,6 +215,8 @@ export function TimelinePanel() {
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [selectedKeyKeys, setSelectedKeyKeys] = useState<Set<string>>(() => new Set());
   const [addTrackOpen, setAddTrackOpen] = useState(false);
+  const [isNodeDropActive, setIsNodeDropActive] = useState(false);
+  const dragDepthRef = useRef(0);
   const [staticTime, setStaticTime] = useState(() => app.timeline.currentTime);
   const [durDraft, setDurDraft] = useState(() => String(app.timeline.activeClip.duration));
   const [keyTimeDraft, setKeyTimeDraft] = useState('');
@@ -330,9 +336,11 @@ export function TimelinePanel() {
       let subMap = subMaps.get(track.nodeId);
       if (!group || !subMap) {
         const obj = app.idMap.getObject<{ name?: string }>(track.nodeId);
+        const nodeMeta = obj ? app.viewport.getNodeMetadata(obj) : null;
         group = {
           nodeId: track.nodeId,
           nodeName: obj?.name || track.nodeId.slice(0, 10),
+          nodeKind: nodeMeta?.nodeKind,
           missing: !obj,
           collapsed: collapsedNodes.has(track.nodeId),
           tracks: [],
@@ -414,6 +422,136 @@ export function TimelinePanel() {
     }
     return list;
   }, [app, selectedNodeIds]);
+
+  const groupedAddProperties = useMemo(() => {
+    const sections: Array<{ key: string; label: string; props: AnimationPropertyPath[] }> = [];
+    const byKey = new Map<string, { key: string; label: string; props: AnimationPropertyPath[] }>();
+    for (let i = 0; i < availableAddProperties.length; i += 1) {
+      const prop = availableAddProperties[i];
+      const info = resolveTrackSubGroup(prop);
+      let section = byKey.get(info.key);
+      if (!section) {
+        section = { key: info.key, label: info.label, props: [] };
+        byKey.set(info.key, section);
+        sections.push(section);
+      }
+      section.props.push(prop);
+    }
+    return sections;
+  }, [availableAddProperties]);
+
+  const selectedPrimaryObj = useMemo(() => {
+    const id = selectedNodeIds[0];
+    if (!id) return null;
+    const obj = app.idMap.getObject<{ name?: string }>(id);
+    if (!obj) return null;
+    const meta = app.viewport.getNodeMetadata(obj);
+    let primaryLabel = '+ Transform (All)';
+    if (is2DNodeKind(meta?.nodeKind)) {
+      primaryLabel = '+ UI 2D (All)';
+    } else if (meta?.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT) {
+      primaryLabel = '+ Light (Intensity · Sun)';
+    } else if (isLightNodeKind(meta?.nodeKind)) {
+      primaryLabel = '+ Position & Intensity';
+    } else if (meta?.nodeKind === NODE_KIND.CAMERA) {
+      primaryLabel = '+ Transform & FOV';
+    }
+    return { id, name: obj.name || id.slice(0, 10), primaryLabel };
+  }, [app, selectedNodeIds, hierarchyRev]);
+
+  const resolveDefaultTracksForNode = useCallback(
+    (nodeId: string): AnimationPropertyPath[] => {
+      const obj = app.idMap.getObject(nodeId);
+      const meta = obj ? app.viewport.getNodeMetadata(obj) : null;
+      if (is2DNodeKind(meta?.nodeKind)) {
+        return UI2D_PROPERTIES;
+      }
+      if (meta?.nodeKind === NODE_KIND.DIRECTIONAL_LIGHT) {
+        return [
+          ANIMATION_PROPERTY.LIGHT_INTENSITY,
+          ANIMATION_PROPERTY.LIGHT_ELEVATION,
+          ANIMATION_PROPERTY.LIGHT_AZIMUTH,
+        ];
+      }
+      if (isLightNodeKind(meta?.nodeKind)) {
+        return [
+          ANIMATION_PROPERTY.POS_X,
+          ANIMATION_PROPERTY.POS_Y,
+          ANIMATION_PROPERTY.POS_Z,
+          ANIMATION_PROPERTY.LIGHT_INTENSITY,
+        ];
+      }
+      if (meta?.nodeKind === NODE_KIND.CAMERA) {
+        return [
+          ANIMATION_PROPERTY.POS_X,
+          ANIMATION_PROPERTY.POS_Y,
+          ANIMATION_PROPERTY.POS_Z,
+          ANIMATION_PROPERTY.ROT_X,
+          ANIMATION_PROPERTY.ROT_Y,
+          ANIMATION_PROPERTY.ROT_Z,
+          ANIMATION_PROPERTY.CAMERA_FOV,
+        ];
+      }
+      return TRANSFORM_PROPERTIES;
+    },
+    [app]
+  );
+
+  const addDefaultTracksForNode = useCallback(
+    (nodeId: string) => {
+      const props = resolveDefaultTracksForNode(nodeId);
+      if (props.length === 0) return;
+      const t = app.timeline.currentTime;
+      const ok = app.timeline.upsertKeyframesBatch(nodeId, props, t);
+      if (ok) {
+        const obj = app.idMap.getObject<{ name?: string }>(nodeId);
+        app.notify(
+          'info',
+          `Added "${obj?.name || nodeId.slice(0, 10)}" to Timeline @ ${t.toFixed(2)}s`,
+          'Timeline'
+        );
+      }
+    },
+    [app, resolveDefaultTracksForNode]
+  );
+
+  const isHierarchyNodeDrag = (event: ReactDragEvent): boolean => {
+    const types = event.dataTransfer.types;
+    return types.includes(SCENE_NODE_DRAG_MIME) || types.includes(UI2D_DRAG_MIME);
+  };
+
+  const handleBodyDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!isHierarchyNodeDrag(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsNodeDropActive(true);
+  };
+
+  const handleBodyDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!isHierarchyNodeDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  };
+
+  const handleBodyDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!isHierarchyNodeDrag(event)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsNodeDropActive(false);
+    }
+  };
+
+  const handleBodyDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    dragDepthRef.current = 0;
+    setIsNodeDropActive(false);
+    const nodeId =
+      event.dataTransfer.getData(SCENE_NODE_DRAG_MIME) ||
+      event.dataTransfer.getData(UI2D_DRAG_MIME);
+    if (!nodeId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    addDefaultTracksForNode(nodeId);
+  };
 
   const handleZoomWheel = useCallback(
     (event: ReactWheelEvent<HTMLDivElement>) => {
@@ -808,7 +946,18 @@ export function TimelinePanel() {
         </div>
       ) : null}
 
-      <div className={styles.body}>
+      <div
+        className={`${styles.body} ${styles.bodyDropActive}`}
+        onDragEnter={handleBodyDragEnter}
+        onDragOver={handleBodyDragOver}
+        onDragLeave={handleBodyDragLeave}
+        onDrop={handleBodyDrop}
+      >
+        {isNodeDropActive ? (
+          <div className={styles.dropOverlay} data-testid="timeline-drop-overlay">
+            Drop object to add tracks to Timeline
+          </div>
+        ) : null}
         <div className={styles.sidebar}>
           <div className={styles.sidebarHeader}>
             <span>Tracks ({clip.tracks.length})</span>
@@ -816,16 +965,17 @@ export function TimelinePanel() {
               <Popover.Trigger asChild>
                 <button
                   type="button"
-                  className={styles.miniBtn}
+                  className={styles.addTrackTriggerBtn}
                   data-testid="timeline-add-track-btn"
                   title={
-                    selectedNodeIds.length > 0
-                      ? 'Add Property Track for Selected Object'
+                    selectedPrimaryObj
+                      ? `Add Track for ${selectedPrimaryObj.name}`
                       : 'Select an object in Scene first'
                   }
-                  disabled={selectedNodeIds.length === 0}
+                  disabled={!selectedPrimaryObj}
                 >
-                  <Plus size={13} />
+                  <Plus size={11} />
+                  <span>Track</span>
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
@@ -835,28 +985,51 @@ export function TimelinePanel() {
                   align="end"
                   sideOffset={6}
                 >
-                  {availableAddProperties.map((prop) => {
-                    const meta = ANIMATION_PROPERTY_META[prop];
-                    return (
+                  {selectedPrimaryObj ? (
+                    <>
                       <button
-                        key={prop}
                         type="button"
-                        className={styles.addTrackItem}
+                        className={`${styles.addTrackItem} ${styles.addTrackPrimaryItem}`}
+                        data-testid="timeline-add-default-tracks-btn"
                         onClick={() => {
-                          const nodeId = selectedNodeIds[0];
-                          if (!nodeId) return;
-                          app.timeline.upsertKeyframe(nodeId, prop, app.timeline.currentTime);
+                          addDefaultTracksForNode(selectedPrimaryObj.id);
                           setAddTrackOpen(false);
                         }}
                       >
-                        <span>{meta.label}</span>
-                        <span
-                          className={styles.channelDot}
-                          style={{ backgroundColor: meta.channelColor }}
-                        />
+                        <span>{selectedPrimaryObj.primaryLabel}</span>
+                        <span className={styles.smallLabel}>{selectedPrimaryObj.name}</span>
                       </button>
-                    );
-                  })}
+                      <div className={styles.addTrackDivider} />
+                    </>
+                  ) : null}
+                  {groupedAddProperties.map((section, sectionIdx) => (
+                    <div key={section.key}>
+                      {sectionIdx > 0 ? <div className={styles.addTrackDivider} /> : null}
+                      <div className={styles.addTrackGroupLabel}>{section.label}</div>
+                      {section.props.map((prop) => {
+                        const meta = ANIMATION_PROPERTY_META[prop];
+                        return (
+                          <button
+                            key={prop}
+                            type="button"
+                            className={styles.addTrackItem}
+                            onClick={() => {
+                              const nodeId = selectedNodeIds[0];
+                              if (!nodeId) return;
+                              app.timeline.upsertKeyframe(nodeId, prop, app.timeline.currentTime);
+                              setAddTrackOpen(false);
+                            }}
+                          >
+                            <span>{meta.label}</span>
+                            <span
+                              className={styles.channelDot}
+                              style={{ backgroundColor: meta.channelColor }}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </Popover.Content>
               </Popover.Portal>
             </Popover.Root>
@@ -870,11 +1043,29 @@ export function TimelinePanel() {
             {groups.length === 0 ? (
               <div className={styles.emptyState}>
                 <span>No animation tracks yet.</span>
-                <span>Select an object and click + or ◆ in Inspector.</span>
+                {selectedPrimaryObj ? (
+                  <button
+                    type="button"
+                    className={styles.emptyCtaBtn}
+                    data-testid="timeline-empty-add-btn"
+                    onClick={() => addDefaultTracksForNode(selectedPrimaryObj.id)}
+                  >
+                    <Plus size={12} />
+                    <span>Add &ldquo;{selectedPrimaryObj.name}&rdquo;</span>
+                  </button>
+                ) : (
+                  <span>Select an object or drag from Hierarchy.</span>
+                )}
               </div>
             ) : (
               groups.map((group) => {
                 const nodeKeyStatus = getTracksKeyStatus(group.tracks, staticTime);
+                const kindUi = getNodeKindUiMeta(group.nodeKind);
+                const NodeKindIcon = kindUi.icon;
+                const toneClass =
+                  kindUi.iconTone !== NODE_KIND_ICON_TONE.DEFAULT
+                    ? styles[`nodeKindIcon_${kindUi.iconTone}`]
+                    : '';
                 return (
                   <div key={group.nodeId}>
                     <div className={styles.nodeGroupRow}>
@@ -891,6 +1082,11 @@ export function TimelinePanel() {
                         }}
                       >
                         {group.collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                        <NodeKindIcon
+                          size={12}
+                          className={`${styles.nodeKindIcon} ${toneClass}`}
+                          aria-hidden="true"
+                        />
                         <span className={styles.nodeGroupName}>{group.nodeName}</span>
                       </button>
                       {group.missing ? <span className={styles.missingTag}>Missing</span> : null}

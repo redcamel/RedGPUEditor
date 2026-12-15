@@ -5,6 +5,8 @@ import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/command
 import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 
+export const SCENE_NODE_DRAG_MIME = 'application/x-redgpu-scene-node';
+
 export interface HierarchyDropIndicator {
   targetId: string | 'root';
   placement: DropPlacement;
@@ -49,6 +51,7 @@ export function useHierarchyDragDrop(app: EditorApp) {
     draggedIdRef.current = entry.id;
     setDraggedId(entry.id);
     event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(SCENE_NODE_DRAG_MIME, entry.id);
     event.dataTransfer.setData('text/plain', entry.id);
   };
 

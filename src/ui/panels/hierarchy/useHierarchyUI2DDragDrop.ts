@@ -2,7 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
 import type { Flat2DRow } from './HierarchyUI2DRow';
 
-const UI2D_DRAG_MIME = 'application/x-redgpu-ui2d-node';
+export const UI2D_DRAG_MIME = 'application/x-redgpu-ui2d-node';
 
 export interface UseHierarchyUI2DDragDropParams {
   rows: Flat2DRow[];

@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Keyboard, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Fragment, memo, useId, useState } from 'react';
@@ -129,7 +130,7 @@ export const ViewportControlsPopover = memo(function ViewportControlsPopover() {
             aria-label="Viewport Controls & Shortcuts"
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <Keyboard size={17} />
+            <Keyboard size={ICON_SIZE.MD} />
           </button>
         </Popover.Trigger>
       </EditorTooltip>

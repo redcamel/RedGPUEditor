@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { Play, Square } from 'lucide-react';
 import { useMemo } from 'react';
 import type { GltfInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
@@ -96,7 +97,7 @@ export function InspectorGltfRootSection({
                     }
                     onClick={() => onPlayAnimation(isPlaying ? null : clip.index)}
                   >
-                    {isPlaying ? <Square size={10} /> : <Play size={10} />}
+                    {isPlaying ? <Square size={ICON_SIZE.XS} /> : <Play size={ICON_SIZE.XS} />}
                     <span>{isPlaying ? 'Stop' : 'Play'}</span>
                   </button>
                 </div>

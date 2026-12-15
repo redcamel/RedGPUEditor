@@ -111,7 +111,7 @@
 }
 
 .dropHudDetail {
-  font-size: 11px;
+  font-size: var(--ed-text-2xs);
   font-family: var(--ed-font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--ed-text-secondary);

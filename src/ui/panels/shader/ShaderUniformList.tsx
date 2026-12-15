@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
@@ -185,7 +186,7 @@ export function ShaderUniformList({
                     aria-label={`Delete uniform ${entry.name}`}
                     onClick={() => handleDeleteUniform(entry.name)}
                   >
-                    <Trash2 size={11} />
+                    <Trash2 size={ICON_SIZE.XS} />
                   </button>
                 </EditorTooltip>
               ) : null}

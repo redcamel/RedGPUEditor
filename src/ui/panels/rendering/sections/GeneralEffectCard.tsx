@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import {
   ChevronDown,
   ChevronRight,
@@ -113,7 +114,7 @@ export function GeneralEffectCard({
           aria-expanded={!isCollapsed}
           onClick={onToggleCollapsed}
         >
-          {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          {isCollapsed ? <ChevronRight size={ICON_SIZE.SM} /> : <ChevronDown size={ICON_SIZE.SM} />}
           <span className={styles.effectNameLabel}>{label}</span>
         </button>
         {isEntryModified ? (
@@ -136,7 +137,7 @@ export function GeneralEffectCard({
             disabled={index === 0}
             onClick={onMoveUp}
           >
-            <ChevronUp size={13} />
+            <ChevronUp size={ICON_SIZE.SM} />
           </button>
         </EditorTooltip>
         <EditorTooltip content="Move Down">
@@ -147,7 +148,7 @@ export function GeneralEffectCard({
             disabled={index === totalCount - 1}
             onClick={onMoveDown}
           >
-            <ChevronDown size={13} />
+            <ChevronDown size={ICON_SIZE.SM} />
           </button>
         </EditorTooltip>
         <EditorTooltip content={`Remove ${label}`}>

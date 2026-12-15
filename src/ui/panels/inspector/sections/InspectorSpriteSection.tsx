@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { ArrowLeftRight, Gauge, Pause, Play, Repeat, Square } from 'lucide-react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
 import { isExternalTextureAssetId } from '../../../../editor/core/LookDevTypes';
@@ -282,7 +283,7 @@ export function InspectorSpriteSheetCommonBody({
                 aria-pressed={playbackState === 'play'}
                 onClick={() => onControlPlayback('play')}
               >
-                <Play size={11} fill="currentColor" />
+                <Play size={ICON_SIZE.XS} fill="currentColor" />
               </button>
             </EditorTooltip>
             <EditorTooltip content="Pause">
@@ -298,7 +299,7 @@ export function InspectorSpriteSheetCommonBody({
                 aria-pressed={playbackState === 'pause'}
                 onClick={() => onControlPlayback('pause')}
               >
-                <Pause size={11} fill="currentColor" />
+                <Pause size={ICON_SIZE.XS} fill="currentColor" />
               </button>
             </EditorTooltip>
             <EditorTooltip content="Stop">
@@ -314,7 +315,7 @@ export function InspectorSpriteSheetCommonBody({
                 aria-pressed={playbackState === 'stop'}
                 onClick={() => onControlPlayback('stop')}
               >
-                <Square size={10} fill="currentColor" />
+                <Square size={ICON_SIZE.XS} fill="currentColor" />
               </button>
             </EditorTooltip>
           </div>

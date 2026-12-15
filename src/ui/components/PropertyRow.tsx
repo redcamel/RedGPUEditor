@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EditorContextMenu, type ContextMenuEntry } from './ContextMenu';
@@ -48,7 +49,7 @@ export function PropertyRow({
         {
           id: 'reset-default',
           label: 'Reset to Default',
-          icon: <RotateCcw size={13} />,
+          icon: <RotateCcw size={ICON_SIZE.SM} />,
           disabled: resetDisabled || !isModified,
           onSelect: onReset,
         },

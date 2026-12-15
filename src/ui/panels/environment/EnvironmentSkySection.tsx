@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Image as ImageIcon, Sun } from 'lucide-react';
 import { memo, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
@@ -127,7 +128,7 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
       <PanelCard
         title="IBL (HDRI Lighting)"
         storageKey="env:ibl"
-        icon={<Sun size={13} />}
+        icon={<Sun size={ICON_SIZE.SM} />}
         active={hasIbl}
         showReset={isIblModified}
         resetTitle="Reset IBL Settings"
@@ -175,7 +176,7 @@ export const EnvironmentSkySection = memo(function EnvironmentSkySection({
               />
             ) : (
               <div className={styles.hdriPreviewEmpty}>
-                <ImageIcon size={18} />
+                <ImageIcon size={ICON_SIZE.MD} />
                 <span>{hasIbl ? (activeHdr?.name ?? 'HDRI Loaded') : 'Drop HDR asset here'}</span>
               </div>
             )}

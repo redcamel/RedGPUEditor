@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, Copy, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
@@ -75,7 +76,7 @@ export function HierarchyHeader({
           onClick={() => setIsCreateMenuOpen((prev) => !prev)}
         >
           <Plus size={14} />
-          <ChevronDown size={13} />
+          <ChevronDown size={ICON_SIZE.SM} />
         </button>
 
         {isCreateMenuOpen ? (

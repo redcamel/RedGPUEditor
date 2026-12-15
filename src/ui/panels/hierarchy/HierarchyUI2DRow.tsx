@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 import type { DragEvent, MouseEvent, RefObject } from 'react';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
@@ -155,7 +156,7 @@ export function HierarchyUI2DRow({
               onToggleExpand();
             }}
           >
-            {row.isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            {row.isExpanded ? <ChevronDown size={ICON_SIZE.SM} /> : <ChevronRight size={ICON_SIZE.SM} />}
           </button>
         ) : (
           <span className={styles.expandSpacer} aria-hidden="true" />

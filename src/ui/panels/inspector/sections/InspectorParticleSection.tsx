@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { Pause, Play, Repeat, Square, Zap } from 'lucide-react';
 import type { AssetEntry } from '../../../../editor/core/AssetRegistry';
 import {
@@ -87,9 +88,9 @@ export function InspectorParticleSection({
                   onClick={() => onPlayback(isPlaying ? 'pause' : 'play')}
                 >
                   {isPlaying ? (
-                    <Pause size={11} fill="currentColor" />
+                    <Pause size={ICON_SIZE.XS} fill="currentColor" />
                   ) : (
-                    <Play size={11} fill="currentColor" />
+                    <Play size={ICON_SIZE.XS} fill="currentColor" />
                   )}
                 </button>
               </EditorTooltip>
@@ -102,7 +103,7 @@ export function InspectorParticleSection({
                   aria-label="Stop and clear active particles"
                   onClick={() => onPlayback('clear')}
                 >
-                  <Square size={10} fill="currentColor" />
+                  <Square size={ICON_SIZE.XS} fill="currentColor" />
                 </button>
               </EditorTooltip>
             </div>
@@ -132,7 +133,7 @@ export function InspectorParticleSection({
                   onBurst(Math.min(100, Math.max(20, Math.round(state.maxParticles * 0.05))))
                 }
               >
-                <Zap size={11} />
+                <Zap size={ICON_SIZE.XS} />
                 <span>Burst</span>
               </button>
             </EditorTooltip>

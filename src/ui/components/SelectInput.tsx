@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { Check, ChevronDown } from 'lucide-react';
 import { Select } from 'radix-ui';
 import { Fragment, useMemo, type CSSProperties, type ReactNode } from 'react';
@@ -124,7 +125,7 @@ export function SelectInput<T extends string = string>({
           ) : null}
           <span className={styles.triggerLabel}>{triggerText}</span>
           <Select.Icon className={styles.chevron}>
-            <ChevronDown size={13} />
+            <ChevronDown size={ICON_SIZE.SM} />
           </Select.Icon>
         </Select.Trigger>
       </EditorTooltip>

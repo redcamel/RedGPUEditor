@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { RotateCcw } from 'lucide-react';
 import { CompassDial } from './CompassDial';
 import { EditorTooltip } from './EditorTooltip';
@@ -53,7 +54,7 @@ export function SunDirectionDials({
                 aria-label="Reset Azimuth"
                 onClick={onResetAzimuth}
               >
-                <RotateCcw size={11} />
+                <RotateCcw size={ICON_SIZE.XS} />
               </button>
             </EditorTooltip>
           ) : null}
@@ -84,7 +85,7 @@ export function SunDirectionDials({
                 aria-label="Reset Elevation"
                 onClick={onResetElevation}
               >
-                <RotateCcw size={11} />
+                <RotateCcw size={ICON_SIZE.XS} />
               </button>
             </EditorTooltip>
           ) : null}

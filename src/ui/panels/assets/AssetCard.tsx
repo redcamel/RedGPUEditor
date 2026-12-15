@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Check, Image, Package, Palette, Sun } from 'lucide-react';
 import type { RefObject } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
@@ -145,7 +146,7 @@ export function AssetCard({
             ) : null}
             {isSelected ? (
               <span className={styles.selectedCheckBadge} aria-hidden="true">
-                <Check size={11} strokeWidth={2.75} />
+                <Check size={ICON_SIZE.XS} strokeWidth={2.75} />
               </span>
             ) : null}
             {thumbUrl ? (

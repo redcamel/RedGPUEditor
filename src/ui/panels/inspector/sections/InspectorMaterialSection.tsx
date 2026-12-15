@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { Share2, Unlink2 } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
@@ -193,7 +194,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
         disabled={isLocked}
         onClick={() => onAssignSharedMaterial?.(null)}
       >
-        <Unlink2 size={13} />
+        <Unlink2 size={ICON_SIZE.SM} />
         <span>Make Unique</span>
       </button>
     ) : (
@@ -204,7 +205,7 @@ export const InspectorMaterialSection = memo(function InspectorMaterialSection({
         disabled={isLocked}
         onClick={() => onSaveAsSharedMaterial?.()}
       >
-        <Share2 size={13} />
+        <Share2 size={ICON_SIZE.SM} />
         <span>Save as Shared</span>
       </button>
     );

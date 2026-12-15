@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import {
   Activity,
   Circle,
@@ -92,7 +93,7 @@ export function TimelineToolbar({
             aria-label="New Animation Clip"
             onClick={onCreateClip}
           >
-            <Plus size={13} />
+            <Plus size={ICON_SIZE.SM} />
           </button>
         </EditorTooltip>
 
@@ -162,7 +163,7 @@ export function TimelineToolbar({
               aria-label={isPlaying ? 'Pause' : 'Play'}
               onClick={onTogglePlayPause}
             >
-              {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+              {isPlaying ? <Pause size={ICON_SIZE.SM} /> : <Play size={ICON_SIZE.SM} />}
             </button>
           </EditorTooltip>
           <EditorTooltip content="Stop & Restore Pose">
@@ -173,7 +174,7 @@ export function TimelineToolbar({
               aria-label="Stop"
               onClick={onStop}
             >
-              <Square size={11} />
+              <Square size={ICON_SIZE.XS} />
             </button>
           </EditorTooltip>
           <EditorTooltip content="Next Keyframe (.)">
@@ -277,7 +278,7 @@ export function TimelineToolbar({
               aria-label="Frame All"
               onClick={onFrameAll}
             >
-              <Maximize2 size={13} />
+              <Maximize2 size={ICON_SIZE.SM} />
             </button>
           </EditorTooltip>
         </div>

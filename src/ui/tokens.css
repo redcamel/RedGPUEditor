@@ -47,10 +47,12 @@
   /* Typography */
   --ed-font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --ed-font-mono: ui-monospace, SFMono-Regular, 'Cascadia Code', Consolas, monospace;
+  --ed-text-3xs: 10px;
   --ed-text-2xs: 11px;
   --ed-text-xs: 12px;
   --ed-text-sm: 13px;
   --ed-text-md: 14px;
+  --ed-text-lg: 16px;
   --ed-leading-tight: 1.2;
   --ed-leading-snug: 1.35;
   --ed-leading-normal: 1.45;
@@ -61,8 +63,13 @@
   --rd-font-size-badge: var(--ed-text-2xs);
 
   /* High-Density Sizing & Spacing */
+  --ed-toolbar-height: 36px;
+  --ed-subbar-height: 34px;
+  --ed-col-header-height: 30px;
   --ed-row-height: 28px;
   --ed-control-height: 26px;
+  --ed-icon-btn-sm: 24px;
+  --ed-radius-xs: 2px;
   --ed-radius-sm: 3px;
   --ed-radius-md: 6px;
   --ed-space-1: 4px;

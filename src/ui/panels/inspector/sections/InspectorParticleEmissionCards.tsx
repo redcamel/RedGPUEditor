@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { Box, CircleDot, Cone, Cylinder, Disc, Globe, Pyramid } from 'lucide-react';
 import {
   PARTICLE_SHAPE_TYPE,
@@ -20,8 +21,7 @@ const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());
 
 const HEMISPHERE_ICON = (
   <svg
-    width="13"
-    height="13"
+    width={ICON_SIZE.SM} height={ICON_SIZE.SM}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -36,14 +36,14 @@ const HEMISPHERE_ICON = (
 );
 
 const SHAPE_TYPE_OPTIONS: SelectOption<ParticleShapeType>[] = [
-  { value: PARTICLE_SHAPE_TYPE.POINT, label: 'Point', icon: <CircleDot size={13} /> },
-  { value: PARTICLE_SHAPE_TYPE.BOX, label: 'Box', icon: <Box size={13} /> },
-  { value: PARTICLE_SHAPE_TYPE.SPHERE, label: 'Sphere', icon: <Globe size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.POINT, label: 'Point', icon: <CircleDot size={ICON_SIZE.SM} /> },
+  { value: PARTICLE_SHAPE_TYPE.BOX, label: 'Box', icon: <Box size={ICON_SIZE.SM} /> },
+  { value: PARTICLE_SHAPE_TYPE.SPHERE, label: 'Sphere', icon: <Globe size={ICON_SIZE.SM} /> },
   { value: PARTICLE_SHAPE_TYPE.HEMISPHERE, label: 'Hemisphere', icon: HEMISPHERE_ICON },
-  { value: PARTICLE_SHAPE_TYPE.CONE, label: 'Cone', icon: <Cone size={13} /> },
-  { value: PARTICLE_SHAPE_TYPE.CIRCLE, label: 'Circle / Ring', icon: <Disc size={13} /> },
-  { value: PARTICLE_SHAPE_TYPE.CYLINDER, label: 'Cylinder', icon: <Cylinder size={13} /> },
-  { value: PARTICLE_SHAPE_TYPE.MESH, label: 'Mesh Surface', icon: <Pyramid size={13} /> },
+  { value: PARTICLE_SHAPE_TYPE.CONE, label: 'Cone', icon: <Cone size={ICON_SIZE.SM} /> },
+  { value: PARTICLE_SHAPE_TYPE.CIRCLE, label: 'Circle / Ring', icon: <Disc size={ICON_SIZE.SM} /> },
+  { value: PARTICLE_SHAPE_TYPE.CYLINDER, label: 'Cylinder', icon: <Cylinder size={ICON_SIZE.SM} /> },
+  { value: PARTICLE_SHAPE_TYPE.MESH, label: 'Mesh Surface', icon: <Pyramid size={ICON_SIZE.SM} /> },
 ];
 
 export interface InspectorParticleEmissionCardsProps {

@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { Search, X } from 'lucide-react';
 import { memo, type CSSProperties } from 'react';
 import styles from './PanelSearchInput.module.css';
@@ -47,7 +48,7 @@ export const PanelSearchInput = memo(function PanelSearchInput({
           onClick={() => onChange('')}
           aria-label={clearAriaLabel}
         >
-          <X size={13} />
+          <X size={ICON_SIZE.SM} />
         </button>
       ) : null}
     </div>

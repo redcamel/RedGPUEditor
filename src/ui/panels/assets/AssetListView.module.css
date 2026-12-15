@@ -144,8 +144,8 @@
 
 .miniBadge {
   padding: 0 4px;
-  border-radius: 3px;
-  font-size: 9px;
+  border-radius: var(--ed-radius-sm);
+  font-size: var(--ed-text-3xs);
   font-weight: 700;
   line-height: 1.4;
   color: var(--ed-text-on-accent);

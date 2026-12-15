@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Collapsible } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
@@ -55,7 +56,7 @@ export function CollapsibleSection({
           className={compact ? `${styles.header} ${styles.headerCompact}` : styles.header}
         >
           <span className={styles.titleGroup}>
-            {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            {open ? <ChevronDown size={ICON_SIZE.SM} /> : <ChevronRight size={ICON_SIZE.SM} />}
             <span>{title}</span>
           </span>
           {badge ?? null}

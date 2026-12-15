@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -267,7 +268,7 @@ export function RenderingGeneralStackSection({
             aria-haspopup="menu"
             onClick={toggleAddMenu}
           >
-            <Plus size={13} />
+            <Plus size={ICON_SIZE.SM} />
             <span>Add</span>
           </button>
         </div>

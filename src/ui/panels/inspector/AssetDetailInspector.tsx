@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Box, Image, Package, Search, Sun, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
@@ -194,7 +195,7 @@ export function AssetDetailInspector({ app, assetId, revision }: AssetDetailInsp
                 void app.instantiateGltfAsset(entry.id);
               }}
             >
-              <Box size={13} />
+              <Box size={ICON_SIZE.SM} />
               <span>Add to Scene</span>
             </button>
           ) : null}
@@ -208,7 +209,7 @@ export function AssetDetailInspector({ app, assetId, revision }: AssetDetailInsp
                 app.applyEnvironmentAsset(entry.id);
               }}
             >
-              <Sun size={13} />
+              <Sun size={ICON_SIZE.SM} />
               <span>Apply as Scene IBL</span>
             </button>
           ) : null}
@@ -222,7 +223,7 @@ export function AssetDetailInspector({ app, assetId, revision }: AssetDetailInsp
               app.selectAssetReferences(entry.id);
             }}
           >
-            <Search size={13} />
+            <Search size={ICON_SIZE.SM} />
             <span>Find References in Scene ({refCount})</span>
           </button>
 
@@ -234,7 +235,7 @@ export function AssetDetailInspector({ app, assetId, revision }: AssetDetailInsp
               setConfirmDeleteOpen(true);
             }}
           >
-            <Trash2 size={13} />
+            <Trash2 size={ICON_SIZE.SM} />
             <span>{isUnused ? 'Delete Unused Asset' : 'Delete Asset (In Use)'}</span>
           </button>
         </div>

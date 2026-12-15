@@ -446,8 +446,8 @@
 
 .compressionBadge {
   padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 9px;
+  border-radius: var(--ed-radius-sm);
+  font-size: var(--ed-text-3xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.3;

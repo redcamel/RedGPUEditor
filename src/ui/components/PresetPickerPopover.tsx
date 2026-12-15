@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -123,7 +124,7 @@ export function PresetPickerPopover<T extends PresetPickerItem>({
           collisionPadding={10}
         >
           <div className={styles.searchBar}>
-            <Search size={13} className={styles.searchIcon} />
+            <Search size={ICON_SIZE.SM} className={styles.searchIcon} />
             <input
               type="text"
               className={styles.searchInput}

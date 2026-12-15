@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
   useEffect,
@@ -318,7 +319,7 @@ export function HierarchyPanel() {
           aria-expanded={viewportOpen}
           onClick={() => setViewportOpen((prev) => !prev)}
         >
-          {viewportOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          {viewportOpen ? <ChevronDown size={ICON_SIZE.SM} /> : <ChevronRight size={ICON_SIZE.SM} />}
           <span>Viewport</span>
           <span className={styles.sectionCountBadge}>{flattenedRows.length}</span>
         </button>

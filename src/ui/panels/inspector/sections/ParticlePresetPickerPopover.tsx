@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { memo, useState } from 'react';
 import {
   PARTICLE_PRESETS,
@@ -126,7 +127,7 @@ export const ParticlePresetPickerPopover = memo(function ParticlePresetPickerPop
               className={presetPickerStyles.fallbackIcon}
               style={{ color: fallback.iconColor }}
             >
-              <ParticleIcon size={26} />
+              <ParticleIcon size={ICON_SIZE.LG} />
             </span>
           </span>
         );

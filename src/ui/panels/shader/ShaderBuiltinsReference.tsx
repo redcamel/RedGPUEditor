@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, ChevronRight, PanelBottom, PanelRight } from 'lucide-react';
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { EditorTooltip } from '../../components/EditorTooltip';
@@ -208,7 +209,7 @@ export function ShaderBuiltinsReference({
               aria-label={isBottom ? 'Dock to Right Sidebar' : 'Expand to Bottom Full Width'}
               onClick={onTogglePlacement}
             >
-              {isBottom ? <PanelRight size={13} /> : <PanelBottom size={13} />}
+              {isBottom ? <PanelRight size={ICON_SIZE.SM} /> : <PanelBottom size={ICON_SIZE.SM} />}
             </button>
           </EditorTooltip>
         ) : null}
@@ -233,7 +234,7 @@ export function ShaderBuiltinsReference({
                     aria-expanded={groupOpen}
                     onClick={() => toggleGroup(group.id)}
                   >
-                    {groupOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    {groupOpen ? <ChevronDown size={ICON_SIZE.XS} /> : <ChevronRight size={ICON_SIZE.XS} />}
                     <span>{group.title}</span>
                     <span className={styles.builtinGroupPrefix}>{group.prefix}</span>
                   </button>

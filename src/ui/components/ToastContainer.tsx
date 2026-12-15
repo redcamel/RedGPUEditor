@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -132,7 +133,7 @@ export function ToastContainer() {
             data-testid="toast-close-btn"
             onClick={() => dismiss(item.id)}
           >
-            <X size={13} />
+            <X size={ICON_SIZE.SM} />
           </button>
         </div>
       ))}

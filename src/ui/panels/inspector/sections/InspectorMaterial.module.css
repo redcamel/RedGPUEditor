@@ -88,7 +88,7 @@
   height: 15px;
   padding: 0 4px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: var(--ed-text-3xs);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--ed-text-muted);

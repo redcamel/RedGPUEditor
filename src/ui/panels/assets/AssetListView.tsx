@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ArrowDown, ArrowUp, Image, Package, Palette, Sun } from 'lucide-react';
 import type { CSSProperties, RefObject } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
@@ -40,10 +41,10 @@ export interface AssetListViewProps {
 }
 
 function renderMiniIcon(kind: AssetKind) {
-  if (kind === ASSET_KIND.GLTF) return <Package size={13} />;
-  if (kind === ASSET_KIND.HDR) return <Sun size={13} />;
-  if (kind === ASSET_KIND.MATERIAL) return <Palette size={13} />;
-  return <Image size={13} />;
+  if (kind === ASSET_KIND.GLTF) return <Package size={ICON_SIZE.SM} />;
+  if (kind === ASSET_KIND.HDR) return <Sun size={ICON_SIZE.SM} />;
+  if (kind === ASSET_KIND.MATERIAL) return <Palette size={ICON_SIZE.SM} />;
+  return <Image size={ICON_SIZE.SM} />;
 }
 
 export function AssetListView({
@@ -86,7 +87,7 @@ export function AssetListView({
 
   const renderSortIcon = (col: AssetSortBy) => {
     if (sortBy !== col) return null;
-    return sortDir === ASSET_SORT_DIR.ASC ? <ArrowUp size={11} /> : <ArrowDown size={11} />;
+    return sortDir === ASSET_SORT_DIR.ASC ? <ArrowUp size={ICON_SIZE.XS} /> : <ArrowDown size={ICON_SIZE.XS} />;
   };
 
   return (

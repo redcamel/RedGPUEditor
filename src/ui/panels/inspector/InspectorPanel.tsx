@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Box, Palette } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
@@ -445,7 +446,7 @@ export function InspectorPanel() {
             }`}
             onClick={() => setActiveInspectorTab(INSPECTOR_TAB.OBJECT)}
           >
-            <Box size={13} />
+            <Box size={ICON_SIZE.SM} />
             <span>Object</span>
           </button>
           <button
@@ -458,7 +459,7 @@ export function InspectorPanel() {
             }`}
             onClick={() => setActiveInspectorTab(INSPECTOR_TAB.MATERIAL)}
           >
-            <Palette size={13} />
+            <Palette size={ICON_SIZE.SM} />
             <span>Material</span>
           </button>
         </div>

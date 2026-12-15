@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 36px;
+  height: var(--ed-toolbar-height);
   padding: 0 var(--ed-space-2);
   border-bottom: 1px solid var(--ed-border);
   background-color: var(--ed-bg-2);
@@ -145,7 +145,7 @@
   align-items: stretch;
   justify-content: space-between;
   gap: 8px;
-  height: 34px;
+  height: var(--ed-subbar-height);
   padding: 0 10px;
   border-bottom: 1px solid var(--ed-border);
   background-color: var(--ed-bg-1);
@@ -233,8 +233,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--ed-icon-btn-sm);
+  height: var(--ed-icon-btn-sm);
   padding: 0;
   border: none;
   border-radius: var(--ed-radius-sm);
@@ -262,7 +262,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  height: 34px;
+  height: var(--ed-subbar-height);
   padding: 0 10px;
   background: var(--ed-bg-2);
   border-bottom: 1px solid var(--ed-border-subtle);
@@ -299,7 +299,7 @@
   background: var(--ed-bg-0);
   border: 1px solid var(--ed-border);
   color: var(--ed-text-muted);
-  font-size: 10px;
+  font-size: var(--ed-text-3xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -672,7 +672,7 @@
 
 .columnsPopoverTitle {
   padding: 4px 8px 6px;
-  font-size: 10px;
+  font-size: var(--ed-text-3xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -720,7 +720,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--ed-col-header-height);
   padding: 0 12px;
   border-bottom: 1px solid var(--ed-border-subtle);
   background-color: var(--ed-bg-0);

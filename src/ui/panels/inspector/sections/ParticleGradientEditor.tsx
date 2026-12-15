@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { ParticleColorStopSnapshot } from '../../../../editor/core/ParticleTypes';
@@ -347,7 +348,7 @@ export function ParticleGradientEditor({
                   aria-label="Remove color stop"
                   onClick={handleRemoveStop}
                 >
-                  <Trash2 size={11} />
+                  <Trash2 size={ICON_SIZE.XS} />
                 </button>
               </EditorTooltip>
             </div>

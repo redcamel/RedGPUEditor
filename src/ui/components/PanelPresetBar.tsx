@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { ChevronsDownUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 import { memo } from 'react';
 import { EditorTooltip } from './EditorTooltip';
@@ -56,7 +57,7 @@ export const PanelPresetBar = memo(function PanelPresetBar({
           data-testid={toggleAllTestId}
           onClick={() => setPanelCardsOpenByPrefix(cardStoragePrefix, !anyCardOpen)}
         >
-          {anyCardOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+          {anyCardOpen ? <ChevronsDownUp size={ICON_SIZE.SM} /> : <ChevronsUpDown size={ICON_SIZE.SM} />}
         </button>
       </EditorTooltip>
       <EditorTooltip content={resetTitle}>
@@ -66,7 +67,7 @@ export const PanelPresetBar = memo(function PanelPresetBar({
           aria-label={resetTitle}
           onClick={onResetAll}
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={ICON_SIZE.SM} />
         </button>
       </EditorTooltip>
     </div>

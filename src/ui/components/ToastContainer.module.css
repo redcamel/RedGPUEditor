@@ -95,7 +95,7 @@
   border-radius: 999px;
   background: var(--ed-bg-3);
   color: var(--ed-text-secondary);
-  font-size: 10px;
+  font-size: var(--ed-text-3xs);
   font-weight: 700;
   font-family: var(--ed-font-mono);
 }
@@ -109,8 +109,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: var(--ed-icon-btn-sm);
+  height: var(--ed-icon-btn-sm);
   padding: 0;
   border: none;
   border-radius: var(--ed-radius-sm);

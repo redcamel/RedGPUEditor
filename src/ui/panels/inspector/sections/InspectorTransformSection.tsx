@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { ClipboardPaste, Copy, Link2, RotateCcw, Unlink2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
@@ -364,7 +365,7 @@ export function InspectorTransformSection({
                 aria-label="Copy Transform"
                 onClick={copyTransform}
               >
-                <Copy size={13} />
+                <Copy size={ICON_SIZE.SM} />
               </button>
             </EditorTooltip>
             <EditorTooltip content="Paste Transform">
@@ -376,7 +377,7 @@ export function InspectorTransformSection({
                 disabled={isLocked || !hasCopiedTransform}
                 onClick={pasteTransform}
               >
-                <ClipboardPaste size={13} />
+                <ClipboardPaste size={ICON_SIZE.SM} />
               </button>
             </EditorTooltip>
             <button
@@ -387,7 +388,7 @@ export function InspectorTransformSection({
               disabled={isLocked}
               onClick={resetTransform}
             >
-              <RotateCcw size={13} />
+              <RotateCcw size={ICON_SIZE.SM} />
               <span>Reset</span>
             </button>
           </>
@@ -478,7 +479,7 @@ export function InspectorTransformSection({
                 disabled={isLocked || Boolean(scaleDisabledReason)}
                 onClick={toggleScaleLock}
               >
-                {scaleLocked ? <Link2 size={13} /> : <Unlink2 size={13} />}
+                {scaleLocked ? <Link2 size={ICON_SIZE.SM} /> : <Unlink2 size={ICON_SIZE.SM} />}
               </button>
             </EditorTooltip>
           }

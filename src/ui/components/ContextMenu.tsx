@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { Check, ChevronRight } from 'lucide-react';
 import { ContextMenu } from 'radix-ui';
 import type { ReactElement, ReactNode } from 'react';
@@ -63,7 +64,7 @@ function renderEntries(entries: ContextMenuEntry[]): ReactNode {
             {entry.icon ? <span className={styles.icon}>{entry.icon}</span> : null}
             <span className={styles.itemLabel}>{entry.label}</span>
             <span className={styles.subArrow}>
-              <ChevronRight size={13} />
+              <ChevronRight size={ICON_SIZE.SM} />
             </span>
           </ContextMenu.SubTrigger>
           <ContextMenu.Portal>
@@ -92,7 +93,7 @@ function renderEntries(entries: ContextMenuEntry[]): ReactNode {
         {entry.icon ? (
           <span className={styles.icon}>{entry.icon}</span>
         ) : entry.checked !== undefined ? (
-          <span className={styles.icon}>{entry.checked ? <Check size={13} /> : null}</span>
+          <span className={styles.icon}>{entry.checked ? <Check size={ICON_SIZE.SM} /> : null}</span>
         ) : null}
         <span className={styles.itemLabel}>{entry.label}</span>
         {entry.shortcut ? <span className={styles.shortcut}>{entry.shortcut}</span> : null}

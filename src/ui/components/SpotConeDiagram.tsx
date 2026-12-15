@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { RotateCcw } from 'lucide-react';
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { EditorTooltip } from './EditorTooltip';
@@ -157,7 +158,7 @@ export function SpotConeDiagram({
               aria-label="Reset Spot Cutoffs"
               onClick={onResetCutoffs}
             >
-              <RotateCcw size={11} />
+              <RotateCcw size={ICON_SIZE.XS} />
             </button>
           </EditorTooltip>
         ) : null}

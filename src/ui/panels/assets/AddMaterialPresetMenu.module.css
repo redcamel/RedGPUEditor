@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: var(--ed-control-height);
+  height: var(--ed-subbar-height);
   padding: 0 7px 0 8px;
   border: 1px solid var(--ed-border);
   border-radius: var(--ed-radius-sm);

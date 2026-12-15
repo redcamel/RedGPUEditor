@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ChevronRight, FolderUp, Loader2 } from 'lucide-react';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -609,7 +610,7 @@ export function AssetBrowserPanel() {
       {isDragOver ? (
         <div className={styles.dropOverlay}>
           <div className={styles.dropOverlayCard}>
-            <FolderUp size={20} className={styles.dropOverlayIcon} />
+            <FolderUp size={ICON_SIZE.LG} className={styles.dropOverlayIcon} />
             <div className={styles.dropOverlayTitle}>
               {breadcrumbFolders.length > 0
                 ? `Drop files or folders into "${breadcrumbFolders[breadcrumbFolders.length - 1].name}"`

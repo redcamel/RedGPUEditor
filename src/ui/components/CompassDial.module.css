@@ -58,7 +58,7 @@
 
 .cardinal {
   fill: var(--ed-text-muted);
-  font-size: 8px;
+  font-size: 8px; /* graphic-scale: non-UI text */
   font-weight: 700;
   font-family: var(--ed-font-sans);
   text-anchor: middle;
@@ -107,6 +107,6 @@
 }
 
 .hintText {
-  font-size: 9px;
+  font-size: 9px; /* graphic-scale: non-UI text */
   color: var(--ed-text-muted);
 }

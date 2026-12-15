@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { AppWindow, Columns2 } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ASSET_KIND } from '../../../editor/core/AssetRegistry';
@@ -403,7 +404,7 @@ export function ShaderEditorPanel() {
                 }
               }}
             >
-              {isSplitLayout ? <AppWindow size={13} /> : <Columns2 size={13} />}
+              {isSplitLayout ? <AppWindow size={ICON_SIZE.SM} /> : <Columns2 size={ICON_SIZE.SM} />}
               <span>{isSplitLayout ? 'Tab' : 'Split'}</span>
             </button>
           </EditorTooltip>

@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import {
   AlignCenter,
   AlignLeft,
@@ -193,7 +194,7 @@ export function InspectorTextFieldCommonBody({
                   })
                 }
               >
-                <Bold size={13} strokeWidth={2.75} />
+                <Bold size={ICON_SIZE.SM} strokeWidth={2.75} />
               </button>
             </EditorTooltip>
             <EditorTooltip content="Italic">
@@ -213,7 +214,7 @@ export function InspectorTextFieldCommonBody({
                   })
                 }
               >
-                <Italic size={13} />
+                <Italic size={ICON_SIZE.SM} />
               </button>
             </EditorTooltip>
           </div>
@@ -241,7 +242,7 @@ export function InspectorTextFieldCommonBody({
                     }
                     onClick={() => onUpdateTextField({ textAlign: item.value })}
                   >
-                    <Icon size={13} />
+                    <Icon size={ICON_SIZE.SM} />
                   </button>
                 </EditorTooltip>
               );

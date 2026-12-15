@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import {
   Copy,
   FolderInput,
@@ -74,7 +75,7 @@ export function buildAssetContextMenu({
         {
           id: 'batch-add-models-to-scene',
           label: `Add ${batchGltfIds.length} Model${batchGltfIds.length > 1 ? 's' : ''} to Scene`,
-          icon: <Plus size={13} />,
+          icon: <Plus size={ICON_SIZE.SM} />,
           onSelect: () => {
             void app.instantiateGltfAssetBatch(batchGltfIds, { x: 0, y: 0, z: 0 });
           },
@@ -87,14 +88,14 @@ export function buildAssetContextMenu({
       {
         id: 'batch-move-to-folder',
         label: `Move ${targetIds.length} Assets to Folder`,
-        icon: <FolderInput size={13} />,
+        icon: <FolderInput size={ICON_SIZE.SM} />,
         children: batchMoveItems,
       },
       { type: 'divider', id: 'div-batch' },
       {
         id: 'batch-delete-assets',
         label: `Delete ${targetIds.length} Assets`,
-        icon: <Trash2 size={13} />,
+        icon: <Trash2 size={ICON_SIZE.SM} />,
         danger: true,
         onSelect: () => {
           if (onRequestDeleteAssets) {
@@ -116,7 +117,7 @@ export function buildAssetContextMenu({
       {
         id: 'inspect-material',
         label: 'Inspect Material',
-        icon: <Palette size={13} />,
+        icon: <Palette size={ICON_SIZE.SM} />,
         onSelect: () => {
           app.inspectMaterialAsset(entry.id);
         },
@@ -124,7 +125,7 @@ export function buildAssetContextMenu({
       {
         id: 'apply-material',
         label: 'Apply to Selection',
-        icon: <Paintbrush size={13} />,
+        icon: <Paintbrush size={ICON_SIZE.SM} />,
         disabled: selectedIds.length === 0,
         onSelect: () => {
           app.assignSharedMaterial(selectedIds, entry.id);
@@ -133,7 +134,7 @@ export function buildAssetContextMenu({
       {
         id: 'duplicate-material',
         label: 'Duplicate',
-        icon: <Copy size={13} />,
+        icon: <Copy size={ICON_SIZE.SM} />,
         onSelect: () => {
           app.duplicateSharedMaterial(entry.id);
         },
@@ -141,7 +142,7 @@ export function buildAssetContextMenu({
       {
         id: 'material-backdrop',
         label: 'Preview Backdrop',
-        icon: <Image size={13} />,
+        icon: <Image size={ICON_SIZE.SM} />,
         children: [
           {
             id: 'backdrop-checker',
@@ -176,7 +177,7 @@ export function buildAssetContextMenu({
       {
         id: 'instantiate-gltf',
         label: 'Add to Scene',
-        icon: <Plus size={13} />,
+        icon: <Plus size={ICON_SIZE.SM} />,
         onSelect: () => {
           void app.instantiateGltfAsset(entry.id);
         },
@@ -188,7 +189,7 @@ export function buildAssetContextMenu({
       {
         id: 'apply-hdr',
         label: 'Apply as Scene IBL',
-        icon: <Sun size={13} />,
+        icon: <Sun size={ICON_SIZE.SM} />,
         onSelect: () => {
           app.applyEnvironmentAsset(entry.id);
         },
@@ -224,7 +225,7 @@ export function buildAssetContextMenu({
         entry.refCount > 0
           ? `Find References in Scene (${entry.refCount})`
           : 'Find References in Scene',
-      icon: <Search size={13} />,
+      icon: <Search size={ICON_SIZE.SM} />,
       disabled: entry.refCount === 0,
       onSelect: () => {
         app.selectAssetReferences(entry.id);
@@ -233,14 +234,14 @@ export function buildAssetContextMenu({
     {
       id: 'move-to-folder',
       label: 'Move to Folder',
-      icon: <FolderInput size={13} />,
+      icon: <FolderInput size={ICON_SIZE.SM} />,
       children: moveFolderItems,
     },
     { type: 'divider', id: 'div-org' },
     {
       id: 'rename-asset',
       label: 'Rename',
-      icon: <Pencil size={13} />,
+      icon: <Pencil size={ICON_SIZE.SM} />,
       onSelect: () => {
         onStartRename(entry);
       },
@@ -248,7 +249,7 @@ export function buildAssetContextMenu({
     {
       id: 'delete-asset',
       label: entry.refCount > 0 ? `Delete (In Use: ${entry.refCount})` : 'Delete',
-      icon: <Trash2 size={13} />,
+      icon: <Trash2 size={ICON_SIZE.SM} />,
       danger: true,
       onSelect: () => {
         if (onRequestDeleteAssets) {

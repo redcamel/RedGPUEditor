@@ -185,7 +185,7 @@
 .axisLabelPositive {
   fill: rgba(255, 255, 255, 0.95);
   font-family: var(--ed-font-sans);
-  font-size: 9px;
+  font-size: 9px; /* graphic-scale: non-UI text */
   font-weight: 700;
   letter-spacing: 0.02em;
   text-anchor: middle;
@@ -197,7 +197,7 @@
 .axisLabelNegative {
   fill: var(--ed-text-primary);
   font-family: var(--ed-font-sans);
-  font-size: 7.5px;
+  font-size: 7.5px; /* graphic-scale: non-UI text */
   font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;

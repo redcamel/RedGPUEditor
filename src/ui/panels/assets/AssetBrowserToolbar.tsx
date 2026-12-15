@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import {
   ArrowDown,
   ArrowUp,
@@ -93,7 +94,7 @@ function AssetSubFilterDropdown<K extends string>({
       >
         <span className={styles.modelMenuItemLeft}>
           <span className={styles.modelMenuCheckSlot}>
-            {isSelected ? <Check size={11} /> : null}
+            {isSelected ? <Check size={ICON_SIZE.XS} /> : null}
           </span>
           <span>{option.label}</span>
         </span>
@@ -110,7 +111,7 @@ function AssetSubFilterDropdown<K extends string>({
         <FilterChip active={active} tone="accent" dataTestId={triggerTestId}>
           <span className={styles.modelTriggerInner}>
             <span>{triggerLabel}</span>
-            <ChevronDown size={11} />
+            <ChevronDown size={ICON_SIZE.XS} />
           </span>
         </FilterChip>
       </DropdownMenu.Trigger>
@@ -128,7 +129,7 @@ function AssetSubFilterDropdown<K extends string>({
           >
             <span className={styles.modelMenuItemLeft}>
               <span className={styles.modelMenuCheckSlot}>
-                {isAllSelected ? <Check size={11} /> : null}
+                {isAllSelected ? <Check size={ICON_SIZE.XS} /> : null}
               </span>
               <span>{allLabel}</span>
             </span>
@@ -340,7 +341,7 @@ export function AssetBrowserToolbar({
             })
           }
         >
-          {prefs.sortDir === ASSET_SORT_DIR.ASC ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+          {prefs.sortDir === ASSET_SORT_DIR.ASC ? <ArrowUp size={ICON_SIZE.SM} /> : <ArrowDown size={ICON_SIZE.SM} />}
         </button>
 
         {prefs.viewMode === ASSET_VIEW_MODE.GRID ? (
@@ -380,7 +381,7 @@ export function AssetBrowserToolbar({
           data-testid="asset-view-grid-btn"
           onClick={() => onUpdatePrefs({ viewMode: ASSET_VIEW_MODE.GRID })}
         >
-          <LayoutGrid size={13} />
+          <LayoutGrid size={ICON_SIZE.SM} />
         </button>
 
         <button
@@ -392,7 +393,7 @@ export function AssetBrowserToolbar({
           data-testid="asset-view-list-btn"
           onClick={() => onUpdatePrefs({ viewMode: ASSET_VIEW_MODE.LIST })}
         >
-          <List size={13} />
+          <List size={ICON_SIZE.SM} />
         </button>
       </div>
     </div>

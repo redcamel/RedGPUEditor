@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, ChevronRight, Diamond, Plus, Trash2 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useState, type RefObject } from 'react';
@@ -83,7 +84,7 @@ export function TimelineTrackSidebar({
               }
               disabled={!selectedPrimaryObj}
             >
-              <Plus size={11} />
+              <Plus size={ICON_SIZE.XS} />
               <span>Track</span>
             </button>
           </Popover.Trigger>
@@ -215,7 +216,7 @@ export function TimelineTrackSidebar({
                         }}
                       >
                         <Diamond
-                          size={10}
+                          size={ICON_SIZE.XS}
                           fill={nodeKeyStatus === 'all' ? 'currentColor' : 'none'}
                         />
                       </button>
@@ -230,7 +231,7 @@ export function TimelineTrackSidebar({
                           onRemoveTracks(group.tracks.map((tr) => tr.id));
                         }}
                       >
-                        <Trash2 size={11} />
+                        <Trash2 size={ICON_SIZE.XS} />
                       </button>
                     </EditorTooltip>
                   </span>
@@ -249,9 +250,9 @@ export function TimelineTrackSidebar({
                               onClick={() => onToggleSubGroupExpanded(subId)}
                             >
                               {sub.collapsed ? (
-                                <ChevronRight size={11} />
+                                <ChevronRight size={ICON_SIZE.XS} />
                               ) : (
-                                <ChevronDown size={11} />
+                                <ChevronDown size={ICON_SIZE.XS} />
                               )}
                               <span className={styles.nodeGroupName}>{sub.label}</span>
                             </button>
@@ -279,7 +280,7 @@ export function TimelineTrackSidebar({
                                   }}
                                 >
                                   <Diamond
-                                    size={10}
+                                    size={ICON_SIZE.XS}
                                     fill={subKeyStatus === 'all' ? 'currentColor' : 'none'}
                                   />
                                 </button>
@@ -294,7 +295,7 @@ export function TimelineTrackSidebar({
                                     onRemoveTracks(sub.tracks.map((tr) => tr.id));
                                   }}
                                 >
-                                  <Trash2 size={11} />
+                                  <Trash2 size={ICON_SIZE.XS} />
                                 </button>
                               </EditorTooltip>
                             </span>
@@ -346,7 +347,7 @@ export function TimelineTrackSidebar({
                                           }}
                                         >
                                           <Diamond
-                                            size={10}
+                                            size={ICON_SIZE.XS}
                                             fill={chStatus === 'all' ? 'currentColor' : 'none'}
                                           />
                                         </button>
@@ -361,7 +362,7 @@ export function TimelineTrackSidebar({
                                             onRemoveTracks([track.id]);
                                           }}
                                         >
-                                          <Trash2 size={11} />
+                                          <Trash2 size={ICON_SIZE.XS} />
                                         </button>
                                       </EditorTooltip>
                                     </span>

@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import {
   ChevronDown,
   ChevronRight,
@@ -194,7 +195,7 @@ export function AssetFolderTree({
     {
       id: 'new-subfolder',
       label: 'New Subfolder',
-      icon: <FolderPlus size={13} />,
+      icon: <FolderPlus size={ICON_SIZE.SM} />,
       onSelect: () => {
         handleCreateFolder(folder.id);
       },
@@ -202,7 +203,7 @@ export function AssetFolderTree({
     {
       id: 'rename-folder',
       label: 'Rename',
-      icon: <Pencil size={13} />,
+      icon: <Pencil size={ICON_SIZE.SM} />,
       onSelect: () => {
         setRenamingFolderId(folder.id);
         setRenameDraft(folder.name);
@@ -212,7 +213,7 @@ export function AssetFolderTree({
     {
       id: 'delete-folder',
       label: 'Delete Folder',
-      icon: <Trash2 size={13} />,
+      icon: <Trash2 size={ICON_SIZE.SM} />,
       danger: true,
       onSelect: () => {
         if (activeFolderKey === folder.id) {
@@ -241,7 +242,7 @@ export function AssetFolderTree({
             handleCreateFolder(parentId);
           }}
         >
-          <FolderPlus size={13} />
+          <FolderPlus size={ICON_SIZE.SM} />
         </button>
       </div>
 
@@ -257,7 +258,7 @@ export function AssetFolderTree({
           onDrop={(e) => handleRowDrop(e, null, false)}
         >
           <span className={styles.chevronSpacer} />
-          <Layers size={13} className={styles.specialIcon} />
+          <Layers size={ICON_SIZE.SM} className={styles.specialIcon} />
           <span className={styles.label}>All Assets</span>
           <span className={styles.countBadge}>{totalAssetCount}</span>
         </div>
@@ -273,7 +274,7 @@ export function AssetFolderTree({
           onDrop={(e) => handleRowDrop(e, null)}
         >
           <span className={styles.chevronSpacer} />
-          <Inbox size={13} className={styles.specialIcon} />
+          <Inbox size={ICON_SIZE.SM} className={styles.specialIcon} />
           <span className={styles.label}>Unfiled</span>
           <span className={styles.countBadge}>{rootAssetCount}</span>
         </div>
@@ -331,9 +332,9 @@ export function AssetFolderTree({
                 )}
 
                 {isActive || isExpanded ? (
-                  <FolderOpen size={13} className={styles.folderIcon} />
+                  <FolderOpen size={ICON_SIZE.SM} className={styles.folderIcon} />
                 ) : (
-                  <Folder size={13} className={styles.folderIcon} />
+                  <Folder size={ICON_SIZE.SM} className={styles.folderIcon} />
                 )}
 
                 {isRenaming ? (

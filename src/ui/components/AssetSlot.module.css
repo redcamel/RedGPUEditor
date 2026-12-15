@@ -191,7 +191,7 @@
 }
 
 .countBadge {
-  font-size: 10px;
+  font-size: var(--ed-text-3xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ed-text-muted);
@@ -268,11 +268,11 @@
   right: 4px;
   bottom: 4px;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--ed-radius-sm);
   background-color: rgba(11, 13, 18, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #eef2f7;
-  font-size: 9px;
+  font-size: var(--ed-text-3xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.2;

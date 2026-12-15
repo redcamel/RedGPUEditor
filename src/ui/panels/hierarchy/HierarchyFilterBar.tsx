@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import {
   ArrowDownWideNarrow,
   ArrowUpDown,
@@ -82,7 +83,7 @@ export function HierarchyFilterBar({
                   data-testid="hierarchy-columns-btn"
                   aria-label="Outliner Columns"
                 >
-                  <Columns3 size={13} />
+                  <Columns3 size={ICON_SIZE.SM} />
                 </button>
               </Popover.Trigger>
             </EditorTooltip>
@@ -164,7 +165,7 @@ export function HierarchyFilterBar({
               aria-label="Expand All"
               onClick={onExpandAll}
             >
-              <ChevronsUpDown size={13} />
+              <ChevronsUpDown size={ICON_SIZE.SM} />
             </button>
           </EditorTooltip>
           <EditorTooltip content="Collapse All">
@@ -175,7 +176,7 @@ export function HierarchyFilterBar({
               aria-label="Collapse All"
               onClick={onCollapseAll}
             >
-              <ChevronsDownUp size={13} />
+              <ChevronsDownUp size={ICON_SIZE.SM} />
             </button>
           </EditorTooltip>
         </div>
@@ -201,7 +202,7 @@ export function HierarchyFilterBar({
               ) : columns.trisSort === 'asc' ? (
                 <ArrowUpNarrowWide size={12} className={styles.columnHeaderSortIconActive} />
               ) : (
-                <ArrowUpDown size={11} className={styles.columnHeaderSortIcon} />
+                <ArrowUpDown size={ICON_SIZE.XS} className={styles.columnHeaderSortIcon} />
               )}
             </button>
           ) : null}

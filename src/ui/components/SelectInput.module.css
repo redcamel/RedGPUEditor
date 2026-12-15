@@ -163,7 +163,7 @@
   border: 1px solid var(--ed-border-subtle);
   background-color: var(--ed-bg-0);
   color: var(--ed-text-muted);
-  font-size: 10px;
+  font-size: var(--ed-text-3xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   flex-shrink: 0;

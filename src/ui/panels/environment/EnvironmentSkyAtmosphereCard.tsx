@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Plus, Sun } from 'lucide-react';
 import { memo } from 'react';
 import {
@@ -79,7 +80,7 @@ export const EnvironmentSkyAtmosphereCard = memo(function EnvironmentSkyAtmosphe
               data-testid="env-sun-linked-light"
               onClick={onSelectSunLight}
             >
-              <Sun size={10} />
+              <Sun size={ICON_SIZE.XS} />
               <span className={styles.linkedLightName}>{sunLightName}</span>
             </button>
           </EditorTooltip>

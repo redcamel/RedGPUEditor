@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { Check, ChevronDown, Image, Package, Palette, Search, Sun, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useMemo, useState } from 'react';
@@ -192,7 +193,7 @@ export function AssetSlot({
         {thumbUrl ? (
           <img src={thumbUrl} alt={activeAsset?.name ?? ''} className={styles.thumbImg} />
         ) : isShowingEmbedded ? (
-          <Package size={13} />
+          <Package size={ICON_SIZE.SM} />
         ) : (
           renderKindIcon(acceptKind)
         )}
@@ -233,7 +234,7 @@ export function AssetSlot({
             collisionPadding={10}
           >
             <div className={styles.searchBar}>
-              <Search size={13} className={styles.searchIcon} />
+              <Search size={ICON_SIZE.SM} className={styles.searchIcon} />
               <input
                 type="text"
                 className={styles.searchInput}
@@ -294,7 +295,7 @@ export function AssetSlot({
                         <span className={styles.extBadge}>BUILT-IN</span>
                         {isActive ? (
                           <span className={styles.activeCheck}>
-                            <Check size={11} />
+                            <Check size={ICON_SIZE.XS} />
                           </span>
                         ) : null}
                       </span>
@@ -316,7 +317,7 @@ export function AssetSlot({
                       <Package size={24} />
                       {isEmbeddedActive ? (
                         <span className={styles.activeCheck}>
-                          <Check size={11} />
+                          <Check size={ICON_SIZE.XS} />
                         </span>
                       ) : null}
                     </span>
@@ -336,7 +337,7 @@ export function AssetSlot({
                       {renderKindIcon(acceptKind, 22)}
                       {isNoneActive ? (
                         <span className={styles.activeCheck}>
-                          <Check size={11} />
+                          <Check size={ICON_SIZE.XS} />
                         </span>
                       ) : null}
                     </span>
@@ -375,7 +376,7 @@ export function AssetSlot({
                         {ext ? <span className={styles.extBadge}>{ext}</span> : null}
                         {isActive ? (
                           <span className={styles.activeCheck}>
-                            <Check size={11} />
+                            <Check size={ICON_SIZE.XS} />
                           </span>
                         ) : null}
                       </span>
@@ -398,7 +399,7 @@ export function AssetSlot({
             aria-label={`Clear ${placeholder}`}
             onClick={() => onChange(embeddedLabel ? PBR_TEXTURE_NONE : null)}
           >
-            <X size={13} />
+            <X size={ICON_SIZE.SM} />
           </button>
         </EditorTooltip>
       ) : null}

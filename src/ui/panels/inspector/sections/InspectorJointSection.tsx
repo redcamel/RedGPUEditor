@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { ArrowUpRight, GitCommitHorizontal, Hexagon, Square } from 'lucide-react';
 import type { GltfJointInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/CollapsibleSection';
@@ -59,7 +60,7 @@ export function InspectorJointSection({
             data-testid="joint-stop-anim-btn"
             onClick={onStopAnimation}
           >
-            <Square size={10} />
+            <Square size={ICON_SIZE.XS} />
             <span>Stop</span>
           </button>
         </div>

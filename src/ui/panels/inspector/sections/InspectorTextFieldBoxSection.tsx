@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../../iconSizes';
 import { useRef, useState } from 'react';
 import {
   createDefaultTextField3DSnapshot,
@@ -300,7 +301,7 @@ export function InspectorTextFieldBoxSection({
                     }
                   }}
                 >
-                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <svg width={ICON_SIZE.SM} height={ICON_SIZE.SM} viewBox="0 0 14 14" fill="none" aria-hidden="true">
                     <path
                       d="M2 5.5V4C2 2.9 2.9 2 4 2H5.5M8.5 2H10C11.1 2 12 2.9 12 4V5.5M12 8.5V10C12 11.1 11.1 12 10 12H8.5M5.5 12H4C2.9 12 2 11.1 2 10V8.5"
                       stroke="currentColor"

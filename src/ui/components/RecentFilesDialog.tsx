@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { Clock, FileArchive, FileJson, Trash2, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
@@ -109,7 +110,7 @@ export function RecentFilesDialog({ open, onSelectHandle, onClose }: RecentFiles
                         void app.removeRecentFile(entry.name).then(setEntries);
                       }}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={ICON_SIZE.SM} />
                     </button>
                   </div>
                 );

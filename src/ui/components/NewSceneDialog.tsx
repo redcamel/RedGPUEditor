@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { AlertTriangle, Box, Grid2x2, Sparkles, Sun, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -28,14 +29,14 @@ export interface NewSceneDialogProps {
 function renderTemplateIcon(templateId: SceneTemplateId): ReactNode {
   switch (templateId) {
     case SCENE_TEMPLATE_ID.EMPTY_3D:
-      return <Grid2x2 size={13} />;
+      return <Grid2x2 size={ICON_SIZE.SM} />;
     case SCENE_TEMPLATE_ID.PRODUCT_TURNTABLE:
-      return <Sparkles size={13} />;
+      return <Sparkles size={ICON_SIZE.SM} />;
     case SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT:
-      return <Sun size={13} />;
+      return <Sun size={ICON_SIZE.SM} />;
     case SCENE_TEMPLATE_ID.STUDIO_SHOWCASE:
     default:
-      return <Box size={13} />;
+      return <Box size={ICON_SIZE.SM} />;
   }
 }
 

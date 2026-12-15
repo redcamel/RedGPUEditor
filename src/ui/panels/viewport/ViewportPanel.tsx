@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import { Move } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
@@ -226,7 +227,7 @@ export function ViewportPanel() {
                   applyQuadSplit(0.5, 0.5);
                 }}
               >
-                <Move size={10} />
+                <Move size={ICON_SIZE.XS} />
               </button>
             </EditorTooltip>
             <span

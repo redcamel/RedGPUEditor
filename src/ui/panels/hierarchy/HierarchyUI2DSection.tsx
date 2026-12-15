@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../../iconSizes';
 import {
   ChevronDown,
   ChevronRight,
@@ -446,7 +447,7 @@ export function HierarchyUI2DSection({
           aria-expanded={isOpen}
           onClick={() => setIsOpen((prev) => !prev)}
         >
-          {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          {isOpen ? <ChevronDown size={ICON_SIZE.SM} /> : <ChevronRight size={ICON_SIZE.SM} />}
           <span>UI 2D</span>
           <span className={styles.countBadge}>{totalCount}</span>
         </button>
@@ -467,7 +468,7 @@ export function HierarchyUI2DSection({
                 app.setUI2DOverlayVisible(!overlayVisible);
               }}
             >
-              {overlayVisible ? <Eye size={13} /> : <EyeOff size={13} />}
+              {overlayVisible ? <Eye size={ICON_SIZE.SM} /> : <EyeOff size={ICON_SIZE.SM} />}
             </button>
           </EditorTooltip>
           <EditorTooltip content="Expand All">
@@ -481,7 +482,7 @@ export function HierarchyUI2DSection({
                 handleExpandAll();
               }}
             >
-              <ChevronsUpDown size={13} />
+              <ChevronsUpDown size={ICON_SIZE.SM} />
             </button>
           </EditorTooltip>
           <EditorTooltip content="Collapse All">
@@ -495,7 +496,7 @@ export function HierarchyUI2DSection({
                 handleCollapseAll();
               }}
             >
-              <ChevronsDownUp size={13} />
+              <ChevronsDownUp size={ICON_SIZE.SM} />
             </button>
           </EditorTooltip>
           <div ref={menuRef} className={styles.quickAddWrap}>
@@ -510,7 +511,7 @@ export function HierarchyUI2DSection({
                   setMenuOpen((prev) => !prev);
                 }}
               >
-                <Plus size={13} />
+                <Plus size={ICON_SIZE.SM} />
               </button>
             </EditorTooltip>
             {menuOpen ? (
@@ -530,7 +531,7 @@ export function HierarchyUI2DSection({
                         setIsOpen(true);
                       }}
                     >
-                      <Icon size={13} />
+                      <Icon size={ICON_SIZE.SM} />
                       <span>{meta.createLabel ?? meta.label}</span>
                     </button>
                   );

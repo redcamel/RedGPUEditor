@@ -1,3 +1,4 @@
+import { ICON_SIZE } from '../iconSizes';
 import { RotateCcw } from 'lucide-react';
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { formatNumericWithCommas } from '../utils/parseMathExpression';
@@ -105,7 +106,7 @@ export function PointFalloffDiagram({
               aria-label="Reset Point Radius"
               onClick={onResetRadius}
             >
-              <RotateCcw size={11} />
+              <RotateCcw size={ICON_SIZE.XS} />
             </button>
           </EditorTooltip>
         ) : null}

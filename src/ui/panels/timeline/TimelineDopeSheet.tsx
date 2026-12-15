@@ -11,12 +11,44 @@ import {
 import type { KeyframeMoveSpec, KeyframeRef } from '../../../editor/controllers/TimelineController';
 import styles from './TimelinePanel.module.css';
 
+export interface TimelinePropertySubGroupView {
+  key: string;
+  label: string;
+  collapsed: boolean;
+  tracks: AnimationTrack[];
+}
+
 export interface TimelineNodeGroupView {
   nodeId: string;
   nodeName: string;
   missing: boolean;
   collapsed: boolean;
   tracks: AnimationTrack[];
+  subGroups: TimelinePropertySubGroupView[];
+}
+
+interface SummaryDragRef {
+  trackId: string;
+  keyframeId: string;
+  origTime: number;
+}
+
+function buildSummaryBuckets(tracks: AnimationTrack[]): Array<[number, SummaryDragRef[]]> {
+  const map = new Map<number, SummaryDragRef[]>();
+  for (let t = 0; t < tracks.length; t += 1) {
+    const track = tracks[t];
+    for (let k = 0; k < track.keyframes.length; k += 1) {
+      const kf = track.keyframes[k];
+      const bucketKey = Math.round(kf.time * 1000);
+      let list = map.get(bucketKey);
+      if (!list) {
+        list = [];
+        map.set(bucketKey, list);
+      }
+      list.push({ trackId: track.id, keyframeId: kf.id, origTime: kf.time });
+    }
+  }
+  return Array.from(map.entries());
 }
 
 export interface TimelineDopeSheetProps {
@@ -30,7 +62,7 @@ export interface TimelineDopeSheetProps {
   onSelectTrack: (trackId: string) => void;
   onSelectKeys: (nextKeys: Set<string>) => void;
   onMoveKeys: (moves: KeyframeMoveSpec[], mergeKey: string) => void;
-  onDuplicateKeys: (refs: KeyframeRef[], timeOffset: number) => KeyframeRef[];
+  onDuplicateKeys: (refs: KeyframeRef[], timeOffset: number, mergeKey?: string) => KeyframeRef[];
   onPanScrollTime: (nextScrollTime: number) => void;
   onZoomWheel: (event: ReactWheelEvent<HTMLDivElement>) => void;
 }
@@ -98,7 +130,8 @@ export function TimelineDopeSheet({
         duplicated = true;
         const created = onDuplicateKeys(
           workingRefs.map((r) => ({ trackId: r.trackId, keyframeId: r.keyframeId })),
-          0
+          0,
+          dragMergeKey
         );
         if (created.length === workingRefs.length) {
           workingRefs = created.map((c, idx) => ({
@@ -177,26 +210,44 @@ export function TimelineDopeSheet({
       if (w < 4 && h < 4) return;
       setMarquee({ x, y, w, h });
 
-      // Compute intersecting keyframes by row geometry (26px group + 24px track)
+      // Compute intersecting keyframes by row geometry (26px node group + 24px subGroup + 24px track)
       const nextSelected = new Set<string>(moveEvent.ctrlKey || moveEvent.shiftKey ? selectedKeyKeys : []);
       let rowY = 0;
       for (let g = 0; g < groups.length; g += 1) {
         const group = groups[g];
         rowY += 26;
         if (group.collapsed) continue;
-        for (let t = 0; t < group.tracks.length; t += 1) {
-          const track = group.tracks[t];
-          const rowCenterY = rowY + 12;
-          if (rowCenterY >= y && rowCenterY <= y + h) {
-            for (let k = 0; k < track.keyframes.length; k += 1) {
-              const kf = track.keyframes[k];
-              const kx = timeToX(kf.time);
-              if (kx >= x && kx <= x + w) {
-                nextSelected.add(makeKeyRefKey(track.id, kf.id));
+        for (let s = 0; s < group.subGroups.length; s += 1) {
+          const sub = group.subGroups[s];
+          const subCenterY = rowY + 12;
+          if (subCenterY >= y && subCenterY <= y + h) {
+            for (let t = 0; t < sub.tracks.length; t += 1) {
+              const track = sub.tracks[t];
+              for (let k = 0; k < track.keyframes.length; k += 1) {
+                const kf = track.keyframes[k];
+                const kx = timeToX(kf.time);
+                if (kx >= x && kx <= x + w) {
+                  nextSelected.add(makeKeyRefKey(track.id, kf.id));
+                }
               }
             }
           }
           rowY += 24;
+          if (sub.collapsed) continue;
+          for (let t = 0; t < sub.tracks.length; t += 1) {
+            const track = sub.tracks[t];
+            const rowCenterY = rowY + 12;
+            if (rowCenterY >= y && rowCenterY <= y + h) {
+              for (let k = 0; k < track.keyframes.length; k += 1) {
+                const kf = track.keyframes[k];
+                const kx = timeToX(kf.time);
+                if (kx >= x && kx <= x + w) {
+                  nextSelected.add(makeKeyRefKey(track.id, kf.id));
+                }
+              }
+            }
+            rowY += 24;
+          }
         }
       }
       onSelectKeys(nextSelected);
@@ -235,31 +286,17 @@ export function TimelineDopeSheet({
       />
 
       {groups.map((group) => {
-        // Aggregate summary keyframe timestamps across child tracks
-        const summaryMap = new Map<number, Array<{ trackId: string; keyframeId: string; origTime: number }>>();
-        for (let t = 0; t < group.tracks.length; t += 1) {
-          const track = group.tracks[t];
-          for (let k = 0; k < track.keyframes.length; k += 1) {
-            const kf = track.keyframes[k];
-            const bucketKey = Math.round(kf.time * 1000);
-            let list = summaryMap.get(bucketKey);
-            if (!list) {
-              list = [];
-              summaryMap.set(bucketKey, list);
-            }
-            list.push({ trackId: track.id, keyframeId: kf.id, origTime: kf.time });
-          }
-        }
+        const nodeSummary = buildSummaryBuckets(group.tracks);
 
         return (
           <div key={group.nodeId}>
             <div className={styles.sheetGroupRow}>
-              {Array.from(summaryMap.entries()).map(([bucketKey, refs]) => (
+              {nodeSummary.map(([bucketKey, refs]) => (
                 <span
                   key={bucketKey}
                   className={styles.summaryDiamond}
                   style={{ left: timeToX(bucketKey / 1000) }}
-                  title={`Summary Key (${(bucketKey / 1000).toFixed(2)}s · ${refs.length} channels) — Drag to move all`}
+                  title={`${group.nodeName} Summary (${(bucketKey / 1000).toFixed(2)}s · ${refs.length} channels) — Drag to move all`}
                   onPointerDown={(event) => {
                     const nextSel = new Set<string>();
                     for (let i = 0; i < refs.length; i += 1) {
@@ -273,75 +310,99 @@ export function TimelineDopeSheet({
             </div>
 
             {!group.collapsed
-              ? group.tracks.map((track) => {
-                  const meta = ANIMATION_PROPERTY_META[track.property];
-                  const isTrackSelected = selectedTrackId === track.id;
+              ? group.subGroups.map((sub) => {
+                  const subSummary = buildSummaryBuckets(sub.tracks);
                   return (
-                    <div
-                      key={track.id}
-                      className={
-                        isTrackSelected
-                          ? `${styles.sheetTrackRow} ${styles.sheetTrackRowSelected}`
-                          : styles.sheetTrackRow
-                      }
-                      onClick={() => onSelectTrack(track.id)}
-                    >
-                      {track.keyframes.map((kf) => {
-                        const refKey = makeKeyRefKey(track.id, kf.id);
-                        const isSelected = selectedKeyKeys.has(refKey);
-                        return (
+                    <div key={`${group.nodeId}:${sub.key}`}>
+                      <div className={styles.sheetSubGroupRow}>
+                        {subSummary.map(([bucketKey, refs]) => (
                           <span
-                            key={kf.id}
-                            className={
-                              isSelected
-                                ? `${styles.keyDiamond} ${styles.keyDiamondSelected}`
-                                : styles.keyDiamond
-                            }
-                            style={{
-                              left: timeToX(kf.time),
-                              backgroundColor: meta.channelColor,
-                            }}
-                            title={`${meta.label}: ${kf.value.toFixed(2)} @ ${kf.time.toFixed(2)}s (${kf.interpolation})`}
+                            key={bucketKey}
+                            className={styles.summaryDiamond}
+                            style={{ left: timeToX(bucketKey / 1000) }}
+                            title={`${sub.label} (${(bucketKey / 1000).toFixed(2)}s · ${refs.length} channels) — Drag to move`}
                             onPointerDown={(event) => {
-                              onSelectTrack(track.id);
-                              let nextSel = new Set(selectedKeyKeys);
-                              if (event.ctrlKey || event.metaKey || event.shiftKey) {
-                                if (nextSel.has(refKey)) {
-                                  nextSel.delete(refKey);
-                                } else {
-                                  nextSel.add(refKey);
-                                }
-                              } else if (!nextSel.has(refKey)) {
-                                nextSel = new Set([refKey]);
+                              const nextSel = new Set<string>();
+                              for (let i = 0; i < refs.length; i += 1) {
+                                nextSel.add(makeKeyRefKey(refs[i].trackId, refs[i].keyframeId));
                               }
                               onSelectKeys(nextSel);
-
-                              // Gather all selected keyframes for batch move
-                              const dragRefs: Array<{
-                                trackId: string;
-                                keyframeId: string;
-                                origTime: number;
-                              }> = [];
-                              for (let g = 0; g < groups.length; g += 1) {
-                                for (let ti = 0; ti < groups[g].tracks.length; ti += 1) {
-                                  const tr = groups[g].tracks[ti];
-                                  for (let ki = 0; ki < tr.keyframes.length; ki += 1) {
-                                    const kItem = tr.keyframes[ki];
-                                    if (nextSel.has(makeKeyRefKey(tr.id, kItem.id))) {
-                                      dragRefs.push({
-                                        trackId: tr.id,
-                                        keyframeId: kItem.id,
-                                        origTime: kItem.time,
-                                      });
-                                    }
-                                  }
-                                }
-                              }
-                              startKeyDrag(event, dragRefs);
+                              startKeyDrag(event, refs);
                             }}
                           />
-                        );
-                      })}
+                        ))}
+                      </div>
+
+                      {!sub.collapsed
+                        ? sub.tracks.map((track) => {
+                            const meta = ANIMATION_PROPERTY_META[track.property];
+                            const isTrackSelected = selectedTrackId === track.id;
+                            return (
+                              <div
+                                key={track.id}
+                                className={
+                                  isTrackSelected
+                                    ? `${styles.sheetTrackRow} ${styles.sheetTrackRowSelected}`
+                                    : styles.sheetTrackRow
+                                }
+                                onClick={() => onSelectTrack(track.id)}
+                              >
+                                {track.keyframes.map((kf) => {
+                                  const refKey = makeKeyRefKey(track.id, kf.id);
+                                  const isSelected = selectedKeyKeys.has(refKey);
+                                  return (
+                                    <span
+                                      key={kf.id}
+                                      className={
+                                        isSelected
+                                          ? `${styles.keyDiamond} ${styles.keyDiamondSelected}`
+                                          : styles.keyDiamond
+                                      }
+                                      style={{
+                                        left: timeToX(kf.time),
+                                        backgroundColor: meta.channelColor,
+                                      }}
+                                      title={`${meta.label}: ${kf.value.toFixed(2)} @ ${kf.time.toFixed(2)}s (${kf.interpolation})`}
+                                      onPointerDown={(event) => {
+                                        onSelectTrack(track.id);
+                                        let nextSel = new Set(selectedKeyKeys);
+                                        if (event.ctrlKey || event.metaKey || event.shiftKey) {
+                                          if (nextSel.has(refKey)) {
+                                            nextSel.delete(refKey);
+                                          } else {
+                                            nextSel.add(refKey);
+                                          }
+                                        } else if (!nextSel.has(refKey)) {
+                                          nextSel = new Set([refKey]);
+                                        }
+                                        onSelectKeys(nextSel);
+
+                                        // Gather all selected keyframes for batch move
+                                        const dragRefs: SummaryDragRef[] = [];
+                                        for (let g = 0; g < groups.length; g += 1) {
+                                          for (let ti = 0; ti < groups[g].tracks.length; ti += 1) {
+                                            const tr = groups[g].tracks[ti];
+                                            for (let ki = 0; ki < tr.keyframes.length; ki += 1) {
+                                              const kItem = tr.keyframes[ki];
+                                              if (nextSel.has(makeKeyRefKey(tr.id, kItem.id))) {
+                                                dragRefs.push({
+                                                  trackId: tr.id,
+                                                  keyframeId: kItem.id,
+                                                  origTime: kItem.time,
+                                                });
+                                              }
+                                            }
+                                          }
+                                        }
+                                        startKeyDrag(event, dragRefs);
+                                      }}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            );
+                          })
+                        : null}
                     </div>
                   );
                 })

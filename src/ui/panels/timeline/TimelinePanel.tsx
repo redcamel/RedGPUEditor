@@ -4,9 +4,6 @@ import {
   ChevronRight,
   Circle,
   Diamond,
-  Eye,
-  EyeOff,
-  List,
   Maximize2,
   Pause,
   Play,
@@ -16,8 +13,10 @@ import {
   SkipForward,
   Square,
   Trash2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-import { Popover } from 'radix-ui';
+import { Popover, Slider } from 'radix-ui';
 import {
   useCallback,
   useEffect,
@@ -33,11 +32,13 @@ import {
   TANGENT_MODE,
   type AnimationInterpolation,
   type AnimationPropertyPath,
+  type AnimationTrack,
   type TangentMode,
 } from '../../../editor/core/AnimationTypes';
 import { NODE_KIND, is2DNodeKind, isLightNodeKind } from '../../../editor/core/PrimitiveTypes';
 import type { KeyframeRef } from '../../../editor/controllers/TimelineController';
 import { EditorTooltip } from '../../components/EditorTooltip';
+import { SelectInput, type SelectOption } from '../../components/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useHierarchyRevision,
@@ -50,6 +51,7 @@ import {
   TimelineDopeSheet,
   parseKeyRefKey,
   type TimelineNodeGroupView,
+  type TimelinePropertySubGroupView,
 } from './TimelineDopeSheet';
 import { TimelineRuler } from './TimelineRuler';
 import styles from './TimelinePanel.module.css';
@@ -89,6 +91,110 @@ const UI2D_PROPERTIES: AnimationPropertyPath[] = [
   ANIMATION_PROPERTY.UI2D_OPACITY,
 ];
 
+const FPS_OPTIONS: SelectOption[] = [
+  { value: '24', label: '24 fps' },
+  { value: '30', label: '30 fps' },
+  { value: '60', label: '60 fps' },
+];
+
+const INTERPOLATION_OPTIONS: SelectOption<AnimationInterpolation>[] = [
+  { value: ANIMATION_INTERPOLATION.BEZIER, label: 'Bezier' },
+  { value: ANIMATION_INTERPOLATION.LINEAR, label: 'Linear' },
+  { value: ANIMATION_INTERPOLATION.STEP, label: 'Step' },
+];
+
+const TANGENT_MODE_OPTIONS: SelectOption<TangentMode>[] = [
+  { value: TANGENT_MODE.AUTO, label: 'Auto' },
+  { value: TANGENT_MODE.ALIGNED, label: 'Aligned' },
+  { value: TANGENT_MODE.BROKEN, label: 'Broken' },
+];
+
+function resolveTrackSubGroup(property: AnimationPropertyPath): {
+  key: string;
+  label: string;
+  channelLabel: string;
+} {
+  switch (property) {
+    case ANIMATION_PROPERTY.POS_X:
+      return { key: 'position', label: 'Position', channelLabel: 'X' };
+    case ANIMATION_PROPERTY.POS_Y:
+      return { key: 'position', label: 'Position', channelLabel: 'Y' };
+    case ANIMATION_PROPERTY.POS_Z:
+      return { key: 'position', label: 'Position', channelLabel: 'Z' };
+    case ANIMATION_PROPERTY.ROT_X:
+      return { key: 'rotation', label: 'Rotation', channelLabel: 'X' };
+    case ANIMATION_PROPERTY.ROT_Y:
+      return { key: 'rotation', label: 'Rotation', channelLabel: 'Y' };
+    case ANIMATION_PROPERTY.ROT_Z:
+      return { key: 'rotation', label: 'Rotation', channelLabel: 'Z' };
+    case ANIMATION_PROPERTY.SCALE_X:
+      return { key: 'scale', label: 'Scale', channelLabel: 'X' };
+    case ANIMATION_PROPERTY.SCALE_Y:
+      return { key: 'scale', label: 'Scale', channelLabel: 'Y' };
+    case ANIMATION_PROPERTY.SCALE_Z:
+      return { key: 'scale', label: 'Scale', channelLabel: 'Z' };
+    case ANIMATION_PROPERTY.MAT_OPACITY:
+    case ANIMATION_PROPERTY.MAT_ROUGHNESS:
+    case ANIMATION_PROPERTY.MAT_METALLIC:
+    case ANIMATION_PROPERTY.MAT_EMISSIVE_STRENGTH:
+      return {
+        key: 'material',
+        label: 'Material',
+        channelLabel: ANIMATION_PROPERTY_META[property].shortLabel,
+      };
+    case ANIMATION_PROPERTY.LIGHT_INTENSITY:
+    case ANIMATION_PROPERTY.LIGHT_ELEVATION:
+    case ANIMATION_PROPERTY.LIGHT_AZIMUTH:
+      return {
+        key: 'light',
+        label: 'Light',
+        channelLabel: ANIMATION_PROPERTY_META[property].shortLabel,
+      };
+    case ANIMATION_PROPERTY.CAMERA_FOV:
+      return {
+        key: 'camera',
+        label: 'Camera',
+        channelLabel: ANIMATION_PROPERTY_META[property].shortLabel,
+      };
+    case ANIMATION_PROPERTY.UI2D_X:
+    case ANIMATION_PROPERTY.UI2D_Y:
+    case ANIMATION_PROPERTY.UI2D_ROT:
+    case ANIMATION_PROPERTY.UI2D_SCALE_X:
+    case ANIMATION_PROPERTY.UI2D_SCALE_Y:
+    case ANIMATION_PROPERTY.UI2D_OPACITY:
+      return {
+        key: 'ui2d',
+        label: 'UI 2D',
+        channelLabel: ANIMATION_PROPERTY_META[property].shortLabel,
+      };
+  }
+}
+
+type KeyAtTimeStatus = 'all' | 'partial' | 'none';
+
+function getTracksKeyStatus(tracks: AnimationTrack[], time: number): KeyAtTimeStatus {
+  if (tracks.length === 0) return 'none';
+  let keyedCount = 0;
+  for (let i = 0; i < tracks.length; i += 1) {
+    const kfs = tracks[i].keyframes;
+    for (let k = 0; k < kfs.length; k += 1) {
+      if (Math.abs(kfs[k].time - time) <= 1e-4) {
+        keyedCount += 1;
+        break;
+      }
+    }
+  }
+  if (keyedCount === 0) return 'none';
+  return keyedCount === tracks.length ? 'all' : 'partial';
+}
+
+function formatKeyTooltip(label: string, status: KeyAtTimeStatus, time: number): string {
+  const t = `${time.toFixed(2)}s`;
+  if (status === 'all') return `${label} — Keyed at ${t} (Click to update)`;
+  if (status === 'partial') return `${label} — Partially keyed at ${t} (Click to key all)`;
+  return `${label} — Set keyframe at ${t}`;
+}
+
 export function TimelinePanel() {
   const app = useEditorApp();
   const timelineRev = useTimelineRevision();
@@ -101,9 +207,11 @@ export function TimelinePanel() {
   const [scrollTime, setScrollTime] = useState(0);
   const [canvasWidthPx, setCanvasWidthPx] = useState(600);
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(() => new Set());
+  const [expandedSubGroups, setExpandedSubGroups] = useState<Set<string>>(() => new Set());
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [selectedKeyKeys, setSelectedKeyKeys] = useState<Set<string>>(() => new Set());
   const [addTrackOpen, setAddTrackOpen] = useState(false);
+  const [staticTime, setStaticTime] = useState(() => app.timeline.currentTime);
 
   const canvasAreaRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
@@ -130,14 +238,23 @@ export function TimelinePanel() {
         const frame = Math.round(time * clip.fps);
         timeReadoutRef.current.textContent = `${time.toFixed(2)}s · F${frame}`;
       }
+      if (!app.timeline.isPlaying) {
+        setStaticTime(time);
+      }
     },
-    [clip.fps]
+    [app, clip.fps]
   );
 
   useEffect(() => {
     syncPlayheadDom(app.timeline.currentTime);
     return app.timeline.onTimeUpdate(syncPlayheadDom);
   }, [app, syncPlayheadDom, pixelsPerSecond, scrollTime]);
+
+  useEffect(() => {
+    if (!playback.isPlaying) {
+      setStaticTime(app.timeline.currentTime);
+    }
+  }, [app, playback.isPlaying]);
 
   useEffect(() => {
     const el = canvasAreaRef.current;
@@ -152,10 +269,12 @@ export function TimelinePanel() {
 
   const groups = useMemo<TimelineNodeGroupView[]>(() => {
     const byNode = new Map<string, TimelineNodeGroupView>();
+    const subMaps = new Map<string, Map<string, TimelinePropertySubGroupView>>();
     for (let i = 0; i < clip.tracks.length; i += 1) {
       const track = clip.tracks[i];
       let group = byNode.get(track.nodeId);
-      if (!group) {
+      let subMap = subMaps.get(track.nodeId);
+      if (!group || !subMap) {
         const obj = app.idMap.getObject<{ name?: string }>(track.nodeId);
         group = {
           nodeId: track.nodeId,
@@ -163,13 +282,36 @@ export function TimelinePanel() {
           missing: !obj,
           collapsed: collapsedNodes.has(track.nodeId),
           tracks: [],
+          subGroups: [],
         };
+        subMap = new Map<string, TimelinePropertySubGroupView>();
         byNode.set(track.nodeId, group);
+        subMaps.set(track.nodeId, subMap);
       }
       group.tracks.push(track);
+
+      const subInfo = resolveTrackSubGroup(track.property);
+      const subId = `${track.nodeId}:${subInfo.key}`;
+      let sub = subMap.get(subInfo.key);
+      if (!sub) {
+        sub = {
+          key: subInfo.key,
+          label: subInfo.label,
+          collapsed: !expandedSubGroups.has(subId),
+          tracks: [],
+        };
+        subMap.set(subInfo.key, sub);
+        group.subGroups.push(sub);
+      }
+      sub.tracks.push(track);
     }
     return Array.from(byNode.values());
-  }, [app, clip.tracks, collapsedNodes]);
+  }, [app, clip.tracks, collapsedNodes, expandedSubGroups]);
+
+  const clipOptions = useMemo<SelectOption[]>(
+    () => clips.map((c) => ({ value: c.id, label: c.name })),
+    [clips]
+  );
 
   const primarySelectedKey = useMemo(() => {
     if (selectedKeyKeys.size !== 1) return null;
@@ -256,18 +398,14 @@ export function TimelinePanel() {
     >
       <div className={styles.toolbar}>
         <div className={styles.toolbarGroup}>
-          <select
-            className={styles.selectCompact}
-            aria-label="Animation Clip"
+          <SelectInput
             value={clip.id}
-            onChange={(event) => app.timeline.setActiveClip(event.target.value)}
-          >
-            {clips.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            options={clipOptions}
+            onChange={(nextId) => app.timeline.setActiveClip(nextId)}
+            ariaLabel="Animation Clip"
+            variant="compact"
+            menuMinWidth={150}
+          />
           <EditorTooltip content="New Animation Clip">
             <button
               type="button"
@@ -375,56 +513,105 @@ export function TimelinePanel() {
               }
             }}
           />
-          <select
-            className={styles.selectCompact}
-            aria-label="FPS"
-            value={clip.fps}
-            onChange={(event) => app.timeline.updateClipMeta({ fps: Number(event.target.value) })}
-          >
-            <option value={24}>24 fps</option>
-            <option value={30}>30 fps</option>
-            <option value={60}>60 fps</option>
-          </select>
+          <SelectInput
+            value={String(clip.fps)}
+            options={FPS_OPTIONS}
+            onChange={(next) => app.timeline.updateClipMeta({ fps: Number(next) })}
+            ariaLabel="FPS"
+            variant="compact"
+            menuMinWidth={88}
+          />
 
           <span className={styles.divider} />
 
-          <EditorTooltip content="Frame All">
+          <div className={styles.zoomGroup}>
+            <EditorTooltip content="Zoom Out">
+              <button
+                type="button"
+                className={styles.iconBtn}
+                aria-label="Zoom Out"
+                onClick={() =>
+                  setPixelsPerSecond((prev) => Math.max(24, Math.round(prev / 1.25)))
+                }
+              >
+                <ZoomOut size={15} />
+              </button>
+            </EditorTooltip>
+            <EditorTooltip content="Timeline Zoom (Double-click to Frame All)">
+              <Slider.Root
+                className={styles.zoomSliderRoot}
+                min={24}
+                max={600}
+                step={4}
+                value={[Math.min(600, Math.round(pixelsPerSecond))]}
+                aria-label="Timeline Zoom"
+                onValueChange={(vals) => {
+                  const next = vals[0];
+                  if (typeof next === 'number' && Number.isFinite(next)) {
+                    setPixelsPerSecond(next);
+                  }
+                }}
+                onDoubleClick={handleFrameAll}
+              >
+                <Slider.Track className={styles.zoomSliderTrack}>
+                  <Slider.Range className={styles.zoomSliderRange} />
+                </Slider.Track>
+                <Slider.Thumb className={styles.zoomSliderThumb} aria-label="Timeline Zoom" />
+              </Slider.Root>
+            </EditorTooltip>
+            <EditorTooltip content="Zoom In">
+              <button
+                type="button"
+                className={styles.iconBtn}
+                aria-label="Zoom In"
+                onClick={() =>
+                  setPixelsPerSecond((prev) => Math.min(600, Math.round(prev * 1.25)))
+                }
+              >
+                <ZoomIn size={15} />
+              </button>
+            </EditorTooltip>
+            <EditorTooltip content="Frame All">
+              <button
+                type="button"
+                className={styles.iconBtn}
+                aria-label="Frame All"
+                onClick={handleFrameAll}
+              >
+                <Maximize2 size={14} />
+              </button>
+            </EditorTooltip>
+          </div>
+
+          <EditorTooltip
+            content={
+              viewMode === TIMELINE_VIEW_MODE.CURVES
+                ? 'Switch to Dope Sheet'
+                : 'Switch to Curve Editor'
+            }
+          >
             <button
               type="button"
-              className={styles.iconBtn}
-              aria-label="Frame All"
-              onClick={handleFrameAll}
+              className={
+                viewMode === TIMELINE_VIEW_MODE.CURVES
+                  ? `${styles.iconBtn} ${styles.iconBtnActive}`
+                  : styles.iconBtn
+              }
+              data-testid="timeline-mode-curves"
+              aria-label="Toggle Curve Editor"
+              aria-pressed={viewMode === TIMELINE_VIEW_MODE.CURVES}
+              onClick={() =>
+                setViewMode((prev) =>
+                  prev === TIMELINE_VIEW_MODE.CURVES
+                    ? TIMELINE_VIEW_MODE.DOPE_SHEET
+                    : TIMELINE_VIEW_MODE.CURVES
+                )
+              }
             >
-              <Maximize2 size={12} />
+              <Activity size={12} />
+              <span>Curves</span>
             </button>
           </EditorTooltip>
-
-          <button
-            type="button"
-            className={
-              viewMode === TIMELINE_VIEW_MODE.DOPE_SHEET
-                ? `${styles.iconBtn} ${styles.iconBtnActive}`
-                : styles.iconBtn
-            }
-            data-testid="timeline-mode-dopesheet"
-            onClick={() => setViewMode(TIMELINE_VIEW_MODE.DOPE_SHEET)}
-          >
-            <List size={12} />
-            <span>Dope</span>
-          </button>
-          <button
-            type="button"
-            className={
-              viewMode === TIMELINE_VIEW_MODE.CURVES
-                ? `${styles.iconBtn} ${styles.iconBtnActive}`
-                : styles.iconBtn
-            }
-            data-testid="timeline-mode-curves"
-            onClick={() => setViewMode(TIMELINE_VIEW_MODE.CURVES)}
-          >
-            <Activity size={12} />
-            <span>Curves</span>
-          </button>
         </div>
       </div>
 
@@ -471,39 +658,35 @@ export function TimelinePanel() {
               }
             }}
           />
-          <select
-            className={styles.selectCompact}
-            aria-label="Interpolation"
+          <SelectInput
             value={primarySelectedKey.kf.interpolation}
-            onChange={(event) => {
+            options={INTERPOLATION_OPTIONS}
+            onChange={(next) => {
               app.timeline.updateKeyframeProps(
                 primarySelectedKey.track.id,
                 primarySelectedKey.kf.id,
-                { interpolation: event.target.value as AnimationInterpolation }
+                { interpolation: next }
               );
             }}
-          >
-            <option value={ANIMATION_INTERPOLATION.BEZIER}>Bezier</option>
-            <option value={ANIMATION_INTERPOLATION.LINEAR}>Linear</option>
-            <option value={ANIMATION_INTERPOLATION.STEP}>Step</option>
-          </select>
+            ariaLabel="Interpolation"
+            variant="compact"
+            menuMinWidth={96}
+          />
           {primarySelectedKey.kf.interpolation === ANIMATION_INTERPOLATION.BEZIER ? (
-            <select
-              className={styles.selectCompact}
-              aria-label="Tangent Mode"
+            <SelectInput
               value={primarySelectedKey.kf.tangentMode}
-              onChange={(event) => {
+              options={TANGENT_MODE_OPTIONS}
+              onChange={(next) => {
                 app.timeline.updateKeyframeProps(
                   primarySelectedKey.track.id,
                   primarySelectedKey.kf.id,
-                  { tangentMode: event.target.value as TangentMode }
+                  { tangentMode: next }
                 );
               }}
-            >
-              <option value={TANGENT_MODE.AUTO}>Auto</option>
-              <option value={TANGENT_MODE.ALIGNED}>Aligned</option>
-              <option value={TANGENT_MODE.BROKEN}>Broken</option>
-            </select>
+              ariaLabel="Tangent Mode"
+              variant="compact"
+              menuMinWidth={96}
+            />
           ) : null}
           <button
             type="button"
@@ -577,96 +760,225 @@ export function TimelinePanel() {
                 <span>Select an object and click + or ◆ in Inspector.</span>
               </div>
             ) : (
-              groups.map((group) => (
-                <div key={group.nodeId}>
-                  <div className={styles.nodeGroupRow}>
-                    <button
-                      type="button"
-                      className={styles.nodeGroupBtn}
-                      onClick={() => {
-                        setCollapsedNodes((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(group.nodeId)) next.delete(group.nodeId);
-                          else next.add(group.nodeId);
-                          return next;
-                        });
-                      }}
-                    >
-                      {group.collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-                      <span className={styles.nodeGroupName}>{group.nodeName}</span>
-                    </button>
-                    {group.missing ? <span className={styles.missingTag}>Missing</span> : null}
-                  </div>
-
-                  {!group.collapsed
-                    ? group.tracks.map((track) => {
-                        const meta = ANIMATION_PROPERTY_META[track.property];
-                        const isSelected = selectedTrackId === track.id;
-                        const rowCls = [
-                          styles.trackRow,
-                          isSelected ? styles.trackRowSelected : '',
-                          !track.enabled ? styles.trackRowMuted : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ');
-                        return (
-                          <div
-                            key={track.id}
-                            className={rowCls}
-                            onClick={() => setSelectedTrackId(track.id)}
+              groups.map((group) => {
+                const nodeKeyStatus = getTracksKeyStatus(group.tracks, staticTime);
+                return (
+                  <div key={group.nodeId}>
+                    <div className={styles.nodeGroupRow}>
+                      <button
+                        type="button"
+                        className={styles.nodeGroupBtn}
+                        onClick={() => {
+                          setCollapsedNodes((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(group.nodeId)) next.delete(group.nodeId);
+                            else next.add(group.nodeId);
+                            return next;
+                          });
+                        }}
+                      >
+                        {group.collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                        <span className={styles.nodeGroupName}>{group.nodeName}</span>
+                      </button>
+                      {group.missing ? <span className={styles.missingTag}>Missing</span> : null}
+                      <span className={styles.trackActions}>
+                        <EditorTooltip
+                          content={formatKeyTooltip(group.nodeName, nodeKeyStatus, staticTime)}
+                        >
+                          <button
+                            type="button"
+                            className={[
+                              styles.miniBtn,
+                              nodeKeyStatus === 'all' ? styles.keyBtnActive : '',
+                              nodeKeyStatus === 'partial' ? styles.keyBtnPartial : '',
+                              nodeKeyStatus === 'none' ? styles.keyBtnIdle : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            aria-label={`Keyframe ${group.nodeName}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              app.timeline.upsertKeyframesBatch(
+                                group.nodeId,
+                                group.tracks.map((tr) => tr.property),
+                                app.timeline.currentTime
+                              );
+                            }}
                           >
-                            <span className={styles.trackLabelWrap}>
-                              <span
-                                className={styles.channelDot}
-                                style={{ backgroundColor: meta.channelColor }}
-                              />
-                              <span className={styles.trackName}>{meta.shortLabel}</span>
-                            </span>
-                            <span className={styles.trackActions}>
-                              <button
-                                type="button"
-                                className={styles.miniBtn}
-                                title="Set Keyframe at Current Time"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  app.timeline.upsertKeyframe(
-                                    track.nodeId,
-                                    track.property,
-                                    app.timeline.currentTime
-                                  );
-                                }}
-                              >
-                                <Diamond size={10} />
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.miniBtn}
-                                title={track.enabled ? 'Mute Track' : 'Unmute Track'}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  app.timeline.toggleTrackEnabled(track.id);
-                                }}
-                              >
-                                {track.enabled ? <Eye size={11} /> : <EyeOff size={11} />}
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.miniBtn}
-                                title="Remove Track"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  app.timeline.removeTrack(track.id);
-                                }}
-                              >
-                                <Trash2 size={11} />
-                              </button>
-                            </span>
-                          </div>
-                        );
-                      })
-                    : null}
-                </div>
-              ))
+                            <Diamond
+                              size={10}
+                              fill={nodeKeyStatus === 'all' ? 'currentColor' : 'none'}
+                            />
+                          </button>
+                        </EditorTooltip>
+                        <EditorTooltip content={`Remove all ${group.nodeName} tracks`}>
+                          <button
+                            type="button"
+                            className={styles.miniBtn}
+                            aria-label={`Remove ${group.nodeName} tracks`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              app.timeline.removeTracks(group.tracks.map((tr) => tr.id));
+                            }}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </EditorTooltip>
+                      </span>
+                    </div>
+
+                    {!group.collapsed
+                      ? group.subGroups.map((sub) => {
+                          const subId = `${group.nodeId}:${sub.key}`;
+                          const subKeyStatus = getTracksKeyStatus(sub.tracks, staticTime);
+                          return (
+                            <div key={subId}>
+                              <div className={styles.subGroupRow}>
+                                <button
+                                  type="button"
+                                  className={styles.nodeGroupBtn}
+                                  onClick={() => {
+                                    setExpandedSubGroups((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(subId)) next.delete(subId);
+                                      else next.add(subId);
+                                      return next;
+                                    });
+                                  }}
+                                >
+                                  {sub.collapsed ? (
+                                    <ChevronRight size={11} />
+                                  ) : (
+                                    <ChevronDown size={11} />
+                                  )}
+                                  <span className={styles.nodeGroupName}>{sub.label}</span>
+                                </button>
+                                <span className={styles.trackActions}>
+                                  <EditorTooltip
+                                    content={formatKeyTooltip(sub.label, subKeyStatus, staticTime)}
+                                  >
+                                    <button
+                                      type="button"
+                                      className={[
+                                        styles.miniBtn,
+                                        subKeyStatus === 'all' ? styles.keyBtnActive : '',
+                                        subKeyStatus === 'partial' ? styles.keyBtnPartial : '',
+                                        subKeyStatus === 'none' ? styles.keyBtnIdle : '',
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' ')}
+                                      aria-label={`Keyframe ${sub.label}`}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        app.timeline.upsertKeyframesBatch(
+                                          group.nodeId,
+                                          sub.tracks.map((tr) => tr.property),
+                                          app.timeline.currentTime
+                                        );
+                                      }}
+                                    >
+                                      <Diamond
+                                        size={10}
+                                        fill={subKeyStatus === 'all' ? 'currentColor' : 'none'}
+                                      />
+                                    </button>
+                                  </EditorTooltip>
+                                  <EditorTooltip content={`Remove ${sub.label} tracks`}>
+                                    <button
+                                      type="button"
+                                      className={styles.miniBtn}
+                                      aria-label={`Remove ${sub.label} tracks`}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        app.timeline.removeTracks(sub.tracks.map((tr) => tr.id));
+                                      }}
+                                    >
+                                      <Trash2 size={11} />
+                                    </button>
+                                  </EditorTooltip>
+                                </span>
+                              </div>
+
+                              {!sub.collapsed
+                                ? sub.tracks.map((track) => {
+                                    const meta = ANIMATION_PROPERTY_META[track.property];
+                                    const subInfo = resolveTrackSubGroup(track.property);
+                                    const isSelected = selectedTrackId === track.id;
+                                    const chStatus = getTracksKeyStatus([track], staticTime);
+                                    const rowCls = isSelected
+                                      ? `${styles.trackRow} ${styles.trackRowSelected}`
+                                      : styles.trackRow;
+                                    return (
+                                      <div
+                                        key={track.id}
+                                        className={rowCls}
+                                        onClick={() => setSelectedTrackId(track.id)}
+                                      >
+                                        <span className={styles.trackLabelWrap}>
+                                          <span
+                                            className={styles.channelDot}
+                                            style={{ backgroundColor: meta.channelColor }}
+                                          />
+                                          <span className={styles.trackName}>
+                                            {subInfo.channelLabel}
+                                          </span>
+                                        </span>
+                                        <span className={styles.trackActions}>
+                                          <EditorTooltip
+                                            content={formatKeyTooltip(
+                                              meta.label,
+                                              chStatus,
+                                              staticTime
+                                            )}
+                                          >
+                                            <button
+                                              type="button"
+                                              className={
+                                                chStatus === 'all'
+                                                  ? `${styles.miniBtn} ${styles.keyBtnActive}`
+                                                  : `${styles.miniBtn} ${styles.keyBtnIdle}`
+                                              }
+                                              aria-label={`Keyframe ${meta.label}`}
+                                              onClick={(event) => {
+                                                event.stopPropagation();
+                                                app.timeline.upsertKeyframe(
+                                                  track.nodeId,
+                                                  track.property,
+                                                  app.timeline.currentTime
+                                                );
+                                              }}
+                                            >
+                                              <Diamond
+                                                size={10}
+                                                fill={chStatus === 'all' ? 'currentColor' : 'none'}
+                                              />
+                                            </button>
+                                          </EditorTooltip>
+                                          <EditorTooltip content="Remove Track">
+                                            <button
+                                              type="button"
+                                              className={styles.miniBtn}
+                                              aria-label={`Remove ${meta.label} Track`}
+                                              onClick={(event) => {
+                                                event.stopPropagation();
+                                                app.timeline.removeTrack(track.id);
+                                              }}
+                                            >
+                                              <Trash2 size={11} />
+                                            </button>
+                                          </EditorTooltip>
+                                        </span>
+                                      </div>
+                                    );
+                                  })
+                                : null}
+                            </div>
+                          );
+                        })
+                      : null}
+                  </div>
+                );
+              })
             )}
           </div>
         </div>
@@ -697,7 +1009,9 @@ export function TimelinePanel() {
               onSelectTrack={setSelectedTrackId}
               onSelectKeys={setSelectedKeyKeys}
               onMoveKeys={(moves, mergeKey) => app.timeline.moveKeyframes(moves, mergeKey)}
-              onDuplicateKeys={(refs, offset) => app.timeline.duplicateKeyframes(refs, offset)}
+              onDuplicateKeys={(refs, offset, mergeKey) =>
+                app.timeline.duplicateKeyframes(refs, offset, mergeKey)
+              }
               onPanScrollTime={setScrollTime}
               onZoomWheel={handleZoomWheel}
             />

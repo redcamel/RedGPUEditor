@@ -120,4 +120,131 @@ describe('TimelineController playback isolation & Auto-Key', () => {
     expect(timeline.activeClip.tracks.length).toBe(1);
     expect(timeline.activeClip.tracks[0].keyframes[0].value).toBeCloseTo(0.4, 4);
   });
+
+  it('upsertKeyframesBatch and removeTracks each push exactly 1 Undo step', () => {
+    const { timeline, history } = createMockTimelineEnv();
+    const beforeUndo = history.undoCount;
+
+    const ok = timeline.upsertKeyframesBatch(
+      'box-1',
+      [ANIMATION_PROPERTY.POS_X, ANIMATION_PROPERTY.POS_Y, ANIMATION_PROPERTY.MAT_OPACITY],
+      0.5
+    );
+    expect(ok).toBe(true);
+    expect(timeline.activeClip.tracks.length).toBe(3);
+    expect(history.undoCount).toBe(beforeUndo + 1);
+
+    const trackIds = timeline.activeClip.tracks.map((t) => t.id);
+    expect(timeline.removeTracks(trackIds)).toBe(true);
+    expect(timeline.activeClip.tracks.length).toBe(0);
+    expect(history.undoCount).toBe(beforeUndo + 2);
+
+    // Single Undo restores all 3 removed tracks atomically
+    history.undo();
+    expect(timeline.activeClip.tracks.length).toBe(3);
+
+    // Second Undo reverts the batch insert atomically
+    history.undo();
+    expect(timeline.activeClip.tracks.length).toBe(0);
+  });
+
+  it('blocks Auto-Key during HistoryManager undo/redo so redo stack is never corrupted', () => {
+    const { timeline, history, props } = createMockTimelineEnv();
+    timeline.setAutoKeyEnabled(true);
+    timeline.seek(1.0);
+
+    history.execute({
+      name: 'Dummy Transform',
+      execute: () => {
+        props.set(`box-1|${ANIMATION_PROPERTY.POS_X}`, 9);
+      },
+      undo: () => {
+        props.set(`box-1|${ANIMATION_PROPERTY.POS_X}`, 1.5);
+        // Simulate PROPERTY_CHANGED firing during undo with source='inspector'
+        const recorded = timeline.recordAutoKeyFromPropertyChange('box-1', 'position', 'inspector');
+        expect(recorded).toBe(false);
+      },
+    });
+
+    expect(history.undo()).toBe(true);
+    expect(history.canRedo).toBe(true);
+    expect(history.redoCount).toBe(1);
+    timeline.dispose();
+  });
+
+  it('cancels pending debounced Auto-Key on immediate undo and preserves redo stack', async () => {
+    const { timeline, history, props } = createMockTimelineEnv();
+    timeline.setAutoKeyEnabled(true);
+    timeline.seek(1.0);
+
+    history.execute({
+      name: 'Drag Transform',
+      execute: () => {
+        props.set(`box-1|${ANIMATION_PROPERTY.POS_X}`, 12);
+        // Trigger Auto-Key while history.isExecuting === true (deferred 120ms)
+        timeline.recordAutoKeyFromPropertyChange('box-1', 'position', 'gizmo');
+      },
+      undo: () => {
+        props.set(`box-1|${ANIMATION_PROPERTY.POS_X}`, 1.5);
+      },
+    });
+
+    // Immediate Ctrl+Z before 120ms debounce fires
+    expect(history.undo()).toBe(true);
+    expect(history.redoCount).toBe(1);
+
+    // Wait past 120ms debounce window
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(history.redoCount).toBe(1);
+    expect(timeline.activeClip.tracks.length).toBe(0);
+    timeline.dispose();
+  });
+
+  it('merges Alt+Drag duplicateKeyframes + moveKeyframes into a single Undo step', () => {
+    const { timeline, history } = createMockTimelineEnv();
+    timeline.upsertKeyframe('box-1', ANIMATION_PROPERTY.POS_X, 0, 1.5);
+    const track = timeline.activeClip.tracks[0];
+    const origKf = track.keyframes[0];
+    const undoBeforeAltDrag = history.undoCount;
+
+    const dragMergeKey = 'tl-drag:test';
+    const created = timeline.duplicateKeyframes(
+      [{ trackId: track.id, keyframeId: origKf.id }],
+      0,
+      dragMergeKey
+    );
+    expect(created.length).toBe(1);
+    timeline.moveKeyframes(
+      [{ trackId: created[0].trackId, keyframeId: created[0].keyframeId, nextTime: 1.5 }],
+      dragMergeKey
+    );
+
+    expect(history.undoCount).toBe(undoBeforeAltDrag + 1);
+    expect(timeline.activeClip.tracks[0].keyframes.length).toBe(2);
+
+    // Single Ctrl+Z reverts BOTH duplicate + move
+    history.undo();
+    expect(timeline.activeClip.tracks[0].keyframes.length).toBe(1);
+    timeline.dispose();
+  });
+
+  it('auto-pauses playback when user triggers undo during active playback', () => {
+    const { timeline, history, props } = createMockTimelineEnv();
+    timeline.upsertKeyframe('box-1', ANIMATION_PROPERTY.POS_X, 0, 1.5);
+    timeline.upsertKeyframe('box-1', ANIMATION_PROPERTY.POS_X, 2, 11.5);
+
+    timeline.play();
+    timeline.tick(0.5);
+    expect(timeline.isPlaying).toBe(true);
+
+    // User presses Ctrl+Z while playing
+    expect(history.undo()).toBe(true);
+    expect(timeline.isPlaying).toBe(false);
+
+    // Subsequent tick must NOT overwrite the undone state
+    const valAfterUndo = props.get(`box-1|${ANIMATION_PROPERTY.POS_X}`);
+    timeline.tick(0.5);
+    expect(props.get(`box-1|${ANIMATION_PROPERTY.POS_X}`)).toBe(valAfterUndo);
+    timeline.dispose();
+  });
 });

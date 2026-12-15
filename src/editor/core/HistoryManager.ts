@@ -19,6 +19,8 @@ export class HistoryManager {
   #maxDepth: number;
   #mergeWindowMs: number;
   #now: () => number;
+  #executingDepth = 0;
+  #isReplaying = false;
 
   constructor(eventBus: EditorEventBus, options?: HistoryManagerOptions) {
     this.#eventBus = eventBus;
@@ -43,8 +45,21 @@ export class HistoryManager {
     return this.#redoStack.length;
   }
 
+  get isExecuting(): boolean {
+    return this.#executingDepth > 0;
+  }
+
+  get isReplaying(): boolean {
+    return this.#isReplaying;
+  }
+
   execute(command: EditorCommand): void {
-    command.execute();
+    this.#executingDepth += 1;
+    try {
+      command.execute();
+    } finally {
+      this.#executingDepth -= 1;
+    }
     this.#discardRedoStack();
 
     const now = this.#now();
@@ -76,9 +91,14 @@ export class HistoryManager {
     const entry = this.#undoStack.pop();
     if (!entry) return false;
 
-    entry.command.undo();
-    this.#redoStack.push(entry);
-    this.#emitHistoryChanged();
+    this.#isReplaying = true;
+    try {
+      entry.command.undo();
+      this.#redoStack.push(entry);
+      this.#emitHistoryChanged();
+    } finally {
+      this.#isReplaying = false;
+    }
     return true;
   }
 
@@ -86,9 +106,14 @@ export class HistoryManager {
     const entry = this.#redoStack.pop();
     if (!entry) return false;
 
-    entry.command.execute();
-    this.#undoStack.push(entry);
-    this.#emitHistoryChanged();
+    this.#isReplaying = true;
+    try {
+      entry.command.execute();
+      this.#undoStack.push(entry);
+      this.#emitHistoryChanged();
+    } finally {
+      this.#isReplaying = false;
+    }
     return true;
   }
 

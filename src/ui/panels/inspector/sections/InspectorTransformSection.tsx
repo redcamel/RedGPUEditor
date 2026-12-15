@@ -366,19 +366,26 @@ export function InspectorTransformSection({
                   aria-label="Keyframe Transform"
                   onClick={() => {
                     const t = app.timeline.currentTime;
-                    app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.POS_X, t);
-                    app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.POS_Y, t);
-                    app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.POS_Z, t);
-                    if (!hideRotation) {
-                      app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.ROT_X, t);
-                      app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.ROT_Y, t);
-                      app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.ROT_Z, t);
-                    }
-                    if (!hideScale) {
-                      app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.SCALE_X, t);
-                      app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.SCALE_Y, t);
-                      app.timeline.upsertKeyframe(targetId, ANIMATION_PROPERTY.SCALE_Z, t);
-                    }
+                    const props = [
+                      ANIMATION_PROPERTY.POS_X,
+                      ANIMATION_PROPERTY.POS_Y,
+                      ANIMATION_PROPERTY.POS_Z,
+                      ...(!hideRotation
+                        ? [
+                            ANIMATION_PROPERTY.ROT_X,
+                            ANIMATION_PROPERTY.ROT_Y,
+                            ANIMATION_PROPERTY.ROT_Z,
+                          ]
+                        : []),
+                      ...(!hideScale
+                        ? [
+                            ANIMATION_PROPERTY.SCALE_X,
+                            ANIMATION_PROPERTY.SCALE_Y,
+                            ANIMATION_PROPERTY.SCALE_Z,
+                          ]
+                        : []),
+                    ];
+                    app.timeline.upsertKeyframesBatch(targetId, props, t);
                     app.notify('info', `Keyframed Transform @ ${t.toFixed(2)}s`, 'Timeline');
                   }}
                 >

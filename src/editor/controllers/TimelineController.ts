@@ -54,12 +54,31 @@ export class TimelineController {
   #autoKeyEnabled: boolean = false;
   #savedBasePose: Map<string, SavedPoseEntry> = new Map();
   #timeListeners: Set<(time: number) => void> = new Set();
+  #pendingAutoKeyMap: Map<string, { nodeId: string; prop: AnimationPropertyPath; value: number; time: number }> = new Map();
+  #autoKeyFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  #unsubscribeHistory: Unsubscribe;
 
   constructor(ctx: EditorControllerContext) {
     this.#ctx = ctx;
     const initialClip = createDefaultAnimationClip('Main Sequence');
     this.#clips = [initialClip];
     this.#activeClipId = initialClip.id;
+    this.#unsubscribeHistory = this.#ctx.eventBus.on(EDITOR_EVENT.HISTORY_CHANGED, () => {
+      if (this.#ctx.history.isReplaying || this.#ctx.history.undoCount === 0) {
+        this.#clearPendingAutoKeys();
+      }
+      if (this.#ctx.history.isReplaying && this.#isPlaying) {
+        this.#savedBasePose.clear();
+        this.pause();
+      }
+    });
+  }
+
+  dispose(): void {
+    this.stop();
+    this.#clearPendingAutoKeys();
+    this.#unsubscribeHistory();
+    this.#timeListeners.clear();
   }
 
   get clips(): AnimationClip[] {
@@ -236,6 +255,7 @@ export class TimelineController {
   }
 
   stop(): void {
+    this.#clearPendingAutoKeys();
     const wasPlaying = this.#isPlaying;
     this.#isPlaying = false;
     this.#currentTime = 0;
@@ -384,13 +404,18 @@ export class TimelineController {
   }
 
   removeTrack(trackId: string): boolean {
-    return this.#commitMutation('Remove Animation Track', (draft) => {
+    return this.removeTracks([trackId]);
+  }
+
+  removeTracks(trackIds: string[]): boolean {
+    if (trackIds.length === 0) return false;
+    const idSet = new Set(trackIds);
+    return this.#commitMutation('Remove Animation Tracks', (draft) => {
       const clip = draft.clips.find((c) => c.id === draft.activeClipId);
       if (!clip) return false;
-      const idx = clip.tracks.findIndex((t) => t.id === trackId);
-      if (idx === -1) return false;
-      clip.tracks.splice(idx, 1);
-      return true;
+      const beforeLen = clip.tracks.length;
+      clip.tracks = clip.tracks.filter((t) => !idSet.has(t.id));
+      return clip.tracks.length !== beforeLen;
     });
   }
 
@@ -470,6 +495,55 @@ export class TimelineController {
     );
   }
 
+  upsertKeyframesBatch(
+    nodeId: string,
+    properties: AnimationPropertyPath[],
+    time: number
+  ): boolean {
+    if (properties.length === 0) return false;
+    const safeTime = Math.max(0, Number.isFinite(time) ? time : this.#currentTime);
+    const items: Array<{ prop: AnimationPropertyPath; value: number }> = [];
+    for (let i = 0; i < properties.length; i += 1) {
+      const prop = properties[i];
+      const val = this.#ctx.viewport.readAnimatedPropertyDirect(nodeId, prop);
+      if (val !== null && Number.isFinite(val)) {
+        items.push({ prop, value: val });
+      }
+    }
+    if (items.length === 0) return false;
+
+    return this.#commitMutation('Set Keyframes', (draft) => {
+      const clip = draft.clips.find((c) => c.id === draft.activeClipId);
+      if (!clip) return false;
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        let track = clip.tracks.find((t) => t.nodeId === nodeId && t.property === item.prop);
+        if (!track) {
+          track = {
+            id: createAnimationUid('trk'),
+            nodeId,
+            property: item.prop,
+            enabled: true,
+            keyframes: [],
+          };
+          clip.tracks.push(track);
+        }
+        const existing = track.keyframes.find((kf) => Math.abs(kf.time - safeTime) <= TIME_EPSILON);
+        if (existing) {
+          existing.value = item.value;
+        } else {
+          track.keyframes.push(createDefaultKeyframe(safeTime, item.value));
+          sortAndDedupeKeyframes(track.keyframes);
+        }
+        recomputeAutoTangents(track.keyframes);
+      }
+      if (safeTime > clip.duration) {
+        clip.duration = Math.min(600, Math.ceil(safeTime));
+      }
+      return true;
+    });
+  }
+
   toggleKeyframeAtCurrentTime(nodeId: string, property: AnimationPropertyPath): boolean {
     const track = this.activeClip.tracks.find(
       (t) => t.nodeId === nodeId && t.property === property
@@ -483,51 +557,35 @@ export class TimelineController {
     return this.upsertKeyframe(nodeId, property, this.#currentTime);
   }
 
-  recordAutoKeyFromPropertyChange(
-    nodeId: string,
-    property: string,
-    source?: string
+  #clearPendingAutoKeys(): void {
+    if (this.#autoKeyFlushTimer !== null) {
+      clearTimeout(this.#autoKeyFlushTimer);
+      this.#autoKeyFlushTimer = null;
+    }
+    this.#pendingAutoKeyMap.clear();
+  }
+
+  #commitAutoKeyItems(
+    items: Array<{ nodeId: string; prop: AnimationPropertyPath; value: number; time: number }>,
+    mergeKey: string
   ): boolean {
-    if (!this.#autoKeyEnabled || this.#isPlaying) return false;
-    if (!nodeId || source === 'undo' || source === 'redo' || source === 'timeline') {
-      return false;
-    }
-
-    const candidates = resolveAutoKeyCandidates(property);
-    if (candidates.length === 0) return false;
-
-    const currentTime = this.#currentTime;
-    const toRecord: Array<{ prop: AnimationPropertyPath; value: number }> = [];
-    for (let i = 0; i < candidates.length; i += 1) {
-      const prop = candidates[i];
-      const val = this.#ctx.viewport.readAnimatedPropertyDirect(nodeId, prop);
-      if (val === null) continue;
-      const existingTrack = this.activeClip.tracks.find(
-        (t) => t.nodeId === nodeId && t.property === prop
-      );
-      if (existingTrack && existingTrack.keyframes.length > 0) {
-        const evaluated = evaluateTrackAtTime(existingTrack, currentTime);
-        if (Math.abs(evaluated - val) <= 1e-4) continue;
-      }
-      toRecord.push({ prop, value: val });
-    }
-
-    if (toRecord.length === 0) return false;
-
-    const safeTime = Math.max(0, currentTime);
-    const mergeKey = `autokey:${nodeId}:${property}:${Math.round(safeTime * 1000)}`;
+    if (items.length === 0) return false;
     return this.#commitMutation(
       'Auto-Key',
       (draft) => {
         const clip = draft.clips.find((c) => c.id === draft.activeClipId);
         if (!clip) return false;
-        for (let i = 0; i < toRecord.length; i += 1) {
-          const item = toRecord[i];
-          let track = clip.tracks.find((t) => t.nodeId === nodeId && t.property === item.prop);
+        let maxTime = clip.duration;
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i];
+          const safeTime = Math.max(0, item.time);
+          let track = clip.tracks.find(
+            (t) => t.nodeId === item.nodeId && t.property === item.prop
+          );
           if (!track) {
             track = {
               id: createAnimationUid('trk'),
-              nodeId,
+              nodeId: item.nodeId,
               property: item.prop,
               enabled: true,
               keyframes: [],
@@ -542,14 +600,74 @@ export class TimelineController {
             sortAndDedupeKeyframes(track.keyframes);
           }
           recomputeAutoTangents(track.keyframes);
+          if (safeTime > maxTime) maxTime = safeTime;
         }
-        if (safeTime > clip.duration) {
-          clip.duration = Math.min(600, Math.ceil(safeTime));
+        if (maxTime > clip.duration) {
+          clip.duration = Math.min(600, Math.ceil(maxTime));
         }
         return true;
       },
       mergeKey
     );
+  }
+
+  recordAutoKeyFromPropertyChange(
+    nodeId: string,
+    property: string,
+    source?: string
+  ): boolean {
+    if (!this.#autoKeyEnabled || this.#isPlaying) return false;
+    if (this.#ctx.history.isReplaying) return false;
+    if (!nodeId || source === 'undo' || source === 'redo' || source === 'timeline') {
+      return false;
+    }
+
+    const candidates = resolveAutoKeyCandidates(property);
+    if (candidates.length === 0) return false;
+
+    const currentTime = this.#currentTime;
+    const toRecord: Array<{ nodeId: string; prop: AnimationPropertyPath; value: number; time: number }> = [];
+    for (let i = 0; i < candidates.length; i += 1) {
+      const prop = candidates[i];
+      const val = this.#ctx.viewport.readAnimatedPropertyDirect(nodeId, prop);
+      if (val === null) continue;
+      const existingTrack = this.activeClip.tracks.find(
+        (t) => t.nodeId === nodeId && t.property === prop
+      );
+      if (existingTrack && existingTrack.keyframes.length > 0) {
+        const evaluated = evaluateTrackAtTime(existingTrack, currentTime);
+        if (Math.abs(evaluated - val) <= 1e-4) continue;
+      }
+      toRecord.push({ nodeId, prop, value: val, time: currentTime });
+    }
+
+    if (toRecord.length === 0) return false;
+
+    // Never re-enter HistoryManager.execute() while another command is executing:
+    // defer & debounce so drag-scrub SetTransformCommand merging is never broken.
+    if (this.#ctx.history.isExecuting) {
+      for (let i = 0; i < toRecord.length; i += 1) {
+        const item = toRecord[i];
+        this.#pendingAutoKeyMap.set(`${item.nodeId}::${item.prop}`, item);
+      }
+      if (this.#autoKeyFlushTimer !== null) {
+        clearTimeout(this.#autoKeyFlushTimer);
+      }
+      this.#autoKeyFlushTimer = setTimeout(() => {
+        this.#autoKeyFlushTimer = null;
+        if (this.#ctx.history.isReplaying || this.#isPlaying || this.#pendingAutoKeyMap.size === 0) {
+          this.#pendingAutoKeyMap.clear();
+          return;
+        }
+        const batch = Array.from(this.#pendingAutoKeyMap.values());
+        this.#pendingAutoKeyMap.clear();
+        this.#commitAutoKeyItems(batch, `autokey:${Math.round(this.#currentTime * 1000)}`);
+      }, 120);
+      return true;
+    }
+
+    const mergeKey = `autokey:${nodeId}:${property}:${Math.round(currentTime * 1000)}`;
+    return this.#commitAutoKeyItems(toRecord, mergeKey);
   }
 
   removeKeyframes(refs: KeyframeRef[]): boolean {
@@ -629,38 +747,42 @@ export class TimelineController {
     );
   }
 
-  duplicateKeyframes(refs: KeyframeRef[], timeOffset: number): KeyframeRef[] {
+  duplicateKeyframes(refs: KeyframeRef[], timeOffset: number, mergeKey?: string): KeyframeRef[] {
     if (refs.length === 0) return [];
     const createdRefs: KeyframeRef[] = [];
-    this.#commitMutation('Duplicate Keyframes', (draft) => {
-      const clip = draft.clips.find((c) => c.id === draft.activeClipId);
-      if (!clip) return false;
-      const touched = new Set<AnimationTrack>();
-      for (let i = 0; i < refs.length; i += 1) {
-        const ref = refs[i];
-        const track = clip.tracks.find((t) => t.id === ref.trackId);
-        const orig = track?.keyframes.find((k) => k.id === ref.keyframeId);
-        if (!track || !orig) continue;
-        const nextTime = Math.max(0, Math.min(clip.duration, orig.time + timeOffset));
-        const copy: AnimationKeyframe = {
-          id: createAnimationUid('kf'),
-          time: nextTime,
-          value: orig.value,
-          interpolation: orig.interpolation,
-          inTangent: [orig.inTangent[0], orig.inTangent[1]],
-          outTangent: [orig.outTangent[0], orig.outTangent[1]],
-          tangentMode: orig.tangentMode,
-        };
-        track.keyframes.push(copy);
-        createdRefs.push({ trackId: track.id, keyframeId: copy.id });
-        touched.add(track);
-      }
-      for (const track of touched) {
-        sortAndDedupeKeyframes(track.keyframes);
-        recomputeAutoTangents(track.keyframes);
-      }
-      return createdRefs.length > 0;
-    });
+    this.#commitMutation(
+      'Duplicate Keyframes',
+      (draft) => {
+        const clip = draft.clips.find((c) => c.id === draft.activeClipId);
+        if (!clip) return false;
+        const touched = new Set<AnimationTrack>();
+        for (let i = 0; i < refs.length; i += 1) {
+          const ref = refs[i];
+          const track = clip.tracks.find((t) => t.id === ref.trackId);
+          const orig = track?.keyframes.find((k) => k.id === ref.keyframeId);
+          if (!track || !orig) continue;
+          const nextTime = Math.max(0, Math.min(clip.duration, orig.time + timeOffset));
+          const copy: AnimationKeyframe = {
+            id: createAnimationUid('kf'),
+            time: nextTime,
+            value: orig.value,
+            interpolation: orig.interpolation,
+            inTangent: [orig.inTangent[0], orig.inTangent[1]],
+            outTangent: [orig.outTangent[0], orig.outTangent[1]],
+            tangentMode: orig.tangentMode,
+          };
+          track.keyframes.push(copy);
+          createdRefs.push({ trackId: track.id, keyframeId: copy.id });
+          touched.add(track);
+        }
+        for (const track of touched) {
+          sortAndDedupeKeyframes(track.keyframes);
+          recomputeAutoTangents(track.keyframes);
+        }
+        return createdRefs.length > 0;
+      },
+      mergeKey
+    );
     return createdRefs;
   }
 

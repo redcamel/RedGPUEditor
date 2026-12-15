@@ -1467,7 +1467,7 @@ export class EditorApp {
       clearTimeout(this.#gltfThumbTimer);
       this.#gltfThumbTimer = null;
     }
-    this.#timeline.stop();
+    this.#timeline.dispose();
     this.#persistence.dispose();
     this.#materials.dispose();
     for (let i = 0; i < this.#eventUnsubscribers.length; i += 1) {

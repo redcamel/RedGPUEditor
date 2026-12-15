@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.4.0",
+  "sceneId": "demo-outdoor-hud",
+  "sceneName": "Outdoor Daylight & 2D HUD",
+  "environment": {
+    "skyMode": "skyAtmosphere",
+    "toneMappingMode": "ACESFilmicHill",
+    "exposure": 1.0
+  },
+  "postEffect": {
+    "aaMode": "taa"
+  },
+  "assets": {
+    "geometries": {
+      "geo-ground": { "id": "geo-ground", "kind": "geometry", "primitiveKind": "ground" },
+      "geo-box": { "id": "geo-box", "kind": "geometry", "primitiveKind": "box" }
+    },
+    "materials": {
+      "mat-ground": { "id": "mat-ground", "kind": "material", "colorHex": "#4b5563" },
+      "mat-pillar": { "id": "mat-pillar", "kind": "material", "colorHex": "#e2e8f0" }
+    }
+  },
+  "nodes": [
+    {
+      "id": "demo3-sun",
+      "name": "Daylight Sun",
+      "type": "group",
+      "nodeKind": "directionalLight",
+      "transform": { "x": 6, "y": 8, "z": 4, "rotationX": 0, "rotationY": 0, "rotationZ": 0, "scaleX": 1, "scaleY": 1, "scaleZ": 1 },
+      "light": { "colorHex": "#fffbeb", "intensity": 2.0 },
+      "children": []
+    },
+    {
+      "id": "demo3-ground",
+      "name": "Terrain Floor",
+      "type": "mesh",
+      "nodeKind": "ground",
+      "geometryId": "geo-ground",
+      "materialId": "mat-ground",
+      "colorHex": "#4b5563",
+      "transform": { "x": 0, "y": 0, "z": 0, "rotationX": 0, "rotationY": 0, "rotationZ": 0, "scaleX": 1.5, "scaleY": 1, "scaleZ": 1.5 },
+      "meshRenderState": { "castShadow": false, "receiveShadow": true },
+      "children": []
+    },
+    {
+      "id": "demo3-monolith",
+      "name": "Monolith",
+      "type": "mesh",
+      "nodeKind": "box",
+      "geometryId": "geo-box",
+      "materialId": "mat-pillar",
+      "colorHex": "#e2e8f0",
+      "transform": { "x": 0, "y": 1.2, "z": 0, "rotationX": 0, "rotationY": 18, "rotationZ": 0, "scaleX": 1.1, "scaleY": 2.4, "scaleZ": 0.4 },
+      "meshRenderState": { "castShadow": true, "receiveShadow": true },
+      "children": []
+    }
+  ],
+  "ui2d": [
+    {
+      "id": "demo3-hud-title",
+      "name": "HUD_Title",
+      "nodeKind": "textField2d",
+      "transform2D": {
+        "anchor": "top-left",
+        "offsetX": 24,
+        "offsetY": 24,
+        "rotation": 0,
+        "scaleX": 1,
+        "scaleY": 1,
+        "opacity": 1
+      },
+      "textField2D": {
+        "text": "RedGPU Editor · Outdoor Demo",
+        "fontFamily": "Inter, sans-serif",
+        "fontSize": 22,
+        "fontWeight": "600",
+        "color": "#ffffff",
+        "background": "rgba(11, 13, 18, 0.55)",
+        "padding": 10
+      },
+      "children": []
+    }
+  ]
+}

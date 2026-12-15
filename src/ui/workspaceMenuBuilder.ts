@@ -5,6 +5,8 @@ import {
   Code2,
   Compass,
   Copy,
+  FileArchive,
+  FileJson,
   FilePlus,
   FolderOpen,
   FolderPlus,
@@ -13,12 +15,14 @@ import {
   LayoutGrid,
   Monitor,
   Moon,
+  Package,
   Palette,
   Pencil,
   Redo2,
   RotateCcw,
   Save,
   SaveAll,
+  Sparkles,
   Sun,
   Trash2,
   Undo2,
@@ -30,6 +34,16 @@ import type {
   RedDokiaTopBarSchema,
 } from 'reddokia/react';
 import type { EditorApp } from '../editor/EditorApp';
+import type { RecentFileRecord } from '../editor/serialization/AutoSaveStore';
+import {
+  isLocalFileHandleLike,
+  isRedgpuPackageFilename,
+  type LocalFileHandleLike,
+} from '../editor/serialization/LocalSceneFileBridge';
+import {
+  OFFICIAL_DEMO_SCENES,
+  type OfficialDemoScene,
+} from '../editor/core/DemoSceneCatalog';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import {
   VIEW_GIZMO_STYLE,
@@ -48,8 +62,12 @@ const MENU_ICON_SVG = renderLucideIconsToSvgMap({
   newScene: FilePlus,
   openScene: FolderOpen,
   recentFiles: Clock,
+  recentPkg: FileArchive,
+  recentJson: FileJson,
+  demoScene: Sparkles,
   save: Save,
   saveAs: SaveAll,
+  exportWeb: Package,
   importAssets: Upload,
   undo: Undo2,
   redo: Redo2,
@@ -77,9 +95,14 @@ export interface WorkspaceMenuBuilderDeps {
   version: string;
   statusBar: RedDokiaStatusBarSchema;
   onRequestNewScene: () => void;
+  recentFiles: RecentFileRecord[];
   onRequestOpenScene: () => void;
+  onRequestOpenRecentFile: (handle: LocalFileHandleLike) => void;
+  onRequestClearRecentFiles: () => void;
+  onRequestOpenDemoScene: (demo: OfficialDemoScene) => void;
   onRequestSaveScene: () => void;
   onRequestSaveSceneAs: () => void;
+  onRequestExportWebProject: () => void;
   onRequestImportAssets: () => void;
   onChangeTheme: (themeId: EditorThemeId) => void;
 }
@@ -92,9 +115,14 @@ export function buildWorkspaceTopBarSchema(
     version,
     statusBar,
     onRequestNewScene,
+    recentFiles,
     onRequestOpenScene,
+    onRequestOpenRecentFile,
+    onRequestClearRecentFiles,
+    onRequestOpenDemoScene,
     onRequestSaveScene,
     onRequestSaveSceneAs,
+    onRequestExportWebProject,
     onRequestImportAssets,
     onChangeTheme,
   } = deps;
@@ -131,12 +159,53 @@ export function buildWorkspaceTopBarSchema(
             action: onRequestOpenScene,
           },
           {
-            id: 'recent-files',
-            label: 'Recent Files...',
+            id: 'open-recent',
+            label: 'Open Recent',
             icon: MENU_ICON_SVG.recentFiles,
-            action: () => {
-              app.eventBus.emit(EDITOR_EVENT.RECENT_FILES_DIALOG_REQUESTED, {});
-            },
+            items:
+              recentFiles.length > 0
+                ? [
+                    ...recentFiles.map((entry) => ({
+                      id: `recent:${entry.name}`,
+                      label: entry.name,
+                      icon: isRedgpuPackageFilename(entry.name)
+                        ? MENU_ICON_SVG.recentPkg
+                        : MENU_ICON_SVG.recentJson,
+                      action: () => {
+                        if (!isLocalFileHandleLike(entry.handle)) {
+                          app.notify('error', `Invalid file handle for "${entry.name}".`, 'File');
+                          return;
+                        }
+                        onRequestOpenRecentFile(entry.handle);
+                      },
+                    })),
+                    {
+                      id: 'recent:clear',
+                      label: 'Clear Recent Files',
+                      icon: MENU_ICON_SVG.delete,
+                      dividerBefore: true,
+                      action: onRequestClearRecentFiles,
+                    },
+                  ]
+                : [
+                    {
+                      id: 'recent:empty',
+                      label: 'No Recent Files',
+                      disabled: true,
+                      action: () => {},
+                    },
+                  ],
+          },
+          {
+            id: 'open-demo-scene',
+            label: 'Open Demo Scene',
+            icon: MENU_ICON_SVG.demoScene,
+            items: OFFICIAL_DEMO_SCENES.map((demo) => ({
+              id: demo.id,
+              label: demo.label,
+              icon: MENU_ICON_SVG.demoScene,
+              action: () => onRequestOpenDemoScene(demo),
+            })),
           },
           {
             id: 'save-scene',
@@ -154,10 +223,16 @@ export function buildWorkspaceTopBarSchema(
             action: onRequestSaveSceneAs,
           },
           {
+            id: 'export-web-project',
+            label: 'Export Web Project...',
+            icon: MENU_ICON_SVG.exportWeb,
+            dividerBefore: true,
+            action: onRequestExportWebProject,
+          },
+          {
             id: 'import-assets',
             label: 'Import Assets...',
             icon: MENU_ICON_SVG.importAssets,
-            dividerBefore: true,
             action: onRequestImportAssets,
           },
         ],

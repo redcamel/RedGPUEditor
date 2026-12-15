@@ -42,6 +42,17 @@ export function collectReferencedAssetIdsFromSceneJson(rawJson: string): string[
     if (rec.pbr && typeof rec.pbr === 'object') {
       walkPbr(rec.pbr);
     }
+    if (rec.customShader && typeof rec.customShader === 'object') {
+      const uniforms = (rec.customShader as { uniforms?: unknown }).uniforms;
+      if (Array.isArray(uniforms)) {
+        for (let i = 0; i < uniforms.length; i += 1) {
+          const entry = uniforms[i] as { kind?: unknown; value?: unknown } | undefined;
+          if (entry && entry.kind === 'texture') {
+            addTextureId(entry.value);
+          }
+        }
+      }
+    }
     if (rec.gltfSubnodeOverrides && typeof rec.gltfSubnodeOverrides === 'object') {
       const overrides = Object.values(rec.gltfSubnodeOverrides as Record<string, unknown>);
       for (let i = 0; i < overrides.length; i += 1) {
@@ -77,6 +88,12 @@ export function collectReferencedAssetIdsFromSceneJson(rawJson: string): string[
           addId(gltfKeys[i]);
         }
       }
+      if (assets.hdrEnvironments && typeof assets.hdrEnvironments === 'object') {
+        const hdrKeys = Object.keys(assets.hdrEnvironments as Record<string, unknown>);
+        for (let i = 0; i < hdrKeys.length; i += 1) {
+          addId(hdrKeys[i]);
+        }
+      }
       if (assets.materials && typeof assets.materials === 'object') {
         walkObject(Object.values(assets.materials as Record<string, unknown>));
       }
@@ -86,6 +103,7 @@ export function collectReferencedAssetIdsFromSceneJson(rawJson: string): string[
       walkObject(Object.values(parsed.sharedMaterials as Record<string, unknown>));
     }
     walkObject(parsed.nodes);
+    walkObject(parsed.ui2d);
     walkObject(parsed.ui2dNodes);
   } catch {
     return [];

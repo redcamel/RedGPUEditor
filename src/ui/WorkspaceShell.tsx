@@ -18,7 +18,9 @@ import {
 } from 'reddokia/react';
 import { ASSET_IMPORT_ACCEPT } from '../editor/assets/AssetImporter';
 import { isZipMagicBytes } from '../editor/assets/ZipArchivePacker';
+import type { OfficialDemoScene } from '../editor/core/DemoSceneCatalog';
 import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
+import type { RecentFileRecord } from '../editor/serialization/AutoSaveStore';
 import {
   isLocalFileHandleLike,
   stripSceneFileExtension,
@@ -56,9 +58,9 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { ExportProjectDialog } from './components/ExportProjectDialog';
 import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { NewSceneDialog } from './components/NewSceneDialog';
-import { RecentFilesDialog } from './components/RecentFilesDialog';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
 import { ToastContainer } from './components/ToastContainer';
 import { StatusBarLeft, StatusBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
@@ -113,7 +115,8 @@ function hasLayoutViewId(node: RedDokiaLayoutNode, targetViewId: string): boolea
 type PendingOpenIntent =
   | { kind: 'picker' }
   | { kind: 'handle'; handle: LocalFileHandleLike }
-  | { kind: 'file'; file: File };
+  | { kind: 'file'; file: File }
+  | { kind: 'demo'; demo: OfficialDemoScene };
 
 export function WorkspaceShell() {
   const app = useEditorApp();
@@ -124,8 +127,9 @@ export function WorkspaceShell() {
   const closingShaderGuardRef = useRef(false);
   const [themeId, setThemeId] = useState<EditorThemeId>(() => loadSavedEditorTheme());
   const [newSceneOpen, setNewSceneOpen] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [recentFilesOpen, setRecentFilesOpen] = useState(false);
+  const [recentFiles, setRecentFiles] = useState<RecentFileRecord[]>([]);
   const [pendingOpenIntent, setPendingOpenIntent] = useState<PendingOpenIntent | null>(null);
   const isDirty = useIsDirty();
   const sceneName = useSceneName();
@@ -181,6 +185,22 @@ export function WorkspaceShell() {
             );
           }
         });
+        return;
+      }
+      if (intent.kind === 'demo') {
+        void fetch(intent.demo.url)
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.text();
+          })
+          .then((jsonText) => {
+            app.importSceneJson(jsonText, { fallbackSceneName: intent.demo.label });
+            app.notify('success', `Loaded demo "${intent.demo.label}"`, 'Demo');
+          })
+          .catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            app.notify('error', `Failed to load demo: ${msg}`, 'Demo');
+          });
         return;
       }
       openRawSceneFile(intent.file);
@@ -277,13 +297,17 @@ export function WorkspaceShell() {
     const unsubShortcuts = app.eventBus.on(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, () => {
       setShortcutsOpen((prev) => !prev);
     });
-    const unsubRecent = app.eventBus.on(EDITOR_EVENT.RECENT_FILES_DIALOG_REQUESTED, () => {
-      setRecentFilesOpen(true);
-    });
+    const refreshRecentFiles = () => {
+      void app.listRecentFiles().then(setRecentFiles);
+    };
+    refreshRecentFiles();
+    const unsubLocalFile = app.eventBus.on(EDITOR_EVENT.LOCAL_FILE_CHANGED, refreshRecentFiles);
+    const unsubScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, refreshRecentFiles);
     return () => {
       unsubDrop();
       unsubShortcuts();
-      unsubRecent();
+      unsubLocalFile();
+      unsubScene();
     };
   }, [app, requestOpenIntent]);
 
@@ -406,10 +430,17 @@ export function WorkspaceShell() {
       app,
       version: EDITOR_VERSION,
       statusBar: nextStatusBar,
+      recentFiles,
       onRequestNewScene: () => setNewSceneOpen(true),
       onRequestOpenScene: handleOpenScene,
+      onRequestOpenRecentFile: (handle) => requestOpenIntent({ kind: 'handle', handle }),
+      onRequestClearRecentFiles: () => {
+        void app.clearRecentFiles().then(() => setRecentFiles([]));
+      },
+      onRequestOpenDemoScene: (demo) => requestOpenIntent({ kind: 'demo', demo }),
       onRequestSaveScene: handleSaveScene,
       onRequestSaveSceneAs: handleSaveSceneAs,
+      onRequestExportWebProject: () => setExportDialogOpen(true),
       onRequestImportAssets: () => assetInputRef.current?.click(),
       onChangeTheme: setThemeId,
     });
@@ -423,7 +454,7 @@ export function WorkspaceShell() {
         nextStatusBar
       ) as RedDokiaLayoutSchema,
     };
-  }, [app, handleOpenScene, handleSaveScene, handleSaveSceneAs]);
+  }, [app, recentFiles, handleOpenScene, handleSaveScene, handleSaveSceneAs, requestOpenIntent]);
 
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.LAYOUT_PRESET_REQUESTED, ({ presetId, openViewId }) => {
@@ -563,7 +594,9 @@ export function WorkspaceShell() {
             ? pendingOpenIntent.handle.name
             : pendingOpenIntent?.kind === 'file'
               ? pendingOpenIntent.file.name
-              : null
+              : pendingOpenIntent?.kind === 'demo'
+                ? pendingOpenIntent.demo.label
+                : null
         }
         onCancel={() => setPendingOpenIntent(null)}
         onSaveCurrent={() => {
@@ -582,12 +615,9 @@ export function WorkspaceShell() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
-      <RecentFilesDialog
-        open={recentFilesOpen}
-        onSelectHandle={(handle) => {
-          requestOpenIntent({ kind: 'handle', handle });
-        }}
-        onClose={() => setRecentFilesOpen(false)}
+      <ExportProjectDialog
+        open={exportDialogOpen}
+        onClose={() => setExportDialogOpen(false)}
       />
       <ToastContainer />
     </div>

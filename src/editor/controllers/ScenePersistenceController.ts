@@ -34,6 +34,11 @@ import {
   type LocalFileWritableData,
   type LocalSceneFileContent,
 } from '../serialization/LocalSceneFileBridge';
+import type { ExportLanguage } from '../serialization/CodeSnippetGenerator';
+import {
+  buildStandaloneHtmlBlob,
+  buildWebProjectZipBlob,
+} from '../serialization/WebProjectExporter';
 import {
   packRedgpuProjectPackage,
   unpackRedgpuProjectPackage,
@@ -456,6 +461,76 @@ export class ScenePersistenceController {
         this.#ctx.tasks.end(taskId);
       }
     }
+  }
+
+  async exportWebProjectZipBlob(options?: {
+    language?: ExportLanguage;
+    autoPlayAnimation?: boolean;
+  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    const sceneJson = this.exportSceneJson();
+    const assetIds = collectReferencedAssetIdsFromSceneJson(sceneJson);
+    const packedAssets: PackableProjectAsset[] = [];
+
+    for (let i = 0; i < assetIds.length; i += 1) {
+      const exported = await this.#ctx.assetImporter.exportAssetForPackage(assetIds[i]);
+      if (exported) packedAssets.push(exported);
+    }
+
+    let runtimeLoaderSource = '';
+    try {
+      const res = await fetch('/runtime/redgpu-scene-loader.js', { cache: 'no-store' });
+      if (res.ok) {
+        runtimeLoaderSource = await res.text();
+      }
+    } catch {
+      runtimeLoaderSource = '// Build runtime loader via `npm run build:runtime`\n';
+    }
+
+    const sceneName = this.#ctx.state.sceneName;
+    const blob = buildWebProjectZipBlob({
+      sceneName,
+      sceneJson,
+      assets: packedAssets,
+      runtimeLoaderSource,
+      language: options?.language,
+      autoPlayAnimation: options?.autoPlayAnimation,
+    });
+    const filename = `${sanitizeSceneFilename(sceneName)}_web.zip`;
+    return { blob, filename, assetCount: packedAssets.length };
+  }
+
+  async exportStandaloneHtmlBlob(options?: {
+    autoPlayAnimation?: boolean;
+  }): Promise<{ blob: Blob; filename: string; assetCount: number }> {
+    const sceneJson = this.exportSceneJson();
+    const assetIds = collectReferencedAssetIdsFromSceneJson(sceneJson);
+    const packedAssets: PackableProjectAsset[] = [];
+
+    for (let i = 0; i < assetIds.length; i += 1) {
+      const exported = await this.#ctx.assetImporter.exportAssetForPackage(assetIds[i]);
+      if (exported) packedAssets.push(exported);
+    }
+
+    let standaloneBundleSource = '';
+    try {
+      const res = await fetch('/runtime/redgpu-standalone-bundle.js', { cache: 'no-store' });
+      if (res.ok) {
+        standaloneBundleSource = await res.text();
+      }
+    } catch {
+      standaloneBundleSource = '// Build standalone runtime via `npm run build:runtime`\n';
+    }
+
+    const sceneName = this.#ctx.state.sceneName;
+    const blob = buildStandaloneHtmlBlob({
+      sceneName,
+      sceneJson,
+      assets: packedAssets,
+      standaloneBundleSource,
+      autoPlayAnimation: options?.autoPlayAnimation,
+    });
+    const filename = `${sanitizeSceneFilename(sceneName)}.html`;
+    return { blob, filename, assetCount: packedAssets.length };
   }
 
   async importProjectPackageAsync(buffer: ArrayBuffer, packageName?: string): Promise<void> {

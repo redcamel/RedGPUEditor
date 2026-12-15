@@ -1,12 +1,13 @@
 {
   "name": "redgpu-editor",
-  "version": "0.0.31",
+  "version": "0.0.32",
   "private": true,
   "type": "module",
   "description": "WebGPU 3D Scene Editor built on RedDokia and RedGPU",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:runtime": "vite build --config vite.runtime.config.ts && vite build --config vite.standalone.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",

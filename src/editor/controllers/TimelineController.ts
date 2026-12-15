@@ -1,12 +1,7 @@
 import {
-  ANIMATION_INTERPOLATION,
-  ANIMATION_PROPERTY,
-  EASING_PRESET,
-  TANGENT_MODE,
   cloneAnimationClip,
   createAnimationUid,
   createDefaultAnimationClip,
-  createDefaultKeyframe,
   normalizeAnimationClip,
   recomputeAutoTangents,
   sortKeyframes,
@@ -24,8 +19,13 @@ import {
   type AnimationClipsStateSnapshot,
 } from '../core/commands/AnimationCommands';
 import type { EditorControllerContext } from './EditorControllerContext';
-
-const TIME_EPSILON = 1e-4;
+import {
+  TIME_EPSILON,
+  applyEasingPresetToTrack,
+  dedupeTrackKeyframesInPlace,
+  resolveAutoKeyCandidates,
+  upsertTrackKeyframeInPlace,
+} from './timelineMutationHelpers';
 
 export interface KeyframeMoveSpec {
   trackId: string;
@@ -501,32 +501,14 @@ export class TimelineController {
       (draft) => {
         const clip = draft.clips.find((c) => c.id === draft.activeClipId);
         if (!clip) return false;
-        let track = clip.tracks.find((t) => t.nodeId === nodeId && t.property === property);
-        if (!track) {
-          track = {
-            id: createAnimationUid('trk'),
-            nodeId,
-            property,
-            enabled: true,
-            keyframes: [],
-          };
-          clip.tracks.push(track);
-        }
-        const existing = track.keyframes.find((kf) => Math.abs(kf.time - safeTime) <= TIME_EPSILON);
-        if (existing) {
-          existing.value = resolvedValue;
-          if (options?.interpolation) {
-            existing.interpolation = options.interpolation;
-          }
-        } else {
-          track.keyframes.push(
-            createDefaultKeyframe(safeTime, resolvedValue, {
-              interpolation: options?.interpolation,
-            })
-          );
-          sortKeyframes(track.keyframes);
-        }
-        recomputeAutoTangents(track.keyframes);
+        upsertTrackKeyframeInPlace(
+          clip,
+          nodeId,
+          property,
+          safeTime,
+          resolvedValue,
+          options?.interpolation
+        );
         if (safeTime > clip.duration) {
           clip.duration = Math.min(600, Math.ceil(safeTime));
         }
@@ -559,25 +541,7 @@ export class TimelineController {
       if (!clip) return false;
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];
-        let track = clip.tracks.find((t) => t.nodeId === nodeId && t.property === item.prop);
-        if (!track) {
-          track = {
-            id: createAnimationUid('trk'),
-            nodeId,
-            property: item.prop,
-            enabled: true,
-            keyframes: [],
-          };
-          clip.tracks.push(track);
-        }
-        const existing = track.keyframes.find((kf) => Math.abs(kf.time - safeTime) <= TIME_EPSILON);
-        if (existing) {
-          existing.value = item.value;
-        } else {
-          track.keyframes.push(createDefaultKeyframe(safeTime, item.value));
-          sortKeyframes(track.keyframes);
-        }
-        recomputeAutoTangents(track.keyframes);
+        upsertTrackKeyframeInPlace(clip, nodeId, item.prop, safeTime, item.value);
       }
       if (safeTime > clip.duration) {
         clip.duration = Math.min(600, Math.ceil(safeTime));
@@ -608,27 +572,7 @@ export class TimelineController {
         for (let i = 0; i < items.length; i += 1) {
           const item = items[i];
           const safeTime = Math.max(0, item.time);
-          let track = clip.tracks.find(
-            (t) => t.nodeId === item.nodeId && t.property === item.prop
-          );
-          if (!track) {
-            track = {
-              id: createAnimationUid('trk'),
-              nodeId: item.nodeId,
-              property: item.prop,
-              enabled: true,
-              keyframes: [],
-            };
-            clip.tracks.push(track);
-          }
-          const existing = track.keyframes.find((kf) => Math.abs(kf.time - safeTime) <= TIME_EPSILON);
-          if (existing) {
-            existing.value = item.value;
-          } else {
-            track.keyframes.push(createDefaultKeyframe(safeTime, item.value));
-            sortKeyframes(track.keyframes);
-          }
-          recomputeAutoTangents(track.keyframes);
+          upsertTrackKeyframeInPlace(clip, item.nodeId, item.prop, safeTime, item.value);
           if (safeTime > maxTime) maxTime = safeTime;
         }
         if (maxTime > clip.duration) {
@@ -768,20 +712,7 @@ export class TimelineController {
         for (const track of touchedTracks) {
           sortKeyframes(track.keyframes);
           if (dedupe) {
-            const movedIds = movedIdsByTrack.get(track);
-            const deduped: AnimationKeyframe[] = [];
-            for (let i = 0; i < track.keyframes.length; i += 1) {
-              const cur = track.keyframes[i];
-              const prev = deduped.length > 0 ? deduped[deduped.length - 1] : null;
-              if (prev && Math.abs(cur.time - prev.time) <= TIME_EPSILON) {
-                if (movedIds?.has(cur.id)) {
-                  deduped[deduped.length - 1] = cur;
-                }
-              } else {
-                deduped.push(cur);
-              }
-            }
-            track.keyframes = deduped;
+            dedupeTrackKeyframesInPlace(track, movedIdsByTrack.get(track));
           }
           recomputeAutoTangents(track.keyframes);
         }
@@ -829,21 +760,8 @@ export class TimelineController {
           const track = clip.tracks.find((t) => t.id === trackId);
           if (!track || track.keyframes.length < 2) continue;
           sortKeyframes(track.keyframes);
-          const deduped: AnimationKeyframe[] = [];
-          for (let i = 0; i < track.keyframes.length; i += 1) {
-            const cur = track.keyframes[i];
-            const prev = deduped.length > 0 ? deduped[deduped.length - 1] : null;
-            if (prev && Math.abs(cur.time - prev.time) <= TIME_EPSILON) {
-              changed = true;
-              if (movedIds.has(cur.id)) {
-                deduped[deduped.length - 1] = cur;
-              }
-            } else {
-              deduped.push(cur);
-            }
-          }
-          if (changed) {
-            track.keyframes = deduped;
+          if (dedupeTrackKeyframesInPlace(track, movedIds)) {
+            changed = true;
             recomputeAutoTangents(track.keyframes);
           }
         }
@@ -931,19 +849,7 @@ export class TimelineController {
         }
         sortKeyframes(track.keyframes);
         if (timeChanged) {
-          const deduped: AnimationKeyframe[] = [];
-          for (let i = 0; i < track.keyframes.length; i += 1) {
-            const cur = track.keyframes[i];
-            const prev = deduped.length > 0 ? deduped[deduped.length - 1] : null;
-            if (prev && Math.abs(cur.time - prev.time) <= TIME_EPSILON) {
-              if (cur.id === keyframeId) {
-                deduped[deduped.length - 1] = cur;
-              }
-            } else {
-              deduped.push(cur);
-            }
-          }
-          track.keyframes = deduped;
+          dedupeTrackKeyframesInPlace(track, undefined, keyframeId);
         }
         recomputeAutoTangents(track.keyframes);
         return true;
@@ -962,45 +868,9 @@ export class TimelineController {
         const ref = refs[i];
         const track = clip.tracks.find((t) => t.id === ref.trackId);
         if (!track) continue;
-        const idx = track.keyframes.findIndex((k) => k.id === ref.keyframeId);
-        if (idx === -1) continue;
-        const kf = track.keyframes[idx];
-        const prevKf = idx > 0 ? track.keyframes[idx - 1] : null;
-        const nextKf = idx < track.keyframes.length - 1 ? track.keyframes[idx + 1] : null;
-        const startKf = nextKf ? kf : (prevKf ?? kf);
-        const endKf = nextKf ?? (prevKf ? kf : null);
-        const dt = endKf ? Math.max(0.05, endKf.time - startKf.time) : 0.3;
-
-        if (preset === EASING_PRESET.STEP) {
-          startKf.interpolation = ANIMATION_INTERPOLATION.STEP;
-        } else if (preset === EASING_PRESET.LINEAR) {
-          startKf.interpolation = ANIMATION_INTERPOLATION.LINEAR;
-        } else if (preset === EASING_PRESET.EASE_IN) {
-          startKf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
-          startKf.tangentMode = TANGENT_MODE.BROKEN;
-          startKf.outTangent = [dt * 0.42, 0];
-          if (endKf) {
-            endKf.tangentMode = TANGENT_MODE.BROKEN;
-            endKf.inTangent = [0, 0];
-          }
-        } else if (preset === EASING_PRESET.EASE_OUT) {
-          startKf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
-          startKf.tangentMode = TANGENT_MODE.BROKEN;
-          startKf.outTangent = [0, 0];
-          if (endKf) {
-            endKf.tangentMode = TANGENT_MODE.BROKEN;
-            endKf.inTangent = [-dt * 0.42, 0];
-          }
-        } else if (preset === EASING_PRESET.EASE_IN_OUT) {
-          startKf.interpolation = ANIMATION_INTERPOLATION.BEZIER;
-          startKf.tangentMode = TANGENT_MODE.BROKEN;
-          startKf.outTangent = [dt * 0.42, 0];
-          if (endKf) {
-            endKf.tangentMode = TANGENT_MODE.BROKEN;
-            endKf.inTangent = [-dt * 0.42, 0];
-          }
+        if (applyEasingPresetToTrack(track, ref.keyframeId, preset)) {
+          changed = true;
         }
-        changed = true;
       }
       return changed;
     });
@@ -1038,59 +908,4 @@ export class TimelineController {
   reset(): void {
     this.restoreClips();
   }
-}
-
-const AUTO_KEY_TRANSFORM_ALL: AnimationPropertyPath[] = [
-  ANIMATION_PROPERTY.POS_X,
-  ANIMATION_PROPERTY.POS_Y,
-  ANIMATION_PROPERTY.POS_Z,
-  ANIMATION_PROPERTY.ROT_X,
-  ANIMATION_PROPERTY.ROT_Y,
-  ANIMATION_PROPERTY.ROT_Z,
-  ANIMATION_PROPERTY.SCALE_X,
-  ANIMATION_PROPERTY.SCALE_Y,
-  ANIMATION_PROPERTY.SCALE_Z,
-];
-
-const AUTO_KEY_MATERIAL_ALL: AnimationPropertyPath[] = [
-  ANIMATION_PROPERTY.MAT_OPACITY,
-  ANIMATION_PROPERTY.MAT_ROUGHNESS,
-  ANIMATION_PROPERTY.MAT_METALLIC,
-  ANIMATION_PROPERTY.MAT_EMISSIVE_STRENGTH,
-];
-
-const AUTO_KEY_LIGHT_ALL: AnimationPropertyPath[] = [
-  ANIMATION_PROPERTY.LIGHT_INTENSITY,
-  ANIMATION_PROPERTY.LIGHT_ELEVATION,
-  ANIMATION_PROPERTY.LIGHT_AZIMUTH,
-];
-
-const AUTO_KEY_UI2D_ALL: AnimationPropertyPath[] = [
-  ANIMATION_PROPERTY.UI2D_X,
-  ANIMATION_PROPERTY.UI2D_Y,
-  ANIMATION_PROPERTY.UI2D_ROT,
-  ANIMATION_PROPERTY.UI2D_SCALE_X,
-  ANIMATION_PROPERTY.UI2D_SCALE_Y,
-  ANIMATION_PROPERTY.UI2D_OPACITY,
-];
-
-const AUTO_KEY_EMPTY: AnimationPropertyPath[] = [];
-
-function resolveAutoKeyCandidates(property: string): AnimationPropertyPath[] {
-  if (property === 'transform') return AUTO_KEY_TRANSFORM_ALL;
-  if (property === 'position') {
-    return [ANIMATION_PROPERTY.POS_X, ANIMATION_PROPERTY.POS_Y, ANIMATION_PROPERTY.POS_Z];
-  }
-  if (property === 'rotation') {
-    return [ANIMATION_PROPERTY.ROT_X, ANIMATION_PROPERTY.ROT_Y, ANIMATION_PROPERTY.ROT_Z];
-  }
-  if (property === 'scale') {
-    return [ANIMATION_PROPERTY.SCALE_X, ANIMATION_PROPERTY.SCALE_Y, ANIMATION_PROPERTY.SCALE_Z];
-  }
-  if (property === 'material') return AUTO_KEY_MATERIAL_ALL;
-  if (property === 'light') return AUTO_KEY_LIGHT_ALL;
-  if (property === 'camera') return [ANIMATION_PROPERTY.CAMERA_FOV];
-  const lower = property.toLowerCase();
-  if (lower === 'transform2d' || lower === 'ui2d' || lower === 'sprite2d') return AUTO_KEY_UI2D_ALL;
-  return AUTO_KEY_EMPTY;
 }

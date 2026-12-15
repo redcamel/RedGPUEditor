@@ -19,8 +19,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  height: 28px;
-  padding: 0 8px;
+  height: 34px;
+  padding: 0 10px;
   background: var(--ed-bg-2);
   border-bottom: 1px solid var(--ed-border-subtle);
   user-select: none;
@@ -67,7 +67,7 @@
 .headerActions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex-shrink: 0;
 }
 

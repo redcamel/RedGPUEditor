@@ -322,6 +322,54 @@ export function TimelineDopeSheet({
     window.addEventListener('blur', cleanup);
   };
 
+  const collectSelectedDragRefs = (selection: Set<string>): SummaryDragRef[] => {
+    const dragRefs: SummaryDragRef[] = [];
+    for (let g = 0; g < groups.length; g += 1) {
+      for (let ti = 0; ti < groups[g].tracks.length; ti += 1) {
+        const tr = groups[g].tracks[ti];
+        for (let ki = 0; ki < tr.keyframes.length; ki += 1) {
+          const kItem = tr.keyframes[ki];
+          if (selection.has(makeKeyRefKey(tr.id, kItem.id))) {
+            dragRefs.push({
+              trackId: tr.id,
+              keyframeId: kItem.id,
+              origTime: kItem.time,
+            });
+          }
+        }
+      }
+    }
+    return dragRefs;
+  };
+
+  const handleSummaryPointerDown = (
+    event: ReactPointerEvent<HTMLElement>,
+    refs: SummaryDragRef[]
+  ): void => {
+    const alreadyAllSelected = refs.every((r) =>
+      selectedKeyKeys.has(makeKeyRefKey(r.trackId, r.keyframeId))
+    );
+    let nextSel: Set<string>;
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      nextSel = new Set(selectedKeyKeys);
+      for (let i = 0; i < refs.length; i += 1) {
+        const k = makeKeyRefKey(refs[i].trackId, refs[i].keyframeId);
+        if (alreadyAllSelected) nextSel.delete(k);
+        else nextSel.add(k);
+      }
+    } else if (alreadyAllSelected && selectedKeyKeys.size > refs.length) {
+      nextSel = new Set(selectedKeyKeys);
+    } else {
+      nextSel = new Set<string>();
+      for (let i = 0; i < refs.length; i += 1) {
+        nextSel.add(makeKeyRefKey(refs[i].trackId, refs[i].keyframeId));
+      }
+    }
+    onSelectKeys(nextSel);
+    const dragRefs = collectSelectedDragRefs(nextSel);
+    startKeyDrag(event, dragRefs.length > 0 ? dragRefs : refs);
+  };
+
   const durationRightPx = timeToX(duration);
 
   return (
@@ -361,45 +409,7 @@ export function TimelineDopeSheet({
                     className={cls}
                     style={{ left: timeToX(bucketKey / 1000) }}
                     title={`${group.nodeName} Summary (${(bucketKey / 1000).toFixed(2)}s · ${refs.length}/${group.tracks.length} channels) — Drag to move all`}
-                    onPointerDown={(event) => {
-                      const alreadyAllSelected = refs.every((r) =>
-                        selectedKeyKeys.has(makeKeyRefKey(r.trackId, r.keyframeId))
-                      );
-                      let nextSel: Set<string>;
-                      if (event.ctrlKey || event.metaKey || event.shiftKey) {
-                        nextSel = new Set(selectedKeyKeys);
-                        for (let i = 0; i < refs.length; i += 1) {
-                          const k = makeKeyRefKey(refs[i].trackId, refs[i].keyframeId);
-                          if (alreadyAllSelected) nextSel.delete(k);
-                          else nextSel.add(k);
-                        }
-                      } else if (alreadyAllSelected && selectedKeyKeys.size > refs.length) {
-                        nextSel = new Set(selectedKeyKeys);
-                      } else {
-                        nextSel = new Set<string>();
-                        for (let i = 0; i < refs.length; i += 1) {
-                          nextSel.add(makeKeyRefKey(refs[i].trackId, refs[i].keyframeId));
-                        }
-                      }
-                      onSelectKeys(nextSel);
-                      const dragRefs: SummaryDragRef[] = [];
-                      for (let g = 0; g < groups.length; g += 1) {
-                        for (let ti = 0; ti < groups[g].tracks.length; ti += 1) {
-                          const tr = groups[g].tracks[ti];
-                          for (let ki = 0; ki < tr.keyframes.length; ki += 1) {
-                            const kItem = tr.keyframes[ki];
-                            if (nextSel.has(makeKeyRefKey(tr.id, kItem.id))) {
-                              dragRefs.push({
-                                trackId: tr.id,
-                                keyframeId: kItem.id,
-                                origTime: kItem.time,
-                              });
-                            }
-                          }
-                        }
-                      }
-                      startKeyDrag(event, dragRefs.length > 0 ? dragRefs : refs);
-                    }}
+                    onPointerDown={(event) => handleSummaryPointerDown(event, refs)}
                   />
                 );
               })}
@@ -428,45 +438,7 @@ export function TimelineDopeSheet({
                               className={cls}
                               style={{ left: timeToX(bucketKey / 1000) }}
                               title={`${sub.label} (${(bucketKey / 1000).toFixed(2)}s · ${refs.length}/${sub.tracks.length} channels) — Drag to move`}
-                              onPointerDown={(event) => {
-                                const alreadyAllSelected = refs.every((r) =>
-                                  selectedKeyKeys.has(makeKeyRefKey(r.trackId, r.keyframeId))
-                                );
-                                let nextSel: Set<string>;
-                                if (event.ctrlKey || event.metaKey || event.shiftKey) {
-                                  nextSel = new Set(selectedKeyKeys);
-                                  for (let i = 0; i < refs.length; i += 1) {
-                                    const k = makeKeyRefKey(refs[i].trackId, refs[i].keyframeId);
-                                    if (alreadyAllSelected) nextSel.delete(k);
-                                    else nextSel.add(k);
-                                  }
-                                } else if (alreadyAllSelected && selectedKeyKeys.size > refs.length) {
-                                  nextSel = new Set(selectedKeyKeys);
-                                } else {
-                                  nextSel = new Set<string>();
-                                  for (let i = 0; i < refs.length; i += 1) {
-                                    nextSel.add(makeKeyRefKey(refs[i].trackId, refs[i].keyframeId));
-                                  }
-                                }
-                                onSelectKeys(nextSel);
-                                const dragRefs: SummaryDragRef[] = [];
-                                for (let g = 0; g < groups.length; g += 1) {
-                                  for (let ti = 0; ti < groups[g].tracks.length; ti += 1) {
-                                    const tr = groups[g].tracks[ti];
-                                    for (let ki = 0; ki < tr.keyframes.length; ki += 1) {
-                                      const kItem = tr.keyframes[ki];
-                                      if (nextSel.has(makeKeyRefKey(tr.id, kItem.id))) {
-                                        dragRefs.push({
-                                          trackId: tr.id,
-                                          keyframeId: kItem.id,
-                                          origTime: kItem.time,
-                                        });
-                                      }
-                                    }
-                                  }
-                                }
-                                startKeyDrag(event, dragRefs.length > 0 ? dragRefs : refs);
-                              }}
+                              onPointerDown={(event) => handleSummaryPointerDown(event, refs)}
                             />
                           );
                         })}
@@ -515,25 +487,7 @@ export function TimelineDopeSheet({
                                           nextSel = new Set([refKey]);
                                         }
                                         onSelectKeys(nextSel);
-
-                                        // Gather all selected keyframes for batch move
-                                        const dragRefs: SummaryDragRef[] = [];
-                                        for (let g = 0; g < groups.length; g += 1) {
-                                          for (let ti = 0; ti < groups[g].tracks.length; ti += 1) {
-                                            const tr = groups[g].tracks[ti];
-                                            for (let ki = 0; ki < tr.keyframes.length; ki += 1) {
-                                              const kItem = tr.keyframes[ki];
-                                              if (nextSel.has(makeKeyRefKey(tr.id, kItem.id))) {
-                                                dragRefs.push({
-                                                  trackId: tr.id,
-                                                  keyframeId: kItem.id,
-                                                  origTime: kItem.time,
-                                                });
-                                              }
-                                            }
-                                          }
-                                        }
-                                        startKeyDrag(event, dragRefs);
+                                        startKeyDrag(event, collectSelectedDragRefs(nextSel));
                                       }}
                                     />
                                   );

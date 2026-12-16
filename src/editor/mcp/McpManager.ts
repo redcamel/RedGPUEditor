@@ -1,5 +1,9 @@
 import { McpBridgeClient, type WebSocketLike } from './McpBridgeClient';
-import { McpToolRegistry, type McpToolHost } from './McpToolRegistry';
+import {
+  McpToolRegistry,
+  type McpToolActivityListener,
+  type McpToolHost,
+} from './McpToolRegistry';
 import type {
   EditorWindowMcpBridge,
   McpBridgeState,
@@ -79,6 +83,10 @@ export class McpManager {
 
   subscribe(listener: (state: McpBridgeState, enabled: boolean) => void): () => void {
     return this.#bridgeClient.subscribe(listener);
+  }
+
+  subscribeActivity(listener: McpToolActivityListener): () => void {
+    return this.#registry.subscribeActivity(listener);
   }
 
   getDeclarations(): McpToolDeclaration[] {

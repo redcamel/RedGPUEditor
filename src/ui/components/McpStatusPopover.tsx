@@ -59,8 +59,11 @@ export function McpStatusPopover() {
   const [mcpEnabled, setMcpEnabled] = useState<boolean>(() => app.mcp.enabled);
   const [selectedClientId, setSelectedClientId] = useState<McpClientPresetId>('antigravity');
   const [copied, setCopied] = useState(false);
+  const [activeToolName, setActiveToolName] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activePreset =
     MCP_CLIENT_PRESETS.find((item) => item.id === selectedClientId) ?? MCP_CLIENT_PRESETS[0];
@@ -68,10 +71,34 @@ export function McpStatusPopover() {
   useEffect(() => {
     setMcpState(app.mcp.state);
     setMcpEnabled(app.mcp.enabled);
-    return app.mcp.subscribe((nextState, nextEnabled) => {
+    const unsubState = app.mcp.subscribe((nextState, nextEnabled) => {
       setMcpState(nextState);
       setMcpEnabled(nextEnabled);
     });
+    const unsubActivity = app.mcp.subscribeActivity((event) => {
+      if (activityTimerRef.current !== null) {
+        clearTimeout(activityTimerRef.current);
+        activityTimerRef.current = null;
+      }
+      setActiveToolName(event.toolName);
+      if (event.phase === 'start' || event.activeCount > 0) {
+        setIsBusy(true);
+      } else {
+        setIsBusy(false);
+        activityTimerRef.current = setTimeout(() => {
+          activityTimerRef.current = null;
+          setActiveToolName(null);
+        }, 1800);
+      }
+    });
+    return () => {
+      unsubState();
+      unsubActivity();
+      if (activityTimerRef.current !== null) {
+        clearTimeout(activityTimerRef.current);
+        activityTimerRef.current = null;
+      }
+    };
   }, [app]);
 
   useEffect(() => {
@@ -115,8 +142,9 @@ export function McpStatusPopover() {
     }, 1500);
   };
 
-  const dotClass =
-    mcpState === MCP_BRIDGE_STATE.CONNECTED
+  const dotClass = isBusy
+    ? styles.dotBusy
+    : mcpState === MCP_BRIDGE_STATE.CONNECTED
       ? styles.dotConnected
       : mcpState === MCP_BRIDGE_STATE.CONNECTING
         ? styles.dotConnecting
@@ -124,7 +152,9 @@ export function McpStatusPopover() {
 
   const statusLabel =
     mcpState === MCP_BRIDGE_STATE.CONNECTED
-      ? 'Connected'
+      ? isBusy && activeToolName
+        ? `Running ${activeToolName}`
+        : 'Connected'
       : mcpState === MCP_BRIDGE_STATE.CONNECTING
         ? 'Waiting...'
         : 'Off';
@@ -133,7 +163,7 @@ export function McpStatusPopover() {
     <div className={styles.wrap} ref={wrapRef}>
       <button
         type="button"
-        className={`${styles.triggerBtn} ${mcpEnabled || open ? styles.triggerBtnActive : ''}`}
+        className={`${styles.triggerBtn} ${mcpEnabled || open ? styles.triggerBtnActive : ''} ${isBusy || activeToolName ? styles.triggerBtnBusy : ''}`}
         data-testid="status-mcp-toggle"
         title={`MCP Bridge (${statusLabel}) — Click to configure`}
         onClick={() => setOpen((prev) => !prev)}
@@ -141,6 +171,11 @@ export function McpStatusPopover() {
         <span className={dotClass} aria-hidden="true" />
         <Plug size={ICON_SIZE.XS} />
         <span>{mcpState === MCP_BRIDGE_STATE.CONNECTING ? 'MCP...' : 'MCP'}</span>
+        {activeToolName && (
+          <span className={styles.toolBadge} data-testid="mcp-active-tool">
+            · {activeToolName}
+          </span>
+        )}
       </button>
 
       {open && (

@@ -38,6 +38,19 @@
   color: var(--ed-text-primary);
 }
 
+.triggerBtnBusy {
+  border-color: var(--ed-status-ok);
+  color: var(--ed-text-primary);
+}
+
+.toolBadge {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ed-status-ok);
+  font-weight: 500;
+}
+
 .dotOff {
   width: 6px;
   height: 6px;
@@ -60,6 +73,29 @@
   border-radius: 50%;
   background: var(--ed-status-ok);
   flex-shrink: 0;
+}
+
+.dotBusy {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ed-status-ok);
+  flex-shrink: 0;
+  animation: mcpPulse 900ms ease-in-out infinite;
+}
+
+@keyframes mcpPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--ed-status-ok);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.25);
+    box-shadow: 0 0 6px 1px var(--ed-status-ok);
+  }
 }
 
 .popover {

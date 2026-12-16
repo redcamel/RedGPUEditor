@@ -70,9 +70,18 @@ describe('McpManager', () => {
     expect(fakeGlobal.__REDGPU_EDITOR__?.version).toBe('0.0.37');
     expect(fakeGlobal.__REDGPU_EDITOR__?.listTools().length).toBe(38);
 
+    const activities: Array<{ phase: string; toolName: string; activeCount: number }> = [];
+    const unsubActivity = manager.subscribeActivity((ev) => {
+      activities.push({ phase: ev.phase, toolName: ev.toolName, activeCount: ev.activeCount });
+    });
     const summary = await manager.executeTool('get_scene_summary');
     expect(summary.ok).toBe(true);
     expect((summary.data as { sceneName: string }).sceneName).toBe('MgrScene');
+    expect(activities).toEqual([
+      { phase: 'start', toolName: 'get_scene_summary', activeCount: 1 },
+      { phase: 'end', toolName: 'get_scene_summary', activeCount: 0 },
+    ]);
+    unsubActivity();
 
     expect(manager.toggle()).toBe(true);
     expect(manager.enabled).toBe(true);

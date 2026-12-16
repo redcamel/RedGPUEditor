@@ -17,9 +17,20 @@ import { createUI2DTimelineMcpTools } from './tools/UI2DTimelineMcpTools';
 
 export type { McpToolHost } from './McpHostTypes';
 
+export interface McpToolActivityEvent {
+  phase: 'start' | 'end';
+  toolName: string;
+  ok?: boolean;
+  activeCount: number;
+}
+
+export type McpToolActivityListener = (event: McpToolActivityEvent) => void;
+
 export class McpToolRegistry {
   #declarations: McpToolDeclaration[] = [];
   #handlers: Map<string, McpToolHandler> = new Map();
+  #activityListeners: Set<McpToolActivityListener> = new Set();
+  #activeExecutions: number = 0;
 
   constructor(host: McpToolHost) {
     const modules: McpToolModule[] = [
@@ -53,6 +64,19 @@ export class McpToolRegistry {
     return buildPresetsHelpPayload(this.#declarations);
   }
 
+  subscribeActivity(listener: McpToolActivityListener): () => void {
+    this.#activityListeners.add(listener);
+    return () => {
+      this.#activityListeners.delete(listener);
+    };
+  }
+
+  #emitActivity(event: McpToolActivityEvent): void {
+    for (const listener of this.#activityListeners) {
+      listener(event);
+    }
+  }
+
   createWindowBridge(version: string): EditorWindowMcpBridge {
     return {
       version,
@@ -75,13 +99,30 @@ export class McpToolRegistry {
         error: `Unknown tool "${name}". Available: ${this.#declarations.map((d) => d.name).join(', ')}`,
       };
     }
+    this.#activeExecutions += 1;
+    this.#emitActivity({
+      phase: 'start',
+      toolName: name,
+      activeCount: this.#activeExecutions,
+    });
+    let resultOk = false;
     try {
-      return await handler(rawArgs);
+      const result = await handler(rawArgs);
+      resultOk = result.ok;
+      return result;
     } catch (error) {
       return {
         ok: false,
         error: error instanceof Error ? error.message : String(error),
       };
+    } finally {
+      this.#activeExecutions = Math.max(0, this.#activeExecutions - 1);
+      this.#emitActivity({
+        phase: 'end',
+        toolName: name,
+        ok: resultOk,
+        activeCount: this.#activeExecutions,
+      });
     }
   }
 }

@@ -1,4 +1,4 @@
-# RedGPUEditor MCP Bridge (`v0.0.38`)
+# RedGPUEditor MCP Bridge (`v0.0.39`)
 
 WebStorm·터미널 창 없이 **Antigravity + 단독 Chrome(`localhost` 또는 `gh-pages`)** 두 창만으로 RedGPUEditor 3D 씬을 실시간 제어하기 위한 초경량 로컬 MCP 브리지입니다.
 

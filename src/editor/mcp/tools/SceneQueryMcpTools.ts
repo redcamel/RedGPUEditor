@@ -78,8 +78,16 @@ export function createSceneQueryMcpTools(
     {
       name: 'get_scene_summary',
       description:
-        'Returns the current 3D/2D scene summary: scene name, all nodes (id, parentId, name, kind, position), selectedIds, asset count, environment, and post-effect state.',
-      parameters: { type: 'object', properties: {} },
+        'Returns the current 3D/2D scene summary: scene name, all nodes (id, parentId, name, kind, position), selectedIds, asset count, and compact environment/post-effect summaries (pass includeFullEnv=true for all 100+ fields).',
+      parameters: {
+        type: 'object',
+        properties: {
+          includeFullEnv: {
+            type: 'boolean',
+            description: 'If true, returns full EnvironmentSnapshot and PostEffectSnapshot objects.',
+          },
+        },
+      },
     },
     {
       name: 'get_node_detail',
@@ -145,7 +153,7 @@ export function createSceneQueryMcpTools(
     string,
     (args: Record<string, unknown>) => McpToolResult | Promise<McpToolResult>
   > = {
-    get_scene_summary: () => {
+    get_scene_summary: (args) => {
       const parsed = parseSceneLite(host);
       const flatNodes: Array<{
         id: string;
@@ -178,6 +186,29 @@ export function createSceneQueryMcpTools(
       visit(parsed.nodes, null);
       visit(parsed.ui2d, null);
 
+      const envFull = host.getEnvironmentState();
+      const postFull = host.getPostEffectState();
+      const includeFullEnv = args.includeFullEnv === true;
+      const environment = includeFullEnv
+        ? envFull
+        : {
+            skyMode: envFull.skyMode,
+            useSkyAtmosphere: envFull.useSkyAtmosphere,
+            toneMappingMode: envFull.toneMappingMode,
+            iblIntensity: envFull.iblIntensity,
+            useAmbientLight: envFull.useAmbientLight,
+            ambientLux: envFull.ambientLux,
+          };
+      const postEffect = includeFullEnv
+        ? postFull
+        : {
+            aaMode: postFull.aaMode,
+            useAutoExposure: postFull.useAutoExposure,
+            useBloom: postFull.useBloom,
+            useSSAO: postFull.useSSAO,
+            useSSR: postFull.useSSR,
+          };
+
       return {
         ok: true,
         data: {
@@ -186,8 +217,8 @@ export function createSceneQueryMcpTools(
           nodes: flatNodes,
           selectedIds: host.getSelectedIds(),
           assetCount: host.listAssets().length,
-          environment: host.getEnvironmentState(),
-          postEffect: host.getPostEffectState(),
+          environment,
+          postEffect,
         },
       };
     },

@@ -5,11 +5,13 @@ import type { McpToolHost, McpToolModule } from '../McpHostTypes';
 import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
 import {
   CREATABLE_NODE_KINDS,
+  applyAutoRepeatBaseColorSampler,
   asHexColor,
   asString,
   asStringArray,
   asVec3,
   clampNumber,
+  importAssetFromUrl,
   isFiniteNumber,
   isRecord,
   parseSceneLite,
@@ -68,7 +70,7 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
           items: {
             type: 'array',
             description:
-              'Ordered list of node specs (max 100). Each item object may specify refId, parentRef (referencing an earlier item in this batch), parentId, kind, assetId, name, position, rotation, scale, and inline PBR fields (baseColorHex, metallic, roughness, opacity, emissiveColorHex, emissiveStrength).',
+              'Ordered list of node specs (max 100). Each item object may specify refId, parentRef (referencing an earlier item in this batch), parentId, kind, assetId, name, position, rotation, scale, and inline PBR fields (baseColorHex, metallic, roughness, opacity, emissiveColorHex, emissiveStrength, baseColorTextureId, baseColorTextureUrl, baseColorTextureName, textureScaleU, textureScaleV).',
             items: { type: 'object' },
           },
         },
@@ -207,7 +209,8 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
 
   const createSingleNode = async (
     args: Record<string, unknown>,
-    resolvedParentId: string | null
+    resolvedParentId: string | null,
+    urlCache?: Map<string, string>
   ): Promise<
     | {
         ok: true;
@@ -255,36 +258,70 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
     const pos = asVec3(args.position);
     const rot = asVec3(args.rotation);
     const scale = asVec3(args.scale);
-    if (pos || rot || scale) {
+    const shouldZeroGroupOrigin = resolvedKind === 'group' && !pos;
+    if (pos || rot || scale || shouldZeroGroupOrigin) {
       const current = host.getObjectTransform(createdId);
       if (current) {
-        host.setObjectTransform(createdId, {
-          x: pos ? pos[0] : current.x,
-          y: pos ? pos[1] : current.y,
-          z: pos ? pos[2] : current.z,
-          rotationX: rot ? rot[0] : current.rotationX,
-          rotationY: rot ? rot[1] : current.rotationY,
-          rotationZ: rot ? rot[2] : current.rotationZ,
-          scaleX: scale ? scale[0] : current.scaleX,
-          scaleY: scale ? scale[1] : current.scaleY,
-          scaleZ: scale ? scale[2] : current.scaleZ,
-        });
+        const needsGroupReset =
+          shouldZeroGroupOrigin && (current.x !== 0 || current.y !== 0 || current.z !== 0);
+        if (pos || rot || scale || needsGroupReset) {
+          host.setObjectTransform(createdId, {
+            x: pos ? pos[0] : needsGroupReset ? 0 : current.x,
+            y: pos ? pos[1] : needsGroupReset ? 0 : current.y,
+            z: pos ? pos[2] : needsGroupReset ? 0 : current.z,
+            rotationX: rot ? rot[0] : current.rotationX,
+            rotationY: rot ? rot[1] : current.rotationY,
+            rotationZ: rot ? rot[2] : current.rotationZ,
+            scaleX: scale ? scale[0] : current.scaleX,
+            scaleY: scale ? scale[1] : current.scaleY,
+            scaleZ: scale ? scale[2] : current.scaleZ,
+          });
+        }
       }
     }
 
     const baseColorHex = asHexColor(args.baseColorHex);
     const emissiveColorHex = asHexColor(args.emissiveColorHex);
+    const texUrl = asString(args.baseColorTextureUrl);
+    const explicitTexId = args.baseColorTextureId === null ? null : asString(args.baseColorTextureId);
+    const hasTexScaleU = isFiniteNumber(args.textureScaleU) && args.textureScaleU > 0;
+    const hasTexScaleV = isFiniteNumber(args.textureScaleV) && args.textureScaleV > 0;
     const hasInlinePbr =
       baseColorHex !== null ||
       emissiveColorHex !== null ||
       isFiniteNumber(args.metallic) ||
       isFiniteNumber(args.roughness) ||
       isFiniteNumber(args.opacity) ||
-      isFiniteNumber(args.emissiveStrength);
+      isFiniteNumber(args.emissiveStrength) ||
+      texUrl !== null ||
+      args.baseColorTextureId === null ||
+      explicitTexId !== null ||
+      hasTexScaleU ||
+      hasTexScaleV;
     if (hasInlinePbr) {
       const currentMat = host.getPBRMaterialState(createdId);
       if (currentMat) {
-        host.setPBRMaterialState(createdId, {
+        let resolvedTexId =
+          args.baseColorTextureId === null
+            ? null
+            : explicitTexId ?? currentMat.baseColorTextureId;
+        if (texUrl) {
+          const cachedId = urlCache?.get(texUrl);
+          if (cachedId) {
+            resolvedTexId = cachedId;
+          } else {
+            const imported = await importAssetFromUrl(
+              host,
+              texUrl,
+              asString(args.baseColorTextureName)
+            );
+            if (imported.ok) {
+              resolvedTexId = imported.assetId;
+              urlCache?.set(texUrl, imported.assetId);
+            }
+          }
+        }
+        const nextMat = {
           ...currentMat,
           baseColorHex: baseColorHex ?? currentMat.baseColorHex,
           metallicFactor: isFiniteNumber(args.metallic)
@@ -300,7 +337,12 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
           emissiveStrength: isFiniteNumber(args.emissiveStrength)
             ? Math.max(0, args.emissiveStrength)
             : currentMat.emissiveStrength,
-        });
+          baseColorTextureId: resolvedTexId,
+          textureScaleU: hasTexScaleU ? (args.textureScaleU as number) : currentMat.textureScaleU,
+          textureScaleV: hasTexScaleV ? (args.textureScaleV as number) : currentMat.textureScaleV,
+        };
+        applyAutoRepeatBaseColorSampler(nextMat, false);
+        host.setPBRMaterialState(createdId, nextMat);
       }
     }
 
@@ -346,6 +388,7 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
       }
 
       const refToNodeId = new Map<string, string>();
+      const urlCache = new Map<string, string>();
       const created: Array<{
         index: number;
         refId: string | null;
@@ -378,7 +421,7 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
           parentId = resolvedRef;
         }
 
-        const single = await createSingleNode(rawItem, parentId);
+        const single = await createSingleNode(rawItem, parentId, urlCache);
         if (!single.ok) {
           errors.push({ index: i, refId, error: single.error });
           continue;

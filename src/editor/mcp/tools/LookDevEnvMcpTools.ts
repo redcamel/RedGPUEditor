@@ -55,7 +55,11 @@ export function createLookDevEnvMcpTools(host: McpToolHost): McpToolModule {
         properties: {
           nodeId: { type: 'string', description: 'Target light node ID.' },
           colorHex: { type: 'string', description: 'Light color hex, e.g. "#fff3e0".' },
-          intensity: { type: 'number', description: 'Light intensity >= 0.' },
+          intensity: {
+            type: 'number',
+            description:
+              'Light intensity >= 0. Physical units: DirectionalLight uses Lux (daylight 55,000..100,000, overcast 15,000..30,000); Point/Spot lights use Lumen (500..5,000).',
+          },
           radius: { type: 'number', description: 'Attenuation radius (Point/Spot).' },
           elevation: { type: 'number', description: 'Sun elevation angle in degrees (Directional).' },
           azimuth: { type: 'number', description: 'Sun azimuth angle in degrees (Directional).' },

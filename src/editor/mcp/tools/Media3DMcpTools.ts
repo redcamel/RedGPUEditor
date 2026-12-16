@@ -42,8 +42,21 @@ export function createMedia3DMcpTools(host: McpToolHost): McpToolModule {
     {
       name: 'list_assets',
       description:
-        'Lists all imported assets (GLTF, Texture, HDR, Shared Materials) in the AssetRegistry.',
-      parameters: { type: 'object', properties: {} },
+        'Lists assets in the AssetRegistry. By default returns user assets (textures, glTF models, HDR environments, and shared materials) plus totalCount/byKind summary; pass kind or includeInternal=true to inspect internal geometries/materials.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: {
+            type: 'string',
+            enum: ['all', 'texture', 'gltf', 'hdr', 'material', 'geometry'],
+            description: 'Optional asset kind filter.',
+          },
+          includeInternal: {
+            type: 'boolean',
+            description: 'If true, includes auto-generated primitive geometries and unshared materials.',
+          },
+        },
+      },
     },
     {
       name: 'manage_assets',
@@ -169,14 +182,45 @@ export function createMedia3DMcpTools(host: McpToolHost): McpToolModule {
     string,
     (args: Record<string, unknown>) => McpToolResult | Promise<McpToolResult>
   > = {
-    list_assets: () => {
-      const assets = host.listAssets().map((a) => ({
+    list_assets: (args) => {
+      const all = host.listAssets();
+      const byKind: Record<string, number> = {};
+      for (let i = 0; i < all.length; i += 1) {
+        const k = all[i].kind;
+        byKind[k] = (byKind[k] ?? 0) + 1;
+      }
+
+      const kindFilter = asString(args.kind);
+      const includeInternal = args.includeInternal === true;
+      const filtered = all.filter((a) => {
+        if (kindFilter && kindFilter !== 'all') {
+          if (a.kind !== kindFilter) return false;
+          if (kindFilter === 'material' && !includeInternal && !a.keepAliveWhenUnused) {
+            return false;
+          }
+          return true;
+        }
+        if (kindFilter === 'all' || includeInternal) return true;
+        if (a.kind === 'texture' || a.kind === 'gltf' || a.kind === 'hdr') return true;
+        if (a.kind === 'material' && a.keepAliveWhenUnused) return true;
+        return false;
+      });
+
+      const assets = filtered.map((a) => ({
         id: a.id,
         name: a.name,
         kind: a.kind,
         refCount: a.refCount,
       }));
-      return { ok: true, data: { count: assets.length, assets } };
+      return {
+        ok: true,
+        data: {
+          count: assets.length,
+          totalCount: all.length,
+          byKind,
+          assets,
+        },
+      };
     },
 
     manage_assets: async (args) => {

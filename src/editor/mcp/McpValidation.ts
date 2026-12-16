@@ -1,3 +1,8 @@
+import {
+  DEFAULT_TEXTURE_SAMPLER_CONFIG,
+  SAMPLER_ADDRESS_MODE,
+  type PBRMaterialSnapshot,
+} from '../core/LookDevTypes';
 import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { McpToolHost } from './McpHostTypes';
@@ -153,17 +158,66 @@ function isAllowedAssetUrl(url: string): boolean {
   );
 }
 
+export function applyAutoRepeatBaseColorSampler(
+  next: PBRMaterialSnapshot,
+  hasExplicitBaseColorSampler: boolean
+): void {
+  if (hasExplicitBaseColorSampler) return;
+  if (next.textureScaleU <= 1 && next.textureScaleV <= 1) return;
+  const existing = next.samplerOverrides?.baseColor;
+  if (
+    existing &&
+    existing.addressModeU !== SAMPLER_ADDRESS_MODE.CLAMP_TO_EDGE &&
+    existing.addressModeV !== SAMPLER_ADDRESS_MODE.CLAMP_TO_EDGE
+  ) {
+    return;
+  }
+  next.samplerOverrides = {
+    ...(next.samplerOverrides ?? {}),
+    baseColor: {
+      ...DEFAULT_TEXTURE_SAMPLER_CONFIG,
+      ...(existing ?? {}),
+      addressModeU: SAMPLER_ADDRESS_MODE.REPEAT,
+      addressModeV: SAMPLER_ADDRESS_MODE.REPEAT,
+    },
+  };
+}
+
 export async function importAssetFromUrl(
   host: McpToolHost,
   url: string,
-  explicitName?: string | null
-): Promise<{ ok: true; assetId: string; name: string } | { ok: false; error: string }> {
+  explicitName?: string | null,
+  forceReload: boolean = false
+): Promise<
+  { ok: true; assetId: string; name: string; reused?: boolean } | { ok: false; error: string }
+> {
   if (!isAllowedAssetUrl(url)) {
     return {
       ok: false,
       error: 'Unsupported URL scheme. Only http:, https:, data:, blob:, or relative / paths are allowed.',
     };
   }
+  const lowerUrl = url.trim().toLowerCase();
+  const isEphemeralUrl = lowerUrl.startsWith('data:') || lowerUrl.startsWith('blob:');
+  const rawName =
+    explicitName ??
+    url.split('/').pop()?.split('?')[0]?.split('#')[0] ??
+    'asset.bin';
+  const safeName = rawName.trim().length > 0 ? rawName.trim() : 'asset.bin';
+
+  if (!forceReload && (Boolean(explicitName) || (!isEphemeralUrl && safeName !== 'asset.bin'))) {
+    const existing = host
+      .listAssets()
+      .find(
+        (a) =>
+          a.name === safeName &&
+          (a.kind === 'texture' || a.kind === 'gltf' || a.kind === 'hdr')
+      );
+    if (existing) {
+      return { ok: true, assetId: existing.id, name: existing.name, reused: true };
+    }
+  }
+
   const response = await fetch(url);
   if (!response.ok) {
     return { ok: false, error: `Failed to fetch "${url}": HTTP ${response.status}` };
@@ -172,15 +226,10 @@ export async function importAssetFromUrl(
   if (blob.size > MAX_IMPORT_ASSET_BYTES) {
     return { ok: false, error: 'Fetched asset exceeds the 50MB safety limit.' };
   }
-  const rawName =
-    explicitName ??
-    url.split('/').pop()?.split('?')[0]?.split('#')[0] ??
-    'asset.bin';
-  const safeName = rawName.trim().length > 0 ? rawName.trim() : 'asset.bin';
   const file = new File([blob], safeName, { type: blob.type || 'application/octet-stream' });
   const imported = await host.importAssetFiles([file]);
   if (imported.length === 0) {
     return { ok: false, error: `Failed to import asset "${safeName}".` };
   }
-  return { ok: true, assetId: imported[0].id, name: imported[0].name };
+  return { ok: true, assetId: imported[0].id, name: imported[0].name, reused: false };
 }

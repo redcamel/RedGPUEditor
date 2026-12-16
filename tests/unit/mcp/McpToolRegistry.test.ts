@@ -270,4 +270,138 @@ describe('McpToolRegistry', () => {
     expect(res.ok).toBe(false);
     expect(res.error).toContain('timed out');
   });
+
+  it('set_pbr_material returns compact summary by default, full snapshot with includeFull, and auto-enables repeat sampler on scale > 1', async () => {
+    const host = createMockHost();
+    const registry = new McpToolRegistry(host);
+    const created = await registry.execute('create_node', { kind: 'box', name: 'TileBox' });
+    const nodeId = (created.data as { id: string }).id;
+
+    const compactRes = await registry.execute('set_pbr_material', {
+      nodeId,
+      baseColorHex: '#ffffff',
+      textureScaleU: 4,
+      textureScaleV: 2,
+    });
+    expect(compactRes.ok).toBe(true);
+    const compactMat = (compactRes.data as { pbrMaterial: Record<string, unknown> }).pbrMaterial;
+    expect(compactMat.textureScaleU).toBe(4);
+    expect(compactMat.clearcoatFactor).toBeUndefined();
+    expect(
+      (compactMat.samplerOverrides as { baseColor?: { addressModeU: string; addressModeV: string } })
+        ?.baseColor?.addressModeU
+    ).toBe('repeat');
+    expect(
+      (compactMat.samplerOverrides as { baseColor?: { addressModeU: string; addressModeV: string } })
+        ?.baseColor?.addressModeV
+    ).toBe('repeat');
+
+    const fullRes = await registry.execute('set_pbr_material', {
+      nodeId,
+      roughness: 0.4,
+      includeFull: true,
+    });
+    expect(fullRes.ok).toBe(true);
+    const fullMat = (fullRes.data as { pbrMaterial: Record<string, unknown> }).pbrMaterial;
+    expect(typeof fullMat.clearcoatFactor).toBe('number');
+  });
+
+  it('list_assets filters out internal geometries and unshared materials by default', async () => {
+    const host = createMockHost();
+    host.listAssets = vi.fn(() => [
+      { id: 'g1', kind: 'geometry' as const, name: 'BoxGeometry', resource: {}, refCount: 1, keepAliveWhenUnused: false },
+      { id: 'm1', kind: 'material' as const, name: 'BoxMaterial', resource: {}, refCount: 1, keepAliveWhenUnused: false },
+      { id: 'm2', kind: 'material' as const, name: 'GoldShared', resource: {}, refCount: 2, keepAliveWhenUnused: true },
+      { id: 't1', kind: 'texture' as const, name: 'Brick.jpg', resource: {}, refCount: 1, keepAliveWhenUnused: true },
+    ]);
+    const registry = new McpToolRegistry(host);
+
+    const defRes = await registry.execute('list_assets', {});
+    expect(defRes.ok).toBe(true);
+    const defData = defRes.data as {
+      count: number;
+      totalCount: number;
+      byKind: Record<string, number>;
+      assets: Array<{ id: string }>;
+    };
+    expect(defData.totalCount).toBe(4);
+    expect(defData.count).toBe(2);
+    expect(defData.assets.map((a) => a.id)).toEqual(['m2', 't1']);
+    expect(defData.byKind.geometry).toBe(1);
+
+    const allRes = await registry.execute('list_assets', { kind: 'all' });
+    expect((allRes.data as { count: number }).count).toBe(4);
+  });
+
+  it('get_scene_summary returns compact environment/postEffect by default and full with includeFullEnv', async () => {
+    const registry = new McpToolRegistry(createMockHost());
+    const compact = await registry.execute('get_scene_summary', {});
+    expect(compact.ok).toBe(true);
+    const cEnv = (compact.data as { environment: Record<string, unknown> }).environment;
+    const cPost = (compact.data as { postEffect: Record<string, unknown> }).postEffect;
+    expect(cEnv.skyMode).toBeDefined();
+    expect(cEnv.shadowMapSize).toBeUndefined();
+    expect(cPost.aaMode).toBeDefined();
+    expect(cPost.dofAperture).toBeUndefined();
+
+    const full = await registry.execute('get_scene_summary', { includeFullEnv: true });
+    const fEnv = (full.data as { environment: Record<string, unknown> }).environment;
+    const fPost = (full.data as { postEffect: Record<string, unknown> }).postEffect;
+    expect(fEnv.shadowMapSize).toBeDefined();
+    expect(fPost.dofAperture).toBeDefined();
+  });
+
+  it('create_node(group) resets non-zero staggered origin to [0,0,0] only when needed', async () => {
+    const host = createMockHost();
+    host.getObjectTransform = vi.fn(() => ({
+      x: 3.2,
+      y: 0,
+      z: 0,
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      scaleX: 1,
+      scaleY: 1,
+      scaleZ: 1,
+    }));
+    const registry = new McpToolRegistry(host);
+    const res = await registry.execute('create_node', { kind: 'group', name: 'CampusRoot' });
+    expect(res.ok).toBe(true);
+    expect(host.setObjectTransform).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({ x: 0, y: 0, z: 0 })
+    );
+  });
+
+  it('batch_create_nodes supports inline baseColorTextureId and textureScale auto-repeat', async () => {
+    const host = createMockHost();
+    const registry = new McpToolRegistry(host);
+    const res = await registry.execute('batch_create_nodes', {
+      items: [
+        {
+          kind: 'box',
+          name: 'TexturedWall',
+          baseColorHex: '#ffffff',
+          baseColorTextureId: 'tex-limestone',
+          textureScaleU: 3,
+          textureScaleV: 2,
+        },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    expect(host.setPBRMaterialState).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        baseColorTextureId: 'tex-limestone',
+        textureScaleU: 3,
+        textureScaleV: 2,
+        samplerOverrides: expect.objectContaining({
+          baseColor: expect.objectContaining({
+            addressModeU: 'repeat',
+            addressModeV: 'repeat',
+          }),
+        }),
+      })
+    );
+  });
 });

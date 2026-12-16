@@ -1,4 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import {
   EDITOR_EVENT,
   type EditorTaskSnapshot,
@@ -14,44 +21,80 @@ import {
 } from '../../editor/core/RenderDiagnosticsTypes';
 import { useEditorApp } from '../EditorAppContext';
 
+function createRafRevisionBumper(
+  setRevision: Dispatch<SetStateAction<number>>
+): { bump: () => void; cancel: () => void } {
+  let rafId = 0;
+  const bump = () => {
+    if (typeof requestAnimationFrame !== 'function') {
+      setRevision((prev) => prev + 1);
+      return;
+    }
+    if (rafId !== 0) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      setRevision((prev) => prev + 1);
+    });
+  };
+  const cancel = () => {
+    if (rafId !== 0 && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+  return { bump, cancel };
+}
+
 export function useSelectedIds(): string[] {
   const app = useEditorApp();
-  return useSyncExternalStore(
-    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, onStoreChange),
-    () => app.state.selectedIds
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => app.eventBus.on(EDITOR_EVENT.SELECTION_CHANGED, onStoreChange),
+    [app]
   );
+  const getSnapshot = useCallback(() => app.state.selectedIds, [app]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function useSelectedAssetId(): string | null {
   const app = useEditorApp();
-  return useSyncExternalStore(
-    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.ASSET_SELECTION_CHANGED, onStoreChange),
-    () => app.state.selectedAssetId
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      app.eventBus.on(EDITOR_EVENT.ASSET_SELECTION_CHANGED, onStoreChange),
+    [app]
   );
+  const getSnapshot = useCallback(() => app.state.selectedAssetId, [app]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function useGizmoMode(): GizmoMode {
   const app = useEditorApp();
-  return useSyncExternalStore(
-    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, onStoreChange),
-    () => app.state.gizmoMode
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => app.eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, onStoreChange),
+    [app]
   );
+  const getSnapshot = useCallback(() => app.state.gizmoMode, [app]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function useTransformSpace(): TransformSpace {
   const app = useEditorApp();
-  return useSyncExternalStore(
-    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.TRANSFORM_SPACE_CHANGED, onStoreChange),
-    () => app.state.transformSpace
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      app.eventBus.on(EDITOR_EVENT.TRANSFORM_SPACE_CHANGED, onStoreChange),
+    [app]
   );
+  const getSnapshot = useCallback(() => app.state.transformSpace, [app]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function useSnapEnabled(): boolean {
   const app = useEditorApp();
-  return useSyncExternalStore(
-    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.SNAP_CHANGED, onStoreChange),
-    () => app.state.snapEnabled
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => app.eventBus.on(EDITOR_EVENT.SNAP_CHANGED, onStoreChange),
+    [app]
   );
+  const getSnapshot = useCallback(() => app.state.snapEnabled, [app]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function useHierarchyRevision(): number {
@@ -59,13 +102,11 @@ export function useHierarchyRevision(): number {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const unsubHierarchy = app.eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
-    const unsubScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
+    const { bump, cancel } = createRafRevisionBumper(setRevision);
+    const unsubHierarchy = app.eventBus.on(EDITOR_EVENT.HIERARCHY_CHANGED, bump);
+    const unsubScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, bump);
     return () => {
+      cancel();
       unsubHierarchy();
       unsubScene();
     };
@@ -98,11 +139,16 @@ export function useSelectedPropertiesRevision(selectedIds: string[]): number {
   useEffect(() => {
     if (selectedIds.length === 0) return;
     const idSet = new Set(selectedIds);
-    return app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
+    const { bump, cancel } = createRafRevisionBumper(setRevision);
+    const unsub = app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
       if (idSet.has(payload.targetId)) {
-        setRevision((prev) => prev + 1);
+        bump();
       }
     });
+    return () => {
+      cancel();
+      unsub();
+    };
   }, [app, key]);
 
   return revision;
@@ -159,10 +205,12 @@ export function useIsDirty(): boolean {
 
 export function useSceneName(): string {
   const app = useEditorApp();
-  return useSyncExternalStore(
-    (onStoreChange) => app.eventBus.on(EDITOR_EVENT.SCENE_NAME_CHANGED, onStoreChange),
-    () => app.sceneName
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => app.eventBus.on(EDITOR_EVENT.SCENE_NAME_CHANGED, onStoreChange),
+    [app]
   );
+  const getSnapshot = useCallback(() => app.sceneName, [app]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export interface LocalFileState {
@@ -209,9 +257,12 @@ export function useAssetsRevision(): number {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
+    const { bump, cancel } = createRafRevisionBumper(setRevision);
+    const unsub = app.eventBus.on(EDITOR_EVENT.ASSETS_CHANGED, bump);
+    return () => {
+      cancel();
+      unsub();
+    };
   }, [app]);
 
   return revision;
@@ -222,9 +273,12 @@ export function useSceneRevision(): number {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    return app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
+    const { bump, cancel } = createRafRevisionBumper(setRevision);
+    const unsub = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, bump);
+    return () => {
+      cancel();
+      unsub();
+    };
   }, [app]);
 
   return revision;
@@ -235,15 +289,15 @@ export function useEnvironmentRevision(): number {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const offScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
+    const { bump, cancel } = createRafRevisionBumper(setRevision);
+    const offScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, bump);
     const offProp = app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
       if (payload.property === 'environment' || payload.property === 'environmentAsset') {
-        setRevision((prev) => prev + 1);
+        bump();
       }
     });
     return () => {
+      cancel();
       offScene();
       offProp();
     };
@@ -257,15 +311,15 @@ export function useWindRevision(): number {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const offScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, () => {
-      setRevision((prev) => prev + 1);
-    });
+    const { bump, cancel } = createRafRevisionBumper(setRevision);
+    const offScene = app.eventBus.on(EDITOR_EVENT.SCENE_CHANGED, bump);
     const offProp = app.eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, (payload) => {
       if (payload.property === 'wind') {
-        setRevision((prev) => prev + 1);
+        bump();
       }
     });
     return () => {
+      cancel();
       offScene();
       offProp();
     };

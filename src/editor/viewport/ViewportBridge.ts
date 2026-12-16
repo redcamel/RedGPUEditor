@@ -132,6 +132,7 @@ export class ViewportBridge {
   #resizeRafId: number = 0;
   #pendingWidth: number = 0;
   #pendingHeight: number = 0;
+  #cachedClientHeight: number = 0;
   #mountGeneration: number = 0;
   #initQueue: Promise<void> = Promise.resolve();
   #initError: string | null = null;
@@ -740,6 +741,7 @@ export class ViewportBridge {
 
     this.#pendingWidth = safeWidth;
     this.#pendingHeight = safeHeight;
+    this.#cachedClientHeight = safeHeight;
 
     if (this.#resizeRafId !== 0) return;
     const generation = this.#mountGeneration;
@@ -755,6 +757,7 @@ export class ViewportBridge {
 
   unmount(): void {
     this.#mountGeneration += 1;
+    this.#cachedClientHeight = 0;
     this.#cancelPendingScreenshot();
     this.#screenshotCanvas = null;
     this.#nodeFactory.abortActiveLoads();
@@ -1409,6 +1412,7 @@ export class ViewportBridge {
     canvas: HTMLCanvasElement
   ): RedGPU.Renderer {
     this.#lastFrameTimeMs = performance.now();
+    this.#cachedClientHeight = canvas.clientHeight;
     this.#perfMonitor.setLastEmitTime(this.#lastFrameTimeMs);
     const renderer = new RedGPU.Renderer();
     redGPUContext.targetRenderer = renderer;
@@ -1437,7 +1441,7 @@ export class ViewportBridge {
           camera.y,
           camera.z,
           camera.fieldOfView,
-          canvas.clientHeight
+          this.#cachedClientHeight
         );
         this.#cameraManager.notifyCameraOrientationIfChanged();
         redGPUContext.currentTime = timeMs;

@@ -22,6 +22,7 @@ import {
 import type { McpToolHost, McpToolModule } from '../McpHostTypes';
 import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
 import {
+  applyAutoRepeatBaseColorSampler,
   asHexColor,
   asString,
   asStringArray,
@@ -140,7 +141,31 @@ function mergePbrSnapshot(
     const texId = asString(args.baseColorTextureId);
     if (texId) next.baseColorTextureId = texId;
   }
+  const hasExplicitBaseColorSampler =
+    isRecord(args.patch) &&
+    isRecord(args.patch.samplerOverrides) &&
+    isRecord(args.patch.samplerOverrides.baseColor);
+  applyAutoRepeatBaseColorSampler(next, hasExplicitBaseColorSampler);
   return next;
+}
+
+function summarizePbrMaterial(mat: PBRMaterialSnapshot): Record<string, unknown> {
+  const summary: Record<string, unknown> = {
+    materialType: mat.materialType,
+    baseColorHex: mat.baseColorHex,
+    metallicFactor: mat.metallicFactor,
+    roughnessFactor: mat.roughnessFactor,
+    opacity: mat.opacity,
+    emissiveHex: mat.emissiveHex,
+    emissiveStrength: mat.emissiveStrength,
+    textureScaleU: mat.textureScaleU,
+    textureScaleV: mat.textureScaleV,
+    baseColorTextureId: mat.baseColorTextureId,
+  };
+  if (mat.samplerOverrides && Object.keys(mat.samplerOverrides).length > 0) {
+    summary.samplerOverrides = mat.samplerOverrides;
+  }
+  return summary;
 }
 
 export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
@@ -178,6 +203,10 @@ export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
           },
           textureScaleU: { type: 'number', description: 'UV repeat scale U (> 0).' },
           textureScaleV: { type: 'number', description: 'UV repeat scale V (> 0).' },
+          includeFull: {
+            type: 'boolean',
+            description: 'If true, returns full 60-field PBRMaterialSnapshot instead of compact summary.',
+          },
           patch: {
             type: 'object',
             description:
@@ -318,16 +347,18 @@ export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
         next.baseColorTextureId = imported.assetId;
       }
 
+      const pbrPayload = args.includeFull === true ? next : summarizePbrMaterial(next);
+
       if (targetIds.length > 1 && host.setBatchPBRMaterialState) {
         const ok = host.setBatchPBRMaterialState(targetIds, next);
         return ok
-          ? { ok: true, data: { nodeIds: targetIds, baseColorTextureId: next.baseColorTextureId, pbrMaterial: next } }
+          ? { ok: true, data: { nodeIds: targetIds, baseColorTextureId: next.baseColorTextureId, pbrMaterial: pbrPayload } }
           : { ok: false, error: 'Failed to batch-update PBR materials.' };
       }
 
       const ok = host.setPBRMaterialState(primaryId, next);
       return ok
-        ? { ok: true, data: { nodeId: primaryId, baseColorTextureId: next.baseColorTextureId, pbrMaterial: next } }
+        ? { ok: true, data: { nodeId: primaryId, baseColorTextureId: next.baseColorTextureId, pbrMaterial: pbrPayload } }
         : { ok: false, error: `Failed to update PBR material for "${primaryId}".` };
     },
 

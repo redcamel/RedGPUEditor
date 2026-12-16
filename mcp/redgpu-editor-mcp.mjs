@@ -40,8 +40,14 @@ function isAllowedOrigin(origin) {
 const FALLBACK_TOOLS = [
   {
     name: 'get_scene_summary',
-    description: 'Returns the current 3D scene summary (nodes, selection, assets, environment, post-effects).',
-    inputSchema: { type: 'object', properties: {} },
+    description:
+      'Returns the current 3D/2D scene summary (nodes, selection, assets, compact environment/post-effects; pass includeFullEnv=true for full objects).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        includeFullEnv: { type: 'boolean' },
+      },
+    },
   },
   {
     name: 'get_node_detail',
@@ -54,8 +60,15 @@ const FALLBACK_TOOLS = [
   },
   {
     name: 'list_assets',
-    description: 'Lists imported assets (GLTF, Texture, HDR, Shared Materials).',
-    inputSchema: { type: 'object', properties: {} },
+    description:
+      'Lists user assets (textures, glTF, HDR, shared materials) with totalCount/byKind summary; pass kind or includeInternal=true for all.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['all', 'texture', 'gltf', 'hdr', 'material', 'geometry'] },
+        includeInternal: { type: 'boolean' },
+      },
+    },
   },
   {
     name: 'list_presets',
@@ -117,6 +130,11 @@ const FALLBACK_TOOLS = [
               opacity: { type: 'number' },
               emissiveColorHex: { type: 'string' },
               emissiveStrength: { type: 'number' },
+              baseColorTextureId: { type: 'string' },
+              baseColorTextureUrl: { type: 'string' },
+              baseColorTextureName: { type: 'string' },
+              textureScaleU: { type: 'number' },
+              textureScaleV: { type: 'number' },
             },
             required: ['kind'],
           },
@@ -205,6 +223,7 @@ const FALLBACK_TOOLS = [
         baseColorTextureName: { type: 'string' },
         textureScaleU: { type: 'number' },
         textureScaleV: { type: 'number' },
+        includeFull: { type: 'boolean' },
       },
       required: ['nodeId'],
     },
@@ -229,7 +248,11 @@ const FALLBACK_TOOLS = [
       properties: {
         nodeId: { type: 'string' },
         colorHex: { type: 'string' },
-        intensity: { type: 'number' },
+        intensity: {
+          type: 'number',
+          description:
+            'Physical units: DirectionalLight uses Lux (daylight 55,000..100,000); Point/Spot use Lumen (500..5,000).',
+        },
         radius: { type: 'number' },
         elevation: { type: 'number' },
         azimuth: { type: 'number' },

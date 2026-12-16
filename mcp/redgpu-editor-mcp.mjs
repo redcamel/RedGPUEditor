@@ -10,6 +10,13 @@ import { WebSocketServer } from 'ws';
 const WS_HOST = '127.0.0.1';
 const WS_PORT = Number(process.env.REDGPU_MCP_PORT || 41937);
 const CALL_TIMEOUT_MS = 15000;
+const BATCH_CALL_TIMEOUT_MS = 45000;
+const LONG_CALL_TOOLS = new Set([
+  'batch_create_nodes',
+  'batch_update_nodes',
+  'manage_scene',
+  'manage_timeline',
+]);
 
 const EXTRA_ORIGINS = (process.env.REDGPU_MCP_ALLOWED_ORIGINS || '')
   .split(',')
@@ -41,21 +48,29 @@ const FALLBACK_TOOLS = [
   {
     name: 'get_scene_summary',
     description:
-      'Returns the current 3D/2D scene summary (nodes, selection, assets, compact environment/post-effects; pass includeFullEnv=true for full objects).',
+      'Returns the current 3D/2D scene summary with optional filtering (parentId, nameContains, kind, includeTransform=false, maxNodes) plus compact environment/post-effects.',
     inputSchema: {
       type: 'object',
       properties: {
+        parentId: { type: 'string' },
+        nameContains: { type: 'string' },
+        kind: { type: 'string' },
+        includeTransform: { type: 'boolean' },
+        maxNodes: { type: 'number' },
         includeFullEnv: { type: 'boolean' },
       },
     },
   },
   {
     name: 'get_node_detail',
-    description: 'Returns detailed transform, PBR material, light, and camera state of a node.',
+    description:
+      'Returns full component state and worldBounds (AABB) for one node (nodeId), or compact worldBounds+transform for up to 50 nodes (nodeIds).',
     inputSchema: {
       type: 'object',
-      properties: { nodeId: { type: 'string', description: 'Target node ID.' } },
-      required: ['nodeId'],
+      properties: {
+        nodeId: { type: 'string', description: 'Single target node ID.' },
+        nodeIds: { type: 'array', items: { type: 'string' }, description: 'Up to 50 node IDs for batch worldBounds.' },
+      },
     },
   },
   {
@@ -77,21 +92,24 @@ const FALLBACK_TOOLS = [
   },
   {
     name: 'capture_viewport_screenshot',
-    description: 'Captures a JPEG screenshot of the live 3D WebGPU viewport.',
+    description:
+      'Captures a JPEG screenshot of the live 3D WebGPU viewport, optionally snapping cameraPose immediately before capture.',
     inputSchema: {
       type: 'object',
       properties: {
         maxWidth: { type: 'number', description: 'Optional max width in pixels (160..1280, default 640).' },
+        cameraPose: { type: 'object', description: 'Optional { centerX, centerY, centerZ, pan, tilt, distance }.' },
       },
     },
   },
   {
     name: 'create_node',
-    description: 'Creates a new 3D primitive, light, camera, group, sprite, text, or particle emitter node.',
+    description:
+      'Creates a new 3D primitive (box, roundedBox, sphere, cylinder, cone, capsule, torus, plane, ground), light, camera, group, sprite, text, or particle emitter node.',
     inputSchema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', description: 'Node kind (box, sphere, plane, ground, group, pointLight, spotLight, directionalLight, camera, sprite3D, textField3D, particleEmitter, gltfModel).' },
+        kind: { type: 'string', description: 'Node kind (box, roundedBox, sphere, cylinder, cone, capsule, torus, plane, ground, group, pointLight, spotLight, directionalLight, camera, sprite3D, textField3D, particleEmitter, gltfModel).' },
         assetId: { type: 'string', description: 'Optional GLTF asset ID from list_assets when kind is "gltfModel".' },
         name: { type: 'string', description: 'Optional display name.' },
         parentId: { type: 'string', description: 'Optional parent node ID.' },
@@ -561,11 +579,12 @@ function callEditorTool(name, args) {
   }
 
   const id = `mcp-call-${callSeq++}`;
+  const timeoutMs = LONG_CALL_TOOLS.has(name) ? BATCH_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS;
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       pendingCalls.delete(id);
-      resolve({ ok: false, error: `Tool "${name}" timed out after ${CALL_TIMEOUT_MS / 1000}s.` });
-    }, CALL_TIMEOUT_MS);
+      resolve({ ok: false, error: `Tool "${name}" timed out after ${timeoutMs / 1000}s.` });
+    }, timeoutMs);
 
     pendingCalls.set(id, { resolve, reject: () => {}, timer });
     try {
@@ -581,7 +600,7 @@ function callEditorTool(name, args) {
 const server = new Server(
   {
     name: 'redgpu-editor',
-    version: '0.0.37',
+    version: '0.0.39',
   },
   {
     capabilities: {

@@ -12,12 +12,15 @@ import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
 import {
   CREATABLE_NODE_KINDS,
   asString,
+  asStringArray,
+  isFiniteNumber,
   parseSceneLite,
   type SerializedNodeLite,
 } from '../McpValidation';
 
 const VALID_SHADING_MODES: ShadingMode[] = Object.values(SHADING_MODE);
 const MAX_IMPORT_JSON_BYTES = 5 * 1024 * 1024;
+const MAX_BATCH_DETAIL_NODES = 50;
 
 export function buildPresetsHelpPayload(declarations: McpToolDeclaration[]): Record<string, unknown> {
   return {
@@ -78,10 +81,30 @@ export function createSceneQueryMcpTools(
     {
       name: 'get_scene_summary',
       description:
-        'Returns the current 3D/2D scene summary: scene name, all nodes (id, parentId, name, kind, position), selectedIds, asset count, and compact environment/post-effect summaries (pass includeFullEnv=true for all 100+ fields).',
+        'Returns the current 3D/2D scene summary with optional filtering (parentId, nameContains, kind, includeTransform=false, maxNodes) to keep large-scene queries compact, plus selectedIds, asset count, and environment/post-effect summaries.',
       parameters: {
         type: 'object',
         properties: {
+          parentId: {
+            type: 'string',
+            description: 'Optional parent/group node ID to return only its descendant nodes.',
+          },
+          nameContains: {
+            type: 'string',
+            description: 'Optional case-insensitive substring filter on node names (e.g. "Door_", "Win_").',
+          },
+          kind: {
+            type: 'string',
+            description: 'Optional NodeKind filter (e.g. "box", "cylinder", "pointLight").',
+          },
+          includeTransform: {
+            type: 'boolean',
+            description: 'Include node position array (default true; set false for ultra-compact ID/name lookup).',
+          },
+          maxNodes: {
+            type: 'number',
+            description: 'Optional cap on returned nodes (1..500).',
+          },
           includeFullEnv: {
             type: 'boolean',
             description: 'If true, returns full EnvironmentSnapshot and PostEffectSnapshot objects.',
@@ -92,13 +115,17 @@ export function createSceneQueryMcpTools(
     {
       name: 'get_node_detail',
       description:
-        'Returns full component state for any 3D or 2D node (transform/transform2D, PBR material, mesh render state, custom shader, light, camera, 3D/2D sprite, text, particle, glTF info).',
+        'Returns full component state and worldAABB (worldBounds: min/max/size/center) for one node (nodeId), or compact worldBounds+transform for up to 50 nodes (nodeIds) in a single call for gap/alignment verification.',
       parameters: {
         type: 'object',
         properties: {
-          nodeId: { type: 'string', description: 'Target node ID from get_scene_summary.' },
+          nodeId: { type: 'string', description: 'Single target node ID for full component detail.' },
+          nodeIds: {
+            type: 'array',
+            description: 'Optional array of up to 50 node IDs for compact batch worldBounds + transform lookup.',
+            items: { type: 'string' },
+          },
         },
-        required: ['nodeId'],
       },
     },
     {
@@ -155,36 +182,72 @@ export function createSceneQueryMcpTools(
   > = {
     get_scene_summary: (args) => {
       const parsed = parseSceneLite(host);
-      const flatNodes: Array<{
+      const filterParentId = asString(args.parentId);
+      const nameFilter = asString(args.nameContains)?.toLowerCase() ?? null;
+      const kindFilter = asString(args.kind);
+      const includeTransform = args.includeTransform !== false;
+      const maxNodes = isFiniteNumber(args.maxNodes)
+        ? Math.max(1, Math.min(500, Math.floor(args.maxNodes)))
+        : null;
+
+      let totalNodeCount = 0;
+      const matchedNodes: Array<{
         id: string;
         parentId: string | null;
         name: string;
         kind: string;
         visible: boolean;
-        position: [number, number, number];
+        position?: [number, number, number];
       }> = [];
 
-      const visit = (nodes: SerializedNodeLite[] | undefined, parentId: string | null) => {
+      const visit = (
+        nodes: SerializedNodeLite[] | undefined,
+        parentId: string | null,
+        insideTargetParent: boolean
+      ) => {
         if (!Array.isArray(nodes)) return;
         for (let i = 0; i < nodes.length; i += 1) {
           const n = nodes[i];
           if (n && typeof n.id === 'string') {
-            const t = n.transform;
-            flatNodes.push({
-              id: n.id,
-              parentId,
-              name: n.name ?? n.id,
-              kind: n.nodeKind ?? n.type ?? 'unknown',
-              visible: n.visible !== false,
-              position: t ? [t.x, t.y, t.z] : [0, 0, 0],
-            });
-            if (n.children) visit(n.children, n.id);
+            totalNodeCount += 1;
+            const nodeName = n.name ?? n.id;
+            const nodeKind = n.nodeKind ?? n.type ?? 'unknown';
+            const matchesParent = !filterParentId || insideTargetParent;
+            const matchesName = !nameFilter || nodeName.toLowerCase().includes(nameFilter);
+            const matchesKind = !kindFilter || nodeKind === kindFilter;
+            if (matchesParent && matchesName && matchesKind) {
+              const entry: {
+                id: string;
+                parentId: string | null;
+                name: string;
+                kind: string;
+                visible: boolean;
+                position?: [number, number, number];
+              } = {
+                id: n.id,
+                parentId,
+                name: nodeName,
+                kind: nodeKind,
+                visible: n.visible !== false,
+              };
+              if (includeTransform) {
+                const t = n.transform;
+                entry.position = t ? [t.x, t.y, t.z] : [0, 0, 0];
+              }
+              matchedNodes.push(entry);
+            }
+            if (n.children) {
+              visit(n.children, n.id, insideTargetParent || n.id === filterParentId);
+            }
           }
         }
       };
 
-      visit(parsed.nodes, null);
-      visit(parsed.ui2d, null);
+      visit(parsed.nodes, null, false);
+      visit(parsed.ui2d, null, false);
+
+      const truncated = maxNodes !== null && matchedNodes.length > maxNodes;
+      const returnedNodes = truncated ? matchedNodes.slice(0, maxNodes) : matchedNodes;
 
       const envFull = host.getEnvironmentState();
       const postFull = host.getPostEffectState();
@@ -209,12 +272,20 @@ export function createSceneQueryMcpTools(
             useSSR: postFull.useSSR,
           };
 
+      const hasFilter = Boolean(filterParentId || nameFilter || kindFilter || maxNodes !== null);
       return {
         ok: true,
         data: {
           sceneName: parsed.sceneName ?? 'Untitled Scene',
-          nodeCount: flatNodes.length,
-          nodes: flatNodes,
+          nodeCount: returnedNodes.length,
+          ...(hasFilter
+            ? {
+                totalNodeCount,
+                filteredCount: matchedNodes.length,
+                truncated,
+              }
+            : {}),
+          nodes: returnedNodes,
           selectedIds: host.getSelectedIds(),
           assetCount: host.listAssets().length,
           environment,
@@ -224,8 +295,30 @@ export function createSceneQueryMcpTools(
     },
 
     get_node_detail: (args) => {
+      const batchIds = asStringArray(args.nodeIds);
+      if (batchIds.length > 0) {
+        if (batchIds.length > MAX_BATCH_DETAIL_NODES) {
+          return {
+            ok: false,
+            error: `nodeIds length (${batchIds.length}) exceeds maximum limit of ${MAX_BATCH_DETAIL_NODES}.`,
+          };
+        }
+        const bounds = batchIds.map((id) => ({
+          nodeId: id,
+          transform: host.getObjectTransform(id),
+          worldBounds: host.getNodeWorldBounds ? host.getNodeWorldBounds(id) : null,
+        }));
+        return {
+          ok: true,
+          data: {
+            count: bounds.length,
+            bounds,
+          },
+        };
+      }
+
       const nodeId = asString(args.nodeId);
-      if (!nodeId) return { ok: false, error: 'nodeId is required.' };
+      if (!nodeId) return { ok: false, error: 'nodeId or nodeIds is required.' };
       const transform = host.getObjectTransform(nodeId);
       const transform2D = host.getTransform2DState ? host.getTransform2DState(nodeId) : null;
       if (!transform && !transform2D) {
@@ -235,6 +328,7 @@ export function createSceneQueryMcpTools(
       const data: Record<string, unknown> = {
         nodeId,
         transform,
+        worldBounds: host.getNodeWorldBounds ? host.getNodeWorldBounds(nodeId) : null,
         pbrMaterial: host.getPBRMaterialState(nodeId),
         light: host.getLightState(nodeId),
         camera: host.getCameraState(nodeId),

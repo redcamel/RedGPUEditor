@@ -40,6 +40,7 @@ export function createEditorMcpHost(app: EditorMcpAppSource): McpToolHost {
       if (!prev) return false;
       return app.setObjectTransform(id, prev, next);
     },
+    getNodeWorldBounds: (id) => app.getNodeWorldBounds(id),
 
     // Viewport, Camera & Diagnostics
     captureViewportScreenshot: (maxWidth) => app.captureViewportScreenshot(maxWidth),

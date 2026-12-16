@@ -57,6 +57,10 @@ import {
   ViewportCameraManager,
   type CameraPoseChangeListener,
 } from './ViewportCameraManager';
+import {
+  extractTargetWorldAABB,
+  type FocusTargetLike,
+} from './cameraFramingMath';
 import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
 import type { AnimationPropertyPath } from '../core/AnimationTypes';
 import {
@@ -80,6 +84,17 @@ import { TransformGizmo, type GizmoTargetEntry } from './gizmo/TransformGizmo';
 import { asSceneContainerLike, resetViewCastingLists } from './redgpuInternalTypes';
 
 export type { CreateSceneNodeOptions, MarqueeRectSnapshot };
+
+export interface NodeWorldBoundsSnapshot {
+  min: [number, number, number];
+  max: [number, number, number];
+  size: [number, number, number];
+  center: [number, number, number];
+}
+
+function roundBound(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
 
 export class ViewportBridge {
   #eventBus: EditorEventBus;
@@ -1180,6 +1195,36 @@ export class ViewportBridge {
 
   getCameraPose(): ViewportCameraPoseSnapshot | null {
     return this.#cameraManager.getCameraPose();
+  }
+
+  getNodeWorldBounds(id: string): NodeWorldBoundsSnapshot | null {
+    const obj = this.#idMap.getObject<object>(id);
+    if (!obj) return null;
+    const meta = this.#nodeMetaMap.get(obj);
+    if (is2DNodeKind(meta?.nodeKind)) return null;
+    const target = obj as FocusTargetLike;
+    if (
+      typeof target.x !== 'number' ||
+      typeof target.y !== 'number' ||
+      typeof target.z !== 'number'
+    ) {
+      return null;
+    }
+    const aabb = extractTargetWorldAABB(target);
+    return {
+      min: [roundBound(aabb.minX), roundBound(aabb.minY), roundBound(aabb.minZ)],
+      max: [roundBound(aabb.maxX), roundBound(aabb.maxY), roundBound(aabb.maxZ)],
+      size: [
+        roundBound(aabb.maxX - aabb.minX),
+        roundBound(aabb.maxY - aabb.minY),
+        roundBound(aabb.maxZ - aabb.minZ),
+      ],
+      center: [
+        roundBound((aabb.minX + aabb.maxX) * 0.5),
+        roundBound((aabb.minY + aabb.maxY) * 0.5),
+        roundBound((aabb.minZ + aabb.maxZ) * 0.5),
+      ],
+    };
   }
 
   onCameraPoseChange(listener: CameraPoseChangeListener): () => void {

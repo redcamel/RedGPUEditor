@@ -27,7 +27,7 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
     {
       name: 'create_node',
       description:
-        'Creates a new 3D primitive, light, camera, group, 3D/2D sprite, sprite sheet, 3D/2D text, particle emitter, 2D group, or GLTF asset instance.',
+        'Creates a new 3D primitive, light, camera, group, 3D/2D sprite, sprite sheet, 3D/2D text, particle emitter, 2D group, or GLTF asset instance. Primitive defaults: box(1x1x1), roundedBox(1x1x1 r=0.1, uniform scale recommended; use box for large slabs/walls), sphere(r=0.75), cylinder(d=1 h=1 Y-up), cone(d=1 h=1 Y-up), capsule(r=0.35 h=0.8 Y-up), torus(XZ horizontal plane r=0.5 tube=0.18), plane(2x2), ground(10x10).',
       parameters: {
         type: 'object',
         properties: {
@@ -64,7 +64,7 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
     {
       name: 'batch_create_nodes',
       description:
-        'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, inline PBR material (including pbrPatch for transmission/clearcoat/doubleSided), and meshRenderState.',
+        'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, inline PBR material (including pbrPatch for transmission/clearcoat/doubleSided), and meshRenderState. Primitive defaults: box(1x1x1), roundedBox(1x1x1 r=0.1, uniform scale recommended; use box for large slabs/walls), sphere(r=0.75), cylinder/cone(d=1 h=1 Y-up), capsule(r=0.35 h=0.8 Y-up), torus(XZ horizontal plane r=0.5 tube=0.18).',
       parameters: {
         type: 'object',
         properties: {

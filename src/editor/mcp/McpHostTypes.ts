@@ -52,6 +52,7 @@ import type { LayerOrder2DAction } from '../core/commands/Reorder2DLayerCommand'
 import type { DropPlacement } from '../core/commands/ReparentCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
+import type { NodeWorldBoundsSnapshot } from '../viewport/ViewportBridge';
 import type { ParticlePlaybackAction } from '../viewport/ViewportParticleNodeHelper';
 import type { McpToolDeclaration, McpToolResult } from './McpTypes';
 
@@ -128,6 +129,7 @@ export interface McpToolHost {
   resetSelectedTransforms?(): boolean;
   getObjectTransform(id: string): TransformSnapshot | null;
   setObjectTransform(id: string, next: TransformSnapshot): boolean;
+  getNodeWorldBounds?(id: string): NodeWorldBoundsSnapshot | null;
 
   // Viewport, Camera & Diagnostics
   captureViewportScreenshot(maxWidth?: number): Promise<string | null>;

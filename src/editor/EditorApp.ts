@@ -96,7 +96,7 @@ import type { RecentFileRecord } from './serialization/AutoSaveStore';
 import type { LocalFileHandleLike } from './serialization/LocalSceneFileBridge';
 import type { ViewportCameraPoseSnapshot } from './serialization/ViewportPrefsStore';
 import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/OffscreenPreviewRenderer';
-import { ViewportBridge } from './viewport/ViewportBridge';
+import { ViewportBridge, type NodeWorldBoundsSnapshot } from './viewport/ViewportBridge';
 import { McpManager } from './mcp/McpManager';
 import { createEditorMcpHost } from './mcp/createEditorMcpHost';
 import packageJson from '../../package.json';
@@ -501,6 +501,10 @@ export class EditorApp {
 
   getEditorCameraPose(): ViewportCameraPoseSnapshot | null {
     return this.#viewport.getCameraPose();
+  }
+
+  getNodeWorldBounds(id: string): NodeWorldBoundsSnapshot | null {
+    return this.#viewport.getNodeWorldBounds(id);
   }
 
   setEditorCameraPose(

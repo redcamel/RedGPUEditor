@@ -544,4 +544,102 @@ describe('McpToolRegistry', () => {
     });
     expect(delBlocked.ok).toBe(false);
   });
+
+  it('get_scene_summary filters by parentId, nameContains, kind, includeTransform=false, and maxNodes', async () => {
+    const host = createMockHost();
+    host.exportSceneJson = () =>
+      JSON.stringify({
+        sceneName: 'FilterTest',
+        nodes: [
+          {
+            id: 'grp-hall',
+            name: 'Hall',
+            nodeKind: 'group',
+            visible: true,
+            transform: { x: 0, y: 0, z: 0, rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1 },
+            children: [
+              { id: 'd1', name: 'Door_W1', nodeKind: 'box', visible: true, transform: { x: -5, y: 2, z: -10, rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 2, scaleZ: 0.1 }, children: [] },
+              { id: 'd2', name: 'Door_E1', nodeKind: 'box', visible: true, transform: { x: 5, y: 2, z: -10, rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 2, scaleZ: 0.1 }, children: [] },
+              { id: 'c1', name: 'Col_W1', nodeKind: 'cylinder', visible: true, transform: { x: -6, y: 3, z: -4, rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 0.4, scaleY: 6, scaleZ: 0.4 }, children: [] },
+            ],
+          },
+        ],
+      });
+    const registry = new McpToolRegistry(host);
+    const res = await registry.execute('get_scene_summary', {
+      parentId: 'grp-hall',
+      nameContains: 'door_',
+      kind: 'box',
+      includeTransform: false,
+      maxNodes: 1,
+    });
+    expect(res.ok).toBe(true);
+    const data = res.data as {
+      nodeCount: number;
+      totalNodeCount: number;
+      filteredCount: number;
+      truncated: boolean;
+      nodes: Array<{ id: string; position?: unknown }>;
+    };
+    expect(data.totalNodeCount).toBe(4);
+    expect(data.filteredCount).toBe(2);
+    expect(data.nodeCount).toBe(1);
+    expect(data.truncated).toBe(true);
+    expect(data.nodes[0].id).toBe('d1');
+    expect(data.nodes[0].position).toBeUndefined();
+  });
+
+  it('get_node_detail includes worldBounds and supports batch nodeIds lookup', async () => {
+    const host = createMockHost();
+    host.getNodeWorldBounds = vi.fn((id: string) => ({
+      min: [id === 'node-1' ? -1 : 1, 0, -1] as [number, number, number],
+      max: [id === 'node-1' ? 1 : 3, 2, 1] as [number, number, number],
+      size: [2, 2, 2] as [number, number, number],
+      center: [id === 'node-1' ? 0 : 2, 1, 0] as [number, number, number],
+    }));
+    const registry = new McpToolRegistry(host);
+    const created = await registry.execute('create_node', { kind: 'box', name: 'WallA' });
+    const id1 = (created.data as { id: string }).id;
+
+    const single = await registry.execute('get_node_detail', { nodeId: id1 });
+    expect(single.ok).toBe(true);
+    expect((single.data as { worldBounds: { size: number[] } }).worldBounds.size).toEqual([2, 2, 2]);
+
+    const batch = await registry.execute('get_node_detail', { nodeIds: [id1, 'node-2'] });
+    expect(batch.ok).toBe(true);
+    const batchData = batch.data as { count: number; bounds: Array<{ nodeId: string; worldBounds: { center: number[] } }> };
+    expect(batchData.count).toBe(2);
+    expect(batchData.bounds[1].worldBounds.center).toEqual([2, 1, 0]);
+  });
+
+  it('capture_viewport_screenshot applies optional one-shot cameraPose before capture', async () => {
+    const host = createMockHost();
+    const poseSpy = vi.fn((pose) => ({
+      centerX: pose.centerX ?? 0,
+      centerY: pose.centerY ?? 0,
+      centerZ: pose.centerZ ?? 0,
+      pan: pose.pan ?? 0,
+      tilt: pose.tilt ?? 0,
+      distance: pose.distance ?? 10,
+    }));
+    host.setEditorCameraPose = poseSpy;
+    const registry = new McpToolRegistry(host);
+    const res = await registry.execute('capture_viewport_screenshot', {
+      maxWidth: 480,
+      cameraPose: { centerX: 1, centerY: 2, centerZ: -5, pan: 20, tilt: -15, distance: 8 },
+    });
+    expect(res.ok).toBe(true);
+    expect(poseSpy).toHaveBeenCalledTimes(1);
+    expect((res.data as { pose: { distance: number } }).pose.distance).toBe(8);
+  });
+
+  it('create_node and batch_create_nodes declarations document primitive default dimensions and axes', () => {
+    const registry = new McpToolRegistry(createMockHost());
+    const decls = registry.getDeclarations();
+    const createDecl = decls.find((d) => d.name === 'create_node');
+    const batchDecl = decls.find((d) => d.name === 'batch_create_nodes');
+    expect(createDecl?.description).toContain('torus(XZ horizontal plane');
+    expect(createDecl?.description).toContain('roundedBox');
+    expect(batchDecl?.description).toContain('torus(XZ horizontal plane');
+  });
 });

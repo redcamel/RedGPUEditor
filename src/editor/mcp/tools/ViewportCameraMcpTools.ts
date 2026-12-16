@@ -12,7 +12,7 @@ import {
 import type { ViewportCameraPoseSnapshot } from '../../serialization/ViewportPrefsStore';
 import type { McpToolHost, McpToolModule } from '../McpHostTypes';
 import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
-import { asString, clampNumber, isFiniteNumber } from '../McpValidation';
+import { asString, clampNumber, isFiniteNumber, isRecord } from '../McpValidation';
 
 const VALID_SHADING_MODES: ShadingMode[] = Object.values(SHADING_MODE);
 const VALID_VIEWPORT_LAYOUTS: ViewportLayout[] = Object.values(VIEWPORT_LAYOUT);
@@ -34,13 +34,18 @@ export function createViewportCameraMcpTools(host: McpToolHost): McpToolModule {
     {
       name: 'capture_viewport_screenshot',
       description:
-        'Captures a JPEG screenshot of the live 3D WebGPU viewport for visual verification.',
+        'Captures a JPEG screenshot of the live 3D WebGPU viewport for visual verification. Optionally snaps the editor camera pose immediately before capturing in a single call.',
       parameters: {
         type: 'object',
         properties: {
           maxWidth: {
             type: 'number',
             description: 'Optional max width in pixels (160..1280, default 640).',
+          },
+          cameraPose: {
+            type: 'object',
+            description:
+              'Optional one-shot orbit camera pose { centerX?, centerY?, centerZ?, pan?, tilt?, distance? } applied immediately before capture.',
           },
         },
       },
@@ -166,6 +171,23 @@ export function createViewportCameraMcpTools(host: McpToolHost): McpToolModule {
       const maxWidth = isFiniteNumber(args.maxWidth)
         ? Math.max(160, Math.min(1280, Math.round(args.maxWidth)))
         : 640;
+      let appliedPose: ViewportCameraPoseSnapshot | null = null;
+      if (isRecord(args.cameraPose) && host.setEditorCameraPose) {
+        const posePatch: Partial<ViewportCameraPoseSnapshot> = {};
+        if (isFiniteNumber(args.cameraPose.centerX)) posePatch.centerX = args.cameraPose.centerX;
+        if (isFiniteNumber(args.cameraPose.centerY)) posePatch.centerY = args.cameraPose.centerY;
+        if (isFiniteNumber(args.cameraPose.centerZ)) posePatch.centerZ = args.cameraPose.centerZ;
+        if (isFiniteNumber(args.cameraPose.pan)) posePatch.pan = args.cameraPose.pan;
+        if (isFiniteNumber(args.cameraPose.tilt)) {
+          posePatch.tilt = clampNumber(args.cameraPose.tilt, -89.9, 89.9);
+        }
+        if (isFiniteNumber(args.cameraPose.distance) && args.cameraPose.distance > 0) {
+          posePatch.distance = clampNumber(args.cameraPose.distance, 0.1, 2000);
+        }
+        if (Object.keys(posePatch).length > 0) {
+          appliedPose = host.setEditorCameraPose(posePatch);
+        }
+      }
       const dataUrl = await host.captureViewportScreenshot(maxWidth);
       if (!dataUrl) {
         return {
@@ -174,7 +196,10 @@ export function createViewportCameraMcpTools(host: McpToolHost): McpToolModule {
             'Viewport screenshot capture timed out or viewport is not ready (check if the editor tab is visible and WebGPU is initialized).',
         };
       }
-      return { ok: true, data: { dataUrl, maxWidth } };
+      return {
+        ok: true,
+        data: appliedPose ? { dataUrl, maxWidth, pose: appliedPose } : { dataUrl, maxWidth },
+      };
     },
 
     set_shading_mode: (args) => {

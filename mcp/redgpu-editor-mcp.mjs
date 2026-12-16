@@ -253,6 +253,112 @@ const FALLBACK_TOOLS = [
       required: ['action'],
     },
   },
+  {
+    name: 'manage_scene',
+    description: 'Manages scene-level operations: get_info, set_name, new_scene, export_json, or import_json.',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'manage_nodes',
+    description: 'Node operations: rename, duplicate, group, set_locked, set_scale_locked, or reset_transform.',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'set_camera',
+    description: 'Updates a scene Camera node (projection, fov, near, far, orthoZoom, enableDebugger, setAsPip).',
+    inputSchema: { type: 'object', properties: { nodeId: { type: 'string' } }, required: ['nodeId'] },
+  },
+  {
+    name: 'set_editor_camera',
+    description: 'Controls editor viewport camera orbit pose, selection framing, or standard preset views.',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'set_viewport_options',
+    description: 'Reads or updates viewport display and gizmo options (grid, axis, viewCube, layout, gizmoMode, snap).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_viewport_diagnostics',
+    description: 'Returns live WebGPU viewport performance metrics (FPS, drawCalls, triangles, VRAM).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'set_mesh_render_state',
+    description: 'Updates mesh renderer flags (transparent, castShadow, receiveShadow, cullMode, ignoreFrustumCulling).',
+    inputSchema: { type: 'object', properties: { nodeId: { type: 'string' } } },
+  },
+  {
+    name: 'manage_shared_material',
+    description: 'Manages shared material assets (list, create, duplicate, assign, update_pbr, save_from_node, compile_shader).',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'set_custom_shader',
+    description: 'Reads, applies presets, compiles custom WGSL fragment shaders, or updates shader uniforms.',
+    inputSchema: {
+      type: 'object',
+      properties: { action: { type: 'string' }, nodeId: { type: 'string' } },
+      required: ['action', 'nodeId'],
+    },
+  },
+  {
+    name: 'manage_post_effect',
+    description: 'Manages the 17-kind general post-effect stack (list, add, remove, toggle, set_param, move, reset).',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'set_wind',
+    description: 'Reads or updates scene wind simulation (enabled, directionAngle, speed, strength).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'manage_assets',
+    description: 'Manages AssetRegistry items (import_url, rename, find_references, select_references, delete_unused, purge_unused).',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'set_text_field_3d',
+    description: 'Updates a 3D TextField3D node (text, font, color, background, border, billboard, worldSize, tint).',
+    inputSchema: {
+      type: 'object',
+      properties: { nodeId: { type: 'string' }, patch: { type: 'object' } },
+      required: ['nodeId', 'patch'],
+    },
+  },
+  {
+    name: 'set_sprite_3d',
+    description: 'Updates a 3D Sprite3D or SpriteSheet3D node properties and playback.',
+    inputSchema: { type: 'object', properties: { nodeId: { type: 'string' } }, required: ['nodeId'] },
+  },
+  {
+    name: 'set_particle_emitter',
+    description: 'Controls a ParticleEmitter node (get, update, apply_preset, playback, burst).',
+    inputSchema: {
+      type: 'object',
+      properties: { action: { type: 'string' }, nodeId: { type: 'string' } },
+      required: ['action', 'nodeId'],
+    },
+  },
+  {
+    name: 'control_gltf',
+    description: 'Inspects or controls a glTF model or subnode (inspect, inspect_subnode, select_root, set_variant, play_animation).',
+    inputSchema: {
+      type: 'object',
+      properties: { action: { type: 'string' }, nodeId: { type: 'string' } },
+      required: ['action', 'nodeId'],
+    },
+  },
+  {
+    name: 'manage_ui2d',
+    description: 'Controls 2D UI Overlay (overlay visibility, Transform2D, Sprite2D, SpriteSheet2D, TextField2D, reorder, playback).',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
+  {
+    name: 'manage_timeline',
+    description: 'Controls keyframe animation timeline (clips, tracks, keyframes, bezier tangents, easing, playback).',
+    inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  },
 ];
 
 /** @type {Map<string, { ws: import('ws').WebSocket, clientId: string, sceneName: string, tools: any[] }>} */
@@ -303,6 +409,9 @@ wss.on('connection', (ws) => {
         tools: mappedTools,
       });
       activeClientId = boundClientId;
+      if (isServerConnected) {
+        server.sendToolListChanged().catch(() => {});
+      }
       return;
     }
 
@@ -355,7 +464,7 @@ function callEditorTool(name, args) {
     return Promise.resolve({
       ok: false,
       error:
-        '연결된 RedGPU Editor 브라우저 탭이 없습니다. Chrome에서 RedGPU Editor를 열고 하단 StatusBar 우측의 "MCP" 버튼을 켜 주세요.',
+        '연결된 RedGPU Editor 브라우저 탭이 없습니다. Chrome에서 RedGPU Editor를 열고 상단 TopBar 우측의 "MCP" 버튼을 켜 주세요.',
     });
   }
 
@@ -384,10 +493,12 @@ const server = new Server(
   },
   {
     capabilities: {
-      tools: {},
+      tools: { listChanged: true },
     },
   }
 );
+
+let isServerConnected = false;
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const client = getActiveClient();
@@ -454,3 +565,4 @@ process.on('SIGTERM', shutdown);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
+isServerConnected = true;

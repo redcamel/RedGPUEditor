@@ -22,8 +22,8 @@ npm install
 
 ## 3. 사용 방법
 1. Chrome에서 RedGPUEditor(`https://...github.io/...` 또는 `http://localhost:5173`)를 엽니다.
-2. 에디터 하단 **StatusBar 우측 `MCP` 버튼**을 클릭해 초록색(Connected)으로 켭니다.
-3. Antigravity 채팅창에서 자연어로 3D 씬을 조작합니다. 모든 편집은 에디터에서 `Ctrl+Z`로 되돌릴 수 있습니다.
+2. 에디터 상단 **TopBar 우측 `MCP` 버튼**을 클릭해 초록색(Connected)으로 켭니다.
+3. Antigravity · Claude · Codex · Cursor에서 자연어로 3D/2D 씬을 조작합니다. 에디터 전체 기능을 커버하는 **36개 MCP 도구**가 동적으로 노출되며, 모든 편집은 `Ctrl+Z`로 되돌릴 수 있습니다.
 
 ## 환경 변수 (선택)
 - `REDGPU_MCP_PORT`: 기본값 `41937`

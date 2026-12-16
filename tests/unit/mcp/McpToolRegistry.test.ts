@@ -87,14 +87,14 @@ function createMockHost(customSceneJson?: string): McpToolHost {
 }
 
 describe('McpToolRegistry', () => {
-  it('exposes 18 whitelisted tool declarations and self-describing help payload', () => {
+  it('exposes 36 whitelisted tool declarations and self-describing help payload', () => {
     const registry = new McpToolRegistry(createMockHost());
     const decls = registry.getDeclarations();
-    expect(decls.length).toBe(18);
+    expect(decls.length).toBe(36);
 
     const help = registry.getHelpPayload();
     expect(Array.isArray(help.tools)).toBe(true);
-    expect((help.tools as unknown[]).length).toBe(18);
+    expect((help.tools as unknown[]).length).toBe(36);
   });
 
   it('executes create_node, set_transform, reparent_node, set_pbr_material, and undo_or_redo', async () => {

@@ -487,6 +487,10 @@ export class EditorApp {
     return this.#viewport;
   }
 
+  setViewportRenderPaused(paused: boolean): void {
+    this.#viewport.setRenderPaused(paused);
+  }
+
   get timeline(): TimelineController {
     return this.#timeline;
   }

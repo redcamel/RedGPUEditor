@@ -140,6 +140,8 @@ export class ViewportBridge {
   #animatedPropertyCtx: AnimatedPropertyContext | null = null;
   #lastFrameTimeMs: number = 0;
   #renderRafId: number = 0;
+  #renderPaused: boolean = false;
+  #renderTickFn: ((timeMs: number) => void) | null = null;
   #lastRenderErrorAt: number = 0;
   #renderer: RedGPU.Renderer | null = null;
   #offscreenPreview: OffscreenPreviewRenderer | null = null;
@@ -749,6 +751,31 @@ export class ViewportBridge {
     await this.#initQueue;
   }
 
+  isRenderPaused(): boolean {
+    return this.#renderPaused;
+  }
+
+  setRenderPaused(paused: boolean): void {
+    if (this.#renderPaused === paused) return;
+    this.#renderPaused = paused;
+    if (paused) {
+      if (this.#renderRafId !== 0) {
+        cancelAnimationFrame(this.#renderRafId);
+        this.#renderRafId = 0;
+      }
+      return;
+    }
+    this.#lastFrameTimeMs = performance.now();
+    if (
+      this.#renderRafId === 0 &&
+      this.#renderTickFn !== null &&
+      this.#redGPUContext !== null &&
+      !this.#redGPUContext.destroyed
+    ) {
+      this.#renderRafId = requestAnimationFrame(this.#renderTickFn);
+    }
+  }
+
   requestResize(width: number, height: number): void {
     const safeWidth = Math.floor(width);
     const safeHeight = Math.floor(height);
@@ -816,6 +843,7 @@ export class ViewportBridge {
       cancelAnimationFrame(this.#renderRafId);
       this.#renderRafId = 0;
     }
+    this.#renderTickFn = null;
     if (this.#renderer && this.#redGPUContext) {
       this.#renderer.stop(this.#redGPUContext);
       this.#renderer.destroy(this.#redGPUContext);
@@ -1463,7 +1491,7 @@ export class ViewportBridge {
     redGPUContext.targetRenderer = renderer;
 
     const tick = (timeMs: number) => {
-      if (redGPUContext.destroyed || this.#renderer !== renderer) {
+      if (redGPUContext.destroyed || this.#renderer !== renderer || this.#renderPaused) {
         this.#renderRafId = 0;
         return;
       }
@@ -1506,7 +1534,10 @@ export class ViewportBridge {
       }
     };
 
-    this.#renderRafId = requestAnimationFrame(tick);
+    this.#renderTickFn = tick;
+    if (!this.#renderPaused) {
+      this.#renderRafId = requestAnimationFrame(tick);
+    }
     return renderer;
   }
 

@@ -20,6 +20,13 @@ export function useRuntimePreview(app: EditorApp): RuntimePreviewState {
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    app.setViewportRenderPaused(previewOpen);
+    return () => {
+      app.setViewportRenderPaused(false);
+    };
+  }, [app, previewOpen]);
+
+  useEffect(() => {
     return () => {
       if (overlayPreviewUrlRef.current) {
         URL.revokeObjectURL(overlayPreviewUrlRef.current);

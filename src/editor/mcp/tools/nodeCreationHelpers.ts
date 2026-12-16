@@ -22,7 +22,7 @@ export type CreateSingleSceneNodeResult =
     }
   | { ok: false; error: string };
 
-export function hasInlinePbrSpec(spec: Record<string, unknown>): boolean {
+function hasInlinePbrSpec(spec: Record<string, unknown>): boolean {
   return (
     isRecord(spec.pbrPatch) ||
     isRecord(spec.patch) ||

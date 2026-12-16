@@ -831,7 +831,7 @@ export class TimelineController {
   duplicateKeyframes(refs: KeyframeRef[], timeOffset: number, mergeKey?: string): KeyframeRef[] {
     if (refs.length === 0) return [];
     const createdRefs: KeyframeRef[] = [];
-    this.#commitMutation(
+    const committed = this.#commitMutation(
       'Duplicate Keyframes',
       (draft) => {
         const clip = draft.clips.find((c) => c.id === draft.activeClipId);
@@ -840,7 +840,7 @@ export class TimelineController {
       },
       mergeKey
     );
-    return createdRefs;
+    return committed ? createdRefs : [];
   }
 
   updateKeyframeProps(

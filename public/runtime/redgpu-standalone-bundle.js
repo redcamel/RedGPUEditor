@@ -44197,12 +44197,22 @@ var kd = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
-	GROUND: "ground"
+	GROUND: "ground",
+	CYLINDER: "cylinder",
+	CONE: "cone",
+	CAPSULE: "capsule",
+	TORUS: "torus",
+	ROUNDED_BOX: "roundedBox"
 }), Ad = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
 	GROUND: "ground",
+	CYLINDER: "cylinder",
+	CONE: "cone",
+	CAPSULE: "capsule",
+	TORUS: "torus",
+	ROUNDED_BOX: "roundedBox",
 	GROUP: "group",
 	CAMERA: "camera",
 	DIRECTIONAL_LIGHT: "directionalLight",
@@ -44222,7 +44232,7 @@ Object.freeze({
 	GROUP: "group",
 	MESH: "mesh",
 	JOINT: "joint"
-});
+}), new Set(Object.values(kd));
 // src/editor/core/ParticleTypes.ts
 var jd = Object.freeze({
 	ADDITIVE: "additive",
@@ -44457,6 +44467,11 @@ function createStandardPrimitiveGeometry(g, b, S) {
 	switch (b) {
 		case kd.SPHERE: return new Hl.Sphere(g, .75, 24, 16);
 		case kd.PLANE: return new Hl.Plane(g, 2, 2);
+		case kd.CYLINDER: return new Hl.Cylinder(g, .5, .5, 1, 24, 1);
+		case kd.CONE: return new Hl.Cone(g, .5, 1, 24, 1, !0);
+		case kd.CAPSULE: return new Hl.Capsule(g, .35, .8, 24, 1, 10);
+		case kd.TORUS: return new Hl.Torus(g, .5, .18, 24, 16);
+		case kd.ROUNDED_BOX: return new Hl.RoundedBox(g, 1, 1, 1, 1, 1, 1, .1, 4);
 		case kd.BOX:
 		default: return new Hl.Box(g, 1, 1, 1);
 	}
@@ -46138,7 +46153,12 @@ function hydrateRuntimeNodes(g, b, S, E, O, k, R, W) {
 			case Ad.BOX:
 			case Ad.SPHERE:
 			case Ad.PLANE:
-			case Ad.GROUND: {
+			case Ad.GROUND:
+			case Ad.CYLINDER:
+			case Ad.CONE:
+			case Ad.CAPSULE:
+			case Ad.TORUS:
+			case Ad.ROUNDED_BOX: {
 				let b = createStandardPrimitiveGeometry(g, Ct?.primitiveKind ?? kd.BOX, Ot), S = tt.sharedMaterialId ? q[tt.sharedMaterialId] : void 0, O = !S && Et.textureAssetId && Tt?.pbr && !Tt.pbr.baseColorTextureId ? {
 					...Tt.pbr,
 					baseColorTextureId: Et.textureAssetId
@@ -46510,6 +46530,11 @@ function hydrateRuntimeUI2D(g, b, S, E) {
 			case Ad.SPHERE:
 			case Ad.PLANE:
 			case Ad.GROUND:
+			case Ad.CYLINDER:
+			case Ad.CONE:
+			case Ad.CAPSULE:
+			case Ad.TORUS:
+			case Ad.ROUNDED_BOX:
 			case Ad.GROUP:
 			case Ad.CAMERA:
 			case Ad.DIRECTIONAL_LIGHT:

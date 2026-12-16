@@ -125,7 +125,7 @@ describe('McpBridgeClient', () => {
     };
     expect(hello.type).toBe('hello');
     expect(hello.sceneName).toBe('StudioScene');
-    expect(hello.tools.length).toBe(37);
+    expect(hello.tools.length).toBe(38);
 
     // Malformed JSON should be ignored safely
     fakeWs.emit('message', { data: '{invalid-json' });

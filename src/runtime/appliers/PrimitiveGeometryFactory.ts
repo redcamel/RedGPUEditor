@@ -14,7 +14,12 @@ export type StandardPrimitiveGeometry =
   | RedGPU.Primitive.Box
   | RedGPU.Primitive.Sphere
   | RedGPU.Primitive.Plane
-  | RedGPU.Primitive.Ground;
+  | RedGPU.Primitive.Ground
+  | RedGPU.Primitive.Cylinder
+  | RedGPU.Primitive.Cone
+  | RedGPU.Primitive.Capsule
+  | RedGPU.Primitive.Torus
+  | RedGPU.Primitive.RoundedBox;
 
 export type ParticlePrimitiveGeometry =
   | RedGPU.Primitive.Box
@@ -44,6 +49,16 @@ export function createStandardPrimitiveGeometry(
       return new RedGPU.Primitive.Sphere(ctx, 0.75, 24, 16);
     case PRIMITIVE_KIND.PLANE:
       return new RedGPU.Primitive.Plane(ctx, 2, 2);
+    case PRIMITIVE_KIND.CYLINDER:
+      return new RedGPU.Primitive.Cylinder(ctx, 0.5, 0.5, 1, 24, 1);
+    case PRIMITIVE_KIND.CONE:
+      return new RedGPU.Primitive.Cone(ctx, 0.5, 1, 24, 1, true);
+    case PRIMITIVE_KIND.CAPSULE:
+      return new RedGPU.Primitive.Capsule(ctx, 0.35, 0.8, 24, 1, 10);
+    case PRIMITIVE_KIND.TORUS:
+      return new RedGPU.Primitive.Torus(ctx, 0.5, 0.18, 24, 16);
+    case PRIMITIVE_KIND.ROUNDED_BOX:
+      return new RedGPU.Primitive.RoundedBox(ctx, 1, 1, 1, 1, 1, 1, 0.1, 4);
     case PRIMITIVE_KIND.BOX:
     default:
       return new RedGPU.Primitive.Box(ctx, 1, 1, 1);

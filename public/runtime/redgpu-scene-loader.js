@@ -1077,12 +1077,22 @@ var R = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
-	GROUND: "ground"
+	GROUND: "ground",
+	CYLINDER: "cylinder",
+	CONE: "cone",
+	CAPSULE: "capsule",
+	TORUS: "torus",
+	ROUNDED_BOX: "roundedBox"
 }), z = Object.freeze({
 	BOX: "box",
 	SPHERE: "sphere",
 	PLANE: "plane",
 	GROUND: "ground",
+	CYLINDER: "cylinder",
+	CONE: "cone",
+	CAPSULE: "capsule",
+	TORUS: "torus",
+	ROUNDED_BOX: "roundedBox",
 	GROUP: "group",
 	CAMERA: "camera",
 	DIRECTIONAL_LIGHT: "directionalLight",
@@ -1102,7 +1112,7 @@ Object.freeze({
 	GROUP: "group",
 	MESH: "mesh",
 	JOINT: "joint"
-});
+}), new Set(Object.values(R));
 // src/editor/core/ParticleTypes.ts
 var Ae = Object.freeze({
 	ADDITIVE: "additive",
@@ -1337,6 +1347,11 @@ function Ke(t, n, r) {
 	switch (n) {
 		case R.SPHERE: return new e.Primitive.Sphere(t, .75, 24, 16);
 		case R.PLANE: return new e.Primitive.Plane(t, 2, 2);
+		case R.CYLINDER: return new e.Primitive.Cylinder(t, .5, .5, 1, 24, 1);
+		case R.CONE: return new e.Primitive.Cone(t, .5, 1, 24, 1, !0);
+		case R.CAPSULE: return new e.Primitive.Capsule(t, .35, .8, 24, 1, 10);
+		case R.TORUS: return new e.Primitive.Torus(t, .5, .18, 24, 16);
+		case R.ROUNDED_BOX: return new e.Primitive.RoundedBox(t, 1, 1, 1, 1, 1, 1, .1, 4);
 		case R.BOX:
 		default: return new e.Primitive.Box(t, 1, 1, 1);
 	}
@@ -3018,7 +3033,12 @@ function Qn(t, n, r, i, a, o, s, c) {
 			case z.BOX:
 			case z.SPHERE:
 			case z.PLANE:
-			case z.GROUND: {
+			case z.GROUND:
+			case z.CYLINDER:
+			case z.CONE:
+			case z.CAPSULE:
+			case z.TORUS:
+			case z.ROUNDED_BOX: {
 				let n = Ke(t, E?.primitiveKind ?? R.BOX, A), r = v.sharedMaterialId ? l[v.sharedMaterialId] : void 0, a = !r && O.textureAssetId && D?.pbr && !D.pbr.baseColorTextureId ? {
 					...D.pbr,
 					baseColorTextureId: O.textureAssetId
@@ -3390,6 +3410,11 @@ function Dr(t, n, r, i) {
 			case z.SPHERE:
 			case z.PLANE:
 			case z.GROUND:
+			case z.CYLINDER:
+			case z.CONE:
+			case z.CAPSULE:
+			case z.TORUS:
+			case z.ROUNDED_BOX:
 			case z.GROUP:
 			case z.CAMERA:
 			case z.DIRECTIONAL_LIGHT:

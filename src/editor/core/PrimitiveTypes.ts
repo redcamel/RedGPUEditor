@@ -31,6 +31,11 @@ export const PRIMITIVE_KIND = Object.freeze({
   SPHERE: 'sphere',
   PLANE: 'plane',
   GROUND: 'ground',
+  CYLINDER: 'cylinder',
+  CONE: 'cone',
+  CAPSULE: 'capsule',
+  TORUS: 'torus',
+  ROUNDED_BOX: 'roundedBox',
 } as const);
 
 export type PrimitiveKind = (typeof PRIMITIVE_KIND)[keyof typeof PRIMITIVE_KIND];
@@ -40,6 +45,11 @@ export const NODE_KIND = Object.freeze({
   SPHERE: 'sphere',
   PLANE: 'plane',
   GROUND: 'ground',
+  CYLINDER: 'cylinder',
+  CONE: 'cone',
+  CAPSULE: 'capsule',
+  TORUS: 'torus',
+  ROUNDED_BOX: 'roundedBox',
   GROUP: 'group',
   CAMERA: 'camera',
   DIRECTIONAL_LIGHT: 'directionalLight',
@@ -65,6 +75,12 @@ export const GLTF_SUBNODE_ROLE = Object.freeze({
 } as const);
 
 export type GltfSubnodeRole = (typeof GLTF_SUBNODE_ROLE)[keyof typeof GLTF_SUBNODE_ROLE];
+
+const PRIMITIVE_KIND_SET: Set<string> = new Set(Object.values(PRIMITIVE_KIND));
+
+export function isPrimitiveNodeKind(kind: NodeKind | null | undefined): kind is PrimitiveKind {
+  return typeof kind === 'string' && PRIMITIVE_KIND_SET.has(kind);
+}
 
 export function isLightNodeKind(kind: NodeKind | null | undefined): kind is LightKind {
   return (

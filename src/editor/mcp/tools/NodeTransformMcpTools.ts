@@ -5,21 +5,22 @@ import type { McpToolHost, McpToolModule } from '../McpHostTypes';
 import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
 import {
   CREATABLE_NODE_KINDS,
-  applyAutoRepeatBaseColorSampler,
   asHexColor,
   asString,
   asStringArray,
   asVec3,
-  clampNumber,
   importAssetFromUrl,
   isFiniteNumber,
   isRecord,
+  mergePbrSnapshotFromArgs,
   parseSceneLite,
+  pickMeshRenderStatePatch,
   type SerializedNodeLite,
 } from '../McpValidation';
 
 const VALID_PLACEMENTS: DropPlacement[] = ['inside', 'before', 'after'];
 const MAX_BATCH_CREATE_ITEMS = 100;
+const MAX_BATCH_UPDATE_ITEMS = 100;
 
 export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
   const declarations: McpToolDeclaration[] = [
@@ -63,14 +64,31 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
     {
       name: 'batch_create_nodes',
       description:
-        'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, and inline PBR material properties.',
+        'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, inline PBR material (including pbrPatch for transmission/clearcoat/doubleSided), and meshRenderState.',
       parameters: {
         type: 'object',
         properties: {
           items: {
             type: 'array',
             description:
-              'Ordered list of node specs (max 100). Each item object may specify refId, parentRef (referencing an earlier item in this batch), parentId, kind, assetId, name, position, rotation, scale, and inline PBR fields (baseColorHex, metallic, roughness, opacity, emissiveColorHex, emissiveStrength, baseColorTextureId, baseColorTextureUrl, baseColorTextureName, textureScaleU, textureScaleV).',
+              'Ordered list of node specs (max 100). Each item object may specify refId, parentRef (referencing an earlier item in this batch), parentId, kind, assetId, name, position, rotation, scale, inline PBR fields (baseColorHex, metallic, roughness, opacity, emissiveColorHex, emissiveStrength, baseColorTextureId, baseColorTextureUrl, baseColorTextureName, textureScaleU, textureScaleV, pbrPatch), and meshRenderState ({ castShadow, receiveShadow, cullMode, transparent, ignoreFrustumCulling }).',
+            items: { type: 'object' },
+          },
+        },
+        required: ['items'],
+      },
+    },
+    {
+      name: 'batch_update_nodes',
+      description:
+        'Updates heterogeneous properties (name, transform, visibility, PBR material/pbrPatch, meshRenderState, sharedMaterialId) across up to 100 existing scene nodes in a single MCP call (all Undoable).',
+      parameters: {
+        type: 'object',
+        properties: {
+          items: {
+            type: 'array',
+            description:
+              'List of per-node update specs (max 100). Each item requires nodeId and may include name, position, rotation, scale, visible, sharedMaterialId, inline PBR fields or pbrPatch, and meshRenderState.',
             items: { type: 'object' },
           },
         },
@@ -280,69 +298,56 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
       }
     }
 
-    const baseColorHex = asHexColor(args.baseColorHex);
-    const emissiveColorHex = asHexColor(args.emissiveColorHex);
-    const texUrl = asString(args.baseColorTextureUrl);
-    const explicitTexId = args.baseColorTextureId === null ? null : asString(args.baseColorTextureId);
-    const hasTexScaleU = isFiniteNumber(args.textureScaleU) && args.textureScaleU > 0;
-    const hasTexScaleV = isFiniteNumber(args.textureScaleV) && args.textureScaleV > 0;
-    const hasInlinePbr =
-      baseColorHex !== null ||
-      emissiveColorHex !== null ||
-      isFiniteNumber(args.metallic) ||
-      isFiniteNumber(args.roughness) ||
-      isFiniteNumber(args.opacity) ||
-      isFiniteNumber(args.emissiveStrength) ||
-      texUrl !== null ||
-      args.baseColorTextureId === null ||
-      explicitTexId !== null ||
-      hasTexScaleU ||
-      hasTexScaleV;
-    if (hasInlinePbr) {
-      const currentMat = host.getPBRMaterialState(createdId);
-      if (currentMat) {
-        let resolvedTexId =
-          args.baseColorTextureId === null
-            ? null
-            : explicitTexId ?? currentMat.baseColorTextureId;
-        if (texUrl) {
-          const cachedId = urlCache?.get(texUrl);
-          if (cachedId) {
-            resolvedTexId = cachedId;
-          } else {
-            const imported = await importAssetFromUrl(
-              host,
-              texUrl,
-              asString(args.baseColorTextureName)
-            );
-            if (imported.ok) {
-              resolvedTexId = imported.assetId;
-              urlCache?.set(texUrl, imported.assetId);
-            }
+    const applyInlinePbr = async (
+      nodeId: string,
+      spec: Record<string, unknown>,
+      cache?: Map<string, string>
+    ): Promise<boolean> => {
+      const hasInlinePbr =
+        isRecord(spec.pbrPatch) ||
+        isRecord(spec.patch) ||
+        asHexColor(spec.baseColorHex) !== null ||
+        asHexColor(spec.emissiveColorHex) !== null ||
+        isFiniteNumber(spec.metallic) ||
+        isFiniteNumber(spec.roughness) ||
+        isFiniteNumber(spec.opacity) ||
+        isFiniteNumber(spec.emissiveStrength) ||
+        asString(spec.baseColorTextureUrl) !== null ||
+        spec.baseColorTextureId === null ||
+        asString(spec.baseColorTextureId) !== null ||
+        (isFiniteNumber(spec.textureScaleU) && spec.textureScaleU > 0) ||
+        (isFiniteNumber(spec.textureScaleV) && spec.textureScaleV > 0);
+      if (!hasInlinePbr) return false;
+      const currentMat = host.getPBRMaterialState(nodeId);
+      if (!currentMat) return false;
+
+      const nextMat = mergePbrSnapshotFromArgs(currentMat, spec);
+      const texUrl = asString(spec.baseColorTextureUrl);
+      if (texUrl) {
+        const cachedId = cache?.get(texUrl);
+        if (cachedId) {
+          nextMat.baseColorTextureId = cachedId;
+        } else {
+          const imported = await importAssetFromUrl(
+            host,
+            texUrl,
+            asString(spec.baseColorTextureName)
+          );
+          if (imported.ok) {
+            nextMat.baseColorTextureId = imported.assetId;
+            cache?.set(texUrl, imported.assetId);
           }
         }
-        const nextMat = {
-          ...currentMat,
-          baseColorHex: baseColorHex ?? currentMat.baseColorHex,
-          metallicFactor: isFiniteNumber(args.metallic)
-            ? clampNumber(args.metallic, 0, 1)
-            : currentMat.metallicFactor,
-          roughnessFactor: isFiniteNumber(args.roughness)
-            ? clampNumber(args.roughness, 0, 1)
-            : currentMat.roughnessFactor,
-          opacity: isFiniteNumber(args.opacity)
-            ? clampNumber(args.opacity, 0, 1)
-            : currentMat.opacity,
-          emissiveHex: emissiveColorHex ?? currentMat.emissiveHex,
-          emissiveStrength: isFiniteNumber(args.emissiveStrength)
-            ? Math.max(0, args.emissiveStrength)
-            : currentMat.emissiveStrength,
-          baseColorTextureId: resolvedTexId,
-          textureScaleU: hasTexScaleU ? (args.textureScaleU as number) : currentMat.textureScaleU,
-          textureScaleV: hasTexScaleV ? (args.textureScaleV as number) : currentMat.textureScaleV,
-        };
-        applyAutoRepeatBaseColorSampler(nextMat, false);
-        host.setPBRMaterialState(createdId, nextMat);
+      }
+      return host.setPBRMaterialState(nodeId, nextMat);
+    };
+
+    await applyInlinePbr(createdId, args, urlCache);
+
+    if (isRecord(args.meshRenderState) && host.setMeshRenderState) {
+      const renderPatch = pickMeshRenderStatePatch(args.meshRenderState);
+      if (Object.keys(renderPatch).length > 0) {
+        host.setMeshRenderState(createdId, renderPatch);
       }
     }
 
@@ -452,6 +457,152 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
           created,
           errors,
           createdCount: created.length,
+          errorCount: errors.length,
+        },
+      };
+    },
+
+    batch_update_nodes: async (args) => {
+      if (!Array.isArray(args.items) || args.items.length === 0) {
+        return { ok: false, error: 'items (non-empty array) is required.' };
+      }
+      if (args.items.length > MAX_BATCH_UPDATE_ITEMS) {
+        return {
+          ok: false,
+          error: `items length (${args.items.length}) exceeds maximum limit of ${MAX_BATCH_UPDATE_ITEMS}.`,
+        };
+      }
+
+      const urlCache = new Map<string, string>();
+      const updated: Array<{ index: number; nodeId: string; applied: string[] }> = [];
+      const errors: Array<{ index: number; nodeId: string | null; error: string }> = [];
+
+      for (let i = 0; i < args.items.length; i += 1) {
+        const rawItem = args.items[i];
+        if (!isRecord(rawItem)) {
+          errors.push({ index: i, nodeId: null, error: 'Item must be an object.' });
+          continue;
+        }
+        const nodeId = asString(rawItem.nodeId);
+        if (!nodeId) {
+          errors.push({ index: i, nodeId: null, error: 'nodeId is required.' });
+          continue;
+        }
+
+        const applied: string[] = [];
+
+        const nextName = asString(rawItem.name);
+        if (nextName && host.renameObject(nodeId, nextName)) {
+          applied.push('name');
+        }
+
+        const pos = asVec3(rawItem.position);
+        const rot = asVec3(rawItem.rotation);
+        const scale = asVec3(rawItem.scale);
+        if (pos || rot || scale) {
+          const current = host.getObjectTransform(nodeId);
+          if (current) {
+            const ok = host.setObjectTransform(nodeId, {
+              x: pos ? pos[0] : current.x,
+              y: pos ? pos[1] : current.y,
+              z: pos ? pos[2] : current.z,
+              rotationX: rot ? rot[0] : current.rotationX,
+              rotationY: rot ? rot[1] : current.rotationY,
+              rotationZ: rot ? rot[2] : current.rotationZ,
+              scaleX: scale ? scale[0] : current.scaleX,
+              scaleY: scale ? scale[1] : current.scaleY,
+              scaleZ: scale ? scale[2] : current.scaleZ,
+            });
+            if (ok) applied.push('transform');
+          }
+        }
+
+        if (typeof rawItem.visible === 'boolean' && host.setNodeVisibility(nodeId, rawItem.visible)) {
+          applied.push('visible');
+        }
+
+        if (
+          (rawItem.sharedMaterialId === null || typeof rawItem.sharedMaterialId === 'string') &&
+          host.assignSharedMaterial
+        ) {
+          const sharedId = rawItem.sharedMaterialId === null ? null : asString(rawItem.sharedMaterialId);
+          if (host.assignSharedMaterial([nodeId], sharedId)) {
+            applied.push('sharedMaterial');
+          }
+        }
+
+        const hasPbr =
+          isRecord(rawItem.pbrPatch) ||
+          isRecord(rawItem.patch) ||
+          asHexColor(rawItem.baseColorHex) !== null ||
+          asHexColor(rawItem.emissiveColorHex) !== null ||
+          isFiniteNumber(rawItem.metallic) ||
+          isFiniteNumber(rawItem.roughness) ||
+          isFiniteNumber(rawItem.opacity) ||
+          isFiniteNumber(rawItem.emissiveStrength) ||
+          asString(rawItem.baseColorTextureUrl) !== null ||
+          rawItem.baseColorTextureId === null ||
+          asString(rawItem.baseColorTextureId) !== null ||
+          (isFiniteNumber(rawItem.textureScaleU) && rawItem.textureScaleU > 0) ||
+          (isFiniteNumber(rawItem.textureScaleV) && rawItem.textureScaleV > 0);
+        if (hasPbr) {
+          const currentMat = host.getPBRMaterialState(nodeId);
+          if (currentMat) {
+            const nextMat = mergePbrSnapshotFromArgs(currentMat, rawItem);
+            const texUrl = asString(rawItem.baseColorTextureUrl);
+            if (texUrl) {
+              const cachedId = urlCache.get(texUrl);
+              if (cachedId) {
+                nextMat.baseColorTextureId = cachedId;
+              } else {
+                const imported = await importAssetFromUrl(
+                  host,
+                  texUrl,
+                  asString(rawItem.baseColorTextureName)
+                );
+                if (imported.ok) {
+                  nextMat.baseColorTextureId = imported.assetId;
+                  urlCache.set(texUrl, imported.assetId);
+                }
+              }
+            }
+            if (host.setPBRMaterialState(nodeId, nextMat)) {
+              applied.push('pbr');
+            }
+          }
+        }
+
+        if (isRecord(rawItem.meshRenderState) && host.setMeshRenderState) {
+          const renderPatch = pickMeshRenderStatePatch(rawItem.meshRenderState);
+          if (Object.keys(renderPatch).length > 0 && host.setMeshRenderState(nodeId, renderPatch)) {
+            applied.push('meshRenderState');
+          }
+        }
+
+        if (applied.length === 0) {
+          errors.push({
+            index: i,
+            nodeId,
+            error: `No valid updates applied to node "${nodeId}" (node not found or no applicable fields).`,
+          });
+          continue;
+        }
+        updated.push({ index: i, nodeId, applied });
+      }
+
+      if (updated.length === 0) {
+        return {
+          ok: false,
+          error: errors[0]?.error ?? 'No nodes were updated.',
+          data: { updated, errors, updatedCount: 0, errorCount: errors.length },
+        };
+      }
+      return {
+        ok: true,
+        data: {
+          updated,
+          errors,
+          updatedCount: updated.length,
           errorCount: errors.length,
         },
       };

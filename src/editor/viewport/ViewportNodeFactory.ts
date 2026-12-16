@@ -18,6 +18,7 @@ import {
   NODE_KIND,
   PRIMITIVE_KIND,
   cloneMeshRenderState,
+  isPrimitiveNodeKind,
   type EditorNodeMetadata,
   type MeshRenderStateSnapshot,
   type NodeKind,
@@ -258,12 +259,7 @@ export class ViewportNodeFactory {
       return { node: groupAsMesh, id, metadata };
     }
 
-    if (
-      kind === NODE_KIND.BOX ||
-      kind === NODE_KIND.SPHERE ||
-      kind === NODE_KIND.PLANE ||
-      kind === NODE_KIND.GROUND
-    ) {
+    if (isPrimitiveNodeKind(kind)) {
       const primitive = this.#createPrimitiveMesh(kind, options);
       if (!primitive) return null;
       this.#applyInitialFlags(primitive.mesh, options);
@@ -664,6 +660,21 @@ export class ViewportNodeFactory {
     } else if (kind === PRIMITIVE_KIND.GROUND) {
       defaultName = 'Ground';
       defaultColor = '#c8cfd8';
+    } else if (kind === PRIMITIVE_KIND.CYLINDER) {
+      defaultName = 'Cylinder';
+      defaultColor = '#46a789';
+    } else if (kind === PRIMITIVE_KIND.CONE) {
+      defaultName = 'Cone';
+      defaultColor = '#e09145';
+    } else if (kind === PRIMITIVE_KIND.CAPSULE) {
+      defaultName = 'Capsule';
+      defaultColor = '#8b6de0';
+    } else if (kind === PRIMITIVE_KIND.TORUS) {
+      defaultName = 'Torus';
+      defaultColor = '#d96b98';
+    } else if (kind === PRIMITIVE_KIND.ROUNDED_BOX) {
+      defaultName = 'RoundedBox';
+      defaultColor = '#6196e6';
     } else {
       defaultName = 'Box';
       defaultColor = '#5b8def';

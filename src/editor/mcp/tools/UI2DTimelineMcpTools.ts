@@ -18,7 +18,10 @@ import {
   type TextField2DSnapshot,
   type Transform2DSnapshot,
 } from '../../core/UI2DTypes';
-import type { KeyframeRef } from '../../controllers/TimelineController';
+import type {
+  BatchKeyframeInput,
+  KeyframeRef,
+} from '../../controllers/TimelineController';
 import {
   LAYER_ORDER_2D_ACTION,
   type LayerOrder2DAction,
@@ -39,6 +42,8 @@ const VALID_SPRITE2D_PLAYBACK: string[] = ['play', 'pause', 'stop'];
 const VALID_INTERPOLATIONS: Set<string> = new Set(Object.values(ANIMATION_INTERPOLATION));
 const VALID_TANGENT_MODES: Set<string> = new Set(Object.values(TANGENT_MODE));
 const VALID_EASING_PRESETS: EasingPreset[] = Object.values(EASING_PRESET);
+const MAX_BATCH_KEYFRAMES = 200;
+const KEYFRAME_TIME_EPSILON = 1e-4;
 
 const DEFAULT_TRANSFORM2D_TEMPLATE = createDefaultTransform2DSnapshot();
 const DEFAULT_SPRITE2D_TEMPLATE = createDefaultSprite2DSnapshot();
@@ -112,7 +117,7 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
     {
       name: 'manage_timeline',
       description:
-        'Controls keyframe animation timeline: get_state, create_clip, set_active_clip, update_clip, set_auto_key, add_track, remove_track, upsert_keyframe, update_keyframe, remove_keyframes, apply_easing, or playback (play/pause/stop/seek).',
+        'Controls keyframe animation timeline: get_state, create_clip, delete_clip, set_active_clip, update_clip, set_auto_key, add_track, remove_track, upsert_keyframe, batch_upsert_keyframes, update_keyframe, remove_keyframes, apply_easing, or playback (play/pause/stop/seek).',
       parameters: {
         type: 'object',
         properties: {
@@ -121,12 +126,14 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
             enum: [
               'get_state',
               'create_clip',
+              'delete_clip',
               'set_active_clip',
               'update_clip',
               'set_auto_key',
               'add_track',
               'remove_track',
               'upsert_keyframe',
+              'batch_upsert_keyframes',
               'update_keyframe',
               'remove_keyframes',
               'apply_easing',
@@ -134,7 +141,7 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
             ],
             description: 'Timeline action.',
           },
-          clipId: { type: 'string', description: 'Clip ID for set_active_clip.' },
+          clipId: { type: 'string', description: 'Clip ID for set_active_clip or delete_clip.' },
           name: { type: 'string', description: 'Clip name for create_clip or update_clip.' },
           duration: { type: 'number', description: 'Clip duration in seconds for update_clip.' },
           fps: { type: 'number', description: 'Clip FPS (1..120) for update_clip.' },
@@ -173,6 +180,12 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
           refs: {
             type: 'array',
             description: 'Array of { trackId, keyframeId } for remove_keyframes or apply_easing.',
+          },
+          keyframes: {
+            type: 'array',
+            description:
+              'Array of { nodeId, property, time, value?, interpolation?, easingPreset? } (max 200) for batch_upsert_keyframes (single Undo step).',
+            items: { type: 'object' },
           },
           easingPreset: {
             type: 'string',
@@ -337,6 +350,17 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
         const clipId = timeline.createClip(asString(args.name) ?? undefined);
         return { ok: true, data: { clipId, activeClipId: timeline.getActiveClipId() } };
       }
+      if (action === 'delete_clip') {
+        const clipId = asString(args.clipId);
+        if (!clipId) return { ok: false, error: 'clipId is required.' };
+        if (!timeline.deleteClip) {
+          return { ok: false, error: 'deleteClip is not available.' };
+        }
+        const ok = timeline.deleteClip(clipId);
+        return ok
+          ? { ok: true, data: { deletedClipId: clipId, activeClipId: timeline.getActiveClipId() } }
+          : { ok: false, error: `Cannot delete clip "${clipId}" (not found or last remaining clip).` };
+      }
       if (action === 'set_active_clip') {
         const clipId = asString(args.clipId);
         if (!clipId) return { ok: false, error: 'clipId is required.' };
@@ -389,11 +413,103 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
         if (!nodeId || !prop || !isValidAnimationProperty(prop) || !isFiniteNumber(args.time)) {
           return { ok: false, error: 'nodeId, valid property, and finite time are required.' };
         }
+        const safeTime = Math.max(0, args.time);
         const val = isFiniteNumber(args.value) ? args.value : undefined;
-        const ok = timeline.upsertKeyframe(nodeId, prop, Math.max(0, args.time), val);
-        return ok
-          ? { ok: true, data: { nodeId, property: prop, time: Math.max(0, args.time), value: val ?? null } }
-          : { ok: false, error: 'Failed to upsert keyframe.' };
+        const ok = timeline.upsertKeyframe(nodeId, prop, safeTime, val);
+        if (!ok) return { ok: false, error: 'Failed to upsert keyframe.' };
+        const activeClip = timeline
+          .getClips()
+          .find((c) => c.id === timeline.getActiveClipId());
+        const track = activeClip?.tracks.find((t) => t.nodeId === nodeId && t.property === prop);
+        const kf = track?.keyframes.find((k) => Math.abs(k.time - safeTime) <= KEYFRAME_TIME_EPSILON);
+        return {
+          ok: true,
+          data: {
+            nodeId,
+            property: prop,
+            time: safeTime,
+            value: kf?.value ?? val ?? null,
+            trackId: track?.id ?? null,
+            keyframeId: kf?.id ?? null,
+          },
+        };
+      }
+      if (action === 'batch_upsert_keyframes') {
+        if (!Array.isArray(args.keyframes) || args.keyframes.length === 0) {
+          return { ok: false, error: 'keyframes (non-empty array) is required.' };
+        }
+        if (args.keyframes.length > MAX_BATCH_KEYFRAMES) {
+          return {
+            ok: false,
+            error: `keyframes length (${args.keyframes.length}) exceeds maximum limit of ${MAX_BATCH_KEYFRAMES}.`,
+          };
+        }
+        const entries: BatchKeyframeInput[] = [];
+        const errors: Array<{ index: number; error: string }> = [];
+        for (let i = 0; i < args.keyframes.length; i += 1) {
+          const raw = args.keyframes[i];
+          if (!isRecord(raw)) {
+            errors.push({ index: i, error: 'Keyframe entry must be an object.' });
+            continue;
+          }
+          const nodeId = asString(raw.nodeId);
+          const prop = asString(raw.property);
+          if (!nodeId || !prop || !isValidAnimationProperty(prop) || !isFiniteNumber(raw.time)) {
+            errors.push({ index: i, error: 'nodeId, valid property, and finite time are required.' });
+            continue;
+          }
+          const entry: BatchKeyframeInput = {
+            nodeId,
+            property: prop,
+            time: Math.max(0, raw.time),
+          };
+          if (isFiniteNumber(raw.value)) entry.value = raw.value;
+          const interp = asString(raw.interpolation);
+          if (interp && VALID_INTERPOLATIONS.has(interp)) {
+            entry.interpolation = interp as AnimationInterpolation;
+          }
+          const preset = asString(raw.easingPreset) as EasingPreset | null;
+          if (preset && VALID_EASING_PRESETS.includes(preset)) {
+            entry.easingPreset = preset;
+          }
+          entries.push(entry);
+        }
+        if (entries.length === 0) {
+          return {
+            ok: false,
+            error: errors[0]?.error ?? 'No valid keyframes provided.',
+            data: { keyframes: [], errors, count: 0, errorCount: errors.length },
+          };
+        }
+        if (timeline.upsertKeyframesMulti) {
+          const results = timeline.upsertKeyframesMulti(entries);
+          if (results.length === 0) {
+            return {
+              ok: false,
+              error: 'Failed to batch-upsert keyframes.',
+              data: { keyframes: [], errors, count: 0, errorCount: errors.length },
+            };
+          }
+          return {
+            ok: true,
+            data: {
+              keyframes: results,
+              errors,
+              count: results.length,
+              errorCount: errors.length,
+            },
+          };
+        }
+        let appliedCount = 0;
+        for (let i = 0; i < entries.length; i += 1) {
+          const e = entries[i];
+          if (timeline.upsertKeyframe(e.nodeId, e.property, e.time, e.value)) {
+            appliedCount += 1;
+          }
+        }
+        return appliedCount > 0
+          ? { ok: true, data: { count: appliedCount, errors, errorCount: errors.length } }
+          : { ok: false, error: 'Failed to batch-upsert keyframes.' };
       }
       if (action === 'update_keyframe') {
         const trackId = asString(args.trackId);
@@ -479,7 +595,7 @@ export function createUI2DTimelineMcpTools(host: McpToolHost): McpToolModule {
       return {
         ok: false,
         error:
-          'action must be one of: get_state, create_clip, set_active_clip, update_clip, set_auto_key, add_track, remove_track, upsert_keyframe, update_keyframe, remove_keyframes, apply_easing, playback.',
+          'action must be one of: get_state, create_clip, delete_clip, set_active_clip, update_clip, set_auto_key, add_track, remove_track, upsert_keyframe, batch_upsert_keyframes, update_keyframe, remove_keyframes, apply_easing, playback.',
       };
     },
   };

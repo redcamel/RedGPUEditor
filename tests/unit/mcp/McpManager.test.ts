@@ -64,11 +64,11 @@ describe('McpManager', () => {
       globalTarget: fakeGlobal,
     });
 
-    expect(manager.toolCount).toBe(37);
+    expect(manager.toolCount).toBe(38);
     expect(manager.state).toBe(MCP_BRIDGE_STATE.DISCONNECTED);
     expect(manager.enabled).toBe(false);
     expect(fakeGlobal.__REDGPU_EDITOR__?.version).toBe('0.0.37');
-    expect(fakeGlobal.__REDGPU_EDITOR__?.listTools().length).toBe(37);
+    expect(fakeGlobal.__REDGPU_EDITOR__?.listTools().length).toBe(38);
 
     const summary = await manager.executeTool('get_scene_summary');
     expect(summary.ok).toBe(true);

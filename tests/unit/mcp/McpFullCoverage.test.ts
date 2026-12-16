@@ -292,13 +292,13 @@ function createFullMockHost(): McpToolHost {
   };
 }
 
-describe('McpToolRegistry Full Editor Coverage (37 tools)', () => {
-  it('registers exactly 37 unique tools with 1:1 handlers and full presets catalog', () => {
+describe('McpToolRegistry Full Editor Coverage (38 tools)', () => {
+  it('registers exactly 38 unique tools with 1:1 handlers and full presets catalog', () => {
     const registry = new McpToolRegistry(createFullMockHost());
     const decls = registry.getDeclarations();
-    expect(decls.length).toBe(37);
+    expect(decls.length).toBe(38);
     const uniqueNames = new Set(decls.map((d) => d.name));
-    expect(uniqueNames.size).toBe(37);
+    expect(uniqueNames.size).toBe(38);
 
     const help = registry.getHelpPayload();
     expect(Array.isArray(help.sceneTemplates)).toBe(true);

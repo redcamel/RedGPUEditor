@@ -1,14 +1,8 @@
 import {
-  DEFAULT_TEXTURE_SAMPLER_CONFIG,
   MESH_CULL_MODE,
-  PBR_SAMPLER_CHANNEL,
   createDefaultPBRMaterialSnapshot,
-  normalizeMaterialType,
   type MeshCullMode,
-  type MeshRenderStateSnapshot,
   type PBRMaterialSnapshot,
-  type PbrSamplerChannel,
-  type PbrSamplerOverrides,
 } from '../../core/LookDevTypes';
 import { PBR_PRESETS, buildPbrPresetPatch } from '../../core/PbrPresets';
 import {
@@ -22,18 +16,16 @@ import {
 import type { McpToolHost, McpToolModule } from '../McpHostTypes';
 import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
 import {
-  applyAutoRepeatBaseColorSampler,
-  asHexColor,
   asString,
   asStringArray,
   importAssetFromUrl,
   isFiniteNumber,
   isRecord,
-  pickTypedPatch,
+  mergePbrSnapshotFromArgs,
+  pickMeshRenderStatePatch,
 } from '../McpValidation';
 
 const VALID_CULL_MODES: MeshCullMode[] = Object.values(MESH_CULL_MODE);
-const VALID_SAMPLER_CHANNELS: PbrSamplerChannel[] = Object.values(PBR_SAMPLER_CHANNEL);
 const VALID_UNIFORM_KINDS: Set<string> = new Set([
   'float',
   'vec2',
@@ -42,7 +34,6 @@ const VALID_UNIFORM_KINDS: Set<string> = new Set([
   'color',
   'texture',
 ]);
-const DEFAULT_PBR_TEMPLATE = createDefaultPBRMaterialSnapshot();
 
 function parseShaderUniforms(raw: unknown): ShaderUniformEntry[] | null {
   if (!Array.isArray(raw)) return null;
@@ -86,67 +77,6 @@ function buildCustomShaderFromArgs(
     transparent:
       typeof args.transparent === 'boolean' ? args.transparent : fallback.transparent,
   };
-}
-
-function sanitizeSamplerOverrides(raw: Record<string, unknown>): PbrSamplerOverrides {
-  const out: PbrSamplerOverrides = {};
-  for (let i = 0; i < VALID_SAMPLER_CHANNELS.length; i += 1) {
-    const ch = VALID_SAMPLER_CHANNELS[i];
-    const entry = raw[ch];
-    if (isRecord(entry)) {
-      const safe = pickTypedPatch(entry, DEFAULT_TEXTURE_SAMPLER_CONFIG);
-      out[ch] = { ...DEFAULT_TEXTURE_SAMPLER_CONFIG, ...safe };
-    }
-  }
-  return out;
-}
-
-function mergePbrSnapshot(
-  current: PBRMaterialSnapshot,
-  args: Record<string, unknown>
-): PBRMaterialSnapshot {
-  const next: PBRMaterialSnapshot = { ...current };
-  if (isRecord(args.patch)) {
-    const safePatch = pickTypedPatch(args.patch, DEFAULT_PBR_TEMPLATE);
-    Object.assign(next, safePatch);
-    if (args.patch.materialType !== undefined) {
-      next.materialType = normalizeMaterialType(args.patch.materialType);
-    }
-    if (isRecord(args.patch.samplerOverrides)) {
-      next.samplerOverrides = sanitizeSamplerOverrides(args.patch.samplerOverrides);
-    }
-  }
-
-  const baseHex = asHexColor(args.baseColorHex);
-  if (baseHex) next.baseColorHex = baseHex;
-  const emissiveHex = asHexColor(args.emissiveColorHex);
-  if (emissiveHex) next.emissiveHex = emissiveHex;
-  if (isFiniteNumber(args.metallic)) next.metallicFactor = Math.max(0, Math.min(1, args.metallic));
-  if (isFiniteNumber(args.roughness)) {
-    next.roughnessFactor = Math.max(0, Math.min(1, args.roughness));
-  }
-  if (isFiniteNumber(args.opacity)) next.opacity = Math.max(0, Math.min(1, args.opacity));
-  if (isFiniteNumber(args.emissiveStrength)) {
-    next.emissiveStrength = Math.max(0, args.emissiveStrength);
-  }
-  if (isFiniteNumber(args.textureScaleU) && args.textureScaleU > 0) {
-    next.textureScaleU = args.textureScaleU;
-  }
-  if (isFiniteNumber(args.textureScaleV) && args.textureScaleV > 0) {
-    next.textureScaleV = args.textureScaleV;
-  }
-  if (args.baseColorTextureId === null) {
-    next.baseColorTextureId = null;
-  } else {
-    const texId = asString(args.baseColorTextureId);
-    if (texId) next.baseColorTextureId = texId;
-  }
-  const hasExplicitBaseColorSampler =
-    isRecord(args.patch) &&
-    isRecord(args.patch.samplerOverrides) &&
-    isRecord(args.patch.samplerOverrides.baseColor);
-  applyAutoRepeatBaseColorSampler(next, hasExplicitBaseColorSampler);
-  return next;
 }
 
 function summarizePbrMaterial(mat: PBRMaterialSnapshot): Record<string, unknown> {
@@ -339,7 +269,7 @@ export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
       const current = host.getPBRMaterialState(primaryId);
       if (!current) return { ok: false, error: `Node "${primaryId}" does not have a PBR material.` };
 
-      const next = mergePbrSnapshot(current, args);
+      const next = mergePbrSnapshotFromArgs(current, args);
       const texUrl = asString(args.baseColorTextureUrl);
       if (texUrl) {
         const imported = await importAssetFromUrl(host, texUrl, asString(args.baseColorTextureName));
@@ -392,15 +322,7 @@ export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
       const targetIds = batchIds.length > 0 ? batchIds : singleId ? [singleId] : [];
       if (targetIds.length === 0) return { ok: false, error: 'nodeId or nodeIds is required.' };
 
-      const patch: Partial<MeshRenderStateSnapshot> = {};
-      if (typeof args.transparent === 'boolean') patch.transparent = args.transparent;
-      if (typeof args.castShadow === 'boolean') patch.castShadow = args.castShadow;
-      if (typeof args.receiveShadow === 'boolean') patch.receiveShadow = args.receiveShadow;
-      const cullMode = asString(args.cullMode) as MeshCullMode | null;
-      if (cullMode && VALID_CULL_MODES.includes(cullMode)) patch.cullMode = cullMode;
-      if (typeof args.ignoreFrustumCulling === 'boolean') {
-        patch.ignoreFrustumCulling = args.ignoreFrustumCulling;
-      }
+      const patch = pickMeshRenderStatePatch(args);
 
       if (targetIds.length > 1 && host.setBatchMeshRenderState) {
         const ok = host.setBatchMeshRenderState(targetIds, patch);
@@ -432,7 +354,7 @@ export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
           return { ok: false, error: 'createSharedMaterial is not available.' };
         }
         const initialPbr = isRecord(args.patch)
-          ? mergePbrSnapshot(createDefaultPBRMaterialSnapshot(), args)
+          ? mergePbrSnapshotFromArgs(createDefaultPBRMaterialSnapshot(), args)
           : undefined;
         const entry = host.createSharedMaterial(asString(args.name) ?? undefined, initialPbr);
         return { ok: true, data: { id: entry.id, name: entry.name } };
@@ -465,7 +387,7 @@ export function createMaterialShaderMcpTools(host: McpToolHost): McpToolModule {
         }
         const current = host.getSharedMaterialPbrState(id);
         if (!current) return { ok: false, error: `Shared material "${id}" not found.` };
-        const next = mergePbrSnapshot(current, args);
+        const next = mergePbrSnapshotFromArgs(current, args);
         const ok = host.setSharedMaterialPbrState(id, next);
         return ok
           ? { ok: true, data: { sharedMaterialId: id, pbrMaterial: next } }

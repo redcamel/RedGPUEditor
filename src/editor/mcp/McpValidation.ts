@@ -1,7 +1,16 @@
 import {
+  DEFAULT_MESH_RENDER_STATE,
   DEFAULT_TEXTURE_SAMPLER_CONFIG,
+  MESH_CULL_MODE,
+  PBR_SAMPLER_CHANNEL,
   SAMPLER_ADDRESS_MODE,
+  createDefaultPBRMaterialSnapshot,
+  normalizeMaterialType,
+  type MeshCullMode,
+  type MeshRenderStateSnapshot,
   type PBRMaterialSnapshot,
+  type PbrSamplerChannel,
+  type PbrSamplerOverrides,
 } from '../core/LookDevTypes';
 import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
@@ -9,7 +18,12 @@ import type { McpToolHost } from './McpHostTypes';
 
 export const CREATABLE_NODE_KINDS: NodeKind[] = [
   NODE_KIND.BOX,
+  NODE_KIND.ROUNDED_BOX,
   NODE_KIND.SPHERE,
+  NODE_KIND.CYLINDER,
+  NODE_KIND.CONE,
+  NODE_KIND.CAPSULE,
+  NODE_KIND.TORUS,
   NODE_KIND.PLANE,
   NODE_KIND.GROUND,
   NODE_KIND.GROUP,
@@ -181,6 +195,89 @@ export function applyAutoRepeatBaseColorSampler(
       addressModeV: SAMPLER_ADDRESS_MODE.REPEAT,
     },
   };
+}
+
+const VALID_SAMPLER_CHANNELS: PbrSamplerChannel[] = Object.values(PBR_SAMPLER_CHANNEL);
+const VALID_CULL_MODES: MeshCullMode[] = Object.values(MESH_CULL_MODE);
+const DEFAULT_PBR_TEMPLATE = createDefaultPBRMaterialSnapshot();
+
+export function sanitizeSamplerOverrides(raw: Record<string, unknown>): PbrSamplerOverrides {
+  const out: PbrSamplerOverrides = {};
+  for (let i = 0; i < VALID_SAMPLER_CHANNELS.length; i += 1) {
+    const ch = VALID_SAMPLER_CHANNELS[i];
+    const entry = raw[ch];
+    if (isRecord(entry)) {
+      const safe = pickTypedPatch(entry, DEFAULT_TEXTURE_SAMPLER_CONFIG);
+      out[ch] = { ...DEFAULT_TEXTURE_SAMPLER_CONFIG, ...safe };
+    }
+  }
+  return out;
+}
+
+export function mergePbrSnapshotFromArgs(
+  current: PBRMaterialSnapshot,
+  args: Record<string, unknown>
+): PBRMaterialSnapshot {
+  const next: PBRMaterialSnapshot = { ...current };
+  const rawPatch = isRecord(args.patch)
+    ? args.patch
+    : isRecord(args.pbrPatch)
+      ? args.pbrPatch
+      : null;
+  if (rawPatch) {
+    const safePatch = pickTypedPatch(rawPatch, DEFAULT_PBR_TEMPLATE);
+    Object.assign(next, safePatch);
+    if (rawPatch.materialType !== undefined) {
+      next.materialType = normalizeMaterialType(rawPatch.materialType);
+    }
+    if (isRecord(rawPatch.samplerOverrides)) {
+      next.samplerOverrides = sanitizeSamplerOverrides(rawPatch.samplerOverrides);
+    }
+  }
+
+  const baseHex = asHexColor(args.baseColorHex);
+  if (baseHex) next.baseColorHex = baseHex;
+  const emissiveHex = asHexColor(args.emissiveColorHex);
+  if (emissiveHex) next.emissiveHex = emissiveHex;
+  if (isFiniteNumber(args.metallic)) next.metallicFactor = clampNumber(args.metallic, 0, 1);
+  if (isFiniteNumber(args.roughness)) next.roughnessFactor = clampNumber(args.roughness, 0, 1);
+  if (isFiniteNumber(args.opacity)) next.opacity = clampNumber(args.opacity, 0, 1);
+  if (isFiniteNumber(args.emissiveStrength)) {
+    next.emissiveStrength = Math.max(0, args.emissiveStrength);
+  }
+  if (isFiniteNumber(args.textureScaleU) && args.textureScaleU > 0) {
+    next.textureScaleU = args.textureScaleU;
+  }
+  if (isFiniteNumber(args.textureScaleV) && args.textureScaleV > 0) {
+    next.textureScaleV = args.textureScaleV;
+  }
+  if (args.baseColorTextureId === null) {
+    next.baseColorTextureId = null;
+  } else {
+    const texId = asString(args.baseColorTextureId);
+    if (texId) next.baseColorTextureId = texId;
+  }
+  const hasExplicitBaseColorSampler =
+    rawPatch !== null &&
+    isRecord(rawPatch.samplerOverrides) &&
+    isRecord(rawPatch.samplerOverrides.baseColor);
+  applyAutoRepeatBaseColorSampler(next, hasExplicitBaseColorSampler);
+  return next;
+}
+
+export function pickMeshRenderStatePatch(
+  raw: unknown
+): Partial<MeshRenderStateSnapshot> {
+  if (!isRecord(raw)) return {};
+  const patch: Partial<MeshRenderStateSnapshot> = pickTypedPatch(raw, DEFAULT_MESH_RENDER_STATE);
+  if (typeof raw.cullMode === 'string') {
+    if (VALID_CULL_MODES.includes(raw.cullMode as MeshCullMode)) {
+      patch.cullMode = raw.cullMode as MeshCullMode;
+    } else {
+      delete patch.cullMode;
+    }
+  }
+  return patch;
 }
 
 export async function importAssetFromUrl(

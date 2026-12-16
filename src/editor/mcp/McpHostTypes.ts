@@ -43,7 +43,11 @@ import type {
   TextField2DSnapshot,
   Transform2DSnapshot,
 } from '../core/UI2DTypes';
-import type { KeyframeRef } from '../controllers/TimelineController';
+import type {
+  BatchKeyframeInput,
+  BatchKeyframeResult,
+  KeyframeRef,
+} from '../controllers/TimelineController';
 import type { LayerOrder2DAction } from '../core/commands/Reorder2DLayerCommand';
 import type { DropPlacement } from '../core/commands/ReparentCommand';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
@@ -59,6 +63,7 @@ export interface McpTimelineHost {
   getAutoKeyEnabled(): boolean;
   setAutoKeyEnabled(enabled: boolean): void;
   createClip(name?: string): string;
+  deleteClip?(clipId: string): boolean;
   setActiveClip(clipId: string): boolean;
   updateClipMeta(
     patch: { name?: string; duration?: number; fps?: number; loop?: boolean }
@@ -71,6 +76,7 @@ export interface McpTimelineHost {
     time: number,
     value?: number
   ): boolean;
+  upsertKeyframesMulti?(entries: BatchKeyframeInput[]): BatchKeyframeResult[];
   updateKeyframeProps(
     trackId: string,
     keyframeId: string,

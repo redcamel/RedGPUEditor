@@ -39,6 +39,24 @@ export interface KeyframeRef {
   keyframeId: string;
 }
 
+export interface BatchKeyframeInput {
+  nodeId: string;
+  property: AnimationPropertyPath;
+  time: number;
+  value?: number;
+  interpolation?: AnimationInterpolation;
+  easingPreset?: EasingPreset;
+}
+
+export interface BatchKeyframeResult {
+  trackId: string;
+  keyframeId: string;
+  nodeId: string;
+  property: AnimationPropertyPath;
+  time: number;
+  value: number;
+}
+
 interface SavedPoseEntry {
   nodeId: string;
   property: AnimationPropertyPath;
@@ -391,6 +409,24 @@ export class TimelineController {
     return newClip.id;
   }
 
+  deleteClip(clipId: string): boolean {
+    if (this.#clips.length <= 1) return false;
+    if (!this.#clips.some((c) => c.id === clipId)) return false;
+    if (this.#activeClipId === clipId) {
+      this.stop();
+    }
+    return this.#commitMutation('Delete Animation Clip', (draft) => {
+      if (draft.clips.length <= 1) return false;
+      const idx = draft.clips.findIndex((c) => c.id === clipId);
+      if (idx === -1) return false;
+      draft.clips.splice(idx, 1);
+      if (draft.activeClipId === clipId) {
+        draft.activeClipId = draft.clips[0].id;
+      }
+      return true;
+    });
+  }
+
   setActiveClip(clipId: string): boolean {
     if (this.#activeClipId === clipId) return false;
     const found = this.#clips.some((c) => c.id === clipId);
@@ -548,6 +584,90 @@ export class TimelineController {
       }
       return true;
     }, undefined, false);
+  }
+
+  upsertKeyframesMulti(entries: BatchKeyframeInput[]): BatchKeyframeResult[] {
+    if (entries.length === 0) return [];
+    const resolved: Array<{
+      nodeId: string;
+      property: AnimationPropertyPath;
+      time: number;
+      value: number;
+      interpolation?: AnimationInterpolation;
+      easingPreset?: EasingPreset;
+    }> = [];
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (!Number.isFinite(entry.time)) continue;
+      const val =
+        typeof entry.value === 'number' && Number.isFinite(entry.value)
+          ? entry.value
+          : this.#ctx.viewport.readAnimatedPropertyDirect(entry.nodeId, entry.property);
+      if (val === null || !Number.isFinite(val)) continue;
+      resolved.push({
+        nodeId: entry.nodeId,
+        property: entry.property,
+        time: Math.max(0, entry.time),
+        value: val,
+        interpolation: entry.interpolation,
+        easingPreset: entry.easingPreset,
+      });
+    }
+    if (resolved.length === 0) return [];
+
+    const results: BatchKeyframeResult[] = [];
+    const committed = this.#commitMutation(
+      'Batch Set Keyframes',
+      (draft) => {
+        const clip = draft.clips.find((c) => c.id === draft.activeClipId);
+        if (!clip) return false;
+
+        let maxTime = clip.duration;
+        const pendingEasing: Array<{ track: AnimationTrack; keyframeId: string; preset: EasingPreset }> = [];
+
+        // Pass 1: Insert/update all keyframes and sort tracks
+        for (let i = 0; i < resolved.length; i += 1) {
+          const item = resolved[i];
+          const track = upsertTrackKeyframeInPlace(
+            clip,
+            item.nodeId,
+            item.property,
+            item.time,
+            item.value,
+            item.interpolation
+          );
+          if (item.time > maxTime) maxTime = item.time;
+          const kf = track.keyframes.find((k) => Math.abs(k.time - item.time) <= TIME_EPSILON);
+          if (kf) {
+            results.push({
+              trackId: track.id,
+              keyframeId: kf.id,
+              nodeId: item.nodeId,
+              property: item.property,
+              time: kf.time,
+              value: kf.value,
+            });
+            if (item.easingPreset) {
+              pendingEasing.push({ track, keyframeId: kf.id, preset: item.easingPreset });
+            }
+          }
+        }
+
+        // Pass 2: Apply easing presets after all keyframes exist & are sorted
+        for (let i = 0; i < pendingEasing.length; i += 1) {
+          const e = pendingEasing[i];
+          applyEasingPresetToTrack(e.track, e.keyframeId, e.preset);
+        }
+
+        if (maxTime > clip.duration) {
+          clip.duration = Math.min(600, Math.ceil(maxTime));
+        }
+        return results.length > 0;
+      },
+      undefined,
+      false
+    );
+    return committed ? results : [];
   }
 
   #clearPendingAutoKeys(): void {

@@ -477,4 +477,46 @@ describe('TimelineController playback isolation & Auto-Key', () => {
     expect(props.get(posXKey)).toBeCloseTo(5.5, 4);
     timeline.dispose();
   });
+
+  it('upsertKeyframesMulti commits 2-pass easing in a single Undo step and deleteClip preserves at least one clip', () => {
+    const { timeline, history } = createMockTimelineEnv();
+    const beforeUndo = history.undoCount;
+
+    const results = timeline.upsertKeyframesMulti([
+      {
+        nodeId: 'box-1',
+        property: ANIMATION_PROPERTY.POS_X,
+        time: 0,
+        value: 0,
+        easingPreset: EASING_PRESET.EASE_IN_OUT,
+      },
+      {
+        nodeId: 'box-1',
+        property: ANIMATION_PROPERTY.POS_X,
+        time: 2,
+        value: 10,
+      },
+    ]);
+    expect(results).toHaveLength(2);
+    expect(history.undoCount).toBe(beforeUndo + 1);
+    const track = timeline.activeClip.tracks.find((t) => t.property === ANIMATION_PROPERTY.POS_X);
+    expect(track?.keyframes[0].interpolation).toBe(ANIMATION_INTERPOLATION.BEZIER);
+    // 2-Pass easing: dt = 2s -> outTangent[0] = 2 * 0.42 = 0.84
+    expect(track?.keyframes[0].outTangent[0]).toBeCloseTo(0.84, 3);
+    expect(track?.keyframes[1].inTangent[0]).toBeCloseTo(-0.84, 3);
+
+    // Single Undo removes the entire multi-keyframe batch
+    expect(history.undo()).toBe(true);
+    expect(timeline.activeClip.tracks).toHaveLength(0);
+
+    // deleteClip blocks deleting the last remaining clip
+    const onlyClipId = timeline.activeClip.id;
+    expect(timeline.deleteClip(onlyClipId)).toBe(false);
+    const secondId = timeline.createClip('Door Open');
+    expect(timeline.clips).toHaveLength(2);
+    expect(timeline.deleteClip(secondId)).toBe(true);
+    expect(timeline.clips).toHaveLength(1);
+    expect(timeline.activeClip.id).toBe(onlyClipId);
+    timeline.dispose();
+  });
 });

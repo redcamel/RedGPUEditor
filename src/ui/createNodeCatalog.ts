@@ -31,7 +31,12 @@ export const CREATE_NODE_GROUPS: CreateNodeGroupSpec[] = [
     label: 'Primitives',
     items: [
       createItem('create-box', NODE_KIND.BOX),
+      createItem('create-rounded-box', NODE_KIND.ROUNDED_BOX),
       createItem('create-sphere', NODE_KIND.SPHERE),
+      createItem('create-cylinder', NODE_KIND.CYLINDER),
+      createItem('create-cone', NODE_KIND.CONE),
+      createItem('create-capsule', NODE_KIND.CAPSULE),
+      createItem('create-torus', NODE_KIND.TORUS),
       createItem('create-plane', NODE_KIND.PLANE),
       createItem('create-ground', NODE_KIND.GROUND),
       createItem('create-group', NODE_KIND.GROUP),

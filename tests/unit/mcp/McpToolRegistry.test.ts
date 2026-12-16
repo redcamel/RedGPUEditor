@@ -87,14 +87,15 @@ function createMockHost(customSceneJson?: string): McpToolHost {
 }
 
 describe('McpToolRegistry', () => {
-  it('exposes 37 whitelisted tool declarations and self-describing help payload', () => {
+  it('exposes 38 whitelisted tool declarations and self-describing help payload', () => {
     const registry = new McpToolRegistry(createMockHost());
     const decls = registry.getDeclarations();
-    expect(decls.length).toBe(37);
+    expect(decls.length).toBe(38);
+    expect(decls.map((d) => d.name)).toContain('batch_update_nodes');
 
     const help = registry.getHelpPayload();
     expect(Array.isArray(help.tools)).toBe(true);
-    expect((help.tools as unknown[]).length).toBe(37);
+    expect((help.tools as unknown[]).length).toBe(38);
   });
 
   it('executes create_node, set_transform, reparent_node, set_pbr_material, and undo_or_redo', async () => {
@@ -403,5 +404,144 @@ describe('McpToolRegistry', () => {
         }),
       })
     );
+  });
+
+  it('batch_create_nodes supports inline pbrPatch (transmission/clearcoat) and meshRenderState', async () => {
+    const host = createMockHost();
+    host.setMeshRenderState = vi.fn(() => true);
+    const registry = new McpToolRegistry(host);
+    const res = await registry.execute('batch_create_nodes', {
+      items: [
+        {
+          kind: 'box',
+          name: 'GlassPane',
+          pbrPatch: {
+            useTransmission: true,
+            transmissionFactor: 0.9,
+            useClearcoat: true,
+            doubleSided: true,
+          },
+          meshRenderState: { castShadow: false },
+        },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    expect(host.setPBRMaterialState).toHaveBeenCalledWith(
+      'node-1',
+      expect.objectContaining({
+        useTransmission: true,
+        transmissionFactor: 0.9,
+        useClearcoat: true,
+        doubleSided: true,
+      })
+    );
+    expect(host.setMeshRenderState).toHaveBeenCalledWith('node-1', { castShadow: false });
+  });
+
+  it('batch_update_nodes updates heterogeneous properties and reports partial errors', async () => {
+    const host = createMockHost();
+    host.setMeshRenderState = vi.fn(() => true);
+    const registry = new McpToolRegistry(host);
+    const created = await registry.execute('create_node', { kind: 'box', name: 'TargetBox' });
+    expect(created.ok).toBe(true);
+    const nodeId = (created.data as { id: string }).id;
+
+    const res = await registry.execute('batch_update_nodes', {
+      items: [
+        {
+          nodeId,
+          name: 'RenamedGlass',
+          position: [1, 2, 3],
+          visible: false,
+          pbrPatch: { useTransmission: true, transmissionFactor: 0.88 },
+          meshRenderState: { castShadow: false },
+        },
+        {
+          nodeId: '',
+        },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    const data = res.data as {
+      updatedCount: number;
+      errorCount: number;
+      updated: Array<{ nodeId: string; applied: string[] }>;
+    };
+    expect(data.updatedCount).toBe(1);
+    expect(data.errorCount).toBe(1);
+    expect(data.updated[0].applied).toEqual(['name', 'transform', 'visible', 'pbr', 'meshRenderState']);
+    expect(host.setMeshRenderState).toHaveBeenCalledWith(nodeId, { castShadow: false });
+  });
+
+  it('create_node accepts all 5 newly expanded RedGPU primitives', async () => {
+    const host = createMockHost();
+    const registry = new McpToolRegistry(host);
+    const newKinds = ['cylinder', 'cone', 'capsule', 'torus', 'roundedBox'] as const;
+    for (const kind of newKinds) {
+      const res = await registry.execute('create_node', { kind, name: `Test_${kind}` });
+      expect(res.ok).toBe(true);
+      expect((res.data as { kind: string }).kind).toBe(kind);
+    }
+  });
+
+  it('manage_timeline supports batch_upsert_keyframes and delete_clip', async () => {
+    const host = createMockHost();
+    const batchSpy = vi.fn((entries: Array<{ nodeId: string; property: string; time: number; value?: number }>) =>
+      entries.map((e, idx) => ({
+        trackId: `trk-${idx}`,
+        keyframeId: `kf-${idx}`,
+        nodeId: e.nodeId,
+        property: e.property as 'transform.rotationY',
+        time: e.time,
+        value: e.value ?? 0,
+      }))
+    );
+    const deleteClipSpy = vi.fn((clipId: string) => clipId === 'clip-2');
+    host.timeline = {
+      getClips: () => [],
+      getActiveClipId: () => 'clip-1',
+      getCurrentTime: () => 0,
+      isPlaying: () => false,
+      getAutoKeyEnabled: () => false,
+      setAutoKeyEnabled: vi.fn(),
+      createClip: vi.fn(() => 'clip-2'),
+      deleteClip: deleteClipSpy,
+      setActiveClip: vi.fn(() => true),
+      updateClipMeta: vi.fn(() => true),
+      addTrack: vi.fn(() => 'trk-1'),
+      removeTrack: vi.fn(() => true),
+      upsertKeyframe: vi.fn(() => true),
+      upsertKeyframesMulti: batchSpy,
+      updateKeyframeProps: vi.fn(() => true),
+      removeKeyframes: vi.fn(() => true),
+      applyEasingPreset: vi.fn(() => true),
+      play: vi.fn(),
+      pause: vi.fn(),
+      stop: vi.fn(),
+      seek: vi.fn(),
+    };
+    const registry = new McpToolRegistry(host);
+    const batchRes = await registry.execute('manage_timeline', {
+      action: 'batch_upsert_keyframes',
+      keyframes: [
+        { nodeId: 'doorL', property: 'transform.rotationY', time: 0, value: 0, easingPreset: 'easeInOut' },
+        { nodeId: 'doorL', property: 'transform.rotationY', time: 1.5, value: -68 },
+      ],
+    });
+    expect(batchRes.ok).toBe(true);
+    expect(batchSpy).toHaveBeenCalledTimes(1);
+    expect((batchRes.data as { count: number }).count).toBe(2);
+
+    const delOk = await registry.execute('manage_timeline', {
+      action: 'delete_clip',
+      clipId: 'clip-2',
+    });
+    expect(delOk.ok).toBe(true);
+
+    const delBlocked = await registry.execute('manage_timeline', {
+      action: 'delete_clip',
+      clipId: 'clip-1',
+    });
+    expect(delBlocked.ok).toBe(false);
   });
 });

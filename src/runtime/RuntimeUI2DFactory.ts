@@ -137,6 +137,11 @@ export function hydrateRuntimeUI2D(
       case NODE_KIND.SPHERE:
       case NODE_KIND.PLANE:
       case NODE_KIND.GROUND:
+      case NODE_KIND.CYLINDER:
+      case NODE_KIND.CONE:
+      case NODE_KIND.CAPSULE:
+      case NODE_KIND.TORUS:
+      case NODE_KIND.ROUNDED_BOX:
       case NODE_KIND.GROUP:
       case NODE_KIND.CAMERA:
       case NODE_KIND.DIRECTIONAL_LIGHT:

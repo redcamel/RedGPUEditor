@@ -105,7 +105,7 @@ const FALLBACK_TOOLS = [
   {
     name: 'batch_create_nodes',
     description:
-      'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, and inline PBR properties.',
+      'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, inline PBR (including pbrPatch), and meshRenderState.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -135,8 +135,40 @@ const FALLBACK_TOOLS = [
               baseColorTextureName: { type: 'string' },
               textureScaleU: { type: 'number' },
               textureScaleV: { type: 'number' },
+              pbrPatch: { type: 'object' },
+              meshRenderState: { type: 'object' },
             },
             required: ['kind'],
+          },
+        },
+      },
+      required: ['items'],
+    },
+  },
+  {
+    name: 'batch_update_nodes',
+    description:
+      'Updates heterogeneous properties (name, transform, visibility, PBR/pbrPatch, meshRenderState, sharedMaterialId) across up to 100 existing scene nodes in a single MCP call (Undoable).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          description: 'List of per-node update specs (max 100). Each item requires nodeId.',
+          items: {
+            type: 'object',
+            properties: {
+              nodeId: { type: 'string' },
+              name: { type: 'string' },
+              position: { type: 'array', items: { type: 'number' } },
+              rotation: { type: 'array', items: { type: 'number' } },
+              scale: { type: 'array', items: { type: 'number' } },
+              visible: { type: 'boolean' },
+              sharedMaterialId: { type: 'string' },
+              pbrPatch: { type: 'object' },
+              meshRenderState: { type: 'object' },
+            },
+            required: ['nodeId'],
           },
         },
       },
@@ -415,7 +447,8 @@ const FALLBACK_TOOLS = [
   },
   {
     name: 'manage_timeline',
-    description: 'Controls keyframe animation timeline (clips, tracks, keyframes, bezier tangents, easing, playback).',
+    description:
+      'Controls keyframe animation timeline (clips, delete_clip, tracks, keyframes, batch_upsert_keyframes, bezier tangents, easing, playback).',
     inputSchema: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
   },
 ];

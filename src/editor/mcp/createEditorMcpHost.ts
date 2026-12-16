@@ -187,12 +187,14 @@ export function createEditorMcpHost(app: EditorMcpAppSource): McpToolHost {
         app.timeline.setAutoKeyEnabled(enabled);
       },
       createClip: (name) => app.timeline.createClip(name),
+      deleteClip: (clipId) => app.timeline.deleteClip?.(clipId) ?? false,
       setActiveClip: (clipId) => app.timeline.setActiveClip(clipId),
       updateClipMeta: (patch) => app.timeline.updateClipMeta(patch),
       addTrack: (nodeId, property) => app.timeline.addTrack(nodeId, property),
       removeTrack: (trackId) => app.timeline.removeTrack(trackId),
       upsertKeyframe: (nodeId, property, time, value) =>
         app.timeline.upsertKeyframe(nodeId, property, time, value),
+      upsertKeyframesMulti: (entries) => app.timeline.upsertKeyframesMulti?.(entries) ?? [],
       updateKeyframeProps: (trackId, keyframeId, patch) =>
         app.timeline.updateKeyframeProps(trackId, keyframeId, patch),
       removeKeyframes: (refs) => app.timeline.removeKeyframes(refs),

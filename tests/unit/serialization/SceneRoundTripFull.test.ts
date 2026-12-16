@@ -278,4 +278,55 @@ describe('SceneSchema v1.4.0 Full Round-Trip Audit', () => {
     const restoredBytes = new Uint8Array(unpacked.assets[0].buffer);
     expect(Array.from(restoredBytes)).toEqual(Array.from(dummyBytes));
   });
+
+  it('round-trips all 5 newly expanded RedGPU primitives (cylinder, cone, capsule, torus, roundedBox)', () => {
+    const expandedKinds = [
+      PRIMITIVE_KIND.CYLINDER,
+      PRIMITIVE_KIND.CONE,
+      PRIMITIVE_KIND.CAPSULE,
+      PRIMITIVE_KIND.TORUS,
+      PRIMITIVE_KIND.ROUNDED_BOX,
+    ] as const;
+
+    const nodes: MockNode[] = expandedKinds.map((kind, idx) => ({
+      id: `prim-${idx}`,
+      name: `Node_${kind}`,
+      x: idx,
+      y: 0,
+      z: 0,
+      rotationX: 0,
+      rotationY: 0,
+      rotationZ: 0,
+      scaleX: 1,
+      scaleY: 1,
+      scaleZ: 1,
+      meta: {
+        nodeKind: kind,
+        primitiveKind: kind,
+        geometryAssetId: `geom-${kind}`,
+        materialAssetId: `mat-${kind}`,
+        colorHex: '#88aaff',
+        pbrState: createDefaultPBRMaterialSnapshot('#88aaff'),
+      },
+    }));
+
+    const serialized = serializeScene(nodes, {
+      sceneId: 'scene-prim-5',
+      sceneName: 'Expanded Primitives',
+      getNodeId: (n) => (n as MockNode).id,
+      getNodeMetadata: (n) => (n as MockNode).meta,
+    });
+
+    const restored: Array<{ id: string; nodeKind: string; primitiveKind?: string }> = [];
+    deserializeScene(JSON.stringify(serialized), {
+      createNode: (p) => {
+        restored.push({ id: p.id, nodeKind: p.nodeKind, primitiveKind: p.primitiveKind });
+        return p;
+      },
+      attachChild: () => {},
+    });
+
+    expect(restored.map((r) => r.nodeKind)).toEqual([...expandedKinds]);
+    expect(restored.map((r) => r.primitiveKind)).toEqual([...expandedKinds]);
+  });
 });

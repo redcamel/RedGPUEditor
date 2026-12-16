@@ -1,0 +1,128 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ed-space-3);
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: var(--ed-space-3);
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-2);
+}
+
+.logo {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--ed-radius-sm);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+}
+
+.brandName {
+  font-size: var(--ed-text-lg);
+  font-weight: 600;
+  color: var(--ed-text-primary);
+}
+
+.versionBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--ed-border-strong);
+  border-radius: var(--ed-radius-xs);
+  background: var(--ed-bg-1);
+  color: var(--ed-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ed-text-xs);
+  font-weight: 600;
+}
+
+.tagline {
+  font-size: var(--ed-text-sm);
+  color: var(--ed-text-secondary);
+  line-height: 1.5;
+}
+
+.infoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--ed-space-2) var(--ed-space-3);
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-sm);
+  background: var(--ed-bg-2);
+}
+
+.infoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-3);
+  font-size: var(--ed-text-sm);
+  line-height: 1.5;
+}
+
+.infoLabel {
+  color: var(--ed-text-muted);
+  flex-shrink: 0;
+}
+
+.infoValue {
+  color: var(--ed-text-primary);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ed-text-sm);
+  font-weight: 500;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linksRow {
+  display: flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+  flex-wrap: wrap;
+}
+
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--ed-border-subtle);
+  border-radius: var(--ed-radius-xs);
+  background: var(--ed-bg-2);
+  color: var(--ed-text-secondary);
+  font-size: var(--ed-text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.linkBtn:hover {
+  border-color: var(--ed-border-strong);
+  color: var(--ed-text-primary);
+}
+
+.footerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+}

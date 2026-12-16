@@ -50,11 +50,13 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
+import { AboutDialog } from './components/AboutDialog';
 import { ExportProjectDialog } from './components/ExportProjectDialog';
 import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { NewSceneDialog } from './components/NewSceneDialog';
 import { RuntimePreviewOverlay } from './components/RuntimePreviewOverlay';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
+import { WebGpuDetectorDialog } from './components/WebGpuDetectorDialog';
 import { ToastContainer } from './components/ToastContainer';
 import { StatusBarLeft, StatusBarRight, TopBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
 import packageJson from '../../package.json';
@@ -62,6 +64,7 @@ import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
 const EDITOR_VERSION = packageJson.version;
+const REDDOKIA_VERSION = `v${packageJson.dependencies.reddokia.replace(/^[^0-9]*/, '')}`;
 
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
   hierarchy: ListTree,
@@ -105,6 +108,8 @@ export function WorkspaceShell() {
   const [newSceneOpen, setNewSceneOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [detectorOpen, setDetectorOpen] = useState(false);
   const isDirty = useIsDirty();
   const sceneName = useSceneName();
   const localFile = useLocalFileState();
@@ -157,6 +162,18 @@ export function WorkspaceShell() {
   useEffect(() => {
     return app.eventBus.on(EDITOR_EVENT.SHORTCUTS_DIALOG_REQUESTED, () => {
       setShortcutsOpen((prev) => !prev);
+    });
+  }, [app]);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.ABOUT_DIALOG_REQUESTED, () => {
+      setAboutOpen(true);
+    });
+  }, [app]);
+
+  useEffect(() => {
+    return app.eventBus.on(EDITOR_EVENT.DETECTOR_DIALOG_REQUESTED, () => {
+      setDetectorOpen(true);
     });
   }, [app]);
 
@@ -467,6 +484,21 @@ export function WorkspaceShell() {
       <KeyboardShortcutsDialog
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
+      />
+      <AboutDialog
+        open={aboutOpen}
+        editorVersion={EDITOR_VERSION}
+        reddokiaVersion={REDDOKIA_VERSION}
+        onClose={() => setAboutOpen(false)}
+      />
+      <WebGpuDetectorDialog
+        open={detectorOpen}
+        editorVersion={EDITOR_VERSION}
+        reddokiaVersion={REDDOKIA_VERSION}
+        onClose={() => setDetectorOpen(false)}
+        onCopiedReport={() => {
+          app.notify('success', 'RedGPU detector JSON report copied to clipboard.', 'Help');
+        }}
       />
       <ExportProjectDialog
         open={exportDialogOpen}

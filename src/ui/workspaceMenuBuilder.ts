@@ -6,6 +6,7 @@ import {
   Code2,
   Compass,
   Copy,
+  Cpu,
   ExternalLink,
   FileArchive,
   FileJson,
@@ -14,6 +15,7 @@ import {
   FolderPlus,
   Grid2x2,
   Import,
+  Info,
   Keyboard,
   LayoutGrid,
   Monitor,
@@ -85,7 +87,9 @@ const MENU_ICON_SVG = renderLucideIconsToSvgMap({
   themeLight: Sun,
   shortcuts: Keyboard,
   externalLink: ExternalLink,
+  detector: Cpu,
   reportIssue: Bug,
+  about: Info,
 });
 
 const GITHUB_ICON_SVG =
@@ -459,11 +463,29 @@ export function buildWorkspaceTopBarSchema(
             ],
           },
           {
+            id: 'help-webgpu-detector',
+            label: 'WebGPU Detector...',
+            icon: MENU_ICON_SVG.detector,
+            dividerBefore: true,
+            action: () => {
+              app.eventBus.emit(EDITOR_EVENT.DETECTOR_DIALOG_REQUESTED, {});
+            },
+          },
+          {
             id: 'help-report-issue',
             label: 'Report Issue...',
             icon: MENU_ICON_SVG.reportIssue,
             action: () => {
               openExternalUrl(buildIssueReportUrl(version));
+            },
+          },
+          {
+            id: 'help-about',
+            label: 'About RedGPU Editor',
+            icon: MENU_ICON_SVG.about,
+            dividerBefore: true,
+            action: () => {
+              app.eventBus.emit(EDITOR_EVENT.ABOUT_DIALOG_REQUESTED, {});
             },
           },
         ],

@@ -28,6 +28,8 @@ export const EDITOR_EVENT = Object.freeze({
   LOCAL_FILE_ACTION_REQUESTED: 'localFileActionRequested',
   SCENE_FILE_DROP_REQUESTED: 'sceneFileDropRequested',
   SHORTCUTS_DIALOG_REQUESTED: 'shortcutsDialogRequested',
+  ABOUT_DIALOG_REQUESTED: 'aboutDialogRequested',
+  DETECTOR_DIALOG_REQUESTED: 'detectorDialogRequested',
   TIMELINE_CHANGED: 'timelineChanged',
   TIMELINE_PLAYBACK_CHANGED: 'timelinePlaybackChanged',
   ASSETS_CHANGED: 'assetsChanged',
@@ -93,6 +95,8 @@ export interface EditorEventMap {
   localFileActionRequested: { action: LocalFileAction };
   sceneFileDropRequested: { file: File; handle?: unknown | null };
   shortcutsDialogRequested: Record<string, never>;
+  aboutDialogRequested: Record<string, never>;
+  detectorDialogRequested: Record<string, never>;
   timelineChanged: { activeClipId: string };
   timelinePlaybackChanged: { isPlaying: boolean; currentTime: number };
   assetsChanged: { reason: 'import' | 'purge' | 'update' | 'reset'; assetId?: string };

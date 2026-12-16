@@ -4,12 +4,14 @@ import type {
   McpToolDeclaration,
   McpToolResult,
 } from './McpTypes';
-import { createLookDevShaderMcpTools } from './tools/LookDevShaderMcpTools';
+import { createLookDevEnvMcpTools } from './tools/LookDevEnvMcpTools';
+import { createMaterialShaderMcpTools } from './tools/MaterialShaderMcpTools';
 import { createMedia3DMcpTools } from './tools/Media3DMcpTools';
+import { createNodeTransformMcpTools } from './tools/NodeTransformMcpTools';
 import {
   buildPresetsHelpPayload,
-  createSceneNodeMcpTools,
-} from './tools/SceneNodeMcpTools';
+  createSceneQueryMcpTools,
+} from './tools/SceneQueryMcpTools';
 import { createViewportCameraMcpTools } from './tools/ViewportCameraMcpTools';
 import { createUI2DTimelineMcpTools } from './tools/UI2DTimelineMcpTools';
 
@@ -21,9 +23,11 @@ export class McpToolRegistry {
 
   constructor(host: McpToolHost) {
     const modules: McpToolModule[] = [
-      createSceneNodeMcpTools(host, () => this.#declarations),
+      createSceneQueryMcpTools(host, () => this.#declarations),
+      createNodeTransformMcpTools(host),
       createViewportCameraMcpTools(host),
-      createLookDevShaderMcpTools(host),
+      createMaterialShaderMcpTools(host),
+      createLookDevEnvMcpTools(host),
       createMedia3DMcpTools(host),
       createUI2DTimelineMcpTools(host),
     ];

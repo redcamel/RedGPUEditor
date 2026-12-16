@@ -1,6 +1,7 @@
 import { Check, Copy, Plug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MCP_BRIDGE_STATE, type McpBridgeState } from '../../editor/mcp/McpTypes';
+import { copyTextToClipboard } from '../../editor/utils/systemDiagnosticsInfo';
 import { useEditorApp } from '../EditorAppContext';
 import { ICON_SIZE } from '../iconSizes';
 import styles from './McpStatusPopover.module.css';
@@ -50,30 +51,6 @@ const MCP_CLIENT_PRESETS = [
 ] as const;
 
 type McpClientPresetId = (typeof MCP_CLIENT_PRESETS)[number]['id'];
-
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fallback below
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(area);
-    return ok;
-  } catch {
-    return false;
-  }
-}
 
 export function McpStatusPopover() {
   const app = useEditorApp();

@@ -1,3 +1,5 @@
+import { clampFinite, clampFiniteMin, finiteOr } from './numberClampUtils';
+
 export const PARTICLE_BLEND_MODE = Object.freeze({
   ADDITIVE: 'additive',
   ALPHA: 'alpha',
@@ -146,20 +148,6 @@ const VALID_SHAPE_TYPES = new Set<string>(Object.values(PARTICLE_SHAPE_TYPE));
 const VALID_COLLISION_MODES = new Set<string>(Object.values(PARTICLE_COLLISION_MODE));
 const VALID_MESH_PRIMITIVES = new Set<string>(Object.values(PARTICLE_MESH_PRIMITIVE));
 const VALID_BUILTIN_TEXTURES = new Set<string>(Object.values(PARTICLE_BUILTIN_TEXTURE));
-
-function clampFinite(value: number, fallback: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.max(min, Math.min(max, value));
-}
-
-function clampFiniteMin(value: number, fallback: number, min: number): number {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.max(min, value);
-}
-
-function finiteOr(value: number, fallback: number): number {
-  return Number.isFinite(value) ? value : fallback;
-}
 
 function cloneColorStops(
   stops: ParticleColorStopSnapshot[] | undefined | null

@@ -10,6 +10,7 @@ import {
   createDefaultTextField3DSnapshot,
   type TextField3DSnapshot,
 } from './RuntimeSimulationTypes';
+import { clampFinite, clampInt, finiteOr } from './numberClampUtils';
 
 export const UI_ANCHOR_2D = Object.freeze({
   TOP_LEFT: 'topLeft',
@@ -81,19 +82,6 @@ export type TextField2DSnapshot = Omit<
     useSmoothing: boolean;
     blendMode: BlendMode2D;
   };
-
-function finiteOr(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function clampFinite(value: unknown, fallback: number, min: number, max: number): number {
-  const n = finiteOr(value, fallback);
-  return n < min ? min : n > max ? max : n;
-}
-
-function clampInt(value: unknown, fallback: number, min: number, max: number): number {
-  return Math.round(clampFinite(value, fallback, min, max));
-}
 
 function getAnchorOriginRatio(anchor: UIAnchor2D): [number, number] {
   if (anchor === UI_ANCHOR_2D.TOP_LEFT) return [0, 0];

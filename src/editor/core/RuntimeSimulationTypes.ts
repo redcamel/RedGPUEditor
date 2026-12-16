@@ -6,6 +6,7 @@ import {
   type TintSnapshot,
   type TransformSnapshot,
 } from './LookDevTypes';
+import { clampFinite, clampInt } from './numberClampUtils';
 
 export {
   SHADER_PRESETS,
@@ -132,12 +133,6 @@ export interface SpriteSheet3DSnapshot extends TintSnapshot {
   pixelSize: number;
 }
 
-function clampInt(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  const rounded = Math.round(value);
-  return rounded < min ? min : rounded > max ? max : rounded;
-}
-
 export function sanitizeSpriteSheetGrid(
   segmentW: number,
   segmentH: number,
@@ -149,13 +144,13 @@ export function sanitizeSpriteSheetGrid(
   startIndex: number;
   endIndex: number;
 } {
-  const safeW = clampInt(segmentW, 1, 32);
-  const safeH = clampInt(segmentH, 1, 32);
+  const safeW = clampInt(segmentW, 1, 1, 32);
+  const safeH = clampInt(segmentH, 1, 1, 32);
   const maxIdx = Math.max(0, safeW * safeH - 1);
-  const safeStart = clampInt(startIndex, 0, maxIdx);
+  const safeStart = clampInt(startIndex, 0, 0, maxIdx);
   const safeEnd =
     typeof endIndex === 'number' && Number.isFinite(endIndex)
-      ? clampInt(endIndex, 0, maxIdx)
+      ? clampInt(endIndex, 0, 0, maxIdx)
       : maxIdx;
   return {
     segmentW: safeW,
@@ -216,7 +211,7 @@ export function cloneSpriteSheet3DSnapshot(
     startIndex: grid.startIndex,
     endIndex: grid.endIndex,
     loop: Boolean(src.loop),
-    frameRate: clampInt(src.frameRate, 0, 240),
+    frameRate: clampInt(src.frameRate, 0, 0, 240),
     useBillboard: Boolean(src.useBillboard),
     usePixelSize: Boolean(src.usePixelSize),
     worldSize: src.worldSize,
@@ -251,11 +246,6 @@ export interface TextField3DSnapshot extends TintSnapshot {
   worldSize: number;
 }
 
-function clampNum(value: number, min: number, max: number, fallback: number): number {
-  if (!Number.isFinite(value)) return fallback;
-  return value < min ? min : value > max ? max : value;
-}
-
 export function createDefaultTextField3DSnapshot(): TextField3DSnapshot {
   return {
     text: 'Text 3D',
@@ -284,14 +274,14 @@ function normalizeTextFieldBorderRadius(
   value: unknown
 ): TextFieldBorderRadius {
   if (Array.isArray(value) && value.length >= 4) {
-    const tl = clampInt(Number(value[0]), 0, 64);
-    const tr = clampInt(Number(value[1]), 0, 64);
-    const br = clampInt(Number(value[2]), 0, 64);
-    const bl = clampInt(Number(value[3]), 0, 64);
+    const tl = clampInt(Number(value[0]), 0, 0, 64);
+    const tr = clampInt(Number(value[1]), 0, 0, 64);
+    const br = clampInt(Number(value[2]), 0, 0, 64);
+    const bl = clampInt(Number(value[3]), 0, 0, 64);
     if (tl === tr && tr === br && br === bl) return tl;
     return [tl, tr, br, bl];
   }
-  return clampInt(typeof value === 'number' ? value : 0, 0, 64);
+  return clampInt(typeof value === 'number' ? value : 0, 0, 0, 64);
 }
 
 export function getTextFieldBorderRadiusCorners(
@@ -316,18 +306,18 @@ export function resolveTextFieldBorderRadiusCss(
   value: TextFieldBorderRadius
 ): number | string {
   if (!Array.isArray(value)) {
-    return clampInt(value, 0, 64);
+    return clampInt(value, 0, 0, 64);
   }
-  const tl = clampInt(value[0], 0, 64);
-  const tr = clampInt(value[1], 0, 64);
-  const br = clampInt(value[2], 0, 64);
-  const bl = clampInt(value[3], 0, 64);
+  const tl = clampInt(value[0], 0, 0, 64);
+  const tr = clampInt(value[1], 0, 0, 64);
+  const br = clampInt(value[2], 0, 0, 64);
+  const bl = clampInt(value[3], 0, 0, 64);
   if (tl === tr && tr === br && br === bl) return tl;
   return `${tl}px ${tr}px ${br}px ${bl}px`;
 }
 
 export function resolveTextFieldBorderCss(width: number, color: string): string {
-  const w = clampInt(width, 0, 16);
+  const w = clampInt(width, 0, 0, 16);
   if (w <= 0) return '';
   const safeColor = typeof color === 'string' && color.trim().length > 0 ? color.trim() : '#ffffff';
   return `${w}px solid ${safeColor}`;
@@ -344,7 +334,7 @@ export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DS
       typeof src.fontFamily === 'string' && src.fontFamily.trim().length > 0
         ? src.fontFamily.trim()
         : 'Arial',
-    fontSize: clampInt(src.fontSize, 8, 256),
+    fontSize: clampInt(src.fontSize, 8, 8, 256),
     fontWeight: weight,
     fontStyle: style,
     color: typeof src.color === 'string' && src.color.trim().length > 0 ? src.color : '#ffffff',
@@ -352,20 +342,20 @@ export function cloneTextField3DSnapshot(src: TextField3DSnapshot): TextField3DS
       typeof src.background === 'string' && src.background.trim().length > 0
         ? src.background
         : '#111827',
-    backgroundOpacity: clampNum(src.backgroundOpacity, 0, 1, 0),
-    borderWidth: clampInt(typeof src.borderWidth === 'number' ? src.borderWidth : 0, 0, 16),
+    backgroundOpacity: clampFinite(src.backgroundOpacity, 0, 0, 1),
+    borderWidth: clampInt(typeof src.borderWidth === 'number' ? src.borderWidth : 0, 0, 0, 16),
     borderColor:
       typeof src.borderColor === 'string' && src.borderColor.trim().length > 0
         ? src.borderColor
         : '#ffffff',
-    padding: clampInt(src.padding, 0, 128),
+    padding: clampInt(src.padding, 0, 0, 128),
     borderRadius: normalizeTextFieldBorderRadius(src.borderRadius),
-    letterSpacing: clampNum(src.letterSpacing, -4, 24, 0),
-    lineHeight: clampNum(src.lineHeight, 0.8, 3.0, 1.4),
+    letterSpacing: clampFinite(src.letterSpacing, 0, -4, 24),
+    lineHeight: clampFinite(src.lineHeight, 1.4, 0.8, 3.0),
     textAlign: align,
     useBillboard: Boolean(src.useBillboard),
     usePixelSize: Boolean(src.usePixelSize),
-    worldSize: clampNum(src.worldSize, 0.01, 500, 1),
+    worldSize: clampFinite(src.worldSize, 1, 0.01, 500),
     ...cloneTintSnapshot(src),
   };
 }
@@ -381,7 +371,7 @@ export function encodeTextFieldHtml(plainText: string): string {
 }
 
 export function resolveTextFieldBackgroundCss(hex: string, opacity: number): string {
-  const clamped = clampNum(opacity, 0, 1, 0);
+  const clamped = clampFinite(opacity, 0, 0, 1);
   if (clamped <= 0.001) return 'transparent';
   const clean = hex.trim().replace(/^#/, '');
   let r = 17;

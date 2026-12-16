@@ -1,6 +1,7 @@
 import { ExternalLink, Info } from 'lucide-react';
 import { useMemo } from 'react';
 import {
+  REDGPU_EXTERNAL_URLS,
   formatGpuAdapterSummary,
   getDetectorReport,
 } from '../../editor/utils/systemDiagnosticsInfo';
@@ -10,8 +11,8 @@ import { DIALOG_SIZE, EditorDialogShell, dialogShellStyles } from './EditorDialo
 import styles from './AboutDialog.module.css';
 
 const ABOUT_LINKS = Object.freeze([
-  { label: 'RedGPU GitHub', url: 'https://github.com/redcamel/RedGPU' },
-  { label: 'RedGPUEditor GitHub', url: 'https://github.com/redcamel/RedGPUEditor' },
+  { label: 'RedGPU GitHub', url: REDGPU_EXTERNAL_URLS.REDGPU_GITHUB },
+  { label: 'RedGPUEditor GitHub', url: REDGPU_EXTERNAL_URLS.REDGPU_EDITOR_GITHUB },
 ] as const);
 
 export interface AboutDialogProps {

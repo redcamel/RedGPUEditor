@@ -9,10 +9,7 @@ var g = Object.defineProperty, __name = (b, S) => g(b, "name", {
 		enumerable: !0
 	});
 	return S & 1 || g(E, Symbol.toStringTag, { value: "Module" }), S & 2 ? E : Object.preventExtensions(E);
-};
-__name(clampFinite$2, "clampFinite"), __name(clampFinite$1, "clampFinite"), __name(finiteOr$1, "finiteOr"), __name(clampInt$1, "clampInt");
-// ../RedGPU/dist/index.js
-var b = /* @__PURE__ */ __exportAll({
+}, b = /* @__PURE__ */ __exportAll({
 	AnimState: () => AnimState,
 	AnimStateMachine: () => AnimStateMachine,
 	Antialiasing: () => Vu,
@@ -43325,6 +43322,21 @@ function createDefaultCustomShaderSnapshot(g = ud.PLASMA_WAVE, b = !1) {
 		transparent: S.transparent
 	};
 }
+// src/editor/core/numberClampUtils.ts
+function finiteOr(g, b) {
+	return typeof g == "number" && Number.isFinite(g) ? g : b;
+}
+function clampFinite(g, b, S, E) {
+	let O = finiteOr(g, b);
+	return O < S ? S : O > E ? E : O;
+}
+function clampFiniteMin(g, b, S) {
+	let E = finiteOr(g, b);
+	return E < S ? S : E;
+}
+function clampInt(g, b, S, E) {
+	return Math.round(clampFinite(g, b, S, E));
+}
 // src/editor/core/LookDevTypes.ts
 var fd = Object.freeze({
 	BACK: "back",
@@ -43557,9 +43569,6 @@ function createDefaultLightSnapshot(g, b) {
 		enableDebugger: !0
 	};
 }
-function clampFinite$2(g, b, S, E) {
-	return typeof g != "number" || !Number.isFinite(g) ? b : Math.max(S, Math.min(E, g));
-}
 function normalizeShadowMapSize(g, b) {
 	return g === 512 || g === 1024 || g === 2048 || g === 4096 ? g : b;
 }
@@ -43612,30 +43621,30 @@ function cloneEnvironmentSnapshot(g) {
 		useCustomBackground: !!(g.useCustomBackground ?? b.useCustomBackground),
 		backgroundHex: normalizeHexColor(g.backgroundHex ?? b.backgroundHex, b.backgroundHex),
 		showSkybox: g.showSkybox !== !1,
-		iblLuminance: clampFinite$2(g.iblLuminance, b.iblLuminance, 0, 5e5),
-		iblIntensity: clampFinite$2(g.iblIntensity, b.iblIntensity, 0, 20),
-		skyboxLuminance: clampFinite$2(g.skyboxLuminance, b.skyboxLuminance, 0, 5e5),
-		skyboxBlur: clampFinite$2(g.skyboxBlur, b.skyboxBlur, 0, 1),
-		skyboxOpacity: clampFinite$2(g.skyboxOpacity, b.skyboxOpacity, 0, 1),
-		skyboxIntensity: clampFinite$2(g.skyboxIntensity, b.skyboxIntensity, 0, 20),
-		cloudCoverage: clampFinite$2(g.cloudCoverage, b.cloudCoverage, 0, 1),
-		cloudDensity: clampFinite$2(g.cloudDensity, b.cloudDensity, 0, 1),
-		cloudHeight: clampFinite$2(g.cloudHeight, b.cloudHeight, .1, 20),
-		cloudTimeMultiplier: clampFinite$2(g.cloudTimeMultiplier, b.cloudTimeMultiplier, -50, 50),
-		sunSize: clampFinite$2(g.sunSize, b.sunSize, .01, 10),
-		sunLimbDarkening: clampFinite$2(g.sunLimbDarkening, b.sunLimbDarkening, 0, 10),
-		mieAnisotropy: clampFinite$2(g.mieAnisotropy, b.mieAnisotropy, 0, .999),
-		multiScatteringFactor: clampFinite$2(g.multiScatteringFactor, b.multiScatteringFactor, 0, 10),
-		aerialPerspectiveDistanceScale: clampFinite$2(g.aerialPerspectiveDistanceScale, b.aerialPerspectiveDistanceScale, 1, 1e3),
-		aerialPerspectiveStartDepth: clampFinite$2(g.aerialPerspectiveStartDepth, b.aerialPerspectiveStartDepth, 0, 100),
+		iblLuminance: clampFinite(g.iblLuminance, b.iblLuminance, 0, 5e5),
+		iblIntensity: clampFinite(g.iblIntensity, b.iblIntensity, 0, 20),
+		skyboxLuminance: clampFinite(g.skyboxLuminance, b.skyboxLuminance, 0, 5e5),
+		skyboxBlur: clampFinite(g.skyboxBlur, b.skyboxBlur, 0, 1),
+		skyboxOpacity: clampFinite(g.skyboxOpacity, b.skyboxOpacity, 0, 1),
+		skyboxIntensity: clampFinite(g.skyboxIntensity, b.skyboxIntensity, 0, 20),
+		cloudCoverage: clampFinite(g.cloudCoverage, b.cloudCoverage, 0, 1),
+		cloudDensity: clampFinite(g.cloudDensity, b.cloudDensity, 0, 1),
+		cloudHeight: clampFinite(g.cloudHeight, b.cloudHeight, .1, 20),
+		cloudTimeMultiplier: clampFinite(g.cloudTimeMultiplier, b.cloudTimeMultiplier, -50, 50),
+		sunSize: clampFinite(g.sunSize, b.sunSize, .01, 10),
+		sunLimbDarkening: clampFinite(g.sunLimbDarkening, b.sunLimbDarkening, 0, 10),
+		mieAnisotropy: clampFinite(g.mieAnisotropy, b.mieAnisotropy, 0, .999),
+		multiScatteringFactor: clampFinite(g.multiScatteringFactor, b.multiScatteringFactor, 0, 10),
+		aerialPerspectiveDistanceScale: clampFinite(g.aerialPerspectiveDistanceScale, b.aerialPerspectiveDistanceScale, 1, 1e3),
+		aerialPerspectiveStartDepth: clampFinite(g.aerialPerspectiveStartDepth, b.aerialPerspectiveStartDepth, 0, 100),
 		useAmbientLight: g.useAmbientLight === !0,
 		ambientColorHex: normalizeHexColor(g.ambientColorHex ?? b.ambientColorHex, b.ambientColorHex),
-		ambientLux: clampFinite$2(g.ambientLux, b.ambientLux, 0, 1e5),
-		shadowBias: clampFinite$2(g.shadowBias, b.shadowBias, 0, 1),
-		shadowStrength: clampFinite$2(g.shadowStrength, b.shadowStrength, 0, 1),
+		ambientLux: clampFinite(g.ambientLux, b.ambientLux, 0, 1e5),
+		shadowBias: clampFinite(g.shadowBias, b.shadowBias, 0, 1),
+		shadowStrength: clampFinite(g.shadowStrength, b.shadowStrength, 0, 1),
 		shadowMapSize: normalizeShadowMapSize(g.shadowMapSize, b.shadowMapSize),
-		shadowCascadeCount: Math.round(clampFinite$2(g.shadowCascadeCount, b.shadowCascadeCount, 1, 4)),
-		shadowMaxDistance: clampFinite$2(g.shadowMaxDistance, b.shadowMaxDistance, 1, 1e3)
+		shadowCascadeCount: Math.round(clampFinite(g.shadowCascadeCount, b.shadowCascadeCount, 1, 4)),
+		shadowMaxDistance: clampFinite(g.shadowMaxDistance, b.shadowMaxDistance, 1, 1e3)
 	};
 }
 // src/runtime/appliers/LightAndEnvApplier.ts
@@ -44251,15 +44260,6 @@ var jd = Object.freeze({
 	SNOWFLAKE: "snowflake",
 	RING_GLOW: "ringGlow"
 }), Rd = new Set(Object.values(jd)), zd = new Set(Object.values(Md)), Bd = new Set(Object.values(Nd)), Vd = new Set(Object.values(Pd)), Hd = new Set(Object.values(Fd)), Ud = new Set(Object.values(Id)), Wd = new Set(Object.values(Ld));
-function clampFinite$1(g, b, S, E) {
-	return Number.isFinite(g) ? Math.max(S, Math.min(E, g)) : b;
-}
-function clampFiniteMin(g, b, S) {
-	return Number.isFinite(g) ? Math.max(S, g) : b;
-}
-function finiteOr$1(g, b) {
-	return Number.isFinite(g) ? g : b;
-}
 function cloneColorStops(g) {
 	if (!Array.isArray(g) || g.length === 0) return [{
 		time: 0,
@@ -44282,12 +44282,12 @@ function cloneColorStops(g) {
 	for (let S = 0; S < g.length; S += 1) {
 		let E = g[S];
 		!E || !Array.isArray(E.color) || E.color.length < 4 || b.push({
-			time: clampFinite$1(E.time, 0, 0, 1),
+			time: clampFinite(E.time, 0, 0, 1),
 			color: [
-				clampFinite$1(E.color[0], 1, 0, 1),
-				clampFinite$1(E.color[1], 1, 0, 1),
-				clampFinite$1(E.color[2], 1, 0, 1),
-				clampFinite$1(E.color[3], 1, 0, 1)
+				clampFinite(E.color[0], 1, 0, 1),
+				clampFinite(E.color[1], 1, 0, 1),
+				clampFinite(E.color[2], 1, 0, 1),
+				clampFinite(E.color[3], 1, 0, 1)
 			]
 		});
 	}
@@ -44388,9 +44388,9 @@ function createDefaultParticleEmitterSnapshot() {
 	};
 }
 function cloneParticleEmitterSnapshot(g) {
-	let b = createDefaultParticleEmitterSnapshot(), S = clampFiniteMin(g.lifetimeMin ?? b.lifetimeMin, b.lifetimeMin, .001), E = Math.max(S, clampFiniteMin(g.lifetimeMax ?? b.lifetimeMax, b.lifetimeMax, .001)), O = finiteOr$1(g.speedMin ?? b.speedMin, b.speedMin), k = Math.max(O, finiteOr$1(g.speedMax ?? b.speedMax, b.speedMax)), R = clampFiniteMin(g.startSizeMin ?? b.startSizeMin, b.startSizeMin, 0), W = Math.max(R, clampFiniteMin(g.startSizeMax ?? b.startSizeMax, b.startSizeMax, 0)), q = clampFiniteMin(g.endSizeMin ?? b.endSizeMin, b.endSizeMin, 0), ve = Math.max(q, clampFiniteMin(g.endSizeMax ?? b.endSizeMax, b.endSizeMax, 0)), Ke = finiteOr$1(g.startRotationMin ?? b.startRotationMin, b.startRotationMin), Je = Math.max(Ke, finiteOr$1(g.startRotationMax ?? b.startRotationMax, b.startRotationMax)), Ye = finiteOr$1(g.angularVelocityMin ?? b.angularVelocityMin, b.angularVelocityMin), Ze = Math.max(Ye, finiteOr$1(g.angularVelocityMax ?? b.angularVelocityMax, b.angularVelocityMax)), Qe = clampFiniteMin(g.radius ?? b.radius, b.radius, 0);
+	let b = createDefaultParticleEmitterSnapshot(), S = clampFiniteMin(g.lifetimeMin ?? b.lifetimeMin, b.lifetimeMin, .001), E = Math.max(S, clampFiniteMin(g.lifetimeMax ?? b.lifetimeMax, b.lifetimeMax, .001)), O = finiteOr(g.speedMin ?? b.speedMin, b.speedMin), k = Math.max(O, finiteOr(g.speedMax ?? b.speedMax, b.speedMax)), R = clampFiniteMin(g.startSizeMin ?? b.startSizeMin, b.startSizeMin, 0), W = Math.max(R, clampFiniteMin(g.startSizeMax ?? b.startSizeMax, b.startSizeMax, 0)), q = clampFiniteMin(g.endSizeMin ?? b.endSizeMin, b.endSizeMin, 0), ve = Math.max(q, clampFiniteMin(g.endSizeMax ?? b.endSizeMax, b.endSizeMax, 0)), Ke = finiteOr(g.startRotationMin ?? b.startRotationMin, b.startRotationMin), Je = Math.max(Ke, finiteOr(g.startRotationMax ?? b.startRotationMax, b.startRotationMax)), Ye = finiteOr(g.angularVelocityMin ?? b.angularVelocityMin, b.angularVelocityMin), Ze = Math.max(Ye, finiteOr(g.angularVelocityMax ?? b.angularVelocityMax, b.angularVelocityMax)), Qe = clampFiniteMin(g.radius ?? b.radius, b.radius, 0);
 	return {
-		maxParticles: Math.round(clampFinite$1(g.maxParticles ?? b.maxParticles, b.maxParticles, 1, 5e5)),
+		maxParticles: Math.round(clampFinite(g.maxParticles ?? b.maxParticles, b.maxParticles, 1, 5e5)),
 		simulationSpace: typeof g.simulationSpace == "string" && Bd.has(g.simulationSpace) ? g.simulationSpace : b.simulationSpace,
 		renderMode: typeof g.renderMode == "string" && zd.has(g.renderMode) ? g.renderMode : b.renderMode,
 		meshPrimitive: typeof g.meshPrimitive == "string" && Ud.has(g.meshPrimitive) ? g.meshPrimitive : b.meshPrimitive,
@@ -44406,13 +44406,13 @@ function cloneParticleEmitterSnapshot(g) {
 		startRotationMax: Je,
 		angularVelocityMin: Ye,
 		angularVelocityMax: Ze,
-		startAlpha: clampFinite$1(g.startAlpha ?? b.startAlpha, b.startAlpha, 0, 1),
-		endAlpha: clampFinite$1(g.endAlpha ?? b.endAlpha, b.endAlpha, 0, 1),
+		startAlpha: clampFinite(g.startAlpha ?? b.startAlpha, b.startAlpha, 0, 1),
+		endAlpha: clampFinite(g.endAlpha ?? b.endAlpha, b.endAlpha, 0, 1),
 		stretchLengthScale: clampFiniteMin(g.stretchLengthScale ?? b.stretchLengthScale, b.stretchLengthScale, 0),
 		stretchSpeedScale: clampFiniteMin(g.stretchSpeedScale ?? b.stretchSpeedScale, b.stretchSpeedScale, 0),
-		gravityX: finiteOr$1(g.gravityX ?? b.gravityX, b.gravityX),
-		gravityY: finiteOr$1(g.gravityY ?? b.gravityY, b.gravityY),
-		gravityZ: finiteOr$1(g.gravityZ ?? b.gravityZ, b.gravityZ),
+		gravityX: finiteOr(g.gravityX ?? b.gravityX, b.gravityX),
+		gravityY: finiteOr(g.gravityY ?? b.gravityY, b.gravityY),
+		gravityZ: finiteOr(g.gravityZ ?? b.gravityZ, b.gravityZ),
 		drag: clampFiniteMin(g.drag ?? b.drag, b.drag, 0),
 		textureAssetId: typeof g.textureAssetId == "string" && g.textureAssetId.length > 0 ? g.textureAssetId : null,
 		builtinTexture: typeof g.builtinTexture == "string" && Wd.has(g.builtinTexture) ? g.builtinTexture : b.builtinTexture,
@@ -44426,28 +44426,28 @@ function cloneParticleEmitterSnapshot(g) {
 		boxHeight: clampFiniteMin(g.boxHeight ?? b.boxHeight, b.boxHeight, 0),
 		boxDepth: clampFiniteMin(g.boxDepth ?? b.boxDepth, b.boxDepth, 0),
 		radius: Qe,
-		innerRadius: clampFinite$1(g.innerRadius ?? b.innerRadius, b.innerRadius, 0, Qe),
-		angle: clampFinite$1(g.angle ?? b.angle, b.angle, 0, 89),
+		innerRadius: clampFinite(g.innerRadius ?? b.innerRadius, b.innerRadius, 0, Qe),
+		angle: clampFinite(g.angle ?? b.angle, b.angle, 0, 89),
 		height: clampFiniteMin(g.height ?? b.height, b.height, 0),
 		emitFromShell: g.emitFromShell === void 0 ? b.emitFromShell : !!g.emitFromShell,
-		randomizeDirection: clampFinite$1(g.randomizeDirection ?? b.randomizeDirection, b.randomizeDirection, 0, 1),
+		randomizeDirection: clampFinite(g.randomizeDirection ?? b.randomizeDirection, b.randomizeDirection, 0, 1),
 		shapeMeshPrimitive: typeof g.shapeMeshPrimitive == "string" && Ud.has(g.shapeMeshPrimitive) ? g.shapeMeshPrimitive : b.shapeMeshPrimitive,
 		colorOverLifetimeEnabled: g.colorOverLifetimeEnabled === void 0 ? b.colorOverLifetimeEnabled : !!g.colorOverLifetimeEnabled,
 		colorStops: cloneColorStops(g.colorStops),
-		flipbookColumns: Math.round(clampFinite$1(g.flipbookColumns ?? b.flipbookColumns, b.flipbookColumns, 1, 64)),
-		flipbookRows: Math.round(clampFinite$1(g.flipbookRows ?? b.flipbookRows, b.flipbookRows, 1, 64)),
+		flipbookColumns: Math.round(clampFinite(g.flipbookColumns ?? b.flipbookColumns, b.flipbookColumns, 1, 64)),
+		flipbookRows: Math.round(clampFinite(g.flipbookRows ?? b.flipbookRows, b.flipbookRows, 1, 64)),
 		flipbookCycles: clampFiniteMin(g.flipbookCycles ?? b.flipbookCycles, b.flipbookCycles, .01),
 		flipbookUseFrameBlend: g.flipbookUseFrameBlend === void 0 ? b.flipbookUseFrameBlend : !!g.flipbookUseFrameBlend,
 		curlNoiseStrength: clampFiniteMin(g.curlNoiseStrength ?? b.curlNoiseStrength, b.curlNoiseStrength, 0),
 		curlNoiseFrequency: clampFiniteMin(g.curlNoiseFrequency ?? b.curlNoiseFrequency, b.curlNoiseFrequency, .001),
-		curlNoiseScrollSpeed: finiteOr$1(g.curlNoiseScrollSpeed ?? b.curlNoiseScrollSpeed, b.curlNoiseScrollSpeed),
+		curlNoiseScrollSpeed: finiteOr(g.curlNoiseScrollSpeed ?? b.curlNoiseScrollSpeed, b.curlNoiseScrollSpeed),
 		useWind: g.useWind === void 0 ? b.useWind : !!g.useWind,
 		windMultiplier: clampFiniteMin(g.windMultiplier ?? b.windMultiplier, b.windMultiplier, 0),
 		collisionMode: typeof g.collisionMode == "string" && Hd.has(g.collisionMode) ? g.collisionMode : b.collisionMode,
-		collisionPlaneY: finiteOr$1(g.collisionPlaneY ?? b.collisionPlaneY, b.collisionPlaneY),
-		collisionBounce: clampFinite$1(g.collisionBounce ?? b.collisionBounce, b.collisionBounce, 0, 1),
-		collisionFriction: clampFinite$1(g.collisionFriction ?? b.collisionFriction, b.collisionFriction, 0, 1),
-		collisionLifeLoss: clampFinite$1(g.collisionLifeLoss ?? b.collisionLifeLoss, b.collisionLifeLoss, 0, 1)
+		collisionPlaneY: finiteOr(g.collisionPlaneY ?? b.collisionPlaneY, b.collisionPlaneY),
+		collisionBounce: clampFinite(g.collisionBounce ?? b.collisionBounce, b.collisionBounce, 0, 1),
+		collisionFriction: clampFinite(g.collisionFriction ?? b.collisionFriction, b.collisionFriction, 0, 1),
+		collisionLifeLoss: clampFinite(g.collisionLifeLoss ?? b.collisionLifeLoss, b.collisionLifeLoss, 0, 1)
 	};
 }
 // src/runtime/appliers/PrimitiveGeometryFactory.ts
@@ -45489,18 +45489,13 @@ function applyRuntimeGltfPostLoad(g, b, S, E, O, k, R, W, q) {
 	}
 }
 // src/editor/core/RuntimeSimulationTypes.ts
-function clampInt$1(g, b, S) {
-	if (!Number.isFinite(g)) return b;
-	let E = Math.round(g);
-	return E < b ? b : E > S ? S : E;
-}
 function sanitizeSpriteSheetGrid(g, b, S, E) {
-	let O = clampInt$1(g, 1, 32), k = clampInt$1(b, 1, 32), R = Math.max(0, O * k - 1);
+	let O = clampInt(g, 1, 1, 32), k = clampInt(b, 1, 1, 32), R = Math.max(0, O * k - 1);
 	return {
 		segmentW: O,
 		segmentH: k,
-		startIndex: clampInt$1(S, 0, R),
-		endIndex: typeof E == "number" && Number.isFinite(E) ? clampInt$1(E, 0, R) : R
+		startIndex: clampInt(S, 0, 0, R),
+		endIndex: typeof E == "number" && Number.isFinite(E) ? clampInt(E, 0, 0, R) : R
 	};
 }
 function createDefaultSprite3DSnapshot() {
@@ -45544,16 +45539,13 @@ function cloneSpriteSheet3DSnapshot(g) {
 		startIndex: b.startIndex,
 		endIndex: b.endIndex,
 		loop: !!g.loop,
-		frameRate: clampInt$1(g.frameRate, 0, 240),
+		frameRate: clampInt(g.frameRate, 0, 0, 240),
 		useBillboard: !!g.useBillboard,
 		usePixelSize: !!g.usePixelSize,
 		worldSize: g.worldSize,
 		pixelSize: g.pixelSize,
 		...cloneTintSnapshot(g)
 	};
-}
-function clampNum(g, b, S, E) {
-	return Number.isFinite(g) ? g < b ? b : g > S ? S : g : E;
 }
 function createDefaultTextField3DSnapshot() {
 	return {
@@ -45580,7 +45572,7 @@ function createDefaultTextField3DSnapshot() {
 }
 function normalizeTextFieldBorderRadius(g) {
 	if (Array.isArray(g) && g.length >= 4) {
-		let b = clampInt$1(Number(g[0]), 0, 64), S = clampInt$1(Number(g[1]), 0, 64), E = clampInt$1(Number(g[2]), 0, 64), O = clampInt$1(Number(g[3]), 0, 64);
+		let b = clampInt(Number(g[0]), 0, 0, 64), S = clampInt(Number(g[1]), 0, 0, 64), E = clampInt(Number(g[2]), 0, 0, 64), O = clampInt(Number(g[3]), 0, 0, 64);
 		return b === S && S === E && E === O ? b : [
 			b,
 			S,
@@ -45588,7 +45580,7 @@ function normalizeTextFieldBorderRadius(g) {
 			O
 		];
 	}
-	return clampInt$1(typeof g == "number" ? g : 0, 0, 64);
+	return clampInt(typeof g == "number" ? g : 0, 0, 0, 64);
 }
 function getTextFieldBorderRadiusCorners(g) {
 	return Array.isArray(g) ? [
@@ -45608,12 +45600,12 @@ function isSameTextFieldBorderRadius(g, b) {
 	return S[0] === E[0] && S[1] === E[1] && S[2] === E[2] && S[3] === E[3];
 }
 function resolveTextFieldBorderRadiusCss(g) {
-	if (!Array.isArray(g)) return clampInt$1(g, 0, 64);
-	let b = clampInt$1(g[0], 0, 64), S = clampInt$1(g[1], 0, 64), E = clampInt$1(g[2], 0, 64), O = clampInt$1(g[3], 0, 64);
+	if (!Array.isArray(g)) return clampInt(g, 0, 0, 64);
+	let b = clampInt(g[0], 0, 0, 64), S = clampInt(g[1], 0, 0, 64), E = clampInt(g[2], 0, 0, 64), O = clampInt(g[3], 0, 0, 64);
 	return b === S && S === E && E === O ? b : `${b}px ${S}px ${E}px ${O}px`;
 }
 function resolveTextFieldBorderCss(g, b) {
-	let S = clampInt$1(g, 0, 16);
+	let S = clampInt(g, 0, 0, 16);
 	return S <= 0 ? "" : `${S}px solid ${typeof b == "string" && b.trim().length > 0 ? b.trim() : "#ffffff"}`;
 }
 function cloneTextField3DSnapshot(g) {
@@ -45621,22 +45613,22 @@ function cloneTextField3DSnapshot(g) {
 	return {
 		text: typeof g.text == "string" ? g.text : "Text 3D",
 		fontFamily: typeof g.fontFamily == "string" && g.fontFamily.trim().length > 0 ? g.fontFamily.trim() : "Arial",
-		fontSize: clampInt$1(g.fontSize, 8, 256),
+		fontSize: clampInt(g.fontSize, 8, 8, 256),
 		fontWeight: b,
 		fontStyle: S,
 		color: typeof g.color == "string" && g.color.trim().length > 0 ? g.color : "#ffffff",
 		background: typeof g.background == "string" && g.background.trim().length > 0 ? g.background : "#111827",
-		backgroundOpacity: clampNum(g.backgroundOpacity, 0, 1, 0),
-		borderWidth: clampInt$1(typeof g.borderWidth == "number" ? g.borderWidth : 0, 0, 16),
+		backgroundOpacity: clampFinite(g.backgroundOpacity, 0, 0, 1),
+		borderWidth: clampInt(typeof g.borderWidth == "number" ? g.borderWidth : 0, 0, 0, 16),
 		borderColor: typeof g.borderColor == "string" && g.borderColor.trim().length > 0 ? g.borderColor : "#ffffff",
-		padding: clampInt$1(g.padding, 0, 128),
+		padding: clampInt(g.padding, 0, 0, 128),
 		borderRadius: normalizeTextFieldBorderRadius(g.borderRadius),
-		letterSpacing: clampNum(g.letterSpacing, -4, 24, 0),
-		lineHeight: clampNum(g.lineHeight, .8, 3, 1.4),
+		letterSpacing: clampFinite(g.letterSpacing, 0, -4, 24),
+		lineHeight: clampFinite(g.lineHeight, 1.4, .8, 3),
 		textAlign: E,
 		useBillboard: !!g.useBillboard,
 		usePixelSize: !!g.usePixelSize,
-		worldSize: clampNum(g.worldSize, .01, 500, 1),
+		worldSize: clampFinite(g.worldSize, 1, .01, 500),
 		...cloneTintSnapshot(g)
 	};
 }
@@ -45644,7 +45636,7 @@ function encodeTextFieldHtml(g) {
 	return g.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/\r?\n/g, "<br/>");
 }
 function resolveTextFieldBackgroundCss(g, b) {
-	let S = clampNum(b, 0, 1, 0);
+	let S = clampFinite(b, 0, 0, 1);
 	if (S <= .001) return "transparent";
 	let E = g.trim().replace(/^#/, ""), O = 17, k = 24, R = 39;
 	if (E.length === 6) {
@@ -45677,16 +45669,6 @@ var lf = Object.freeze({
 	DIFFERENCE: "DIFFERENCE",
 	EXCLUSION: "EXCLUSION"
 }), df = new Set(Object.values(lf)), ff = new Set(Object.values(uf));
-function finiteOr(g, b) {
-	return typeof g == "number" && Number.isFinite(g) ? g : b;
-}
-function clampFinite(g, b, S, E) {
-	let O = finiteOr(g, b);
-	return O < S ? S : O > E ? E : O;
-}
-function clampInt(g, b, S, E) {
-	return Math.round(clampFinite(g, b, S, E));
-}
 function resolveAnchoredPosition2D(g, b, S, E) {
 	let O = Math.max(0, finiteOr(b, 0)), k = Math.max(0, finiteOr(S, 0)), R = .5, W = .5, q = g.anchor;
 	q === lf.TOP_LEFT ? (R = 0, W = 0) : q === lf.TOP_CENTER ? (R = .5, W = 0) : q === lf.TOP_RIGHT ? (R = 1, W = 0) : q === lf.MIDDLE_LEFT ? (R = 0, W = .5) : q === lf.CENTER ? (R = .5, W = .5) : q === lf.MIDDLE_RIGHT ? (R = 1, W = .5) : q === lf.BOTTOM_LEFT ? (R = 0, W = 1) : q === lf.BOTTOM_CENTER ? (R = .5, W = 1) : q === lf.BOTTOM_RIGHT && (R = 1, W = 1), E[0] = O * R + g.offsetX, E[1] = k * W + g.offsetY;

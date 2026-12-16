@@ -90,19 +90,15 @@ import {
 } from './controllers/SceneWebPublishController';
 import { TimelineController } from './controllers/TimelineController';
 import { UI2DController } from './controllers/UI2DController';
+import { ViewportPrefsController } from './controllers/ViewportPrefsController';
 import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
 import type { RecentFileRecord } from './serialization/AutoSaveStore';
 import type { LocalFileHandleLike } from './serialization/LocalSceneFileBridge';
-import {
-  loadViewportPrefs,
-  saveViewportPrefs,
-  type ViewportPrefsSnapshot,
-} from './serialization/ViewportPrefsStore';
+import type { ViewportCameraPoseSnapshot } from './serialization/ViewportPrefsStore';
 import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/OffscreenPreviewRenderer';
 import { ViewportBridge } from './viewport/ViewportBridge';
 import { McpManager } from './mcp/McpManager';
 import { createEditorMcpHost } from './mcp/createEditorMcpHost';
-import type { ViewportCameraPoseSnapshot } from './serialization/ViewportPrefsStore';
 import packageJson from '../../package.json';
 
 const GLTF_THUMBNAIL_VERSION = 2;
@@ -131,8 +127,7 @@ export class EditorApp {
   #timeline: TimelineController;
   #mcp: McpManager;
 
-  #viewportPrefs: ViewportPrefsSnapshot;
-  #applyingViewportPrefs: boolean = false;
+  #viewportPrefsController: ViewportPrefsController;
   #renderingGltfThumbIds: Set<string> = new Set();
   #activeGltfInstantiateCount: number = 0;
   #gltfThumbTimer: ReturnType<typeof setTimeout> | null = null;
@@ -306,11 +301,15 @@ export class EditorApp {
       return null;
     });
 
-    this.#viewportPrefs = loadViewportPrefs();
-    this.#state.setGizmoMode(this.#viewportPrefs.gizmoMode);
-    this.#state.setTransformSpace(this.#viewportPrefs.transformSpace);
-    this.#state.setSnapEnabled(this.#viewportPrefs.snapEnabled);
-    this.#applySavedViewportPrefs(true);
+    this.#viewportPrefsController = new ViewportPrefsController({
+      eventBus: this.#eventBus,
+      state: this.#state,
+      viewport: this.#viewport,
+      refreshMaterialThumbnails: () => {
+        this.#materials.refreshAllSharedMaterialThumbnails();
+      },
+    });
+    this.#viewportPrefsController.loadAndApplyInitialPrefs();
 
     registerDefaultKeymaps({
       keymap: this.#keymap,
@@ -365,8 +364,14 @@ export class EditorApp {
     this.#viewport.setOnDuplicate2DForDrag(
       () => this.#ui2d.duplicateSelectedNodes(0, true).length > 0
     );
-    this.#bindViewportPrefsPersistence();
     this.#eventUnsubscribers.push(
+      this.#viewportPrefsController.bind(),
+      this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ targetId, property, source }) => {
+        if (source !== 'timeline' && targetId) {
+          this.#timeline.invalidateBasePose(targetId);
+          this.#timeline.recordAutoKeyFromPropertyChange(targetId, property, source);
+        }
+      }),
       this.#viewport.onReady(() => {
         this.#schedulePendingGltfThumbnails(100);
       }),
@@ -1610,142 +1615,6 @@ export class EditorApp {
         this.#unregisterSubtreeIds(container.children[i]);
       }
     }
-  }
-
-  #persistViewportPrefs(): void {
-    if (this.#applyingViewportPrefs) return;
-    saveViewportPrefs(this.#viewportPrefs);
-  }
-
-  #applySavedViewportPrefs(includeCameraPose: boolean = false): void {
-    this.#applyingViewportPrefs = true;
-    try {
-      const prefs = this.#viewportPrefs;
-      this.#viewport.setShowGrid(prefs.showGrid);
-      this.#viewport.setShowAxis(prefs.showAxis);
-      this.#viewport.setShowViewCube(prefs.showViewCube);
-      this.#viewport.setViewGizmoStyle(prefs.viewGizmoStyle);
-      this.#viewport.setShadingMode(prefs.shadingMode);
-      this.#viewport.setViewportLayout(prefs.viewportLayout);
-      if (includeCameraPose && prefs.cameraPose) {
-        this.#viewport.setCameraPose(prefs.cameraPose);
-      }
-    } finally {
-      this.#applyingViewportPrefs = false;
-    }
-  }
-
-  #bindViewportPrefsPersistence(): void {
-    let envThumbTimer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleEnvThumbRefresh = () => {
-      if (envThumbTimer !== null) {
-        clearTimeout(envThumbTimer);
-      }
-      envThumbTimer = setTimeout(() => {
-        envThumbTimer = null;
-        this.#materials.refreshAllSharedMaterialThumbnails();
-      }, 150);
-    };
-
-    let cameraPoseTimer: ReturnType<typeof setTimeout> | null = null;
-    let cameraPoseDirty = false;
-    const flushCameraPose = () => {
-      if (cameraPoseTimer !== null) {
-        clearTimeout(cameraPoseTimer);
-        cameraPoseTimer = null;
-      }
-      if (!cameraPoseDirty) return;
-      cameraPoseDirty = false;
-      this.#persistViewportPrefs();
-    };
-    const scheduleCameraPosePersist = () => {
-      cameraPoseDirty = true;
-      if (cameraPoseTimer !== null) {
-        clearTimeout(cameraPoseTimer);
-      }
-      cameraPoseTimer = setTimeout(() => {
-        cameraPoseTimer = null;
-        if (!cameraPoseDirty) return;
-        cameraPoseDirty = false;
-        this.#persistViewportPrefs();
-      }, 300);
-    };
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('pagehide', flushCameraPose);
-    }
-
-    this.#eventUnsubscribers.push(
-      () => {
-        if (envThumbTimer !== null) {
-          clearTimeout(envThumbTimer);
-          envThumbTimer = null;
-        }
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('pagehide', flushCameraPose);
-        }
-        flushCameraPose();
-      },
-      this.#viewport.onCameraPoseChange((cx, cy, cz, pan, tilt, distance) => {
-        const target = this.#viewportPrefs.cameraPose;
-        if (target) {
-          target.centerX = cx;
-          target.centerY = cy;
-          target.centerZ = cz;
-          target.pan = pan;
-          target.tilt = tilt;
-          target.distance = distance;
-        } else {
-          this.#viewportPrefs.cameraPose = {
-            centerX: cx,
-            centerY: cy,
-            centerZ: cz,
-            pan,
-            tilt,
-            distance,
-          };
-        }
-        scheduleCameraPosePersist();
-      }),
-      this.#eventBus.on(EDITOR_EVENT.SCENE_CHANGED, ({ sceneId }) => {
-        if (sceneId === 'editor-scene-1' && this.#viewport.isReady) {
-          this.#applySavedViewportPrefs();
-        }
-        if (this.#viewport.isReady) {
-          this.#materials.refreshAllSharedMaterialThumbnails();
-        }
-      }),
-      this.#eventBus.on(EDITOR_EVENT.PROPERTY_CHANGED, ({ targetId, property, source }) => {
-        if (property === 'environment' || property === 'environmentAsset') {
-          scheduleEnvThumbRefresh();
-        }
-        if (source !== 'timeline' && targetId) {
-          this.#timeline.invalidateBasePose(targetId);
-          this.#timeline.recordAutoKeyFromPropertyChange(targetId, property, source);
-        }
-      }),
-      this.#eventBus.on(EDITOR_EVENT.GIZMO_MODE_CHANGED, ({ mode }) => {
-        this.#viewportPrefs.gizmoMode = mode;
-        this.#persistViewportPrefs();
-      }),
-      this.#eventBus.on(EDITOR_EVENT.TRANSFORM_SPACE_CHANGED, ({ space }) => {
-        this.#viewportPrefs.transformSpace = space;
-        this.#persistViewportPrefs();
-      }),
-      this.#eventBus.on(EDITOR_EVENT.SNAP_CHANGED, ({ enabled }) => {
-        this.#viewportPrefs.snapEnabled = enabled;
-        this.#persistViewportPrefs();
-      }),
-      this.#eventBus.on(EDITOR_EVENT.VIEWPORT_CONFIG_CHANGED, (cfg) => {
-        this.#viewportPrefs.shadingMode = cfg.shadingMode;
-        this.#viewportPrefs.showGrid = cfg.showGrid;
-        this.#viewportPrefs.showAxis = cfg.showAxis;
-        this.#viewportPrefs.showViewCube = cfg.showViewCube;
-        this.#viewportPrefs.viewGizmoStyle = cfg.viewGizmoStyle;
-        this.#viewportPrefs.viewportLayout = cfg.layout;
-        this.#persistViewportPrefs();
-      })
-    );
   }
 
   #isEffectivelyLocked(node: object): boolean {

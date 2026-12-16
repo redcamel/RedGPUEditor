@@ -1,5 +1,11 @@
 import type * as RedGPU from 'redgpu';
 
+export const REDGPU_EXTERNAL_URLS = Object.freeze({
+  REDGPU_GITHUB: 'https://github.com/redcamel/RedGPU',
+  REDGPU_EDITOR_GITHUB: 'https://github.com/redcamel/RedGPUEditor',
+  REDGPU_EDITOR_NEW_ISSUE: 'https://github.com/redcamel/RedGPUEditor/issues/new',
+} as const);
+
 export type RedGPUDetectorReport = ReturnType<
   RedGPU.Context.RedGPUContext['detector']['toReport']
 >;

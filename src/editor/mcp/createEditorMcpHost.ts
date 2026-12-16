@@ -1,7 +1,6 @@
-import type { EditorApp } from '../EditorApp';
-import type { McpToolHost } from './McpHostTypes';
+import type { EditorMcpAppSource, McpToolHost } from './McpHostTypes';
 
-export function createEditorMcpHost(app: EditorApp): McpToolHost {
+export function createEditorMcpHost(app: EditorMcpAppSource): McpToolHost {
   return {
     // Core Scene & History
     exportSceneJson: () => app.exportSceneJson(),

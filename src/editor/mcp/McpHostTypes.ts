@@ -252,3 +252,57 @@ export interface McpToolModule {
   declarations: McpToolDeclaration[];
   handlers: Record<string, McpToolHandler>;
 }
+
+export interface EditorMcpTimelineSource
+  extends Omit<
+    McpTimelineHost,
+    'getClips' | 'getActiveClipId' | 'getCurrentTime' | 'isPlaying' | 'getAutoKeyEnabled'
+  > {
+  clips: AnimationClip[];
+  activeClipId: string;
+  currentTime: number;
+  isPlaying: boolean;
+  autoKeyEnabled: boolean;
+}
+
+export interface EditorMcpAppSource
+  extends Required<
+    Omit<
+      McpToolHost,
+      | 'getSceneName'
+      | 'undo'
+      | 'redo'
+      | 'getSelectedIds'
+      | 'setSelection'
+      | 'setObjectTransform'
+      | 'getGizmoMode'
+      | 'setGizmoMode'
+      | 'getTransformSpace'
+      | 'setTransformSpace'
+      | 'getSnapEnabled'
+      | 'setSnapEnabled'
+      | 'listAssets'
+      | 'timeline'
+    >
+  > {
+  sceneName: string;
+  history: {
+    undo(): boolean;
+    redo(): boolean;
+  };
+  state: {
+    selectedIds: string[];
+    setSelection(ids: string[]): void;
+    gizmoMode: GizmoMode;
+    setGizmoMode(mode: GizmoMode): void;
+    transformSpace: TransformSpace;
+    setTransformSpace(space: TransformSpace): void;
+    snapEnabled: boolean;
+    setSnapEnabled(enabled: boolean): void;
+  };
+  setObjectTransform(id: string, prev: TransformSnapshot, next: TransformSnapshot): boolean;
+  assetRegistry: {
+    listByKind(): AssetEntry[];
+  };
+  timeline: EditorMcpTimelineSource;
+}

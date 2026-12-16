@@ -1,5 +1,26 @@
+import { NODE_KIND, type NodeKind } from '../core/PrimitiveTypes';
 import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { McpToolHost } from './McpHostTypes';
+
+export const CREATABLE_NODE_KINDS: NodeKind[] = [
+  NODE_KIND.BOX,
+  NODE_KIND.SPHERE,
+  NODE_KIND.PLANE,
+  NODE_KIND.GROUND,
+  NODE_KIND.GROUP,
+  NODE_KIND.POINT_LIGHT,
+  NODE_KIND.SPOT_LIGHT,
+  NODE_KIND.DIRECTIONAL_LIGHT,
+  NODE_KIND.CAMERA,
+  NODE_KIND.SPRITE_3D,
+  NODE_KIND.SPRITE_SHEET_3D,
+  NODE_KIND.TEXT_FIELD_3D,
+  NODE_KIND.PARTICLE_EMITTER,
+  NODE_KIND.GROUP_2D,
+  NODE_KIND.SPRITE_2D,
+  NODE_KIND.SPRITE_SHEET_2D,
+  NODE_KIND.TEXT_FIELD_2D,
+];
 
 export interface SerializedNodeLite {
   id?: string;

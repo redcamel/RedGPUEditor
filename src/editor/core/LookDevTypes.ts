@@ -4,6 +4,7 @@ import {
   createDefaultCustomShaderSnapshot,
   type CustomShaderSnapshot,
 } from './ShaderTypes';
+import { clampFinite } from './numberClampUtils';
 
 export interface TransformSnapshot {
   x: number;
@@ -651,11 +652,6 @@ export function createDefaultLightSnapshot(
 
 export function cloneLightSnapshot(src: LightSnapshot): LightSnapshot {
   return { ...src };
-}
-
-function clampFinite(value: unknown, fallback: number, min: number, max: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.max(min, Math.min(max, value));
 }
 
 function normalizeShadowMapSize(value: unknown, fallback: ShadowMapSize): ShadowMapSize {

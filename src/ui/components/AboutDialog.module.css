@@ -120,9 +120,3 @@
   border-color: var(--ed-border-strong);
   color: var(--ed-text-primary);
 }
-
-.footerActions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ed-space-2);
-}

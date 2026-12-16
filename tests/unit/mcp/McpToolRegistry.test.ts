@@ -87,14 +87,14 @@ function createMockHost(customSceneJson?: string): McpToolHost {
 }
 
 describe('McpToolRegistry', () => {
-  it('exposes 36 whitelisted tool declarations and self-describing help payload', () => {
+  it('exposes 37 whitelisted tool declarations and self-describing help payload', () => {
     const registry = new McpToolRegistry(createMockHost());
     const decls = registry.getDeclarations();
-    expect(decls.length).toBe(36);
+    expect(decls.length).toBe(37);
 
     const help = registry.getHelpPayload();
     expect(Array.isArray(help.tools)).toBe(true);
-    expect((help.tools as unknown[]).length).toBe(36);
+    expect((help.tools as unknown[]).length).toBe(37);
   });
 
   it('executes create_node, set_transform, reparent_node, set_pbr_material, and undo_or_redo', async () => {
@@ -199,5 +199,75 @@ describe('McpToolRegistry', () => {
     const registry = new McpToolRegistry(createMockHost());
     expect((await registry.execute('eval_code', { code: '1+1' })).ok).toBe(false);
     expect((await registry.execute('create_node', { kind: 'invalid_kind' })).ok).toBe(false);
+  });
+
+  it('batch_create_nodes supports refId/parentRef linking, inline PBR, and partial errors', async () => {
+    const host = createMockHost();
+    const registry = new McpToolRegistry(host);
+
+    const res = await registry.execute('batch_create_nodes', {
+      items: [
+        { refId: 'root_grp', kind: 'group', name: 'PropsGroup' },
+        {
+          refId: 'pillar_1',
+          parentRef: 'root_grp',
+          kind: 'box',
+          name: 'PillarA',
+          position: [2, 1, -3],
+          scale: [0.5, 2, 0.5],
+          baseColorHex: '#ccaa88',
+          metallic: 0.2,
+          roughness: 0.7,
+        },
+        {
+          parentRef: 'missing_ref',
+          kind: 'box',
+          name: 'ShouldFail',
+        },
+      ],
+    });
+
+    expect(res.ok).toBe(true);
+    const data = res.data as {
+      createdCount: number;
+      errorCount: number;
+      created: Array<{ refId: string | null; id: string; parentId: string | null }>;
+      errors: Array<{ index: number; error: string }>;
+    };
+    expect(data.createdCount).toBe(2);
+    expect(data.errorCount).toBe(1);
+    expect(data.created[0].refId).toBe('root_grp');
+    expect(data.created[1].parentId).toBe(data.created[0].id);
+    expect(host.addNode).toHaveBeenNthCalledWith(1, 'group', null);
+    expect(host.addNode).toHaveBeenNthCalledWith(2, 'box', 'node-1');
+    expect(host.setPBRMaterialState).toHaveBeenCalledWith(
+      'node-2',
+      expect.objectContaining({
+        baseColorHex: '#ccaa88',
+        metallicFactor: 0.2,
+        roughnessFactor: 0.7,
+      })
+    );
+    expect(data.errors[0].index).toBe(2);
+  });
+
+  it('batch_create_nodes enforces empty check and 100-item upper bound', async () => {
+    const registry = new McpToolRegistry(createMockHost());
+    expect((await registry.execute('batch_create_nodes', { items: [] })).ok).toBe(false);
+
+    const tooMany = Array.from({ length: 101 }, (_, i) => ({ kind: 'box', name: `B${i}` }));
+    const overLimit = await registry.execute('batch_create_nodes', { items: tooMany });
+    expect(overLimit.ok).toBe(false);
+    expect(overLimit.error).toContain('100');
+  });
+
+  it('capture_viewport_screenshot returns clear timeout/visibility diagnostic when null', async () => {
+    const host = createMockHost();
+    host.captureViewportScreenshot = vi.fn(async () => null);
+    const registry = new McpToolRegistry(host);
+
+    const res = await registry.execute('capture_viewport_screenshot', { maxWidth: 640 });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('timed out');
   });
 });

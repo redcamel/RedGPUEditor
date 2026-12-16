@@ -139,7 +139,11 @@ export class ViewportBridge {
   #backgroundRgb: [number, number, number] = [18, 21, 28];
   #transformableTargetsScratch: GizmoTargetEntry[] = [];
   #transformableTargetPool: GizmoTargetEntry[] = [];
-  #pendingScreenshot: { maxWidth: number; resolve: (dataUrl: string | null) => void } | null = null;
+  #pendingScreenshot: {
+    maxWidth: number;
+    resolve: (dataUrl: string | null) => void;
+    timerId: ReturnType<typeof setTimeout> | null;
+  } | null = null;
   #screenshotCanvas: HTMLCanvasElement | null = null;
 
   constructor(
@@ -544,18 +548,52 @@ export class ViewportBridge {
     return this.#perfMonitor.getMetrics();
   }
 
-  requestScreenshot(maxWidth: number = 640): Promise<string | null> {
+  requestScreenshot(maxWidth: number = 640, timeoutMs: number = 1500): Promise<string | null> {
     if (!this.#canvas || !this.#renderer || !this.#redGPUContext || this.#redGPUContext.destroyed) {
       return Promise.resolve(null);
     }
     const clampedWidth = Math.max(160, Math.min(1280, Math.floor(maxWidth)));
-    if (this.#pendingScreenshot) {
-      this.#pendingScreenshot.resolve(null);
-      this.#pendingScreenshot = null;
-    }
+    const clampedTimeout = Math.max(50, Math.min(10000, Math.floor(timeoutMs)));
+    this.#cancelPendingScreenshot();
     return new Promise<string | null>((resolve) => {
-      this.#pendingScreenshot = { maxWidth: clampedWidth, resolve };
+      const entry: {
+        maxWidth: number;
+        resolve: (dataUrl: string | null) => void;
+        timerId: ReturnType<typeof setTimeout> | null;
+      } = { maxWidth: clampedWidth, resolve, timerId: null };
+      entry.timerId = setTimeout(() => {
+        if (this.#pendingScreenshot !== entry) return;
+        entry.timerId = null;
+        if (!this.#canvas || !this.#renderer || !this.#redGPUContext || this.#redGPUContext.destroyed) {
+          this.#pendingScreenshot = null;
+          entry.resolve(null);
+          return;
+        }
+        try {
+          const now = performance.now();
+          this.#redGPUContext.currentTime = now;
+          this.#renderer.renderFrame(this.#redGPUContext, now);
+          this.#capturePendingScreenshot(this.#canvas);
+        } catch {
+          if (this.#pendingScreenshot === entry) {
+            this.#pendingScreenshot = null;
+            entry.resolve(null);
+          }
+        }
+      }, clampedTimeout);
+      this.#pendingScreenshot = entry;
     });
+  }
+
+  #cancelPendingScreenshot(): void {
+    const pending = this.#pendingScreenshot;
+    if (!pending) return;
+    this.#pendingScreenshot = null;
+    if (pending.timerId !== null) {
+      clearTimeout(pending.timerId);
+      pending.timerId = null;
+    }
+    pending.resolve(null);
   }
 
   getSelectedTargets(): GizmoTargetEntry[] {
@@ -717,10 +755,7 @@ export class ViewportBridge {
 
   unmount(): void {
     this.#mountGeneration += 1;
-    if (this.#pendingScreenshot) {
-      this.#pendingScreenshot.resolve(null);
-      this.#pendingScreenshot = null;
-    }
+    this.#cancelPendingScreenshot();
     this.#screenshotCanvas = null;
     this.#nodeFactory.abortActiveLoads();
     if (this.#resizeRafId !== 0) {
@@ -1430,6 +1465,10 @@ export class ViewportBridge {
     const pending = this.#pendingScreenshot;
     this.#pendingScreenshot = null;
     if (!pending) return;
+    if (pending.timerId !== null) {
+      clearTimeout(pending.timerId);
+      pending.timerId = null;
+    }
     try {
       const srcW = sourceCanvas.width;
       const srcH = sourceCanvas.height;

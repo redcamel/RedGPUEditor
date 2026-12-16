@@ -5,14 +5,19 @@ import type { McpToolHost, McpToolModule } from '../McpHostTypes';
 import type { McpToolDeclaration, McpToolResult } from '../McpTypes';
 import {
   CREATABLE_NODE_KINDS,
+  asHexColor,
   asString,
   asStringArray,
   asVec3,
+  clampNumber,
+  isFiniteNumber,
+  isRecord,
   parseSceneLite,
   type SerializedNodeLite,
 } from '../McpValidation';
 
 const VALID_PLACEMENTS: DropPlacement[] = ['inside', 'before', 'after'];
+const MAX_BATCH_CREATE_ITEMS = 100;
 
 export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
   const declarations: McpToolDeclaration[] = [
@@ -51,6 +56,23 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
           },
         },
         required: ['kind'],
+      },
+    },
+    {
+      name: 'batch_create_nodes',
+      description:
+        'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, and inline PBR material properties.',
+      parameters: {
+        type: 'object',
+        properties: {
+          items: {
+            type: 'array',
+            description:
+              'Ordered list of node specs (max 100). Each item object may specify refId, parentRef (referencing an earlier item in this batch), parentId, kind, assetId, name, position, rotation, scale, and inline PBR fields (baseColorHex, metallic, roughness, opacity, emissiveColorHex, emissiveStrength).',
+            items: { type: 'object' },
+          },
+        },
+        required: ['items'],
       },
     },
     {
@@ -183,70 +205,211 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
     },
   ];
 
+  const createSingleNode = async (
+    args: Record<string, unknown>,
+    resolvedParentId: string | null
+  ): Promise<
+    | {
+        ok: true;
+        id: string;
+        kind: string;
+        name: string;
+        parentId: string | null;
+      }
+    | { ok: false; error: string }
+  > => {
+    const assetId = asString(args.assetId);
+    const kind = asString(args.kind) as NodeKind | 'gltfModel' | null;
+    let createdId: string | null = null;
+    let resolvedKind: string = kind ?? 'gltfModel';
+
+    if (kind === 'gltfModel' || assetId) {
+      if (!assetId) {
+        return { ok: false, error: 'assetId (from list_assets) is required for gltfModel.' };
+      }
+      createdId = await host.instantiateGltfAsset(assetId);
+      resolvedKind = 'gltfModel';
+      if (!createdId) {
+        return { ok: false, error: `Failed to instantiate GLTF asset "${assetId}".` };
+      }
+      if (resolvedParentId) {
+        host.reparentRelative(createdId, resolvedParentId, 'inside', false);
+      }
+    } else {
+      if (!kind || !CREATABLE_NODE_KINDS.includes(kind)) {
+        return {
+          ok: false,
+          error: `Invalid node kind. Allowed: ${CREATABLE_NODE_KINDS.join(', ')}, gltfModel`,
+        };
+      }
+      createdId = host.addNode(kind, resolvedParentId);
+      if (!createdId) {
+        return { ok: false, error: `Failed to create node of kind "${kind}".` };
+      }
+    }
+
+    const name = asString(args.name);
+    if (name) {
+      host.renameObject(createdId, name);
+    }
+    const pos = asVec3(args.position);
+    const rot = asVec3(args.rotation);
+    const scale = asVec3(args.scale);
+    if (pos || rot || scale) {
+      const current = host.getObjectTransform(createdId);
+      if (current) {
+        host.setObjectTransform(createdId, {
+          x: pos ? pos[0] : current.x,
+          y: pos ? pos[1] : current.y,
+          z: pos ? pos[2] : current.z,
+          rotationX: rot ? rot[0] : current.rotationX,
+          rotationY: rot ? rot[1] : current.rotationY,
+          rotationZ: rot ? rot[2] : current.rotationZ,
+          scaleX: scale ? scale[0] : current.scaleX,
+          scaleY: scale ? scale[1] : current.scaleY,
+          scaleZ: scale ? scale[2] : current.scaleZ,
+        });
+      }
+    }
+
+    const baseColorHex = asHexColor(args.baseColorHex);
+    const emissiveColorHex = asHexColor(args.emissiveColorHex);
+    const hasInlinePbr =
+      baseColorHex !== null ||
+      emissiveColorHex !== null ||
+      isFiniteNumber(args.metallic) ||
+      isFiniteNumber(args.roughness) ||
+      isFiniteNumber(args.opacity) ||
+      isFiniteNumber(args.emissiveStrength);
+    if (hasInlinePbr) {
+      const currentMat = host.getPBRMaterialState(createdId);
+      if (currentMat) {
+        host.setPBRMaterialState(createdId, {
+          ...currentMat,
+          baseColorHex: baseColorHex ?? currentMat.baseColorHex,
+          metallicFactor: isFiniteNumber(args.metallic)
+            ? clampNumber(args.metallic, 0, 1)
+            : currentMat.metallicFactor,
+          roughnessFactor: isFiniteNumber(args.roughness)
+            ? clampNumber(args.roughness, 0, 1)
+            : currentMat.roughnessFactor,
+          opacity: isFiniteNumber(args.opacity)
+            ? clampNumber(args.opacity, 0, 1)
+            : currentMat.opacity,
+          emissiveHex: emissiveColorHex ?? currentMat.emissiveHex,
+          emissiveStrength: isFiniteNumber(args.emissiveStrength)
+            ? Math.max(0, args.emissiveStrength)
+            : currentMat.emissiveStrength,
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      id: createdId,
+      kind: resolvedKind,
+      name: name ?? createdId,
+      parentId: resolvedParentId,
+    };
+  };
+
   const handlers: Record<
     string,
     (args: Record<string, unknown>) => McpToolResult | Promise<McpToolResult>
   > = {
     create_node: async (args) => {
-      const assetId = asString(args.assetId);
-      const kind = asString(args.kind) as NodeKind | 'gltfModel' | null;
-      let createdId: string | null = null;
-      let resolvedKind: string = kind ?? 'gltfModel';
-
-      if (kind === 'gltfModel' || assetId) {
-        if (!assetId) {
-          return { ok: false, error: 'assetId (from list_assets) is required for gltfModel.' };
-        }
-        createdId = await host.instantiateGltfAsset(assetId);
-        resolvedKind = 'gltfModel';
-        if (!createdId) {
-          return { ok: false, error: `Failed to instantiate GLTF asset "${assetId}".` };
-        }
-      } else {
-        if (!kind || !CREATABLE_NODE_KINDS.includes(kind)) {
-          return {
-            ok: false,
-            error: `Invalid node kind. Allowed: ${CREATABLE_NODE_KINDS.join(', ')}, gltfModel`,
-          };
-        }
-        const parentId = asString(args.parentId);
-        createdId = host.addNode(kind, parentId);
-        if (!createdId) {
-          return { ok: false, error: `Failed to create node of kind "${kind}".` };
-        }
-      }
-
-      const name = asString(args.name);
-      if (name) {
-        host.renameObject(createdId, name);
-      }
-      const pos = asVec3(args.position);
-      const rot = asVec3(args.rotation);
-      const scale = asVec3(args.scale);
-      if (pos || rot || scale) {
-        const current = host.getObjectTransform(createdId);
-        if (current) {
-          host.setObjectTransform(createdId, {
-            x: pos ? pos[0] : current.x,
-            y: pos ? pos[1] : current.y,
-            z: pos ? pos[2] : current.z,
-            rotationX: rot ? rot[0] : current.rotationX,
-            rotationY: rot ? rot[1] : current.rotationY,
-            rotationZ: rot ? rot[2] : current.rotationZ,
-            scaleX: scale ? scale[0] : current.scaleX,
-            scaleY: scale ? scale[1] : current.scaleY,
-            scaleZ: scale ? scale[2] : current.scaleZ,
-          });
-        }
+      const result = await createSingleNode(args, asString(args.parentId));
+      if (!result.ok) {
+        return { ok: false, error: result.error };
       }
       return {
         ok: true,
         data: {
-          id: createdId,
-          kind: resolvedKind,
-          name: name ?? createdId,
-          transform: host.getObjectTransform(createdId),
-          transform2D: host.getTransform2DState ? host.getTransform2DState(createdId) : null,
+          id: result.id,
+          kind: result.kind,
+          name: result.name,
+          transform: host.getObjectTransform(result.id),
+          transform2D: host.getTransform2DState ? host.getTransform2DState(result.id) : null,
+        },
+      };
+    },
+
+    batch_create_nodes: async (args) => {
+      if (!Array.isArray(args.items) || args.items.length === 0) {
+        return { ok: false, error: 'items (non-empty array) is required.' };
+      }
+      if (args.items.length > MAX_BATCH_CREATE_ITEMS) {
+        return {
+          ok: false,
+          error: `items length (${args.items.length}) exceeds maximum limit of ${MAX_BATCH_CREATE_ITEMS}.`,
+        };
+      }
+
+      const refToNodeId = new Map<string, string>();
+      const created: Array<{
+        index: number;
+        refId: string | null;
+        id: string;
+        kind: string;
+        name: string;
+        parentId: string | null;
+      }> = [];
+      const errors: Array<{ index: number; refId: string | null; error: string }> = [];
+
+      for (let i = 0; i < args.items.length; i += 1) {
+        const rawItem = args.items[i];
+        if (!isRecord(rawItem)) {
+          errors.push({ index: i, refId: null, error: 'Item must be an object.' });
+          continue;
+        }
+        const refId = asString(rawItem.refId);
+        const parentRef = asString(rawItem.parentRef);
+        let parentId = asString(rawItem.parentId);
+        if (parentRef) {
+          const resolvedRef = refToNodeId.get(parentRef);
+          if (!resolvedRef) {
+            errors.push({
+              index: i,
+              refId,
+              error: `Unknown parentRef "${parentRef}" (must match an earlier created item's refId).`,
+            });
+            continue;
+          }
+          parentId = resolvedRef;
+        }
+
+        const single = await createSingleNode(rawItem, parentId);
+        if (!single.ok) {
+          errors.push({ index: i, refId, error: single.error });
+          continue;
+        }
+        if (refId) {
+          refToNodeId.set(refId, single.id);
+        }
+        created.push({
+          index: i,
+          refId,
+          id: single.id,
+          kind: single.kind,
+          name: single.name,
+          parentId: single.parentId,
+        });
+      }
+
+      if (created.length === 0) {
+        return {
+          ok: false,
+          error: errors[0]?.error ?? 'No nodes were created.',
+          data: { created, errors, createdCount: 0, errorCount: errors.length },
+        };
+      }
+      return {
+        ok: true,
+        data: {
+          created,
+          errors,
+          createdCount: created.length,
+          errorCount: errors.length,
         },
       };
     },

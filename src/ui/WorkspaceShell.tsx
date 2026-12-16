@@ -8,7 +8,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RedDokia,
   type RedDokiaController,
@@ -50,18 +50,27 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
-import { AboutDialog } from './components/AboutDialog';
-import { ExportProjectDialog } from './components/ExportProjectDialog';
-import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
 import { NewSceneDialog } from './components/NewSceneDialog';
 import { RuntimePreviewOverlay } from './components/RuntimePreviewOverlay';
 import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
-import { WebGpuDetectorDialog } from './components/WebGpuDetectorDialog';
 import { ToastContainer } from './components/ToastContainer';
 import { StatusBarLeft, StatusBarRight, TopBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
 import packageJson from '../../package.json';
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
+
+const LazyAboutDialog = lazy(() =>
+  import('./components/AboutDialog').then((m) => ({ default: m.AboutDialog })),
+);
+const LazyExportProjectDialog = lazy(() =>
+  import('./components/ExportProjectDialog').then((m) => ({ default: m.ExportProjectDialog })),
+);
+const LazyKeyboardShortcutsDialog = lazy(() =>
+  import('./components/KeyboardShortcutsDialog').then((m) => ({ default: m.KeyboardShortcutsDialog })),
+);
+const LazyWebGpuDetectorDialog = lazy(() =>
+  import('./components/WebGpuDetectorDialog').then((m) => ({ default: m.WebGpuDetectorDialog })),
+);
 
 const EDITOR_VERSION = packageJson.version;
 const REDDOKIA_VERSION = `v${packageJson.dependencies.reddokia.replace(/^[^0-9]*/, '')}`;
@@ -481,29 +490,45 @@ export function WorkspaceShell() {
           }
         }}
       />
-      <KeyboardShortcutsDialog
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-      />
-      <AboutDialog
-        open={aboutOpen}
-        editorVersion={EDITOR_VERSION}
-        reddokiaVersion={REDDOKIA_VERSION}
-        onClose={() => setAboutOpen(false)}
-      />
-      <WebGpuDetectorDialog
-        open={detectorOpen}
-        editorVersion={EDITOR_VERSION}
-        reddokiaVersion={REDDOKIA_VERSION}
-        onClose={() => setDetectorOpen(false)}
-        onCopiedReport={() => {
-          app.notify('success', 'RedGPU detector JSON report copied to clipboard.', 'Help');
-        }}
-      />
-      <ExportProjectDialog
-        open={exportDialogOpen}
-        onClose={() => setExportDialogOpen(false)}
-      />
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <LazyKeyboardShortcutsDialog
+            open={shortcutsOpen}
+            onClose={() => setShortcutsOpen(false)}
+          />
+        </Suspense>
+      )}
+      {aboutOpen && (
+        <Suspense fallback={null}>
+          <LazyAboutDialog
+            open={aboutOpen}
+            editorVersion={EDITOR_VERSION}
+            reddokiaVersion={REDDOKIA_VERSION}
+            onClose={() => setAboutOpen(false)}
+          />
+        </Suspense>
+      )}
+      {detectorOpen && (
+        <Suspense fallback={null}>
+          <LazyWebGpuDetectorDialog
+            open={detectorOpen}
+            editorVersion={EDITOR_VERSION}
+            reddokiaVersion={REDDOKIA_VERSION}
+            onClose={() => setDetectorOpen(false)}
+            onCopiedReport={() => {
+              app.notify('success', 'RedGPU detector JSON report copied to clipboard.', 'Help');
+            }}
+          />
+        </Suspense>
+      )}
+      {exportDialogOpen && (
+        <Suspense fallback={null}>
+          <LazyExportProjectDialog
+            open={exportDialogOpen}
+            onClose={() => setExportDialogOpen(false)}
+          />
+        </Suspense>
+      )}
       <RuntimePreviewOverlay
         open={previewOpen}
         sceneName={sceneName}

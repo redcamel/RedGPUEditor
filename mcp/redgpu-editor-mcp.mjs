@@ -90,6 +90,42 @@ const FALLBACK_TOOLS = [
     },
   },
   {
+    name: 'batch_create_nodes',
+    description:
+      'Creates multiple scene nodes (up to 100) in a single MCP call with optional refId/parentRef hierarchy linking, transform, and inline PBR properties.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          description: 'Ordered list of node specs (max 100).',
+          items: {
+            type: 'object',
+            properties: {
+              refId: { type: 'string' },
+              parentRef: { type: 'string' },
+              parentId: { type: 'string' },
+              kind: { type: 'string' },
+              assetId: { type: 'string' },
+              name: { type: 'string' },
+              position: { type: 'array', items: { type: 'number' } },
+              rotation: { type: 'array', items: { type: 'number' } },
+              scale: { type: 'array', items: { type: 'number' } },
+              baseColorHex: { type: 'string' },
+              metallic: { type: 'number' },
+              roughness: { type: 'number' },
+              opacity: { type: 'number' },
+              emissiveColorHex: { type: 'string' },
+              emissiveStrength: { type: 'number' },
+            },
+            required: ['kind'],
+          },
+        },
+      },
+      required: ['items'],
+    },
+  },
+  {
     name: 'delete_nodes',
     description: 'Deletes one or more scene nodes by ID (Undoable).',
     inputSchema: {

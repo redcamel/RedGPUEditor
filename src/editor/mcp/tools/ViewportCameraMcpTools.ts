@@ -168,7 +168,11 @@ export function createViewportCameraMcpTools(host: McpToolHost): McpToolModule {
         : 640;
       const dataUrl = await host.captureViewportScreenshot(maxWidth);
       if (!dataUrl) {
-        return { ok: false, error: 'Viewport is not ready for screenshot capture.' };
+        return {
+          ok: false,
+          error:
+            'Viewport screenshot capture timed out or viewport is not ready (check if the editor tab is visible and WebGPU is initialized).',
+        };
       }
       return { ok: true, data: { dataUrl, maxWidth } };
     },

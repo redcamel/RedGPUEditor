@@ -5,6 +5,7 @@ import { EDITOR_EVENT } from '../editor/core/EditorEventBus';
 import { formatBytesToMB } from '../editor/core/RenderDiagnosticsTypes';
 import { DEFAULT_SCENE_NAME, normalizeSceneName } from '../editor/core/SceneTemplateCatalog';
 import { useEditorApp } from './EditorAppContext';
+import { McpStatusPopover } from './components/McpStatusPopover';
 import { StatusBarTaskProgress } from './components/StatusBarTaskProgress';
 import { ICON_SIZE } from './iconSizes';
 import {
@@ -150,6 +151,7 @@ export function TopBarRight() {
   const app = useEditorApp();
   return (
     <div className={styles.topBarRight}>
+      <McpStatusPopover />
       <button
         type="button"
         className={styles.topBarPreviewBtn}

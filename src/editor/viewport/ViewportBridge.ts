@@ -139,6 +139,8 @@ export class ViewportBridge {
   #backgroundRgb: [number, number, number] = [18, 21, 28];
   #transformableTargetsScratch: GizmoTargetEntry[] = [];
   #transformableTargetPool: GizmoTargetEntry[] = [];
+  #pendingScreenshot: { maxWidth: number; resolve: (dataUrl: string | null) => void } | null = null;
+  #screenshotCanvas: HTMLCanvasElement | null = null;
 
   constructor(
     eventBus: EditorEventBus,
@@ -542,6 +544,20 @@ export class ViewportBridge {
     return this.#perfMonitor.getMetrics();
   }
 
+  requestScreenshot(maxWidth: number = 640): Promise<string | null> {
+    if (!this.#canvas || !this.#renderer || !this.#redGPUContext || this.#redGPUContext.destroyed) {
+      return Promise.resolve(null);
+    }
+    const clampedWidth = Math.max(160, Math.min(1280, Math.floor(maxWidth)));
+    if (this.#pendingScreenshot) {
+      this.#pendingScreenshot.resolve(null);
+      this.#pendingScreenshot = null;
+    }
+    return new Promise<string | null>((resolve) => {
+      this.#pendingScreenshot = { maxWidth: clampedWidth, resolve };
+    });
+  }
+
   getSelectedTargets(): GizmoTargetEntry[] {
     const selectedIds = this.#state.selectedIds;
     const targets: GizmoTargetEntry[] = [];
@@ -701,6 +717,11 @@ export class ViewportBridge {
 
   unmount(): void {
     this.#mountGeneration += 1;
+    if (this.#pendingScreenshot) {
+      this.#pendingScreenshot.resolve(null);
+      this.#pendingScreenshot = null;
+    }
+    this.#screenshotCanvas = null;
     this.#nodeFactory.abortActiveLoads();
     if (this.#resizeRafId !== 0) {
       cancelAnimationFrame(this.#resizeRafId);
@@ -1386,6 +1407,9 @@ export class ViewportBridge {
         this.#cameraManager.notifyCameraOrientationIfChanged();
         redGPUContext.currentTime = timeMs;
         renderer.renderFrame(redGPUContext, timeMs);
+        if (this.#pendingScreenshot !== null) {
+          this.#capturePendingScreenshot(canvas);
+        }
         this.#perfMonitor.recordFrameSample(timeMs, dtMs, this.#view, this.#redGPUContext);
       } catch (err) {
         this.clearRenderCastingLists();
@@ -1400,6 +1424,39 @@ export class ViewportBridge {
 
     this.#renderRafId = requestAnimationFrame(tick);
     return renderer;
+  }
+
+  #capturePendingScreenshot(sourceCanvas: HTMLCanvasElement): void {
+    const pending = this.#pendingScreenshot;
+    this.#pendingScreenshot = null;
+    if (!pending) return;
+    try {
+      const srcW = sourceCanvas.width;
+      const srcH = sourceCanvas.height;
+      if (srcW <= 0 || srcH <= 0) {
+        pending.resolve(null);
+        return;
+      }
+      const scale = srcW > pending.maxWidth ? pending.maxWidth / srcW : 1;
+      const dstW = Math.max(1, Math.round(srcW * scale));
+      const dstH = Math.max(1, Math.round(srcH * scale));
+      let scratch = this.#screenshotCanvas;
+      if (!scratch) {
+        scratch = document.createElement('canvas');
+        this.#screenshotCanvas = scratch;
+      }
+      if (scratch.width !== dstW) scratch.width = dstW;
+      if (scratch.height !== dstH) scratch.height = dstH;
+      const ctx = scratch.getContext('2d');
+      if (!ctx) {
+        pending.resolve(null);
+        return;
+      }
+      ctx.drawImage(sourceCanvas, 0, 0, srcW, srcH, 0, 0, dstW, dstH);
+      pending.resolve(scratch.toDataURL('image/jpeg', 0.82));
+    } catch {
+      pending.resolve(null);
+    }
   }
 
   #syncUI2DViewportRect(totalWidth: number, totalHeight: number): void {

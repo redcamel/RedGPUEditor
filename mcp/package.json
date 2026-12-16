@@ -1,0 +1,16 @@
+{
+  "name": "redgpu-editor-mcp-bridge",
+  "version": "0.0.37",
+  "private": true,
+  "type": "module",
+  "description": "Zero-IDE local stdio MCP <-> loopback WebSocket bridge for RedGPUEditor (Antigravity / Claude / Cursor)",
+  "main": "redgpu-editor-mcp.mjs",
+  "bin": "./redgpu-editor-mcp.mjs",
+  "scripts": {
+    "start": "node redgpu-editor-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "ws": "^8.18.0"
+  }
+}

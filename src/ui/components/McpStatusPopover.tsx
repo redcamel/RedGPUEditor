@@ -1,0 +1,244 @@
+import { Check, Copy, Plug } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { MCP_BRIDGE_STATE, type McpBridgeState } from '../../editor/mcp/McpTypes';
+import { useEditorApp } from '../EditorAppContext';
+import { ICON_SIZE } from '../iconSizes';
+import styles from './McpStatusPopover.module.css';
+
+const MCP_JSON_SNIPPET = `{
+  "mcpServers": {
+    "redgpu-editor": {
+      "command": "npx",
+      "args": ["-y", "@redgpu/editor-mcp@latest"]
+    }
+  }
+}`;
+
+const MCP_CODEX_TOML_SNIPPET = `[mcp_servers.redgpu-editor]
+command = "npx"
+args = ["-y", "@redgpu/editor-mcp@latest"]`;
+
+const MCP_CLIENT_PRESETS = [
+  {
+    id: 'antigravity',
+    label: 'Antigravity',
+    configPath: '~/.gemini/config/mcp_config.json',
+    copyLabel: 'Copy JSON',
+    snippet: MCP_JSON_SNIPPET,
+  },
+  {
+    id: 'claude',
+    label: 'Claude',
+    configPath: 'claude_desktop_config.json / .mcp.json',
+    copyLabel: 'Copy JSON',
+    snippet: MCP_JSON_SNIPPET,
+  },
+  {
+    id: 'codex',
+    label: 'Codex (GPT)',
+    configPath: '~/.codex/config.toml',
+    copyLabel: 'Copy TOML',
+    snippet: MCP_CODEX_TOML_SNIPPET,
+  },
+  {
+    id: 'ide',
+    label: 'Cursor / IDE',
+    configPath: '.cursor/mcp.json · Windsurf · VS Code',
+    copyLabel: 'Copy JSON',
+    snippet: MCP_JSON_SNIPPET,
+  },
+] as const;
+
+type McpClientPresetId = (typeof MCP_CLIENT_PRESETS)[number]['id'];
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function McpStatusPopover() {
+  const app = useEditorApp();
+  const [open, setOpen] = useState(false);
+  const [mcpState, setMcpState] = useState<McpBridgeState>(() => app.mcp.state);
+  const [mcpEnabled, setMcpEnabled] = useState<boolean>(() => app.mcp.enabled);
+  const [selectedClientId, setSelectedClientId] = useState<McpClientPresetId>('antigravity');
+  const [copied, setCopied] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const activePreset =
+    MCP_CLIENT_PRESETS.find((item) => item.id === selectedClientId) ?? MCP_CLIENT_PRESETS[0];
+
+  useEffect(() => {
+    setMcpState(app.mcp.state);
+    setMcpEnabled(app.mcp.enabled);
+    return app.mcp.subscribe((nextState, nextEnabled) => {
+      setMcpState(nextState);
+      setMcpEnabled(nextEnabled);
+    });
+  }, [app]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = async () => {
+    const ok = await copyTextToClipboard(activePreset.snippet);
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopied(false);
+    }, 1500);
+  };
+
+  const dotClass =
+    mcpState === MCP_BRIDGE_STATE.CONNECTED
+      ? styles.dotConnected
+      : mcpState === MCP_BRIDGE_STATE.CONNECTING
+        ? styles.dotConnecting
+        : styles.dotOff;
+
+  const statusLabel =
+    mcpState === MCP_BRIDGE_STATE.CONNECTED
+      ? 'Connected'
+      : mcpState === MCP_BRIDGE_STATE.CONNECTING
+        ? 'Waiting...'
+        : 'Off';
+
+  return (
+    <div className={styles.wrap} ref={wrapRef}>
+      <button
+        type="button"
+        className={`${styles.triggerBtn} ${mcpEnabled || open ? styles.triggerBtnActive : ''}`}
+        data-testid="status-mcp-toggle"
+        title={`MCP Bridge (${statusLabel}) — Click to configure`}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span className={dotClass} aria-hidden="true" />
+        <Plug size={ICON_SIZE.XS} />
+        <span>{mcpState === MCP_BRIDGE_STATE.CONNECTING ? 'MCP...' : 'MCP'}</span>
+      </button>
+
+      {open && (
+        <div className={styles.popover} data-testid="mcp-status-popover">
+          <div className={styles.headerRow}>
+            <div className={styles.titleGroup}>
+              <span className={dotClass} aria-hidden="true" />
+              <span>MCP Bridge</span>
+              <span className={styles.statusText}>({statusLabel})</span>
+            </div>
+            <button
+              type="button"
+              className={`${styles.toggleBtn} ${mcpEnabled ? styles.toggleBtnOn : ''}`}
+              data-testid="mcp-connect-switch"
+              onClick={() => {
+                app.mcp.toggle();
+              }}
+            >
+              {mcpEnabled ? 'Disconnect' : 'Connect'}
+            </button>
+          </div>
+
+          <p className={styles.subtitle}>
+            Connect your AI agent to build, style, and control this 3D scene directly.
+          </p>
+
+          <div className={styles.clientTabs} role="tablist" aria-label="MCP Client">
+            {MCP_CLIENT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="tab"
+                aria-selected={preset.id === activePreset.id}
+                className={`${styles.clientTab} ${
+                  preset.id === activePreset.id ? styles.clientTabActive : ''
+                }`}
+                onClick={() => {
+                  setSelectedClientId(preset.id);
+                  setCopied(false);
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.section}>
+            <div className={styles.sectionHeader}>
+              <span className={styles.configPath} title={activePreset.configPath}>
+                {activePreset.configPath}
+              </span>
+              <button
+                type="button"
+                className={`${styles.copyBtn} ${copied ? styles.copyBtnDone : ''}`}
+                onClick={() => {
+                  void handleCopy();
+                }}
+              >
+                {copied ? (
+                  <>
+                    <Check size={ICON_SIZE.XS} />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={ICON_SIZE.XS} />
+                    <span>{activePreset.copyLabel}</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <pre className={styles.codeBlock}>{activePreset.snippet}</pre>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

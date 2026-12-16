@@ -100,6 +100,8 @@ import {
 } from './serialization/ViewportPrefsStore';
 import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/OffscreenPreviewRenderer';
 import { ViewportBridge } from './viewport/ViewportBridge';
+import { McpManager } from './mcp/McpManager';
+import packageJson from '../../package.json';
 
 const GLTF_THUMBNAIL_VERSION = 2;
 
@@ -125,6 +127,7 @@ export class EditorApp {
   #persistence: ScenePersistenceController;
   #webPublish: SceneWebPublishController;
   #timeline: TimelineController;
+  #mcp: McpManager;
 
   #viewportPrefs: ViewportPrefsSnapshot;
   #applyingViewportPrefs: boolean = false;
@@ -371,6 +374,52 @@ export class EditorApp {
         }
       })
     );
+
+    this.#mcp = new McpManager({
+      editorVersion: packageJson.version,
+      getSceneName: () => this.#state.sceneName,
+      host: {
+        exportSceneJson: () => this.exportSceneJson(),
+        getSelectedIds: () => this.#state.selectedIds,
+        setSelection: (ids) => {
+          this.#state.setSelection(ids);
+        },
+        getObjectTransform: (id) => this.getObjectTransform(id),
+        setObjectTransform: (id, next) => {
+          const prev = this.getObjectTransform(id);
+          if (!prev) return false;
+          return this.setObjectTransform(id, prev, next);
+        },
+        getPBRMaterialState: (id) => this.getPBRMaterialState(id),
+        setPBRMaterialState: (id, next) => this.setPBRMaterialState(id, next),
+        getLightState: (id) => this.getLightState(id),
+        setLightState: (id, patch) => this.setLightState(id, patch),
+        getCameraState: (id) => this.getCameraState(id),
+        getEnvironmentState: () => this.getEnvironmentState(),
+        setEnvironmentState: (patch) => this.setEnvironmentState(patch),
+        applyEnvironmentPreset: (presetId) => this.applyEnvironmentPreset(presetId),
+        getPostEffectState: () => this.getPostEffectState(),
+        setPostEffectState: (patch) => this.setPostEffectState(patch),
+        applyRenderingPreset: (presetId) => this.applyRenderingPreset(presetId),
+        setShadingMode: (mode) => {
+          this.setShadingMode(mode);
+        },
+        listAssets: () => this.#assetRegistry.listByKind(),
+        addNode: (kind, parentId) => this.addNode(kind, parentId),
+        renameObject: (nodeId, nextName) => this.renameObject(nodeId, nextName),
+        removeSelectedObjects: () => {
+          this.removeSelectedObjects();
+        },
+        reparentRelative: (sourceId, targetId, placement, keepWorldTransform) =>
+          this.reparentRelative(sourceId, targetId, placement, keepWorldTransform),
+        setNodeVisibility: (nodeId, visible) => this.setNodeVisibility(nodeId, visible),
+        importAssetFiles: (files) => this.importAssetFiles(files),
+        instantiateGltfAsset: (assetId) => this.instantiateGltfAsset(assetId),
+        captureViewportScreenshot: (maxWidth) => this.captureViewportScreenshot(maxWidth),
+        undo: () => this.#history.undo(),
+        redo: () => this.#history.redo(),
+      },
+    });
   }
 
   #schedulePendingGltfThumbnails(delayMs: number = 200): void {
@@ -473,6 +522,14 @@ export class EditorApp {
 
   get timeline(): TimelineController {
     return this.#timeline;
+  }
+
+  get mcp(): McpManager {
+    return this.#mcp;
+  }
+
+  captureViewportScreenshot(maxWidth: number = 640): Promise<string | null> {
+    return this.#viewport.requestScreenshot(maxWidth);
   }
 
   notify(
@@ -1506,6 +1563,7 @@ export class EditorApp {
   }
 
   dispose(): void {
+    this.#mcp.dispose();
     if (this.#gltfThumbTimer !== null) {
       clearTimeout(this.#gltfThumbTimer);
       this.#gltfThumbTimer = null;

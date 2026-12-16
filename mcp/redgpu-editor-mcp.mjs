@@ -1,0 +1,456 @@
+#!/usr/bin/env node
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import { WebSocketServer } from 'ws';
+
+const WS_HOST = '127.0.0.1';
+const WS_PORT = Number(process.env.REDGPU_MCP_PORT || 41937);
+const CALL_TIMEOUT_MS = 15000;
+
+const EXTRA_ORIGINS = (process.env.REDGPU_MCP_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (EXTRA_ORIGINS.includes(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    if (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '[::1]'
+    ) {
+      return true;
+    }
+    if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.github.io')) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+const FALLBACK_TOOLS = [
+  {
+    name: 'get_scene_summary',
+    description: 'Returns the current 3D scene summary (nodes, selection, assets, environment, post-effects).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_node_detail',
+    description: 'Returns detailed transform, PBR material, light, and camera state of a node.',
+    inputSchema: {
+      type: 'object',
+      properties: { nodeId: { type: 'string', description: 'Target node ID.' } },
+      required: ['nodeId'],
+    },
+  },
+  {
+    name: 'list_assets',
+    description: 'Lists imported assets (GLTF, Texture, HDR, Shared Materials).',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_presets',
+    description: 'Lists built-in Environment, Rendering, and PBR material preset IDs and node kinds.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'capture_viewport_screenshot',
+    description: 'Captures a JPEG screenshot of the live 3D WebGPU viewport.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        maxWidth: { type: 'number', description: 'Optional max width in pixels (160..1280, default 640).' },
+      },
+    },
+  },
+  {
+    name: 'create_node',
+    description: 'Creates a new 3D primitive, light, camera, group, sprite, text, or particle emitter node.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', description: 'Node kind (box, sphere, plane, ground, group, pointLight, spotLight, directionalLight, camera, sprite3D, textField3D, particleEmitter, gltfModel).' },
+        assetId: { type: 'string', description: 'Optional GLTF asset ID from list_assets when kind is "gltfModel".' },
+        name: { type: 'string', description: 'Optional display name.' },
+        parentId: { type: 'string', description: 'Optional parent node ID.' },
+        position: { type: 'array', items: { type: 'number' }, description: '[x, y, z] in meters.' },
+        rotation: { type: 'array', items: { type: 'number' }, description: '[rx, ry, rz] in degrees.' },
+        scale: { type: 'array', items: { type: 'number' }, description: '[sx, sy, sz].' },
+      },
+      required: ['kind'],
+    },
+  },
+  {
+    name: 'delete_nodes',
+    description: 'Deletes one or more scene nodes by ID (Undoable).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeIds: { type: 'array', items: { type: 'string' }, description: 'Node IDs to delete.' },
+      },
+      required: ['nodeIds'],
+    },
+  },
+  {
+    name: 'select_nodes',
+    description: 'Selects the specified node IDs in the viewport.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeIds: { type: 'array', items: { type: 'string' }, description: 'Node IDs to select.' },
+      },
+      required: ['nodeIds'],
+    },
+  },
+  {
+    name: 'set_transform',
+    description: 'Updates position, rotation (degrees), and/or scale of a 3D node (Undoable).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: { type: 'string', description: 'Target node ID.' },
+        position: { type: 'array', items: { type: 'number' } },
+        rotation: { type: 'array', items: { type: 'number' } },
+        scale: { type: 'array', items: { type: 'number' } },
+      },
+      required: ['nodeId'],
+    },
+  },
+  {
+    name: 'reparent_node',
+    description: 'Reparents a node in the hierarchy.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: { type: 'string' },
+        targetId: { type: 'string' },
+        placement: { type: 'string', enum: ['inside', 'before', 'after'] },
+        keepWorldTransform: { type: 'boolean' },
+      },
+      required: ['nodeId'],
+    },
+  },
+  {
+    name: 'set_node_visibility',
+    description: 'Shows or hides a scene node (Undoable).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: { type: 'string' },
+        visible: { type: 'boolean' },
+      },
+      required: ['nodeId', 'visible'],
+    },
+  },
+  {
+    name: 'set_pbr_material',
+    description: 'Updates PBR material properties (baseColorHex, metallic, roughness, opacity, emissive).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: { type: 'string' },
+        baseColorHex: { type: 'string' },
+        metallic: { type: 'number' },
+        roughness: { type: 'number' },
+        opacity: { type: 'number' },
+        emissiveColorHex: { type: 'string' },
+        emissiveStrength: { type: 'number' },
+        baseColorTextureId: { type: 'string' },
+        baseColorTextureUrl: { type: 'string' },
+        baseColorTextureName: { type: 'string' },
+        textureScaleU: { type: 'number' },
+        textureScaleV: { type: 'number' },
+      },
+      required: ['nodeId'],
+    },
+  },
+  {
+    name: 'apply_pbr_preset',
+    description: 'Applies a built-in PBR preset (call list_presets first).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: { type: 'string' },
+        presetId: { type: 'string' },
+      },
+      required: ['nodeId', 'presetId'],
+    },
+  },
+  {
+    name: 'set_light',
+    description: 'Updates Directional, Point, or Spot light properties.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: { type: 'string' },
+        colorHex: { type: 'string' },
+        intensity: { type: 'number' },
+        radius: { type: 'number' },
+        elevation: { type: 'number' },
+        azimuth: { type: 'number' },
+        innerCutoff: { type: 'number' },
+        outerCutoff: { type: 'number' },
+      },
+      required: ['nodeId'],
+    },
+  },
+  {
+    name: 'apply_environment',
+    description: 'Applies a built-in Environment preset or patches background/sky/ambient.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        presetId: { type: 'string' },
+        backgroundColorHex: { type: 'string' },
+        useSkyAtmosphere: { type: 'boolean' },
+        ambientLux: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'apply_rendering',
+    description: 'Applies a built-in Rendering preset or patches Bloom/SSAO/SSR/Vignette.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        presetId: { type: 'string' },
+        bloomEnabled: { type: 'boolean' },
+        bloomStrength: { type: 'number' },
+        ssaoEnabled: { type: 'boolean' },
+        ssrEnabled: { type: 'boolean' },
+        vignetteEnabled: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    name: 'set_shading_mode',
+    description: 'Changes the 3D viewport shading mode.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string' },
+      },
+      required: ['mode'],
+    },
+  },
+  {
+    name: 'undo_or_redo',
+    description: 'Executes Undo or Redo on the editor HistoryManager.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['undo', 'redo'] },
+      },
+      required: ['action'],
+    },
+  },
+];
+
+/** @type {Map<string, { ws: import('ws').WebSocket, clientId: string, sceneName: string, tools: any[] }>} */
+const clients = new Map();
+let activeClientId = null;
+let callSeq = 1;
+
+/** @type {Map<string, { resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout }>} */
+const pendingCalls = new Map();
+
+let wsBindError = null;
+
+const wss = new WebSocketServer({
+  host: WS_HOST,
+  port: WS_PORT,
+  verifyClient: (info) => isAllowedOrigin(info.origin),
+});
+
+wss.on('error', (err) => {
+  wsBindError = err instanceof Error ? err.message : String(err);
+});
+
+wss.on('connection', (ws) => {
+  let boundClientId = null;
+
+  ws.on('message', (rawBuf) => {
+    let msg;
+    try {
+      msg = JSON.parse(rawBuf.toString('utf8'));
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'hello' && typeof msg.clientId === 'string') {
+      boundClientId = msg.clientId;
+      const mappedTools = Array.isArray(msg.tools)
+        ? msg.tools.map((t) => ({
+            name: t.name,
+            description: t.description,
+            inputSchema: t.parameters ?? { type: 'object', properties: {} },
+          }))
+        : FALLBACK_TOOLS;
+      clients.set(boundClientId, {
+        ws,
+        clientId: boundClientId,
+        sceneName: typeof msg.sceneName === 'string' ? msg.sceneName : 'Untitled Scene',
+        tools: mappedTools,
+      });
+      activeClientId = boundClientId;
+      return;
+    }
+
+    if (msg.type === 'focus' && typeof msg.clientId === 'string') {
+      const existing = clients.get(msg.clientId);
+      if (existing) {
+        if (typeof msg.sceneName === 'string') existing.sceneName = msg.sceneName;
+        activeClientId = msg.clientId;
+      }
+      return;
+    }
+
+    if (msg.type === 'result' && typeof msg.id === 'string') {
+      const pending = pendingCalls.get(msg.id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingCalls.delete(msg.id);
+      pending.resolve(msg);
+    }
+  });
+
+  ws.on('close', () => {
+    if (boundClientId) {
+      clients.delete(boundClientId);
+      if (activeClientId === boundClientId) {
+        const remaining = Array.from(clients.keys());
+        activeClientId = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+      }
+    }
+  });
+});
+
+function getActiveClient() {
+  if (activeClientId && clients.has(activeClientId)) {
+    return clients.get(activeClientId);
+  }
+  const first = clients.values().next().value;
+  return first ?? null;
+}
+
+function callEditorTool(name, args) {
+  if (wsBindError) {
+    return Promise.resolve({
+      ok: false,
+      error: `MCP WebSocket 포트(${WS_PORT}) 바인딩 오류: ${wsBindError}. 다른 MCP 인스턴스가 이미 실행 중인지 확인해 주세요.`,
+    });
+  }
+  const client = getActiveClient();
+  if (!client || client.ws.readyState !== 1) {
+    return Promise.resolve({
+      ok: false,
+      error:
+        '연결된 RedGPU Editor 브라우저 탭이 없습니다. Chrome에서 RedGPU Editor를 열고 하단 StatusBar 우측의 "MCP" 버튼을 켜 주세요.',
+    });
+  }
+
+  const id = `mcp-call-${callSeq++}`;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingCalls.delete(id);
+      resolve({ ok: false, error: `Tool "${name}" timed out after ${CALL_TIMEOUT_MS / 1000}s.` });
+    }, CALL_TIMEOUT_MS);
+
+    pendingCalls.set(id, { resolve, reject: () => {}, timer });
+    try {
+      client.ws.send(JSON.stringify({ type: 'call', id, name, args: args ?? {} }));
+    } catch (err) {
+      clearTimeout(timer);
+      pendingCalls.delete(id);
+      resolve({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+}
+
+const server = new Server(
+  {
+    name: 'redgpu-editor',
+    version: '0.0.37',
+  },
+  {
+    capabilities: {
+      tools: {},
+    },
+  }
+);
+
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+  const client = getActiveClient();
+  return {
+    tools: client ? client.tools : FALLBACK_TOOLS,
+  };
+});
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+  const result = await callEditorTool(name, args ?? {});
+
+  if (!result.ok) {
+    return {
+      isError: true,
+      content: [{ type: 'text', text: result.error || 'Tool execution failed.' }],
+    };
+  }
+
+  if (
+    name === 'capture_viewport_screenshot' &&
+    result.data &&
+    typeof result.data.dataUrl === 'string'
+  ) {
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(result.data.dataUrl);
+    if (match) {
+      return {
+        content: [
+          {
+            type: 'image',
+            mimeType: match[1],
+            data: match[2],
+          },
+        ],
+      };
+    }
+  }
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(result.data ?? { ok: true }, null, 2),
+      },
+    ],
+  };
+});
+
+function shutdown() {
+  for (const [, pending] of pendingCalls) {
+    clearTimeout(pending.timer);
+  }
+  pendingCalls.clear();
+  try {
+    wss.close();
+  } catch {
+    // Ignore
+  }
+  process.exit(0);
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+const transport = new StdioServerTransport();
+await server.connect(transport);

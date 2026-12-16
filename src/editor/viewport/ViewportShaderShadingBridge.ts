@@ -24,8 +24,8 @@ import {
   extractWgslDiagnostics,
   formatWgslCompilationMessages,
   parseWgslExceptionDiagnostics,
-} from '../shader/ShaderUniformUtils';
-import { getDefaultBitmapTexture } from './ViewportMaterialBridge';
+} from '../core/ShaderUniformUtils';
+import { getDefaultBitmapTexture } from './material/ViewportMaterialBridge';
 
 export interface ViewportShaderShadingDeps {
   eventBus: EditorEventBus;

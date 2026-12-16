@@ -14,8 +14,8 @@ import {
 import type { EditorApp } from '../../../editor/EditorApp';
 import type { AssetFolder } from '../../../editor/assets/AssetFolderStore';
 import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
-import { PREVIEW_BACKDROP } from '../../../editor/viewport/OffscreenPreviewRenderer';
-import type { ContextMenuEntry } from '../../components/ContextMenu';
+import { PREVIEW_BACKDROP } from '../../../editor/viewport/material/OffscreenPreviewRenderer';
+import type { ContextMenuEntry } from '../../components/overlays/ContextMenu';
 
 export interface BuildAssetContextMenuParams {
   app: EditorApp;

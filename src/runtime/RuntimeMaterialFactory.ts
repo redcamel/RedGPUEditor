@@ -16,7 +16,7 @@ import {
   createRedGPUMaterialForType,
   type EditableRedGPUMaterial,
   type EmbeddedPbrTextures,
-} from '../editor/viewport/ViewportMaterialBridge';
+} from '../editor/viewport/material/ViewportMaterialBridge';
 import { asMeshRenderStateHost } from '../editor/viewport/redgpuInternalTypes';
 import type { RuntimeTextureResolver } from './RuntimeTextureResolver';
 

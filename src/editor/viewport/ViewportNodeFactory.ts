@@ -60,19 +60,19 @@ import {
   applyMaterialStateToRedGPUMaterial,
   buildEmbeddedPbrTextureLabels,
   createRedGPUMaterialForType,
-} from './ViewportMaterialBridge';
-import { ViewportMaterialRuntime } from './ViewportMaterialRuntime';
+} from './material/ViewportMaterialBridge';
+import { ViewportMaterialRuntime } from './material/ViewportMaterialRuntime';
 import { ViewportBillboardNodeHelper } from './ViewportBillboardNodeHelper';
 import {
   GIZMO_ICON_KIND,
   ViewportGizmoIconManager,
   type GizmoIconKind,
-} from './ViewportGizmoIconManager';
+} from './visualizers/ViewportGizmoIconManager';
 import {
   ViewportParticleNodeHelper,
   type ParticlePlaybackAction,
 } from './ViewportParticleNodeHelper';
-import { ViewportTextureCache } from './ViewportTextureCache';
+import { ViewportTextureCache } from './material/ViewportTextureCache';
 
 export interface CreateSceneNodeOptions {
   id?: string;

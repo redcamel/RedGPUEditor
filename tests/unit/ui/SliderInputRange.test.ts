@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampSliderInputValue, resolveHardBounds } from '../../../src/ui/components/SliderInput';
+import { clampSliderInputValue, resolveHardBounds } from '../../../src/ui/components/inputs/SliderInput';
 
 describe('SliderInput Soft/Hard bounds', () => {
   it('defaults hard bounds to slider soft bounds when omitted', () => {

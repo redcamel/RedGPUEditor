@@ -3,12 +3,12 @@ import { Check, Image, Package, Palette, Sun } from 'lucide-react';
 import type { RefObject } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
-import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/overlays/ContextMenu';
 import {
   EditorTooltip,
   StructuredTooltipContent,
   type TooltipHintItem,
-} from '../../components/EditorTooltip';
+} from '../../components/overlays/EditorTooltip';
 import { clearActiveDraggedAsset, writeDraggedAsset } from '../../utils/assetDragPayload';
 import { getAssetKindBadgeLabel } from './assetBrowserUtils';
 import styles from './AssetBrowserPanel.module.css';

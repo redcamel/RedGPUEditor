@@ -17,8 +17,8 @@ import {
 } from 'react';
 import { EDITOR_EVENT } from '../../../editor/core/EditorEventBus';
 import { NODE_KIND, is2DNodeKind, type NodeKind } from '../../../editor/core/PrimitiveTypes';
-import { EditorContextMenu } from '../../components/ContextMenu';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { EditorContextMenu } from '../../components/overlays/ContextMenu';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import { useEditorApp } from '../../EditorAppContext';
 import { getNodeKindUiMeta } from '../../nodeKindMeta';
 import {

@@ -50,26 +50,26 @@ import {
   loadSavedEditorTheme,
   type EditorThemeId,
 } from './themes';
-import { NewSceneDialog } from './components/NewSceneDialog';
-import { RuntimePreviewOverlay } from './components/RuntimePreviewOverlay';
-import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
-import { ToastContainer } from './components/ToastContainer';
+import { NewSceneDialog } from './components/dialogs/NewSceneDialog';
+import { RuntimePreviewOverlay } from './components/overlays/RuntimePreviewOverlay';
+import { UnsavedChangesDialog } from './components/dialogs/UnsavedChangesDialog';
+import { ToastContainer } from './components/overlays/ToastContainer';
 import { StatusBarLeft, StatusBarRight, TopBarRight, ViewportSceneTitle } from './WorkspaceShellBars';
 import packageJson from '../../package.json';
 import { renderLucideIconsToSvgMap } from './utils/renderLucideIconSvg';
 import styles from './WorkspaceShell.module.css';
 
 const LazyAboutDialog = lazy(() =>
-  import('./components/AboutDialog').then((m) => ({ default: m.AboutDialog })),
+  import('./components/dialogs/AboutDialog').then((m) => ({ default: m.AboutDialog })),
 );
 const LazyExportProjectDialog = lazy(() =>
-  import('./components/ExportProjectDialog').then((m) => ({ default: m.ExportProjectDialog })),
+  import('./components/dialogs/ExportProjectDialog').then((m) => ({ default: m.ExportProjectDialog })),
 );
 const LazyKeyboardShortcutsDialog = lazy(() =>
-  import('./components/KeyboardShortcutsDialog').then((m) => ({ default: m.KeyboardShortcutsDialog })),
+  import('./components/dialogs/KeyboardShortcutsDialog').then((m) => ({ default: m.KeyboardShortcutsDialog })),
 );
 const LazyWebGpuDetectorDialog = lazy(() =>
-  import('./components/WebGpuDetectorDialog').then((m) => ({ default: m.WebGpuDetectorDialog })),
+  import('./components/dialogs/WebGpuDetectorDialog').then((m) => ({ default: m.WebGpuDetectorDialog })),
 );
 
 const EDITOR_VERSION = packageJson.version;

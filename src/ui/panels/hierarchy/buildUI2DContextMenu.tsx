@@ -20,7 +20,7 @@ import {
   type LayerOrder2DAction,
 } from '../../../editor/core/commands/Reorder2DLayerCommand';
 import { NODE_KIND, type NodeKind } from '../../../editor/core/PrimitiveTypes';
-import type { ContextMenuEntry } from '../../components/ContextMenu';
+import type { ContextMenuEntry } from '../../components/overlays/ContextMenu';
 import { getNodeKindUiMeta } from '../../nodeKindMeta';
 
 export const UI_2D_CREATE_KINDS: NodeKind[] = [

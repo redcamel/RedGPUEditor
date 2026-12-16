@@ -5,8 +5,8 @@ import {
   isShaderPipelineChanged,
   type CustomShaderSnapshot,
 } from '../../../editor/core/ShaderTypes';
-import { createShaderMaterialFromSnapshot } from '../../../editor/viewport/ViewportMaterialBridge';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { createShaderMaterialFromSnapshot } from '../../../editor/viewport/material/ViewportMaterialBridge';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import styles from './ShaderPreviewCanvas.module.css';
 
 const PREVIEW_SHAPE = Object.freeze({

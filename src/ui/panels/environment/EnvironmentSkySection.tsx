@@ -8,12 +8,12 @@ import {
   type EnvironmentSnapshot,
   type LightSnapshot,
 } from '../../../editor/core/LookDevTypes';
-import { AssetSlot } from '../../components/AssetSlot';
-import { ColorInput } from '../../components/ColorInput';
-import { PanelCard } from '../../components/PanelCard';
-import { PropertyRow } from '../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
-import { SliderInput } from '../../components/SliderInput';
+import { AssetSlot } from '../../components/inputs/AssetSlot';
+import { ColorInput } from '../../components/inputs/ColorInput';
+import { PanelCard } from '../../components/inputs/PanelCard';
+import { PropertyRow } from '../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../components/inputs/propertyResetUtils';
+import { SliderInput } from '../../components/inputs/SliderInput';
 import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayload';
 import styles from './EnvironmentPanel.module.css';
 import { EnvironmentSkyAtmosphereCard } from './EnvironmentSkyAtmosphereCard';

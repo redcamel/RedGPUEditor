@@ -50,8 +50,8 @@ import {
   asSceneContainer,
   getNodeParentContainer,
 } from '../core/redgpuTypeAdapters';
-import type { BatchTransform2DPatchEntry } from '../viewport/Viewport2DGizmo';
-import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
+import type { BatchTransform2DPatchEntry } from '../viewport/viewport2d/Viewport2DGizmo';
+import type { UI2DNodeObject } from '../viewport/viewport2d/Viewport2DNodeHelper';
 import type { EditorControllerContext } from './EditorControllerContext';
 
 interface StepRepeat2DBaseline {

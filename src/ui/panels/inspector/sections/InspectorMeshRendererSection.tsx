@@ -4,11 +4,11 @@ import {
   type MeshCullMode,
   type MeshRenderStateSnapshot,
 } from '../../../../editor/core/PrimitiveTypes';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { PropertyDivider } from '../../../components/PropertyDivider';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import type { MixedFieldMap } from '../multiSelectUtils';
 import styles from '../InspectorPanel.module.css';
 

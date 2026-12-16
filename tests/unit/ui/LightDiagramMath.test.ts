@@ -16,7 +16,7 @@ import {
   radiusToDiagramRatio,
   ratioToPointRadius,
   spotAngleToSectorPoint,
-} from '../../../src/ui/components/lightDiagramMath';
+} from '../../../src/ui/components/lighting/lightDiagramMath';
 
 describe('lightDiagramMath', () => {
   it('clampSpotAngles enforces [1..85] inner, [1..89] outer, and inner <= outer coupling', () => {

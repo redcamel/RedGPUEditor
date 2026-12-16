@@ -8,7 +8,7 @@ import {
   type AnimationTrack,
   type TangentMode,
 } from '../../../editor/core/AnimationTypes';
-import type { SelectOption } from '../../components/SelectInput';
+import type { SelectOption } from '../../components/inputs/SelectInput';
 
 export const TIMELINE_VIEW_MODE = Object.freeze({
   DOPE_SHEET: 'dopeSheet',

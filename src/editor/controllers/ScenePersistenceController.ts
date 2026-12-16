@@ -43,7 +43,7 @@ import { collectReferencedAssetIdsFromSceneJson } from '../serialization/SceneAs
 import { deserializeScene } from '../serialization/SceneDeserializer';
 import { serializeScene } from '../serialization/SceneSerializer';
 import type { SerializedSharedMaterial } from '../serialization/SceneSchema';
-import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
+import type { UI2DNodeObject } from '../viewport/viewport2d/Viewport2DNodeHelper';
 import { asSerializableNodeList } from '../viewport/redgpuInternalTypes';
 import type { EditorControllerContext } from './EditorControllerContext';
 import { SceneNodeHydrator } from './SceneNodeHydrator';

@@ -13,7 +13,7 @@ import {
   hexToColorFloatRgba,
   isValidWgslIdentifier,
   parseWgslExceptionDiagnostics,
-} from '../../../src/editor/shader/ShaderUniformUtils';
+} from '../../../src/editor/core/ShaderUniformUtils';
 
 describe('ShaderUniformUtils', () => {
   it('extracts unique WGSL uniform references while skipping built-in opacity', () => {

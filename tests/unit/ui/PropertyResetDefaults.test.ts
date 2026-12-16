@@ -3,7 +3,7 @@ import {
   isHexColorModified,
   isNumberModified,
   isVec3Modified,
-} from '../../../src/ui/components/propertyResetUtils';
+} from '../../../src/ui/components/inputs/propertyResetUtils';
 
 describe('propertyResetUtils', () => {
   it('compares numbers with floating-point epsilon tolerance', () => {

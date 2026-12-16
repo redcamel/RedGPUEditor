@@ -19,7 +19,7 @@ import {
   Video,
 } from 'lucide-react';
 import { NODE_KIND, type NodeKind } from '../editor/core/PrimitiveTypes';
-import { ParticleIcon } from './components/ParticleIcon';
+import { ParticleIcon } from './components/previews/ParticleIcon';
 import type { LucidePanelIconComponent } from './utils/renderLucideIconSvg';
 
 export const NODE_KIND_FILTER_CATEGORY = Object.freeze({

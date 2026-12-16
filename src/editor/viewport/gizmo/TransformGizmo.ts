@@ -43,7 +43,7 @@ import {
   type GizmoSnapConfig,
 } from './GizmoTypes';
 import { GizmoVisuals } from './GizmoVisuals';
-import type { ViewportViewRegion } from '../ViewportCameraManager';
+import type { ViewportViewRegion } from '../camera/ViewportCameraManager';
 
 export interface TransformGizmoOptions {
   redGPUContext: RedGPU.Context.RedGPUContext;

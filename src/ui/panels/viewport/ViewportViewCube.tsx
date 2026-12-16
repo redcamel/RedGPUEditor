@@ -1,7 +1,7 @@
 import { Axis3d, Box as BoxIcon, EyeOff } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { VIEW_GIZMO_STYLE, type ViewGizmoStyle } from '../../../editor/core/RenderDiagnosticsTypes';
-import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/overlays/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import styles from './ViewportViewCube.module.css';
 

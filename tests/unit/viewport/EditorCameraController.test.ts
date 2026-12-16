@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EditorCameraController,
   type EditorCameraLike,
-} from '../../../src/editor/viewport/EditorCameraController';
+} from '../../../src/editor/viewport/camera/EditorCameraController';
 
 function createMockCamera(): EditorCameraLike & { lookAtTarget: [number, number, number] } {
   const cam = {

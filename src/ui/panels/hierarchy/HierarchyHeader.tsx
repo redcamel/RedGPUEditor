@@ -2,8 +2,8 @@ import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, Copy, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { NodeKind } from '../../../editor/core/PrimitiveTypes';
-import { EditorTooltip } from '../../components/EditorTooltip';
-import { PanelSearchInput } from '../../components/PanelSearchInput';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
+import { PanelSearchInput } from '../../components/inputs/PanelSearchInput';
 import { CREATE_NODE_GROUPS } from '../../createNodeCatalog';
 import styles from './HierarchyPanel.module.css';
 

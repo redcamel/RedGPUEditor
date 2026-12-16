@@ -24,8 +24,8 @@ import {
   applyTintToRedGPUMaterial,
   getDefaultBitmapTexture,
   type TintableRedGPUMaterial,
-} from './ViewportMaterialBridge';
-import type { ViewportTextureCache } from './ViewportTextureCache';
+} from './material/ViewportMaterialBridge';
+import type { ViewportTextureCache } from './material/ViewportTextureCache';
 
 export interface CreateBillboardNodeOptions {
   id?: string;

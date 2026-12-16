@@ -27,7 +27,7 @@ import {
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
-} from '../viewport/OffscreenPreviewRenderer';
+} from '../viewport/material/OffscreenPreviewRenderer';
 import type { EditorControllerContext } from './EditorControllerContext';
 
 function normalizePreviewBackdrop(value: unknown): PreviewBackdrop {

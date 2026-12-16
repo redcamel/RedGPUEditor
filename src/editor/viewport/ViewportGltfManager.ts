@@ -41,7 +41,7 @@ import {
   captureLiveMeshRenderState,
   captureLivePBRMaterialState,
   type EmbeddedPbrTextures,
-} from './ViewportMaterialBridge';
+} from './material/ViewportMaterialBridge';
 
 export interface InstantiateGltfParams {
   assetId: string;

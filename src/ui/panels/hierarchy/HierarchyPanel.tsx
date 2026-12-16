@@ -13,7 +13,7 @@ import {
   is2DNodeKind,
   type NodeKind,
 } from '../../../editor/core/PrimitiveTypes';
-import { EditorContextMenu } from '../../components/ContextMenu';
+import { EditorContextMenu } from '../../components/overlays/ContextMenu';
 import { useEditorApp } from '../../EditorAppContext';
 import { useHierarchyRevision, useSelectedIds } from '../../hooks/useEditorState';
 import { useVirtualRows } from '../../hooks/useVirtualRows';

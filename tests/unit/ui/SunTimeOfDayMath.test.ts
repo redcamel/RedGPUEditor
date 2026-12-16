@@ -4,7 +4,7 @@ import {
   computeSunFromTimeOfDay,
   estimateTimeOfDayFromSun,
   formatTimeOfDay,
-} from '../../../src/ui/components/sunTimeOfDayMath';
+} from '../../../src/ui/components/lighting/sunTimeOfDayMath';
 
 describe('sunTimeOfDayMath', () => {
   it('computes high south sun with crisp daylight at solar noon (12:00)', () => {

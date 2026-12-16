@@ -45,22 +45,22 @@ import type { TransformSnapshot } from '../core/commands/SetTransformCommand';
 import type { ParticleEmitterSnapshot } from '../core/ParticleTypes';
 import type { Sprite2DSnapshot, Transform2DSnapshot } from '../core/UI2DTypes';
 import type { ParticlePlaybackAction } from './ViewportParticleNodeHelper';
-import type { BatchTransform2DPatchEntry } from './Viewport2DGizmo';
-import { Viewport2DBridge } from './Viewport2DBridge';
-import { EditorCameraController } from './EditorCameraController';
+import type { BatchTransform2DPatchEntry } from './viewport2d/Viewport2DGizmo';
+import { Viewport2DBridge } from './viewport2d/Viewport2DBridge';
+import { EditorCameraController } from './camera/EditorCameraController';
 import {
   OffscreenPreviewRenderer,
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
-} from './OffscreenPreviewRenderer';
+} from './material/OffscreenPreviewRenderer';
 import {
   ViewportCameraManager,
   type CameraPoseChangeListener,
-} from './ViewportCameraManager';
+} from './camera/ViewportCameraManager';
 import {
   extractTargetWorldAABB,
   type FocusTargetLike,
-} from './cameraFramingMath';
+} from './camera/cameraFramingMath';
 import type { ViewportCameraPoseSnapshot } from '../serialization/ViewportPrefsStore';
 import type { AnimationPropertyPath } from '../core/AnimationTypes';
 import {
@@ -69,14 +69,14 @@ import {
   type AnimatedPropertyContext,
 } from './ViewportAnimationApplier';
 import { ViewportEnvSimBridge } from './ViewportEnvSimBridge';
-import { ViewportInteractionController } from './ViewportInteractionController';
-import { ViewportMarqueeController } from './ViewportMarqueeController';
-import type { MarqueeRectSnapshot } from './ViewportMarqueeSelector';
+import { ViewportInteractionController } from './interaction/ViewportInteractionController';
+import { ViewportMarqueeController } from './interaction/ViewportMarqueeController';
+import type { MarqueeRectSnapshot } from './interaction/ViewportMarqueeSelector';
 import {
   ViewportNodeFactory,
   type CreateSceneNodeOptions,
 } from './ViewportNodeFactory';
-import { ViewportOverlayManager } from './ViewportOverlayManager';
+import { ViewportOverlayManager } from './visualizers/ViewportOverlayManager';
 import { ViewportPerfMonitor } from './ViewportPerfMonitor';
 import { ViewportShaderShadingBridge } from './ViewportShaderShadingBridge';
 import { GIZMO_AXIS_MASK } from './gizmo/GizmoTypes';

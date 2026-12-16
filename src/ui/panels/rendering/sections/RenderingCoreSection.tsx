@@ -13,13 +13,13 @@ import {
   type AutoExposureMeteringMode,
   type PostEffectSnapshot,
 } from '../../../../editor/core/RenderDiagnosticsTypes';
-import { PanelCard } from '../../../components/PanelCard';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
-import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { PanelCard } from '../../../components/inputs/PanelCard';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/inputs/SegmentedControl';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 
 const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;
 const DEFAULT_POST = DEFAULT_POST_EFFECT_SNAPSHOT;

@@ -1389,7 +1389,7 @@ function Xe(e) {
 	};
 	return n(e, null, 1), t;
 }
-// src/editor/shader/ShaderUniformUtils.ts
+// src/editor/core/ShaderUniformUtils.ts
 var Ze = /\buniforms\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
 function Qe(e) {
 	let t = /* @__PURE__ */ new Set(), n = [], r = null;
@@ -2030,7 +2030,7 @@ function ct(e) {
 function lt(e) {
 	return e;
 }
-// src/editor/viewport/ViewportSamplerBridge.ts
+// src/editor/viewport/material/ViewportSamplerBridge.ts
 var ut = new Set(Object.values(T)), dt = new Set(Object.values(E)), ft = [
 	[D.BASE_COLOR, "baseColorTextureSampler"],
 	[D.NORMAL, "normalTextureSampler"],
@@ -2079,7 +2079,7 @@ function _t(t, n, r) {
 		} else i[o] && ht(i[o], O);
 	}
 }
-// src/editor/viewport/ViewportMaterialExtractor.ts
+// src/editor/viewport/material/ViewportMaterialExtractor.ts
 function vt(e) {
 	return {
 		baseColorTexture: e.baseColorTexture ?? null,
@@ -2179,7 +2179,7 @@ function St(e) {
 		...xt(n, t)
 	};
 }
-// src/editor/viewport/ViewportMaterialBridge.ts
+// src/editor/viewport/material/ViewportMaterialBridge.ts
 var Ct = null, wt = "/textures/default_bitmap_uv.png", Tt = /* @__PURE__ */ new WeakMap();
 function G(e, t, n) {
 	e && (n && t.useTint === n.useTint || (e.useTint = t.useTint), e.tint && (!n || t.tintHex !== n.tintHex || t.tintAlpha !== n.tintAlpha) && (e.tint.setColorByHEX(t.tintHex), e.tint.a = Math.max(0, Math.min(1, t.tintAlpha))), n && t.tintBlendMode === n.tintBlendMode || (e.tintBlendMode = t.tintBlendMode));

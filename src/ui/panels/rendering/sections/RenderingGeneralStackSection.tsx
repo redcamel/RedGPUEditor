@@ -11,11 +11,11 @@ import {
   type GeneralPostEffectKind,
   type GeneralPostEffectParamSpec,
 } from '../../../../editor/core/PostEffectCatalog';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
-import { SelectInput } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SelectInput } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { useEditorApp } from '../../../EditorAppContext';
 import styles from '../RenderingPanel.module.css';
 import { GeneralEffectCard } from './GeneralEffectCard';

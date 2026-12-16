@@ -14,7 +14,7 @@ import {
   is2DNodeKind,
   type NodeKind,
 } from '../core/PrimitiveTypes';
-import type { UI2DNodeObject } from '../viewport/Viewport2DNodeHelper';
+import type { UI2DNodeObject } from '../viewport/viewport2d/Viewport2DNodeHelper';
 import type { GltfSubnodeOverride } from '../core/RuntimeSimulationTypes';
 import { AddObjectCommand, type SceneContainerLike } from '../core/commands/AddObjectCommand';
 import type { BatchTransformItem } from '../core/commands/BatchTransformCommand';

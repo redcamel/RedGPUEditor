@@ -16,7 +16,7 @@ import type {
   GeneralPostEffectEntry,
   GeneralPostEffectParamSpec,
 } from '../../../../editor/core/PostEffectCatalog';
-import { EditorTooltip } from '../../../components/EditorTooltip';
+import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
 import styles from '../RenderingPanel.module.css';
 
 export interface GeneralEffectCardProps {

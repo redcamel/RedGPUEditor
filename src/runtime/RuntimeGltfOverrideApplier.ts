@@ -16,7 +16,7 @@ import {
   applyMaterialStateToRedGPUMaterial,
   captureEmbeddedPbrTextures,
   captureLivePBRMaterialState,
-} from '../editor/viewport/ViewportMaterialBridge';
+} from '../editor/viewport/material/ViewportMaterialBridge';
 import {
   applyMeshRenderStateRuntime,
   buildRuntimeMaterial,

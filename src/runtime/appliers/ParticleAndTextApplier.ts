@@ -22,7 +22,7 @@ import { getBuiltinParticleTexture } from '../../editor/viewport/ParticleBuiltin
 import {
   applyTintToRedGPUMaterial,
   type TintableRedGPUMaterial,
-} from '../../editor/viewport/ViewportMaterialBridge';
+} from '../../editor/viewport/material/ViewportMaterialBridge';
 import { getCachedParticlePrimitive } from './PrimitiveGeometryFactory';
 
 const SCRATCH_ANCHOR_POS = new Float32Array(2);

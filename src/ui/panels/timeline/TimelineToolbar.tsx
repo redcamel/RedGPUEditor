@@ -16,8 +16,8 @@ import {
 import { Slider } from 'radix-ui';
 import { useEffect, useState, type RefObject } from 'react';
 import type { AnimationClip } from '../../../editor/core/AnimationTypes';
-import { EditorTooltip } from '../../components/EditorTooltip';
-import { SelectInput, type SelectOption } from '../../components/SelectInput';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
+import { SelectInput, type SelectOption } from '../../components/inputs/SelectInput';
 import {
   FPS_OPTIONS,
   TIMELINE_VIEW_MODE,

@@ -25,7 +25,7 @@ import {
   InspectorLightSection,
 } from './InspectorLightCameraSection';
 import { InspectorMeshRendererSection } from './InspectorMeshRendererSection';
-import { InspectorParticleSection } from './InspectorParticleSection';
+import { InspectorParticleSection } from './particle/InspectorParticleSection';
 import {
   InspectorSprite3DSection,
   InspectorSpriteSheet3DSection,

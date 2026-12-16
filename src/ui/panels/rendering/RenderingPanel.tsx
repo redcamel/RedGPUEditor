@@ -8,9 +8,9 @@ import {
   type PostEffectSnapshot,
 } from '../../../editor/core/RenderDiagnosticsTypes';
 import { RENDERING_PRESETS } from '../../../editor/core/RenderingPresets';
-import { PanelPresetBar } from '../../components/PanelPresetBar';
-import { PanelScrollShell } from '../../components/PanelScrollShell';
-import type { SelectOption } from '../../components/SelectInput';
+import { PanelPresetBar } from '../../components/inputs/PanelPresetBar';
+import { PanelScrollShell } from '../../components/inputs/PanelScrollShell';
+import type { SelectOption } from '../../components/inputs/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { useSceneRevision } from '../../hooks/useEditorState';
 import { usePresetRevision } from '../../hooks/usePresetRevision';

@@ -11,14 +11,14 @@ import {
   type EnvironmentSnapshot,
   type ShadowMapSize,
 } from '../../../editor/core/LookDevTypes';
-import { ColorInput } from '../../components/ColorInput';
-import { EditorTooltip } from '../../components/EditorTooltip';
-import { PanelCard } from '../../components/PanelCard';
-import { PropertyRow } from '../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
-import { SegmentedControl, type SegmentedOption } from '../../components/SegmentedControl';
-import { SelectInput, type SelectOption } from '../../components/SelectInput';
-import { SliderInput } from '../../components/SliderInput';
+import { ColorInput } from '../../components/inputs/ColorInput';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
+import { PanelCard } from '../../components/inputs/PanelCard';
+import { PropertyRow } from '../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../components/inputs/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../components/inputs/SegmentedControl';
+import { SelectInput, type SelectOption } from '../../components/inputs/SelectInput';
+import { SliderInput } from '../../components/inputs/SliderInput';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;

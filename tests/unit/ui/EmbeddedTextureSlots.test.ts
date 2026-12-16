@@ -10,8 +10,8 @@ import {
 import {
   buildEmbeddedPbrTextureLabels,
   type EmbeddedPbrTextures,
-} from '../../../src/editor/viewport/ViewportMaterialBridge';
-import { resolvePbrDependencyState } from '../../../src/ui/panels/inspector/sections/pbrDependencyRules';
+} from '../../../src/editor/viewport/material/ViewportMaterialBridge';
+import { resolvePbrDependencyState } from '../../../src/ui/panels/inspector/sections/material/pbrDependencyRules';
 
 function makeEmptyEmbedded(): EmbeddedPbrTextures {
   return {

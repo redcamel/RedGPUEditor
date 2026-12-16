@@ -10,14 +10,14 @@ import {
   countActiveBuiltInPostEffects,
   detectBuiltInEffectModePreset,
 } from '../../../../editor/core/RenderingPresets';
-import { ColorInput } from '../../../components/ColorInput';
-import { PanelCard } from '../../../components/PanelCard';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
-import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { PanelCard } from '../../../components/inputs/PanelCard';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/inputs/SegmentedControl';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import styles from '../RenderingPanel.module.css';
 import { RenderingBuiltInLensSection } from './RenderingBuiltInLensSection';

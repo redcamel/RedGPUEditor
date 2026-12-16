@@ -6,11 +6,11 @@ import {
   type UIAnchor2D,
 } from '../../../../editor/core/UI2DTypes';
 import { useEditorApp } from '../../../EditorAppContext';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PropertyDivider } from '../../../components/PropertyDivider';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { NumberScrubber } from '../../../components/inputs/NumberScrubber';
+import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
 import styles from './InspectorUI2DSection.module.css';
 
 const DEFAULT_TR2D = Object.freeze(createDefaultTransform2DSnapshot());

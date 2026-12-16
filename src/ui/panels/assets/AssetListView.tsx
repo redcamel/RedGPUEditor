@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Image, Package, Palette, Sun } from 'lucide-react';
 import type { CSSProperties, RefObject } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { ASSET_KIND, type AssetEntry, type AssetKind } from '../../../editor/core/AssetRegistry';
-import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/overlays/ContextMenu';
 import { useVirtualRows } from '../../hooks/useVirtualRows';
 import { clearActiveDraggedAsset, writeDraggedAsset } from '../../utils/assetDragPayload';
 import {

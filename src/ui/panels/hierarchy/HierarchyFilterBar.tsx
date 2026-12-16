@@ -9,7 +9,7 @@ import {
   Columns3,
 } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import { HIERARCHY_FILTER, type HierarchyFilter } from './hierarchyFilterUtils';
 import type { HierarchyColumnsConfig } from './HierarchyTypes';
 import styles from './HierarchyPanel.module.css';

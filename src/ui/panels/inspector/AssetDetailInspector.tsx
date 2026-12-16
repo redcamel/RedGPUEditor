@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { GltfCompressionBadge } from '../../../editor/assets/ThumbnailGenerator';
 import { ASSET_KIND, type AssetKind } from '../../../editor/core/AssetRegistry';
 import type { EditorApp } from '../../../editor/EditorApp';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ConfirmDialog } from '../../components/dialogs/ConfirmDialog';
 import {
   buildAssetDeleteConfirmContent,
   formatAssetByteSize,

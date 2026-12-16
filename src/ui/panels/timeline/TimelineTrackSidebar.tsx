@@ -6,7 +6,7 @@ import {
   ANIMATION_PROPERTY_META,
   type AnimationPropertyPath,
 } from '../../../editor/core/AnimationTypes';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import { getNodeKindUiMeta, NODE_KIND_ICON_TONE } from '../../nodeKindMeta';
 import type { TimelineNodeGroupView } from './TimelineDopeSheet';
 import {

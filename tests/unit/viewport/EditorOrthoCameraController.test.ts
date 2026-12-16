@@ -3,7 +3,7 @@ import {
   EditorOrthoCameraController,
   ORTHO_VIEW_AXIS,
   type EditorOrthoCameraLike,
-} from '../../../src/editor/viewport/EditorOrthoCameraController';
+} from '../../../src/editor/viewport/camera/EditorOrthoCameraController';
 
 function createMockOrthoCamera(): EditorOrthoCameraLike & {
   pos: [number, number, number];

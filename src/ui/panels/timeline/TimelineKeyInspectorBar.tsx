@@ -9,7 +9,7 @@ import {
   type AnimationTrack,
   type TangentMode,
 } from '../../../editor/core/AnimationTypes';
-import { SelectInput } from '../../components/SelectInput';
+import { SelectInput } from '../../components/inputs/SelectInput';
 import { INTERPOLATION_OPTIONS, TANGENT_MODE_OPTIONS } from './timelineTrackMeta';
 import styles from './TimelinePanel.module.css';
 

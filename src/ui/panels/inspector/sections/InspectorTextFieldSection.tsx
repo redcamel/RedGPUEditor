@@ -15,18 +15,18 @@ import {
   type TextField3DSnapshot,
   type TextFieldTextAlign,
 } from '../../../../editor/core/RuntimeSimulationTypes';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { ColorInput } from '../../../components/ColorInput';
-import { EditorTooltip } from '../../../components/EditorTooltip';
-import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PropertyDivider } from '../../../components/PropertyDivider';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
-import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
+import { NumberScrubber } from '../../../components/inputs/NumberScrubber';
+import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/inputs/SegmentedControl';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
 import { InspectorTintCard } from './InspectorTintCard';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { InspectorTextFieldBoxSection } from './InspectorTextFieldBoxSection';
 import styles from './InspectorTextFieldSection.module.css';
 import {
@@ -34,7 +34,7 @@ import {
   detectMatchingTextFieldPresetId,
   resolveTextFieldPresetPatch,
   type TextFieldCommonSnapshot,
-} from './TextFieldPresetPickerPopover';
+} from './popovers/TextFieldPresetPickerPopover';
 
 const DEFAULT_TEXT_FIELD = Object.freeze(createDefaultTextField3DSnapshot());
 

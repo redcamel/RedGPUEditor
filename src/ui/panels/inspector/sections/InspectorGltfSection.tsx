@@ -2,10 +2,10 @@ import { ICON_SIZE } from '../../../iconSizes';
 import { Play, Square } from 'lucide-react';
 import { useMemo } from 'react';
 import type { GltfInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { EditorTooltip } from '../../../components/EditorTooltip';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { SelectInput } from '../../../components/SelectInput';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { SelectInput } from '../../../components/inputs/SelectInput';
 import styles from '../InspectorPanel.module.css';
 
 interface InspectorGltfRootSectionProps {

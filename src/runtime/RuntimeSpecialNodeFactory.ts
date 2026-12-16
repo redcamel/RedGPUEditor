@@ -19,7 +19,7 @@ import {
 import {
   applyTintToRedGPUMaterial,
   type TintableRedGPUMaterial,
-} from '../editor/viewport/ViewportMaterialBridge';
+} from '../editor/viewport/material/ViewportMaterialBridge';
 import {
   applyParticleEmitterProps,
   applySprite3DBillboardProps,

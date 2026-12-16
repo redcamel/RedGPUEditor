@@ -4,7 +4,7 @@ import {
   extractTargetWorldAABB,
   mergeWorldAABBs,
   type FocusTargetLike,
-} from '../../../src/editor/viewport/cameraFramingMath';
+} from '../../../src/editor/viewport/camera/cameraFramingMath';
 
 function makeTarget(overrides: Partial<FocusTargetLike> = {}): FocusTargetLike {
   return {

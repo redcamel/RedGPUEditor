@@ -7,11 +7,11 @@ import {
   FILM_GRAIN_MODE_PRESETS,
   detectBuiltInEffectModePreset,
 } from '../../../../editor/core/RenderingPresets';
-import { PanelCard } from '../../../components/PanelCard';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
+import { PanelCard } from '../../../components/inputs/PanelCard';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
 import { usePresetRevision } from '../../../hooks/usePresetRevision';
 import { RenderingLensFlareCard } from './RenderingLensFlareCard';
 

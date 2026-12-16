@@ -7,7 +7,7 @@ import {
 } from '../../../editor/assets/AssetImporter';
 import { ASSET_KIND, type AssetEntry } from '../../../editor/core/AssetRegistry';
 import { MATERIAL_TYPE } from '../../../editor/core/LookDevTypes';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ConfirmDialog } from '../../components/dialogs/ConfirmDialog';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CoalescingPreviewQueue } from '../../../src/editor/viewport/CoalescingPreviewQueue';
+import { CoalescingPreviewQueue } from '../../../src/editor/viewport/material/CoalescingPreviewQueue';
 
 describe('CoalescingPreviewQueue', () => {
   it('coalesces burst requests so only the active job and latest pending job execute', async () => {

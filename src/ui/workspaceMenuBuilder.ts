@@ -49,7 +49,7 @@ import {
   VIEWPORT_LAYOUT,
   type ViewportLayout,
 } from '../editor/core/RenderDiagnosticsTypes';
-import { REDGPU_EXTERNAL_URLS } from '../editor/utils/systemDiagnosticsInfo';
+import { REDGPU_EXTERNAL_URLS } from '../editor/core/systemDiagnosticsInfo';
 import {
   WORKSPACE_LAYOUT_PRESET,
   buildWorkspaceLayoutPreset,

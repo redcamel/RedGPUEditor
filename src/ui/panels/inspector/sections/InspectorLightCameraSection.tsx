@@ -6,26 +6,26 @@ import {
   createDefaultCameraSnapshot,
   type CameraSnapshot,
 } from '../../../../editor/core/RenderDiagnosticsTypes';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { ColorInput } from '../../../components/ColorInput';
-import { LightKelvinPresets } from '../../../components/LightKelvinPresets';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { LightKelvinPresets } from '../../../components/lighting/LightKelvinPresets';
 import {
   POINT_LIGHT_PRESETS,
   SPOT_LIGHT_PRESETS,
   detectMatchingLightPresetId,
-} from '../../../components/lightDiagramMath';
-import { PointFalloffDiagram } from '../../../components/PointFalloffDiagram';
-import { PropertyDivider } from '../../../components/PropertyDivider';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
-import { SpotConeDiagram } from '../../../components/SpotConeDiagram';
-import { SunDirectionDials } from '../../../components/SunDirectionDials';
-import { SunTimeOfDayControl } from '../../../components/SunTimeOfDayControl';
-import { ToggleInput } from '../../../components/ToggleInput';
+} from '../../../components/lighting/lightDiagramMath';
+import { PointFalloffDiagram } from '../../../components/lighting/PointFalloffDiagram';
+import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { SpotConeDiagram } from '../../../components/lighting/SpotConeDiagram';
+import { SunDirectionDials } from '../../../components/lighting/SunDirectionDials';
+import { SunTimeOfDayControl } from '../../../components/lighting/SunTimeOfDayControl';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import styles from '../InspectorPanel.module.css';
-import { LightPresetPickerPopover } from './LightPresetPickerPopover';
+import { LightPresetPickerPopover } from './popovers/LightPresetPickerPopover';
 
 const CAMERA_PROJECTION_OPTIONS: SelectOption<'perspective' | 'orthographic'>[] = [
   { value: 'perspective', label: 'Perspective' },

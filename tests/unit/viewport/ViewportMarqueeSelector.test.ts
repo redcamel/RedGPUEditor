@@ -5,7 +5,7 @@ import {
   doesScreenRectIntersect,
   projectWorldAabbToScreenRect,
   resolveNodeWorldBounds,
-} from '../../../src/editor/viewport/ViewportMarqueeSelector';
+} from '../../../src/editor/viewport/interaction/ViewportMarqueeSelector';
 
 // Column-major identity projection-view matrix (NDC === world coords, w === 1)
 const IDENTITY_MAT4 = new Float32Array([

@@ -4,7 +4,7 @@ import {
   elevationToUnitXY,
   getElevationPhaseLabel,
   pointerToElevationDeg,
-} from '../../../src/ui/components/ElevationDialMath';
+} from '../../../src/ui/components/lighting/ElevationDialMath';
 
 describe('ElevationDialMath', () => {
   it('clamps elevation angles cleanly within [-15, 90]', () => {

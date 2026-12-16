@@ -14,7 +14,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { GLTF_SUBNODE_ROLE, type NodeKind } from '../../../editor/core/PrimitiveTypes';
-import type { ContextMenuEntry } from '../../components/ContextMenu';
+import type { ContextMenuEntry } from '../../components/overlays/ContextMenu';
 import { CREATE_3D_NODE_GROUPS } from '../../createNodeCatalog';
 import type { HierarchyTreeEntry } from './HierarchyTypes';
 

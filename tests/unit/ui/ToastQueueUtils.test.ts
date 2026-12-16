@@ -4,7 +4,7 @@ import {
   removeToastItem,
   resolveToastDuration,
   type ToastItem,
-} from '../../../src/ui/components/toastQueueUtils';
+} from '../../../src/ui/components/overlays/toastQueueUtils';
 
 describe('toastQueueUtils', () => {
   it('resolves default durations by notification level', () => {

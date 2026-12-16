@@ -7,8 +7,8 @@ import {
   type ParticleEmitterSnapshot,
 } from '../core/ParticleTypes';
 import { NODE_KIND, type EditorNodeMetadata } from '../core/PrimitiveTypes';
-import { GIZMO_ICON_KIND, type ViewportGizmoIconManager } from './ViewportGizmoIconManager';
-import type { ViewportTextureCache } from './ViewportTextureCache';
+import { GIZMO_ICON_KIND, type ViewportGizmoIconManager } from './visualizers/ViewportGizmoIconManager';
+import type { ViewportTextureCache } from './material/ViewportTextureCache';
 
 export type ParticlePlaybackAction = 'play' | 'pause' | 'stop' | 'clear' | 'reset';
 

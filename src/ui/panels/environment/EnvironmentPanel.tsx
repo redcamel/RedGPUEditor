@@ -9,9 +9,9 @@ import {
 } from '../../../editor/core/LookDevTypes';
 import { NODE_KIND } from '../../../editor/core/PrimitiveTypes';
 import type { WindSnapshot } from '../../../editor/core/RuntimeSimulationTypes';
-import { PanelPresetBar } from '../../components/PanelPresetBar';
-import { PanelScrollShell } from '../../components/PanelScrollShell';
-import type { SelectOption } from '../../components/SelectInput';
+import { PanelPresetBar } from '../../components/inputs/PanelPresetBar';
+import { PanelScrollShell } from '../../components/inputs/PanelScrollShell';
+import type { SelectOption } from '../../components/inputs/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,

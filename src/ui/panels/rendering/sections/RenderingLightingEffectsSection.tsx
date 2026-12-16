@@ -7,13 +7,13 @@ import {
   BLOOM_MODE_PRESETS,
   detectBuiltInEffectModePreset,
 } from '../../../../editor/core/RenderingPresets';
-import { ColorInput } from '../../../components/ColorInput';
-import { PanelCard } from '../../../components/PanelCard';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { PanelCard } from '../../../components/inputs/PanelCard';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { usePresetRevision } from '../../../hooks/usePresetRevision';
 
 const DEFAULT_POST = DEFAULT_POST_EFFECT_SNAPSHOT;

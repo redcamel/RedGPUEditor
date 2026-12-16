@@ -9,16 +9,16 @@ import {
   type SpriteSheet2DSnapshot,
   type TextField2DSnapshot,
 } from '../../../../editor/core/UI2DTypes';
-import { AssetSlot } from '../../../components/AssetSlot';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { ColorInput } from '../../../components/ColorInput';
-import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PropertyDivider } from '../../../components/PropertyDivider';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { AssetSlot } from '../../../components/inputs/AssetSlot';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { NumberScrubber } from '../../../components/inputs/NumberScrubber';
+import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { InspectorSpriteSheetCommonBody } from './InspectorSpriteSection';
 import { InspectorTextFieldCommonBody } from './InspectorTextFieldSection';
 import { InspectorTintCard } from './InspectorTintCard';

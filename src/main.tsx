@@ -6,7 +6,7 @@ import './ui/tokens.css';
 import { EditorApp } from './editor/EditorApp';
 import { loadAllPresets } from './editor/core/PresetStore';
 import { EditorAppContext } from './ui/EditorAppContext';
-import { EditorTooltipProvider } from './ui/components/EditorTooltip';
+import { EditorTooltipProvider } from './ui/components/overlays/EditorTooltip';
 import { applyEditorTheme, loadSavedEditorTheme } from './ui/themes';
 import { WorkspaceShell } from './ui/WorkspaceShell';
 

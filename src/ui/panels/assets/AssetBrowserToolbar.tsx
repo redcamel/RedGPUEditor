@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 import { DropdownMenu, Slider } from 'radix-ui';
 import type { PBRMaterialSnapshot } from '../../../editor/core/LookDevTypes';
-import type { PreviewBackdrop } from '../../../editor/viewport/OffscreenPreviewRenderer';
-import { FilterChip } from '../../components/FilterChip';
-import { PanelSearchInput } from '../../components/PanelSearchInput';
+import type { PreviewBackdrop } from '../../../editor/viewport/material/OffscreenPreviewRenderer';
+import { FilterChip } from '../../components/inputs/FilterChip';
+import { PanelSearchInput } from '../../components/inputs/PanelSearchInput';
 import { AddMaterialPresetMenu } from './AddMaterialPresetMenu';
 import {
   ASSET_CARD_SIZE_MAX,

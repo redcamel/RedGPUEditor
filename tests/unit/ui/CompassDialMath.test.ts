@@ -5,7 +5,7 @@ import {
   normalizeAngle360,
   pointerToCompassAngle,
   snapAngle,
-} from '../../../src/ui/components/CompassDialMath';
+} from '../../../src/ui/components/lighting/CompassDialMath';
 
 describe('CompassDialMath', () => {
   it('normalizes negative, overflow, and non-finite angles into [0, 360)', () => {

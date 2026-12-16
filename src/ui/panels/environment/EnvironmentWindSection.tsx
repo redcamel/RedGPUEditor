@@ -3,11 +3,11 @@ import {
   createDefaultWindSnapshot,
   type WindSnapshot,
 } from '../../../editor/core/RuntimeSimulationTypes';
-import { CompassDial } from '../../components/CompassDial';
-import { PanelCard } from '../../components/PanelCard';
-import { PropertyRow } from '../../components/PropertyRow';
-import { isNumberModified } from '../../components/propertyResetUtils';
-import { SliderInput } from '../../components/SliderInput';
+import { CompassDial } from '../../components/lighting/CompassDial';
+import { PanelCard } from '../../components/inputs/PanelCard';
+import { PropertyRow } from '../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../components/inputs/propertyResetUtils';
+import { SliderInput } from '../../components/inputs/SliderInput';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_WIND = Object.freeze(createDefaultWindSnapshot());

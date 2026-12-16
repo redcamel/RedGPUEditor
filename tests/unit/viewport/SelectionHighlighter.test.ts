@@ -7,7 +7,7 @@ import {
   SelectionHighlighter,
   writeQuadBorderVertices,
   type SpriteOutlineSlot,
-} from '../../../src/editor/viewport/SelectionHighlighter';
+} from '../../../src/editor/viewport/visualizers/SelectionHighlighter';
 
 interface MockMeshNode {
   enableDebugger: boolean;

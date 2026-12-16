@@ -44509,7 +44509,7 @@ function assignGltfNodePaths(g) {
 	};
 	return visitChildren(g, null, 1), b;
 }
-// src/editor/shader/ShaderUniformUtils.ts
+// src/editor/core/ShaderUniformUtils.ts
 var qd = /\buniforms\.([A-Za-z_][A-Za-z0-9_]*)\b/g;
 function extractUniformReferences(g) {
 	let b = /* @__PURE__ */ new Set(), S = [], E = null;
@@ -45150,7 +45150,7 @@ function asNullableBitmapTexture(g) {
 function asRecordHost(g) {
 	return g;
 }
-// src/editor/viewport/ViewportSamplerBridge.ts
+// src/editor/viewport/material/ViewportSamplerBridge.ts
 var tf = new Set(Object.values(yd)), nf = new Set(Object.values(bd)), rf = [
 	[xd.BASE_COLOR, "baseColorTextureSampler"],
 	[xd.NORMAL, "normalTextureSampler"],
@@ -45199,7 +45199,7 @@ function applyPbrSamplerProps(g, b, S) {
 		} else E[k] && writeSamplerConfig(E[k], Sd);
 	}
 }
-// src/editor/viewport/ViewportMaterialExtractor.ts
+// src/editor/viewport/material/ViewportMaterialExtractor.ts
 function captureEmbeddedPbrTextures(g) {
 	return {
 		baseColorTexture: g.baseColorTexture ?? null,
@@ -45299,7 +45299,7 @@ function captureLivePBRMaterialState(g) {
 		...extractPbrKhrExtensions(S, b)
 	};
 }
-// src/editor/viewport/ViewportMaterialBridge.ts
+// src/editor/viewport/material/ViewportMaterialBridge.ts
 var of = null, sf = "/textures/default_bitmap_uv.png", cf = /* @__PURE__ */ new WeakMap();
 function applyTintToRedGPUMaterial(g, b, S) {
 	g && (S && b.useTint === S.useTint || (g.useTint = b.useTint), g.tint && (!S || b.tintHex !== S.tintHex || b.tintAlpha !== S.tintAlpha) && (g.tint.setColorByHEX(b.tintHex), g.tint.a = Math.max(0, Math.min(1, b.tintAlpha))), S && b.tintBlendMode === S.tintBlendMode || (g.tintBlendMode = b.tintBlendMode));

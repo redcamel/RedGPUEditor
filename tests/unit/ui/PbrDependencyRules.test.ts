@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultPBRMaterialSnapshot } from '../../../src/editor/core/LookDevTypes';
-import { resolvePbrDependencyState } from '../../../src/ui/panels/inspector/sections/pbrDependencyRules';
+import { resolvePbrDependencyState } from '../../../src/ui/panels/inspector/sections/material/pbrDependencyRules';
 
 describe('resolvePbrDependencyState (Phase 3-B 10-rule matrix)', () => {
   it('flags texture-dependent scales, emissive strength, optical chain, and UV hint on default PBR', () => {

@@ -1,7 +1,7 @@
 import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, ChevronRight, PanelBottom, PanelRight } from 'lucide-react';
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import styles from './ShaderEditorPanel.module.css';
 
 interface BuiltinRefItem {

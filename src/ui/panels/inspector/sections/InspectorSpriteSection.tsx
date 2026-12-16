@@ -9,18 +9,18 @@ import {
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
 } from '../../../../editor/core/RuntimeSimulationTypes';
-import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from '../../../../editor/viewport/ViewportMaterialBridge';
-import { AssetSlot } from '../../../components/AssetSlot';
-import { CollapsibleSection } from '../../../components/CollapsibleSection';
-import { EditorTooltip } from '../../../components/EditorTooltip';
-import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PropertyDivider } from '../../../components/PropertyDivider';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isNumberModified } from '../../../components/propertyResetUtils';
-import { SegmentedControl, type SegmentedOption } from '../../../components/SegmentedControl';
-import { SliderInput } from '../../../components/SliderInput';
-import { SpriteSheetGridPreview } from '../../../components/SpriteSheetGridPreview';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from '../../../../editor/viewport/material/ViewportMaterialBridge';
+import { AssetSlot } from '../../../components/inputs/AssetSlot';
+import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
+import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
+import { NumberScrubber } from '../../../components/inputs/NumberScrubber';
+import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SegmentedControl, type SegmentedOption } from '../../../components/inputs/SegmentedControl';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { SpriteSheetGridPreview } from '../../../components/previews/SpriteSheetGridPreview';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { InspectorTintCard } from './InspectorTintCard';
 import styles from './InspectorSpriteSection.module.css';
 

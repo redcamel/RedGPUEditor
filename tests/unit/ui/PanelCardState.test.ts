@@ -5,7 +5,7 @@ import {
   resetPanelCardStateStoreForTest,
   setPanelCardOpen,
   setPanelCardsOpenByPrefix,
-} from '../../../src/ui/components/panelCardStateStore';
+} from '../../../src/ui/components/inputs/panelCardStateStore';
 
 describe('panelCardStateStore', () => {
   beforeEach(() => {

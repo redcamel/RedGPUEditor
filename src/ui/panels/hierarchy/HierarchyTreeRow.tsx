@@ -2,8 +2,8 @@ import { ICON_SIZE } from '../../iconSizes';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 import type { DragEvent, MouseEvent, RefObject } from 'react';
 import { DROP_PLACEMENT, type DropPlacement } from '../../../editor/core/commands/ReparentCommand';
-import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/overlays/ContextMenu';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import {
   formatCompactTriangles,
   formatHierarchyTypeLabel,

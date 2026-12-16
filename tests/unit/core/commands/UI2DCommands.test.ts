@@ -41,7 +41,7 @@ import {
   computeHandleResize2D,
   computeWorld2DMatrix,
   resolveGizmo2DCursor,
-} from '../../../../src/editor/viewport/Viewport2DGizmoMath';
+} from '../../../../src/editor/viewport/viewport2d/Viewport2DGizmoMath';
 import {
   SetSprite2DPropertyCommand,
   SetSpriteSheet2DPropertyCommand,

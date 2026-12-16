@@ -2,8 +2,8 @@ import type * as RedGPU from 'redgpu';
 import { ANIMATION_PROPERTY, type AnimationPropertyPath } from '../core/AnimationTypes';
 import type { EditorNodeMetadata } from '../core/PrimitiveTypes';
 import type { LightBinding } from './ViewportEnvSimBridge';
-import type { ViewportCameraManager } from './ViewportCameraManager';
-import type { Viewport2DBridge } from './Viewport2DBridge';
+import type { ViewportCameraManager } from './camera/ViewportCameraManager';
+import type { Viewport2DBridge } from './viewport2d/Viewport2DBridge';
 import { asRecordHost } from './redgpuInternalTypes';
 
 export interface AnimatedPropertyContext {

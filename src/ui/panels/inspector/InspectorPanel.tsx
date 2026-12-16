@@ -13,7 +13,7 @@ import {
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
-} from '../../../editor/viewport/OffscreenPreviewRenderer';
+} from '../../../editor/viewport/material/OffscreenPreviewRenderer';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useAssetsRevision,
@@ -29,11 +29,11 @@ import { hasDraggedAssetKind, readDraggedAsset } from '../../utils/assetDragPayl
 import { AssetDetailInspector } from './AssetDetailInspector';
 import styles from './InspectorPanel.module.css';
 import { aggregateInspectorSelection } from './multiSelectUtils';
-import { InspectorMaterialSection } from './sections/InspectorMaterialSection';
+import { InspectorMaterialSection } from './sections/material/InspectorMaterialSection';
 import { InspectorObjectHeader } from './sections/InspectorObjectHeader';
 import { InspectorObjectTabContent } from './sections/InspectorObjectTabContent';
-import { InspectorStandaloneMaterialView } from './sections/InspectorStandaloneMaterialView';
-import { resolvePbrDependencyState } from './sections/pbrDependencyRules';
+import { InspectorStandaloneMaterialView } from './sections/material/InspectorStandaloneMaterialView';
+import { resolvePbrDependencyState } from './sections/material/pbrDependencyRules';
 
 const INSPECTOR_TAB = {
   OBJECT: 'object',

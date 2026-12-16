@@ -5,15 +5,15 @@ import {
   getTextFieldBorderRadiusCorners,
   isSameTextFieldBorderRadius,
 } from '../../../../editor/core/RuntimeSimulationTypes';
-import { ColorInput } from '../../../components/ColorInput';
-import { EditorTooltip } from '../../../components/EditorTooltip';
-import { NumberScrubber } from '../../../components/NumberScrubber';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
-import { SliderInput } from '../../../components/SliderInput';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
+import { NumberScrubber } from '../../../components/inputs/NumberScrubber';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SliderInput } from '../../../components/inputs/SliderInput';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import styles from './InspectorTextFieldSection.module.css';
-import type { TextFieldCommonSnapshot } from './TextFieldPresetPickerPopover';
+import type { TextFieldCommonSnapshot } from './popovers/TextFieldPresetPickerPopover';
 
 const DEFAULT_TEXT_FIELD = Object.freeze(createDefaultTextField3DSnapshot());
 

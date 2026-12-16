@@ -2,8 +2,8 @@ import { Pin, PinOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { NodeKind } from '../../../../editor/core/PrimitiveTypes';
 import type { GltfSubnodeInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
-import { EditorTooltip } from '../../../components/EditorTooltip';
-import { ToggleInput } from '../../../components/ToggleInput';
+import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
+import { ToggleInput } from '../../../components/inputs/ToggleInput';
 import { getNodeKindUiMeta } from '../../../nodeKindMeta';
 import styles from '../InspectorPanel.module.css';
 

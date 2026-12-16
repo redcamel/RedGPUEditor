@@ -93,7 +93,7 @@ describe('Runtime Parity & SSOT DAG Guard', () => {
     }
 
     const matBridgeSrc = fsMod.readFileSync(
-      'src/editor/viewport/ViewportMaterialBridge.ts',
+      'src/editor/viewport/material/ViewportMaterialBridge.ts',
       'utf8'
     );
     for (const key of Object.keys(MATERIAL_TYPE)) {

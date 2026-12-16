@@ -12,7 +12,7 @@ import {
 } from '../../../editor/core/AnimationTypes';
 import { NODE_KIND, is2DNodeKind, isLightNodeKind } from '../../../editor/core/PrimitiveTypes';
 import type { KeyframeRef } from '../../../editor/controllers/TimelineController';
-import type { SelectOption } from '../../components/SelectInput';
+import type { SelectOption } from '../../components/inputs/SelectInput';
 import { useEditorApp } from '../../EditorAppContext';
 import {
   useHierarchyRevision,

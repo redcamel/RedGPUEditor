@@ -4,12 +4,12 @@ import {
   type TintBlendModeKey,
   type TintSnapshot,
 } from '../../../../editor/core/LookDevTypes';
-import { ColorInput } from '../../../components/ColorInput';
-import { PanelCard } from '../../../components/PanelCard';
-import { PropertyRow } from '../../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../components/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../components/SelectInput';
-import { SliderInput } from '../../../components/SliderInput';
+import { ColorInput } from '../../../components/inputs/ColorInput';
+import { PanelCard } from '../../../components/inputs/PanelCard';
+import { PropertyRow } from '../../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../../components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '../../../components/inputs/SelectInput';
+import { SliderInput } from '../../../components/inputs/SliderInput';
 
 export interface TintMixedFields {
   useTint?: boolean;

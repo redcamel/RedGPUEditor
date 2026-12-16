@@ -13,7 +13,7 @@ import type {
   GltfSubnodeInspectionInfo,
 } from '../core/RuntimeSimulationTypes';
 import { asGltfSubnodeCandidate, asObjectKey, getGltfClipName } from './redgpuInternalTypes';
-import { resolveNodeWorldBounds } from './ViewportMarqueeSelector';
+import { resolveNodeWorldBounds } from './interaction/ViewportMarqueeSelector';
 
 const gltfBoundsScratch = new Float32Array(6);
 

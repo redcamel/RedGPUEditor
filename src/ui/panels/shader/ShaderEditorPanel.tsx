@@ -21,10 +21,10 @@ import {
 import {
   READONLY_SHADER_FOOTER_PREVIEW,
   buildReadonlyShaderHeaderPreview,
-} from '../../../editor/shader/ShaderUniformUtils';
-import { EditorTooltip } from '../../components/EditorTooltip';
-import { SelectInput, type SelectOption } from '../../components/SelectInput';
-import { ToggleInput } from '../../components/ToggleInput';
+} from '../../../editor/core/ShaderUniformUtils';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
+import { SelectInput, type SelectOption } from '../../components/inputs/SelectInput';
+import { ToggleInput } from '../../components/inputs/ToggleInput';
 import { useEditorApp } from '../../EditorAppContext';
 import { WORKSPACE_LAYOUT_PRESET } from '../../layoutPresets';
 import {

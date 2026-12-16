@@ -46,8 +46,8 @@ import type {
   Transform2DSnapshot,
 } from './core/UI2DTypes';
 import type { ParticlePlaybackAction } from './viewport/ViewportParticleNodeHelper';
-import type { BatchTransform2DPatchEntry } from './viewport/Viewport2DGizmo';
-import type { UI2DNodeObject } from './viewport/Viewport2DNodeHelper';
+import type { BatchTransform2DPatchEntry } from './viewport/viewport2d/Viewport2DGizmo';
+import type { UI2DNodeObject } from './viewport/viewport2d/Viewport2DNodeHelper';
 import type {
   CameraSnapshot,
   PerformanceMetricsSnapshot,
@@ -95,7 +95,7 @@ import { registerDefaultKeymaps } from './controllers/registerDefaultKeymaps';
 import type { RecentFileRecord } from './serialization/AutoSaveStore';
 import type { LocalFileHandleLike } from './serialization/LocalSceneFileBridge';
 import type { ViewportCameraPoseSnapshot } from './serialization/ViewportPrefsStore';
-import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/OffscreenPreviewRenderer';
+import { PREVIEW_BACKDROP, type PreviewBackdrop } from './viewport/material/OffscreenPreviewRenderer';
 import { ViewportBridge, type NodeWorldBoundsSnapshot } from './viewport/ViewportBridge';
 import { McpManager } from './mcp/McpManager';
 import { createEditorMcpHost } from './mcp/createEditorMcpHost';

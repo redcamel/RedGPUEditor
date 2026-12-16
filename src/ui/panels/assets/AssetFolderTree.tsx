@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AssetFolder } from '../../../editor/assets/AssetFolderStore';
-import { EditorContextMenu, type ContextMenuEntry } from '../../components/ContextMenu';
+import { EditorContextMenu, type ContextMenuEntry } from '../../components/overlays/ContextMenu';
 import {
   ASSET_DRAG_MIME,
   hasDraggedAssetFolder,

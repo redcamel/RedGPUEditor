@@ -8,13 +8,13 @@ import {
   createDefaultUniformEntry,
   hexToColorFloatRgba,
   isValidWgslIdentifier,
-} from '../../../editor/shader/ShaderUniformUtils';
-import { AssetSlot } from '../../components/AssetSlot';
-import { ColorInput } from '../../components/ColorInput';
-import { EditorTooltip } from '../../components/EditorTooltip';
-import { NumberScrubber } from '../../components/NumberScrubber';
-import { SelectInput, type SelectOption } from '../../components/SelectInput';
-import { SliderInput } from '../../components/SliderInput';
+} from '../../../editor/core/ShaderUniformUtils';
+import { AssetSlot } from '../../components/inputs/AssetSlot';
+import { ColorInput } from '../../components/inputs/ColorInput';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
+import { NumberScrubber } from '../../components/inputs/NumberScrubber';
+import { SelectInput, type SelectOption } from '../../components/inputs/SelectInput';
+import { SliderInput } from '../../components/inputs/SliderInput';
 import styles from './ShaderEditorPanel.module.css';
 
 const UNIFORM_KIND_OPTIONS: SelectOption<ShaderUniformKind>[] = [

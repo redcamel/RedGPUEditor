@@ -2,7 +2,7 @@ import { ICON_SIZE } from '../../iconSizes';
 import { Keyboard, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Fragment, memo, useId, useState } from 'react';
-import { EditorTooltip } from '../../components/EditorTooltip';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
 import styles from './ViewportControlsPopover.module.css';
 
 type MouseButtonKind = 'lmb' | 'mmb' | 'rmb' | 'wheel';

@@ -7,14 +7,14 @@ import {
   type EnvironmentSnapshot,
   type LightSnapshot,
 } from '../../../editor/core/LookDevTypes';
-import { ColorInput } from '../../components/ColorInput';
-import { EditorTooltip } from '../../components/EditorTooltip';
-import { PanelCard } from '../../components/PanelCard';
-import { PropertyRow } from '../../components/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../components/propertyResetUtils';
-import { SliderInput } from '../../components/SliderInput';
-import { SunDirectionDials } from '../../components/SunDirectionDials';
-import { SunTimeOfDayControl } from '../../components/SunTimeOfDayControl';
+import { ColorInput } from '../../components/inputs/ColorInput';
+import { EditorTooltip } from '../../components/overlays/EditorTooltip';
+import { PanelCard } from '../../components/inputs/PanelCard';
+import { PropertyRow } from '../../components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '../../components/inputs/propertyResetUtils';
+import { SliderInput } from '../../components/inputs/SliderInput';
+import { SunDirectionDials } from '../../components/lighting/SunDirectionDials';
+import { SunTimeOfDayControl } from '../../components/lighting/SunTimeOfDayControl';
 import styles from './EnvironmentPanel.module.css';
 
 const DEFAULT_ENV = DEFAULT_ENVIRONMENT_SNAPSHOT;

@@ -11,7 +11,7 @@ import type { SerializedNode2D } from '../editor/serialization/SceneSchema';
 import {
   applyTintToRedGPUMaterial,
   type TintableRedGPUMaterial,
-} from '../editor/viewport/ViewportMaterialBridge';
+} from '../editor/viewport/material/ViewportMaterialBridge';
 import { asSceneContainerLike } from '../editor/viewport/redgpuInternalTypes';
 import {
   apply2DLayerOrderState,

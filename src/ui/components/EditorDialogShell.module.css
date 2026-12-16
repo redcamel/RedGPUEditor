@@ -155,7 +155,6 @@
   flex-shrink: 0;
 }
 
-.btnGhost,
 .btnSecondary,
 .btnPrimary,
 .btnDanger {
@@ -175,17 +174,6 @@
     background-color 120ms ease,
     border-color 120ms ease,
     color 120ms ease;
-}
-
-.btnGhost {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ed-text-muted);
-}
-
-.btnGhost:hover:not(:disabled) {
-  background: var(--ed-bg-2);
-  color: var(--ed-text-primary);
 }
 
 .btnSecondary {
@@ -223,7 +211,6 @@
   color: var(--ed-text-on-accent);
 }
 
-.btnGhost:disabled,
 .btnSecondary:disabled,
 .btnPrimary:disabled,
 .btnDanger:disabled {

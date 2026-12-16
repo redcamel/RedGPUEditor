@@ -28,7 +28,7 @@ export class WebMcpAdapter {
         ctx.registerTool({
           name: `redgpu_${decl.name}`,
           description: decl.description,
-          inputSchema: decl.parameters as unknown as Record<string, unknown>,
+          inputSchema: { ...decl.parameters },
           execute: async (args) => registry.execute(decl.name, args ?? {}),
         });
         this.#registeredNames.push(`redgpu_${decl.name}`);

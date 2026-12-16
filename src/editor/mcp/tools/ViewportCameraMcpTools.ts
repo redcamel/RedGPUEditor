@@ -356,7 +356,7 @@ export function createViewportCameraMcpTools(host: McpToolHost): McpToolModule {
       if (!host.getPerformanceMetrics) {
         return { ok: false, error: 'getPerformanceMetrics is not available.' };
       }
-      return { ok: true, data: host.getPerformanceMetrics() as unknown as Record<string, unknown> };
+      return { ok: true, data: { ...host.getPerformanceMetrics() } };
     },
   };
 

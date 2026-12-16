@@ -172,7 +172,7 @@ function isAllowedAssetUrl(url: string): boolean {
   );
 }
 
-export function applyAutoRepeatBaseColorSampler(
+function applyAutoRepeatBaseColorSampler(
   next: PBRMaterialSnapshot,
   hasExplicitBaseColorSampler: boolean
 ): void {
@@ -201,7 +201,7 @@ const VALID_SAMPLER_CHANNELS: PbrSamplerChannel[] = Object.values(PBR_SAMPLER_CH
 const VALID_CULL_MODES: MeshCullMode[] = Object.values(MESH_CULL_MODE);
 const DEFAULT_PBR_TEMPLATE = createDefaultPBRMaterialSnapshot();
 
-export function sanitizeSamplerOverrides(raw: Record<string, unknown>): PbrSamplerOverrides {
+function sanitizeSamplerOverrides(raw: Record<string, unknown>): PbrSamplerOverrides {
   const out: PbrSamplerOverrides = {};
   for (let i = 0; i < VALID_SAMPLER_CHANNELS.length; i += 1) {
     const ch = VALID_SAMPLER_CHANNELS[i];

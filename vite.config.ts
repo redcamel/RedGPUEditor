@@ -1,8 +1,23 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+function srcAlias(subPath: string): string {
+  return decodeURIComponent(new URL(`./src/${subPath}`, import.meta.url).pathname).replace(
+    /^\/([A-Za-z]:)/,
+    '$1'
+  );
+}
+
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      '@core': srcAlias('editor/core'),
+      '@editor': srcAlias('editor'),
+      '@ui': srcAlias('ui'),
+      '@runtime': srcAlias('runtime'),
+    },
+  },
   server: {
     port: 5173,
     fs: {

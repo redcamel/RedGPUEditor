@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ASSET_KIND, type AssetEntry } from '../../../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '@core/AssetRegistry';
 import {
   PARTICLE_BLEND_MODE,
   PARTICLE_BUILTIN_TEXTURE,
@@ -11,17 +11,17 @@ import {
   type ParticleEmitterSnapshot,
   type ParticleMeshPrimitive,
   type ParticleRenderMode,
-} from '../../../../../editor/core/ParticleTypes';
-import { getBuiltinParticleTexturePreviewUrl } from '../../../../../editor/viewport/ParticleBuiltinTextureFactory';
-import { AssetSlot, type AssetSlotBuiltinOption } from '../../../../components/inputs/AssetSlot';
-import { NumberScrubber } from '../../../../components/inputs/NumberScrubber';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
-import { PropertyDivider } from '../../../../components/inputs/PropertyDivider';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../../components/inputs/SelectInput';
-import { SliderInput } from '../../../../components/inputs/SliderInput';
-import { ToggleInput } from '../../../../components/inputs/ToggleInput';
+} from '@core/ParticleTypes';
+import { getBuiltinParticleTexturePreviewUrl } from '@editor/viewport/ParticleBuiltinTextureFactory';
+import { AssetSlot, type AssetSlotBuiltinOption } from '@ui/components/inputs/AssetSlot';
+import { NumberScrubber } from '@ui/components/inputs/NumberScrubber';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
+import { PropertyDivider } from '@ui/components/inputs/PropertyDivider';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '@ui/components/inputs/SelectInput';
+import { SliderInput } from '@ui/components/inputs/SliderInput';
+import { ToggleInput } from '@ui/components/inputs/ToggleInput';
 import styles from './InspectorParticleSection.module.css';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());

@@ -1,22 +1,22 @@
-import type { AssetEntry } from '../../../../editor/core/AssetRegistry';
-import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
-import type { LightSnapshot } from '../../../../editor/core/LookDevTypes';
-import type { ParticleEmitterSnapshot } from '../../../../editor/core/ParticleTypes';
+import type { AssetEntry } from '@core/AssetRegistry';
+import type { TransformSnapshot } from '@core/commands/SetTransformCommand';
+import type { LightSnapshot } from '@core/LookDevTypes';
+import type { ParticleEmitterSnapshot } from '@core/ParticleTypes';
 import type {
   Sprite2DSnapshot,
   SpriteSheet2DSnapshot,
   TextField2DSnapshot,
   Transform2DSnapshot,
-} from '../../../../editor/core/UI2DTypes';
-import type { MeshRenderStateSnapshot } from '../../../../editor/core/PrimitiveTypes';
-import type { CameraSnapshot } from '../../../../editor/core/RenderDiagnosticsTypes';
+} from '@core/UI2DTypes';
+import type { MeshRenderStateSnapshot } from '@core/PrimitiveTypes';
+import type { CameraSnapshot } from '@core/RenderDiagnosticsTypes';
 import type {
   GltfInspectionInfo,
   GltfSubnodeInspectionInfo,
   Sprite3DSnapshot,
   SpriteSheet3DSnapshot,
   TextField3DSnapshot,
-} from '../../../../editor/core/RuntimeSimulationTypes';
+} from '@core/RuntimeSimulationTypes';
 import { useEditorApp } from '../../../EditorAppContext';
 import { InspectorGltfRootSection } from './InspectorGltfSection';
 import { InspectorJointSection } from './InspectorJointSection';

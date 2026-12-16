@@ -3,13 +3,13 @@ import {
   PARTICLE_COLLISION_MODE,
   createDefaultParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
-} from '../../../../../editor/core/ParticleTypes';
-import { useEditorApp } from '../../../../EditorAppContext';
-import { useWindRevision } from '../../../../hooks/useEditorState';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { SliderInput } from '../../../../components/inputs/SliderInput';
+} from '@core/ParticleTypes';
+import { useEditorApp } from '@ui/EditorAppContext';
+import { useWindRevision } from '@ui/hooks/useEditorState';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { SliderInput } from '@ui/components/inputs/SliderInput';
 import styles from './InspectorParticleSection.module.css';
 
 const DEFAULT_PARTICLE = Object.freeze(createDefaultParticleEmitterSnapshot());

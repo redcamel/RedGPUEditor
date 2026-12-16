@@ -15,7 +15,7 @@ import type {
   GeneralPostEffectDropPosition,
   GeneralPostEffectEntry,
   GeneralPostEffectParamSpec,
-} from '../../../../editor/core/PostEffectCatalog';
+} from '@core/PostEffectCatalog';
 import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
 import styles from '../RenderingPanel.module.css';
 

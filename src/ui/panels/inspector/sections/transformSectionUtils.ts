@@ -1,4 +1,4 @@
-import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
+import type { TransformSnapshot } from '@core/commands/SetTransformCommand';
 
 export type TransformGroupKey = 'position' | 'rotation' | 'scale';
 

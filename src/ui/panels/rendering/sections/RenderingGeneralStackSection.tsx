@@ -10,7 +10,7 @@ import {
   type GeneralPostEffectEntry,
   type GeneralPostEffectKind,
   type GeneralPostEffectParamSpec,
-} from '../../../../editor/core/PostEffectCatalog';
+} from '@core/PostEffectCatalog';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';
 import { isNumberModified } from '../../../components/inputs/propertyResetUtils';
 import { SelectInput } from '../../../components/inputs/SelectInput';

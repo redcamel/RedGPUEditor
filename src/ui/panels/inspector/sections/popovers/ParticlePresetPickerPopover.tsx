@@ -1,13 +1,13 @@
-import { ICON_SIZE } from '../../../../iconSizes';
+import { ICON_SIZE } from '@ui/iconSizes';
 import { memo, useState } from 'react';
 import {
   PARTICLE_PRESETS,
   type ParticlePresetDefinition,
-} from '../../../../../editor/core/ParticlePresets';
-import type { ParticleColorStopSnapshot } from '../../../../../editor/core/ParticleTypes';
-import { ParticleIcon } from '../../../../components/previews/ParticleIcon';
-import { PresetPickerPopover, presetPickerStyles } from '../../../../components/overlays/PresetPickerPopover';
-import { usePresetRevision } from '../../../../hooks/usePresetRevision';
+} from '@core/ParticlePresets';
+import type { ParticleColorStopSnapshot } from '@core/ParticleTypes';
+import { ParticleIcon } from '@ui/components/previews/ParticleIcon';
+import { PresetPickerPopover, presetPickerStyles } from '@ui/components/overlays/PresetPickerPopover';
+import { usePresetRevision } from '@ui/hooks/usePresetRevision';
 
 export interface ParticlePresetPickerPopoverProps {
   disabled?: boolean;

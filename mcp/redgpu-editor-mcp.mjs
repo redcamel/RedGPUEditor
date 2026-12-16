@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -9,6 +10,14 @@ import { WebSocketServer } from 'ws';
 
 const WS_HOST = '127.0.0.1';
 const WS_PORT = Number(process.env.REDGPU_MCP_PORT || 41937);
+const SERVER_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
 const CALL_TIMEOUT_MS = 15000;
 const BATCH_CALL_TIMEOUT_MS = 45000;
 const LONG_CALL_TOOLS = new Set([
@@ -600,7 +609,7 @@ function callEditorTool(name, args) {
 const server = new Server(
   {
     name: 'redgpu-editor',
-    version: '0.0.39',
+    version: SERVER_VERSION,
   },
   {
     capabilities: {

@@ -1,7 +1,7 @@
 import { ICON_SIZE } from '../../../iconSizes';
 import { Play, Square } from 'lucide-react';
 import { useMemo } from 'react';
-import type { GltfInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
+import type { GltfInspectionInfo } from '@core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';

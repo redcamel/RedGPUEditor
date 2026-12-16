@@ -1,15 +1,15 @@
 import { ICON_SIZE } from '../../../iconSizes';
 import { ArrowLeftRight, Gauge, Pause, Play, Repeat, Square } from 'lucide-react';
-import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
-import { isExternalTextureAssetId } from '../../../../editor/core/LookDevTypes';
+import { ASSET_KIND, type AssetEntry } from '@core/AssetRegistry';
+import { isExternalTextureAssetId } from '@core/LookDevTypes';
 import {
   createDefaultSprite3DSnapshot,
   createDefaultSpriteSheet3DSnapshot,
   sanitizeSpriteSheetGrid,
   type Sprite3DSnapshot,
   type SpriteSheet3DSnapshot,
-} from '../../../../editor/core/RuntimeSimulationTypes';
-import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from '../../../../editor/viewport/material/ViewportMaterialBridge';
+} from '@core/RuntimeSimulationTypes';
+import { DEFAULT_SPRITE_SHEET_TEXTURE_URL } from '@editor/viewport/material/ViewportMaterialBridge';
 import { AssetSlot } from '../../../components/inputs/AssetSlot';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { EditorTooltip } from '../../../components/overlays/EditorTooltip';

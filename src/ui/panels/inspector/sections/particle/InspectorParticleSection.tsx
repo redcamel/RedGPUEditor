@@ -1,18 +1,18 @@
-import { ICON_SIZE } from '../../../../iconSizes';
+import { ICON_SIZE } from '@ui/iconSizes';
 import { Pause, Play, Repeat, Square, Zap } from 'lucide-react';
-import type { AssetEntry } from '../../../../../editor/core/AssetRegistry';
+import type { AssetEntry } from '@core/AssetRegistry';
 import {
   PARTICLE_SIMULATION_SPACE,
   createDefaultParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
   type ParticleSimulationSpace,
-} from '../../../../../editor/core/ParticleTypes';
-import type { ParticlePlaybackAction } from '../../../../../editor/viewport/ViewportParticleNodeHelper';
-import { CollapsibleSection } from '../../../../components/inputs/CollapsibleSection';
-import { EditorTooltip } from '../../../../components/overlays/EditorTooltip';
-import { ParticleIcon } from '../../../../components/previews/ParticleIcon';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { SegmentedControl, type SegmentedOption } from '../../../../components/inputs/SegmentedControl';
+} from '@core/ParticleTypes';
+import type { ParticlePlaybackAction } from '@editor/viewport/ViewportParticleNodeHelper';
+import { CollapsibleSection } from '@ui/components/inputs/CollapsibleSection';
+import { EditorTooltip } from '@ui/components/overlays/EditorTooltip';
+import { ParticleIcon } from '@ui/components/previews/ParticleIcon';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { SegmentedControl, type SegmentedOption } from '@ui/components/inputs/SegmentedControl';
 import { InspectorParticleEmissionCards } from './InspectorParticleEmissionCards';
 import { InspectorParticlePhysicsTab } from './InspectorParticlePhysicsTab';
 import { InspectorParticleRenderingCard } from './InspectorParticleRenderingCard';

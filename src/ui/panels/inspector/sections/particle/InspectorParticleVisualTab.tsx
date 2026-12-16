@@ -1,13 +1,13 @@
 import {
   createDefaultParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
-} from '../../../../../editor/core/ParticleTypes';
-import { NumberScrubber } from '../../../../components/inputs/NumberScrubber';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
-import { PropertyDivider } from '../../../../components/inputs/PropertyDivider';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { ToggleInput } from '../../../../components/inputs/ToggleInput';
+} from '@core/ParticleTypes';
+import { NumberScrubber } from '@ui/components/inputs/NumberScrubber';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
+import { PropertyDivider } from '@ui/components/inputs/PropertyDivider';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { ToggleInput } from '@ui/components/inputs/ToggleInput';
 import { ParticleGradientEditor } from './ParticleGradientEditor';
 import styles from './InspectorParticleSection.module.css';
 

@@ -14,6 +14,12 @@
     "moduleDetection": "force",
     "skipLibCheck": true,
     "noEmit": true,
+    "paths": {
+      "@core/*": ["./src/editor/core/*"],
+      "@editor/*": ["./src/editor/*"],
+      "@ui/*": ["./src/ui/*"],
+      "@runtime/*": ["./src/runtime/*"]
+    },
     "types": ["@webgpu/types", "vite/client"]
   },
   "include": ["src", "tests", "vite.config.ts"]

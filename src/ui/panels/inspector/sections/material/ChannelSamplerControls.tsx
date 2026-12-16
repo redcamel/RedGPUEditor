@@ -9,10 +9,10 @@ import {
   type SamplerAddressMode,
   type SamplerFilterMode,
   type TextureSamplerConfig,
-} from '../../../../../editor/core/LookDevTypes';
-import { EditorTooltip } from '../../../../components/overlays/EditorTooltip';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { SelectInput, type SelectOption } from '../../../../components/inputs/SelectInput';
+} from '@core/LookDevTypes';
+import { EditorTooltip } from '@ui/components/overlays/EditorTooltip';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { SelectInput, type SelectOption } from '@ui/components/inputs/SelectInput';
 import styles from './InspectorMaterial.module.css';
 
 const SAMPLER_WRAP_OPTIONS: SelectOption<SamplerAddressMode>[] = [

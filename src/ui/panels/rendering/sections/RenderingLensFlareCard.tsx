@@ -2,11 +2,11 @@ import { memo, useMemo } from 'react';
 import {
   DEFAULT_POST_EFFECT_SNAPSHOT,
   type PostEffectSnapshot,
-} from '../../../../editor/core/RenderDiagnosticsTypes';
+} from '@core/RenderDiagnosticsTypes';
 import {
   LENS_FLARE_MODE_PRESETS,
   detectBuiltInEffectModePreset,
-} from '../../../../editor/core/RenderingPresets';
+} from '@core/RenderingPresets';
 import { PanelCard } from '../../../components/inputs/PanelCard';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';
 import { isNumberModified } from '../../../components/inputs/propertyResetUtils';

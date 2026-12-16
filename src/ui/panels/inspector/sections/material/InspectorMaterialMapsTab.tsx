@@ -1,17 +1,17 @@
 import { memo, useState } from 'react';
-import { ASSET_KIND, type AssetEntry } from '../../../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '@core/AssetRegistry';
 import {
   createDefaultPBRMaterialSnapshot,
   PBR_SAMPLER_CHANNEL,
   type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
   type PbrSamplerChannel,
-} from '../../../../../editor/core/LookDevTypes';
-import { AssetSlot } from '../../../../components/inputs/AssetSlot';
-import { NumberScrubber } from '../../../../components/inputs/NumberScrubber';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isNumberModified } from '../../../../components/inputs/propertyResetUtils';
+} from '@core/LookDevTypes';
+import { AssetSlot } from '@ui/components/inputs/AssetSlot';
+import { NumberScrubber } from '@ui/components/inputs/NumberScrubber';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isNumberModified } from '@ui/components/inputs/propertyResetUtils';
 import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../../multiSelectUtils';
 import { ChannelSamplerButton, ChannelSamplerDrawer } from './ChannelSamplerControls';

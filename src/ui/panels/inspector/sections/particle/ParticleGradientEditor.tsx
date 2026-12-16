@@ -1,15 +1,15 @@
-import { ICON_SIZE } from '../../../../iconSizes';
+import { ICON_SIZE } from '@ui/iconSizes';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import type { ParticleColorStopSnapshot } from '../../../../../editor/core/ParticleTypes';
-import { particleGradientPresetsStore } from '../../../../../editor/core/PresetStore';
-import type { ParticleGradientPresetDefinition } from '../../../../../editor/core/PresetTypes';
-import { ColorInput } from '../../../../components/inputs/ColorInput';
-import { EditorTooltip } from '../../../../components/overlays/EditorTooltip';
-import { NumberScrubber } from '../../../../components/inputs/NumberScrubber';
-import { PresetPickerPopover } from '../../../../components/overlays/PresetPickerPopover';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { usePresetRevision } from '../../../../hooks/usePresetRevision';
+import type { ParticleColorStopSnapshot } from '@core/ParticleTypes';
+import { particleGradientPresetsStore } from '@core/PresetStore';
+import type { ParticleGradientPresetDefinition } from '@core/PresetTypes';
+import { ColorInput } from '@ui/components/inputs/ColorInput';
+import { EditorTooltip } from '@ui/components/overlays/EditorTooltip';
+import { NumberScrubber } from '@ui/components/inputs/NumberScrubber';
+import { PresetPickerPopover } from '@ui/components/overlays/PresetPickerPopover';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { usePresetRevision } from '@ui/hooks/usePresetRevision';
 import styles from './InspectorParticleSection.module.css';
 
 interface ParticleGradientEditorProps {

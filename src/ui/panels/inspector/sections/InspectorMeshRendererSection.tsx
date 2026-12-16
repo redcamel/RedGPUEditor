@@ -3,7 +3,7 @@ import {
   MESH_CULL_MODE,
   type MeshCullMode,
   type MeshRenderStateSnapshot,
-} from '../../../../editor/core/PrimitiveTypes';
+} from '@core/PrimitiveTypes';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { PropertyDivider } from '../../../components/inputs/PropertyDivider';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';

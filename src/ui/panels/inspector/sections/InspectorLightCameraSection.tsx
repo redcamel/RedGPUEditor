@@ -1,11 +1,11 @@
 import {
   createDefaultLightSnapshot,
   type LightSnapshot,
-} from '../../../../editor/core/LookDevTypes';
+} from '@core/LookDevTypes';
 import {
   createDefaultCameraSnapshot,
   type CameraSnapshot,
-} from '../../../../editor/core/RenderDiagnosticsTypes';
+} from '@core/RenderDiagnosticsTypes';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { ColorInput } from '../../../components/inputs/ColorInput';
 import { LightKelvinPresets } from '../../../components/lighting/LightKelvinPresets';

@@ -2,15 +2,15 @@ import { memo } from 'react';
 import {
   createDefaultPBRMaterialSnapshot,
   type PBRMaterialSnapshot,
-} from '../../../../../editor/core/LookDevTypes';
-import { ColorInput } from '../../../../components/inputs/ColorInput';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
-import { PropertyDivider } from '../../../../components/inputs/PropertyDivider';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../../components/inputs/SelectInput';
-import { SliderInput } from '../../../../components/inputs/SliderInput';
-import { ToggleInput } from '../../../../components/inputs/ToggleInput';
+} from '@core/LookDevTypes';
+import { ColorInput } from '@ui/components/inputs/ColorInput';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
+import { PropertyDivider } from '@ui/components/inputs/PropertyDivider';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '@ui/components/inputs/SelectInput';
+import { SliderInput } from '@ui/components/inputs/SliderInput';
+import { ToggleInput } from '@ui/components/inputs/ToggleInput';
 import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../../multiSelectUtils';
 import { InspectorTintCard } from '../InspectorTintCard';

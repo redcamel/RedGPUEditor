@@ -1,12 +1,12 @@
 import { memo } from 'react';
-import { PBR_PRESETS, type PbrPresetDefinition } from '../../../../../editor/core/PbrPresets';
-import { PREVIEW_BACKDROP } from '../../../../../editor/viewport/material/OffscreenPreviewRenderer';
+import { PBR_PRESETS, type PbrPresetDefinition } from '@core/PbrPresets';
+import { PREVIEW_BACKDROP } from '@editor/viewport/material/OffscreenPreviewRenderer';
 import {
   PresetPickerPopover,
   presetPickerStyles,
   type PresetThumbBackdrop,
-} from '../../../../components/overlays/PresetPickerPopover';
-import { usePresetRevision } from '../../../../hooks/usePresetRevision';
+} from '@ui/components/overlays/PresetPickerPopover';
+import { usePresetRevision } from '@ui/hooks/usePresetRevision';
 
 export interface PbrPresetPickerPopoverProps {
   disabled?: boolean;

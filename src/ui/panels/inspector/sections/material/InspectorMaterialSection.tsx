@@ -1,7 +1,7 @@
-import { ICON_SIZE } from '../../../../iconSizes';
+import { ICON_SIZE } from '@ui/iconSizes';
 import { Share2, Unlink2 } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
-import { ASSET_KIND, type AssetEntry } from '../../../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '@core/AssetRegistry';
 import {
   MATERIAL_TYPE,
   countActivePbrExtensions,
@@ -9,16 +9,16 @@ import {
   type EmbeddedPbrTextureLabels,
   type MaterialType,
   type PBRMaterialSnapshot,
-} from '../../../../../editor/core/LookDevTypes';
-import { buildPbrPresetPatch } from '../../../../../editor/core/PbrPresets';
+} from '@core/LookDevTypes';
+import { buildPbrPresetPatch } from '@core/PbrPresets';
 import {
   PREVIEW_BACKDROP,
   type PreviewBackdrop,
-} from '../../../../../editor/viewport/material/OffscreenPreviewRenderer';
-import { AssetSlot } from '../../../../components/inputs/AssetSlot';
-import { MaterialPreviewSphere } from '../../../../components/previews/MaterialPreviewSphere';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { SelectInput, type SelectOption } from '../../../../components/inputs/SelectInput';
+} from '@editor/viewport/material/OffscreenPreviewRenderer';
+import { AssetSlot } from '@ui/components/inputs/AssetSlot';
+import { MaterialPreviewSphere } from '@ui/components/previews/MaterialPreviewSphere';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { SelectInput, type SelectOption } from '@ui/components/inputs/SelectInput';
 import panelStyles from '../../InspectorPanel.module.css';
 import styles from './InspectorMaterial.module.css';
 import type { MixedFieldMap } from '../../multiSelectUtils';
@@ -28,7 +28,7 @@ import { InspectorNonPbrTabs } from './InspectorNonPbrTabs';
 import { InspectorPbrExtensionsSection } from './InspectorPbrExtensionsSection';
 import { PbrPresetPickerPopover } from '../popovers/PbrPresetPickerPopover';
 import { resolvePbrDependencyState } from './pbrDependencyRules';
-import { usePresetThumbnails } from '../../../../hooks/usePresetThumbnails';
+import { usePresetThumbnails } from '@ui/hooks/usePresetThumbnails';
 
 const MATERIAL_TYPE_OPTIONS: SelectOption[] = [
   { value: MATERIAL_TYPE.PBR, label: 'PBR (Physically Based)' },

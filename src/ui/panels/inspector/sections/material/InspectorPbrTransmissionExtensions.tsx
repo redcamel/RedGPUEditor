@@ -1,10 +1,10 @@
 import { memo } from 'react';
-import { ASSET_KIND } from '../../../../../editor/core/AssetRegistry';
-import { AssetSlot } from '../../../../components/inputs/AssetSlot';
-import { ColorInput } from '../../../../components/inputs/ColorInput';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { SliderInput } from '../../../../components/inputs/SliderInput';
+import { ASSET_KIND } from '@core/AssetRegistry';
+import { AssetSlot } from '@ui/components/inputs/AssetSlot';
+import { ColorInput } from '@ui/components/inputs/ColorInput';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { SliderInput } from '@ui/components/inputs/SliderInput';
 import styles from './InspectorMaterial.module.css';
 import {
   DEFAULT_PBR_EXT as DEFAULT_PBR,

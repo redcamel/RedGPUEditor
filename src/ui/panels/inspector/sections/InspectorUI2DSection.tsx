@@ -1,4 +1,4 @@
-import { ASSET_KIND, type AssetEntry } from '../../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '@core/AssetRegistry';
 import {
   BLEND_MODE_2D,
   createDefaultSprite2DSnapshot,
@@ -8,7 +8,7 @@ import {
   type Sprite2DSnapshot,
   type SpriteSheet2DSnapshot,
   type TextField2DSnapshot,
-} from '../../../../editor/core/UI2DTypes';
+} from '@core/UI2DTypes';
 import { AssetSlot } from '../../../components/inputs/AssetSlot';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { ColorInput } from '../../../components/inputs/ColorInput';

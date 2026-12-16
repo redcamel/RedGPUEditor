@@ -2,13 +2,13 @@ import { memo, useMemo } from 'react';
 import type {
   PointLightPresetDefinition,
   SpotLightPresetDefinition,
-} from '../../../../../editor/core/PresetTypes';
+} from '@core/PresetTypes';
 import {
   POINT_LIGHT_PRESETS,
   SPOT_LIGHT_PRESETS,
-} from '../../../../components/lighting/lightDiagramMath';
-import { PresetPickerPopover, presetPickerStyles } from '../../../../components/overlays/PresetPickerPopover';
-import { usePresetRevision } from '../../../../hooks/usePresetRevision';
+} from '@ui/components/lighting/lightDiagramMath';
+import { PresetPickerPopover, presetPickerStyles } from '@ui/components/overlays/PresetPickerPopover';
+import { usePresetRevision } from '@ui/hooks/usePresetRevision';
 
 export interface LightPresetPickerPopoverProps {
   kind: 'pointLight' | 'spotLight';

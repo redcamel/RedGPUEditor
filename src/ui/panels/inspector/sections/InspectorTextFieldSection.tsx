@@ -9,12 +9,12 @@ import {
   MoveVertical,
 } from 'lucide-react';
 import { useRef } from 'react';
-import { textFieldPresetsStore } from '../../../../editor/core/PresetStore';
+import { textFieldPresetsStore } from '@core/PresetStore';
 import {
   createDefaultTextField3DSnapshot,
   type TextField3DSnapshot,
   type TextFieldTextAlign,
-} from '../../../../editor/core/RuntimeSimulationTypes';
+} from '@core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { ColorInput } from '../../../components/inputs/ColorInput';
 import { EditorTooltip } from '../../../components/overlays/EditorTooltip';

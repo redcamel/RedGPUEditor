@@ -4,6 +4,14 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   publicDir: false,
+  resolve: {
+    alias: {
+      '@core': resolve(import.meta.dirname, 'src/editor/core'),
+      '@editor': resolve(import.meta.dirname, 'src/editor'),
+      '@ui': resolve(import.meta.dirname, 'src/ui'),
+      '@runtime': resolve(import.meta.dirname, 'src/runtime'),
+    },
+  },
   plugins: [
     {
       name: 'copy-runtime-loader-dts',

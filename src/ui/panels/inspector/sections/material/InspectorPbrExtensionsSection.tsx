@@ -1,15 +1,15 @@
 import { memo, useState } from 'react';
-import { ASSET_KIND, type AssetEntry } from '../../../../../editor/core/AssetRegistry';
+import { ASSET_KIND, type AssetEntry } from '@core/AssetRegistry';
 import {
   type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
   type PbrSamplerChannel,
-} from '../../../../../editor/core/LookDevTypes';
-import { AssetSlot } from '../../../../components/inputs/AssetSlot';
-import { ColorInput } from '../../../../components/inputs/ColorInput';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isHexColorModified, isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { SliderInput } from '../../../../components/inputs/SliderInput';
+} from '@core/LookDevTypes';
+import { AssetSlot } from '@ui/components/inputs/AssetSlot';
+import { ColorInput } from '@ui/components/inputs/ColorInput';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isHexColorModified, isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { SliderInput } from '@ui/components/inputs/SliderInput';
 import type { MixedFieldMap } from '../../multiSelectUtils';
 import styles from './InspectorMaterial.module.css';
 import {

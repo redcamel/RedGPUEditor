@@ -1,19 +1,19 @@
-import { ICON_SIZE } from '../../../../iconSizes';
+import { ICON_SIZE } from '@ui/iconSizes';
 import { Box, CircleDot, Cone, Cylinder, Disc, Globe, Pyramid } from 'lucide-react';
 import {
   PARTICLE_SHAPE_TYPE,
   createDefaultParticleEmitterSnapshot,
   type ParticleEmitterSnapshot,
   type ParticleShapeType,
-} from '../../../../../editor/core/ParticleTypes';
-import { NumberScrubber } from '../../../../components/inputs/NumberScrubber';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
-import { PropertyDivider } from '../../../../components/inputs/PropertyDivider';
-import { PropertyRow } from '../../../../components/inputs/PropertyRow';
-import { isNumberModified } from '../../../../components/inputs/propertyResetUtils';
-import { SelectInput, type SelectOption } from '../../../../components/inputs/SelectInput';
-import { SliderInput } from '../../../../components/inputs/SliderInput';
-import { ToggleInput } from '../../../../components/inputs/ToggleInput';
+} from '@core/ParticleTypes';
+import { NumberScrubber } from '@ui/components/inputs/NumberScrubber';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
+import { PropertyDivider } from '@ui/components/inputs/PropertyDivider';
+import { PropertyRow } from '@ui/components/inputs/PropertyRow';
+import { isNumberModified } from '@ui/components/inputs/propertyResetUtils';
+import { SelectInput, type SelectOption } from '@ui/components/inputs/SelectInput';
+import { SliderInput } from '@ui/components/inputs/SliderInput';
+import { ToggleInput } from '@ui/components/inputs/ToggleInput';
 import { MESH_PRIMITIVE_OPTIONS } from './InspectorParticleRenderingCard';
 import styles from './InspectorParticleSection.module.css';
 

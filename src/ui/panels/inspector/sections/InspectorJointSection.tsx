@@ -1,6 +1,6 @@
 import { ICON_SIZE } from '../../../iconSizes';
 import { ArrowUpRight, GitCommitHorizontal, Hexagon, Square } from 'lucide-react';
-import type { GltfJointInspectionInfo } from '../../../../editor/core/RuntimeSimulationTypes';
+import type { GltfJointInspectionInfo } from '@core/RuntimeSimulationTypes';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import styles from '../InspectorPanel.module.css';
 

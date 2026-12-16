@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import type { AssetEntry } from '../../../../../editor/core/AssetRegistry';
+import type { AssetEntry } from '@core/AssetRegistry';
 import {
   createDefaultPBRMaterialSnapshot,
   type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
   type PbrSamplerChannel,
-} from '../../../../../editor/core/LookDevTypes';
-import { PanelCard } from '../../../../components/inputs/PanelCard';
+} from '@core/LookDevTypes';
+import { PanelCard } from '@ui/components/inputs/PanelCard';
 import type { MixedFieldMap } from '../../multiSelectUtils';
 import type { PbrDependencyState } from './pbrDependencyRules';
 

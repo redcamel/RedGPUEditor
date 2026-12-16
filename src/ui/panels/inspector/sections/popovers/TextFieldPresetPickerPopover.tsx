@@ -1,14 +1,14 @@
 import { memo, useMemo } from 'react';
-import { textFieldPresetsStore } from '../../../../../editor/core/PresetStore';
-import type { TextFieldPresetDefinition } from '../../../../../editor/core/PresetTypes';
+import { textFieldPresetsStore } from '@core/PresetStore';
+import type { TextFieldPresetDefinition } from '@core/PresetTypes';
 import {
   getTextFieldBorderRadiusCorners,
   isSameTextFieldBorderRadius,
   type TextField3DSnapshot,
   type TextFieldBorderRadius,
-} from '../../../../../editor/core/RuntimeSimulationTypes';
-import { PresetPickerPopover } from '../../../../components/overlays/PresetPickerPopover';
-import { usePresetRevision } from '../../../../hooks/usePresetRevision';
+} from '@core/RuntimeSimulationTypes';
+import { PresetPickerPopover } from '@ui/components/overlays/PresetPickerPopover';
+import { usePresetRevision } from '@ui/hooks/usePresetRevision';
 
 const PRESET_REFERENCE_FONT_SIZE = 72;
 

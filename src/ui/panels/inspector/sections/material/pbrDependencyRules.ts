@@ -4,8 +4,8 @@ import {
   isExternalTextureAssetId,
   type EmbeddedPbrTextureLabels,
   type PBRMaterialSnapshot,
-} from '../../../../../editor/core/LookDevTypes';
-import { isHexColorModified } from '../../../../components/inputs/propertyResetUtils';
+} from '@core/LookDevTypes';
+import { isHexColorModified } from '@ui/components/inputs/propertyResetUtils';
 
 export interface PbrDependencyState {
   unlitReason: string | null;

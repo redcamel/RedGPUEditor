@@ -4,7 +4,7 @@ import {
   createDefaultTextField3DSnapshot,
   getTextFieldBorderRadiusCorners,
   isSameTextFieldBorderRadius,
-} from '../../../../editor/core/RuntimeSimulationTypes';
+} from '@core/RuntimeSimulationTypes';
 import { ColorInput } from '../../../components/inputs/ColorInput';
 import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
 import { NumberScrubber } from '../../../components/inputs/NumberScrubber';

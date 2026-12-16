@@ -2,7 +2,7 @@ import { ICON_SIZE } from '../../../iconSizes';
 import { ClipboardPaste, Copy, Link2, RotateCcw, Unlink2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type * as RedGPU from 'redgpu';
-import type { TransformSnapshot } from '../../../../editor/core/commands/SetTransformCommand';
+import type { TransformSnapshot } from '@core/commands/SetTransformCommand';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { EditorTooltip } from '../../../components/overlays/EditorTooltip';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';

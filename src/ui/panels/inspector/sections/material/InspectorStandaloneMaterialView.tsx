@@ -1,9 +1,9 @@
 import { Palette } from 'lucide-react';
 import { useCallback } from 'react';
-import type { EditorApp } from '../../../../../editor/EditorApp';
-import type { AssetEntry } from '../../../../../editor/core/AssetRegistry';
-import type { PBRMaterialSnapshot } from '../../../../../editor/core/LookDevTypes';
-import type { PreviewBackdrop } from '../../../../../editor/viewport/material/OffscreenPreviewRenderer';
+import type { EditorApp } from '@editor/EditorApp';
+import type { AssetEntry } from '@core/AssetRegistry';
+import type { PBRMaterialSnapshot } from '@core/LookDevTypes';
+import type { PreviewBackdrop } from '@editor/viewport/material/OffscreenPreviewRenderer';
 import styles from '../../InspectorPanel.module.css';
 import { InspectorMaterialSection } from './InspectorMaterialSection';
 

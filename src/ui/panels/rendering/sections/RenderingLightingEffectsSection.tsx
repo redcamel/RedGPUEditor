@@ -2,11 +2,11 @@ import { memo, useMemo } from 'react';
 import {
   DEFAULT_POST_EFFECT_SNAPSHOT,
   type PostEffectSnapshot,
-} from '../../../../editor/core/RenderDiagnosticsTypes';
+} from '@core/RenderDiagnosticsTypes';
 import {
   BLOOM_MODE_PRESETS,
   detectBuiltInEffectModePreset,
-} from '../../../../editor/core/RenderingPresets';
+} from '@core/RenderingPresets';
 import { ColorInput } from '../../../components/inputs/ColorInput';
 import { PanelCard } from '../../../components/inputs/PanelCard';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';

@@ -3,7 +3,7 @@ import {
   TINT_BLEND_MODE_KEYS,
   type TintBlendModeKey,
   type TintSnapshot,
-} from '../../../../editor/core/LookDevTypes';
+} from '@core/LookDevTypes';
 import { ColorInput } from '../../../components/inputs/ColorInput';
 import { PanelCard } from '../../../components/inputs/PanelCard';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';

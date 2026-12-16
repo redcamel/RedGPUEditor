@@ -4,7 +4,7 @@ import {
   TONE_MAPPING_MODES,
   type EnvironmentSnapshot,
   type ToneMappingModeValue,
-} from '../../../../editor/core/LookDevTypes';
+} from '@core/LookDevTypes';
 import {
   AA_MODE,
   AUTO_EXPOSURE_METERING_MODE,
@@ -12,7 +12,7 @@ import {
   type AAMode,
   type AutoExposureMeteringMode,
   type PostEffectSnapshot,
-} from '../../../../editor/core/RenderDiagnosticsTypes';
+} from '@core/RenderDiagnosticsTypes';
 import { PanelCard } from '../../../components/inputs/PanelCard';
 import { PropertyRow } from '../../../components/inputs/PropertyRow';
 import { isNumberModified } from '../../../components/inputs/propertyResetUtils';

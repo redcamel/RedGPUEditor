@@ -4,7 +4,7 @@ import {
   createDefaultTransform2DSnapshot,
   type Transform2DSnapshot,
   type UIAnchor2D,
-} from '../../../../editor/core/UI2DTypes';
+} from '@core/UI2DTypes';
 import { useEditorApp } from '../../../EditorAppContext';
 import { CollapsibleSection } from '../../../components/inputs/CollapsibleSection';
 import { NumberScrubber } from '../../../components/inputs/NumberScrubber';

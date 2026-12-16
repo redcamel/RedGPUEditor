@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
-    "test:unit:watch": "vitest"
+    "test:unit:watch": "vitest",
+    "verify": "npm run typecheck && node --check mcp/redgpu-editor-mcp.mjs && npm run build:runtime && npm run test:unit && npm run build"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

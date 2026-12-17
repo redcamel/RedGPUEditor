@@ -188,4 +188,41 @@ describe('McpBridgeClient', () => {
       vi.useRealTimers();
     }
   });
+
+  it('tracks connected MCP peer clientInfo from bridge_info and clears it on disconnect', () => {
+    const fakeWs = new FakeWebSocket();
+    const client = new McpBridgeClient({
+      registry: createStubRegistry(),
+      editorVersion: '0.0.40-alpha',
+      getSceneName: () => 'Demo',
+      webSocketFactory: () => fakeWs,
+    });
+
+    const listener = vi.fn();
+    client.subscribe(listener);
+
+    expect(client.peerInfo).toBeNull();
+    client.setEnabled(true);
+    fakeWs.emit('open');
+
+    fakeWs.emit('message', {
+      data: JSON.stringify({
+        type: 'bridge_info',
+        clientName: 'antigravity-client',
+        clientVersion: '1.2.3',
+        bridgeVersion: '0.0.40-alpha',
+      }),
+    });
+
+    expect(client.peerInfo).toEqual({
+      clientName: 'antigravity-client',
+      clientVersion: '1.2.3',
+      bridgeVersion: '0.0.40-alpha',
+    });
+    expect(listener).toHaveBeenCalled();
+
+    client.setEnabled(false);
+    expect(client.peerInfo).toBeNull();
+    client.dispose();
+  });
 });

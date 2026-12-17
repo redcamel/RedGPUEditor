@@ -1,4 +1,4 @@
-# RedGPUEditor MCP Bridge (`v0.0.39-alpha`)
+# RedGPUEditor MCP Bridge (`v0.0.40-alpha`)
 
 **Antigravity · Claude · Codex · Cursor**에서 브라우저의 [RedGPU Editor](https://redcamel.github.io/RedGPUEditor/) 3D/2D 씬을 실시간 제어하는 로컬 MCP 브리지(`redgpu-editor-mcp`)입니다.
 

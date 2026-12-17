@@ -528,6 +528,11 @@ wss.on('connection', (ws) => {
         tools: mappedTools,
       });
       activeClientId = boundClientId;
+      try {
+        ws.send(buildBridgeInfoPayload());
+      } catch {
+        // Ignore closed socket
+      }
       if (isServerConnected) {
         server.sendToolListChanged().catch(() => {});
       }
@@ -619,6 +624,34 @@ const server = new Server(
 );
 
 let isServerConnected = false;
+
+function buildBridgeInfoPayload() {
+  const peer = typeof server.getClientVersion === 'function' ? server.getClientVersion() : null;
+  return JSON.stringify({
+    type: 'bridge_info',
+    bridgeVersion: SERVER_VERSION,
+    clientName: peer && typeof peer.name === 'string' && peer.name.length > 0 ? peer.name : null,
+    clientVersion:
+      peer && typeof peer.version === 'string' && peer.version.length > 0 ? peer.version : null,
+  });
+}
+
+function broadcastBridgeInfo() {
+  const payload = buildBridgeInfoPayload();
+  for (const client of clients.values()) {
+    if (client.ws.readyState === 1) {
+      try {
+        client.ws.send(payload);
+      } catch {
+        // Ignore closed socket
+      }
+    }
+  }
+}
+
+server.oninitialized = () => {
+  broadcastBridgeInfo();
+};
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const client = getActiveClient();

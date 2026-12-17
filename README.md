@@ -14,7 +14,7 @@
 </h3>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.39--alpha-242b38" alt="Version 0.0.39-alpha" />
+  <img src="https://img.shields.io/badge/version-0.0.40--alpha-242b38" alt="Version 0.0.40-alpha" />
   <a href="https://github.com/redcamel/RedGPU"><img src="https://img.shields.io/badge/RedGPU-4.7.1-5b8af0" alt="RedGPU 4.7.1" /></a>
   <a href="https://www.npmjs.com/package/redgpu-editor-mcp"><img src="https://img.shields.io/badge/MCP-redgpu--editor--mcp-22c55e" alt="redgpu-editor-mcp on npm" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate" alt="MIT License" /></a>
@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-> **Status (`v0.0.39-alpha`)**: Runs in any WebGPU browser (Chrome 113+, Edge 113+, or WebGPU-enabled Safari). APIs and `.redgpu` schema may evolve before `v1.0.0`.
+> **Status (`v0.0.40-alpha`)**: Runs in any WebGPU browser (Chrome 113+, Edge 113+, or WebGPU-enabled Safari). APIs and `.redgpu` schema may evolve before `v1.0.0`.
 
 ---
 

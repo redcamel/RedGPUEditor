@@ -1,5 +1,7 @@
 import {
   MCP_BRIDGE_STATE,
+  type McpBridgeInfoMessage,
+  type McpBridgePeerInfo,
   type McpBridgeState,
   type McpCallMessage,
   type McpFocusMessage,
@@ -68,6 +70,7 @@ export class McpBridgeClient {
 
   #enabled: boolean = false;
   #state: McpBridgeState = MCP_BRIDGE_STATE.DISCONNECTED;
+  #peerInfo: McpBridgePeerInfo | null = null;
   #socket: WebSocketLike | null = null;
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
   #retryDelayMs: number = INITIAL_RETRY_MS;
@@ -109,6 +112,10 @@ export class McpBridgeClient {
     return this.#wsUrl;
   }
 
+  get peerInfo(): McpBridgePeerInfo | null {
+    return this.#peerInfo;
+  }
+
   subscribe(listener: (state: McpBridgeState, enabled: boolean) => void): () => void {
     this.#listeners.add(listener);
     return () => {
@@ -127,6 +134,7 @@ export class McpBridgeClient {
     } else {
       this.#clearRetryTimer();
       this.#closeSocket();
+      this.#peerInfo = null;
       this.#setState(MCP_BRIDGE_STATE.DISCONNECTED);
     }
   }
@@ -140,6 +148,7 @@ export class McpBridgeClient {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#enabled = false;
+    this.#peerInfo = null;
     this.#clearRetryTimer();
     this.#closeSocket();
     if (typeof window !== 'undefined' && this.#boundOnFocus) {
@@ -151,6 +160,10 @@ export class McpBridgeClient {
 
   #setState(next: McpBridgeState): void {
     this.#state = next;
+    this.#notifyListeners();
+  }
+
+  #notifyListeners(): void {
     for (const listener of this.#listeners) {
       listener(this.#state, this.#enabled);
     }
@@ -211,6 +224,7 @@ export class McpBridgeClient {
       sock.removeEventListener('close', onCloseOrError);
       sock.removeEventListener('error', onCloseOrError);
       this.#socket = null;
+      this.#peerInfo = null;
       if (!this.#disposed && this.#enabled) {
         this.#scheduleReconnect();
       } else {
@@ -273,6 +287,27 @@ export class McpBridgeClient {
       return;
     }
     if (!parsed || typeof parsed !== 'object') return;
+    const rawType = (parsed as { type?: unknown }).type;
+    if (rawType === 'bridge_info') {
+      const info = parsed as McpBridgeInfoMessage;
+      this.#peerInfo = {
+        clientName:
+          typeof info.clientName === 'string' && info.clientName.trim().length > 0
+            ? info.clientName.trim()
+            : null,
+        clientVersion:
+          typeof info.clientVersion === 'string' && info.clientVersion.trim().length > 0
+            ? info.clientVersion.trim()
+            : null,
+        bridgeVersion:
+          typeof info.bridgeVersion === 'string' && info.bridgeVersion.trim().length > 0
+            ? info.bridgeVersion.trim()
+            : null,
+      };
+      this.#notifyListeners();
+      return;
+    }
+
     const msg = parsed as Partial<McpCallMessage>;
     if (msg.type !== 'call' || typeof msg.id !== 'string' || typeof msg.name !== 'string') {
       return;

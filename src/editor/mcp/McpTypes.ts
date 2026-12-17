@@ -61,6 +61,19 @@ export interface McpCallMessage {
   args?: Record<string, unknown>;
 }
 
+export interface McpBridgePeerInfo {
+  clientName: string | null;
+  clientVersion: string | null;
+  bridgeVersion: string | null;
+}
+
+export interface McpBridgeInfoMessage {
+  type: 'bridge_info';
+  clientName?: string | null;
+  clientVersion?: string | null;
+  bridgeVersion?: string | null;
+}
+
 export interface McpResultMessage {
   type: 'result';
   id: string;

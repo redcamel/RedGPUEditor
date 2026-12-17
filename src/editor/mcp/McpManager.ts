@@ -6,6 +6,7 @@ import {
 } from './McpToolRegistry';
 import type {
   EditorWindowMcpBridge,
+  McpBridgePeerInfo,
   McpBridgeState,
   McpToolDeclaration,
   McpToolResult,
@@ -61,6 +62,10 @@ export class McpManager {
 
   get wsUrl(): string {
     return this.#bridgeClient.wsUrl;
+  }
+
+  get peerInfo(): McpBridgePeerInfo | null {
+    return this.#bridgeClient.peerInfo;
   }
 
   get toolCount(): number {

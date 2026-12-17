@@ -1,6 +1,10 @@
 import { Check, Copy, Loader2, Plug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { MCP_BRIDGE_STATE, type McpBridgeState } from '../../../editor/mcp/McpTypes';
+import {
+  MCP_BRIDGE_STATE,
+  type McpBridgePeerInfo,
+  type McpBridgeState,
+} from '../../../editor/mcp/McpTypes';
 import { copyTextToClipboard } from '../../../editor/core/systemDiagnosticsInfo';
 import { useEditorApp } from '../../EditorAppContext';
 import { ICON_SIZE } from '../../iconSizes';
@@ -57,6 +61,7 @@ export function McpStatusPopover() {
   const [open, setOpen] = useState(false);
   const [mcpState, setMcpState] = useState<McpBridgeState>(() => app.mcp.state);
   const [mcpEnabled, setMcpEnabled] = useState<boolean>(() => app.mcp.enabled);
+  const [peerInfo, setPeerInfo] = useState<McpBridgePeerInfo | null>(() => app.mcp.peerInfo);
   const [selectedClientId, setSelectedClientId] = useState<McpClientPresetId>('antigravity');
   const [copied, setCopied] = useState(false);
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
@@ -71,9 +76,11 @@ export function McpStatusPopover() {
   useEffect(() => {
     setMcpState(app.mcp.state);
     setMcpEnabled(app.mcp.enabled);
+    setPeerInfo(app.mcp.peerInfo);
     const unsubState = app.mcp.subscribe((nextState, nextEnabled) => {
       setMcpState(nextState);
       setMcpEnabled(nextEnabled);
+      setPeerInfo(app.mcp.peerInfo);
     });
     const unsubActivity = app.mcp.subscribeActivity((event) => {
       if (activityTimerRef.current !== null) {
@@ -149,6 +156,12 @@ export function McpStatusPopover() {
         ? styles.dotConnecting
         : styles.dotOff;
 
+  const peerDisplayName = peerInfo?.clientName
+    ? peerInfo.clientVersion
+      ? `${peerInfo.clientName} (${peerInfo.clientVersion})`
+      : peerInfo.clientName
+    : null;
+
   const statusLabel =
     mcpState === MCP_BRIDGE_STATE.CONNECTED
       ? isBusy && activeToolName
@@ -160,13 +173,18 @@ export function McpStatusPopover() {
         ? 'Waiting...'
         : 'Off';
 
+  const triggerTooltip =
+    mcpState === MCP_BRIDGE_STATE.CONNECTED && peerDisplayName
+      ? `MCP Bridge (Connected · ${peerDisplayName}) — Click to configure`
+      : `MCP Bridge (${statusLabel}) — Click to configure`;
+
   return (
     <div className={styles.wrap} ref={wrapRef}>
       <button
         type="button"
         className={`${styles.triggerBtn} ${mcpEnabled || open ? styles.triggerBtnActive : ''} ${isBusy ? styles.triggerBtnBusy : ''}`}
         data-testid="status-mcp-toggle"
-        title={`MCP Bridge (${statusLabel}) — Click to configure`}
+        title={triggerTooltip}
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className={dotClass} aria-hidden="true" />
@@ -208,6 +226,20 @@ export function McpStatusPopover() {
               {mcpEnabled ? 'Disconnect' : 'Connect'}
             </button>
           </div>
+
+          {mcpState === MCP_BRIDGE_STATE.CONNECTED && peerInfo && (
+            <div className={styles.peerCard} data-testid="mcp-peer-info">
+              <div className={styles.peerPrimary}>
+                <span className={styles.peerLabel}>Client</span>
+                <span className={styles.peerName} title={peerDisplayName ?? 'Unknown client'}>
+                  {peerDisplayName ?? 'Connected (awaiting handshake)'}
+                </span>
+              </div>
+              {peerInfo.bridgeVersion && (
+                <span className={styles.peerMeta}>v{peerInfo.bridgeVersion}</span>
+              )}
+            </div>
+          )}
 
           <p className={styles.subtitle}>
             Connect your AI agent to build, style, and control this 3D scene directly.

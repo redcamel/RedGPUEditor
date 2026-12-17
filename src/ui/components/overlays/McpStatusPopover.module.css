@@ -193,6 +193,47 @@
   line-height: var(--ed-leading-normal);
 }
 
+.peerCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  padding: 7px 10px;
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  border-radius: var(--ed-radius-sm);
+  background: rgba(34, 197, 94, 0.08);
+  font-size: var(--ed-text-xs);
+}
+
+.peerPrimary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.peerLabel {
+  color: var(--ed-text-muted);
+  flex-shrink: 0;
+}
+
+.peerName {
+  color: var(--ed-text-primary);
+  font-family: var(--ed-font-mono);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peerMeta {
+  color: var(--ed-text-muted);
+  font-family: var(--ed-font-mono);
+  font-size: var(--ed-text-2xs);
+  flex-shrink: 0;
+}
+
 .clientTabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -14,7 +14,7 @@
 </h3>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.39--alpha-242b38" alt="Version 0.0.39-alpha" />
+  <img src="https://img.shields.io/badge/version-0.0.40--alpha-242b38" alt="Version 0.0.40-alpha" />
   <a href="https://github.com/redcamel/RedGPU"><img src="https://img.shields.io/badge/RedGPU-4.7.1-5b8af0" alt="RedGPU 4.7.1" /></a>
   <a href="https://www.npmjs.com/package/redgpu-editor-mcp"><img src="https://img.shields.io/badge/MCP-redgpu--editor--mcp-22c55e" alt="redgpu-editor-mcp on npm" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate" alt="MIT License" /></a>
@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-> **현재 상태 (`v0.0.39-alpha`)**: WebGPU 지원 브라우저(Chrome 113+, Edge 113+, WebGPU 지원 Safari)에서 동작합니다. `v1.0.0` 이전까지 일부 API 및 `.redgpu` 스키마가 변경될 수 있습니다.
+> **현재 상태 (`v0.0.40-alpha`)**: WebGPU 지원 브라우저(Chrome 113+, Edge 113+, WebGPU 지원 Safari)에서 동작합니다. `v1.0.0` 이전까지 일부 API 및 `.redgpu` 스키마가 변경될 수 있습니다.
 
 ---
 

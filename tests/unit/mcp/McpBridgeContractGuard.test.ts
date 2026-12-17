@@ -51,14 +51,21 @@ describe('MCP Bridge ↔ Editor 1:1 Contract & Version SSOT Guard', () => {
     const rootReadme = fs.readFileSync('README.md', 'utf8');
     const rootReadmeKo = fs.readFileSync('README.ko.md', 'utf8');
 
+    const badgeVersion = rootPkg.version.replace(/-/g, '--');
+
     expect(mcpPkg.version).toBe(rootPkg.version);
     expect(mcpPkg.private).not.toBe(true);
     expect(bridgeSrc).toContain("new URL('./package.json', import.meta.url)");
     expect(bridgeSrc).not.toMatch(/version:\s*'0\.0\.\d+'/);
     expect(popoverSrc).toContain(`${mcpPkg.name}@latest`);
     expect(mcpReadme).toContain(`${mcpPkg.name}@latest`);
+    expect(mcpReadme).toContain(`v${rootPkg.version}`);
     expect(rootReadme).toContain(`${mcpPkg.name}@latest`);
+    expect(rootReadme).toContain(`badge/version-${badgeVersion}-`);
+    expect(rootReadme).toContain(`v${rootPkg.version}`);
     expect(rootReadmeKo).toContain(`${mcpPkg.name}@latest`);
+    expect(rootReadmeKo).toContain(`badge/version-${badgeVersion}-`);
+    expect(rootReadmeKo).toContain(`v${rootPkg.version}`);
   });
 
   it('keeps mcp/README.md tool count synchronized with registered MCP tool count', async () => {

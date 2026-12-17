@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
+    "version:sync": "node scripts/sync-version.mjs",
     "verify": "npm run typecheck && node --check mcp/redgpu-editor-mcp.mjs && npm run build:runtime && npm run test:unit && npm run build"
   },
   "dependencies": {

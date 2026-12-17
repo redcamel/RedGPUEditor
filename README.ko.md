@@ -115,27 +115,33 @@ npm run verify
 
 ---
 
-## MCP 브리지 빠른 설정
+## MCP 브리지 빠른 설정 (클론·설치 불필요)
 
-```bash
-cd mcp
-npm install
-```
+`gh-pages` 등 웹에서 바로 RedGPU Editor를 사용하는 경우에도 저장소 클론 없이 `npx`로 즉시 연결할 수 있습니다. 사용 중인 MCP 클라이언트 설정 파일에 아래 블록을 추가하세요:
 
-사용 중인 MCP 클라이언트 설정 파일(예: Antigravity `mcp_config.json`)에 `redgpu-editor`를 등록합니다:
+- **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `C:\Users\<사용자>\.gemini\config\mcp_config.json`)
+- **Claude / Cursor**: `claude_desktop_config.json` / `.mcp.json` / `.cursor/mcp.json`
 
 ```json
 {
   "mcpServers": {
     "redgpu-editor": {
-      "command": "node",
-      "args": ["<저장소-절대경로>/mcp/redgpu-editor-mcp.mjs"]
+      "command": "npx",
+      "args": ["-y", "redgpu-editor-mcp@latest"]
     }
   }
 }
 ```
 
-에디터 상단 TopBar 우측의 **`MCP`** 버튼을 클릭해 연결(기본 `ws://127.0.0.1:41937`)하면 즉시 사용할 수 있습니다. 환경 변수 및 상세 안내는 [mcp/README.md](mcp/README.md)를 참고하세요.
+**Codex** (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.redgpu-editor]
+command = "npx"
+args = ["-y", "redgpu-editor-mcp@latest"]
+```
+
+설정 저장 후 클라이언트에서 MCP 서버를 새로고침(Antigravity: **`... > MCP Servers`** 새로고침 또는 재시작)한 뒤, 에디터 상단 TopBar 우측의 **`MCP`** 버튼을 클릭해 연결(기본 `ws://127.0.0.1:41937`)하면 즉시 사용할 수 있습니다. 환경 변수 및 로컬 개발자용 실행 방법은 [mcp/README.md](mcp/README.md)를 참고하세요.
 
 ---
 

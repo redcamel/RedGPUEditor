@@ -1,11 +1,41 @@
 {
-  "name": "redgpu-editor-mcp-bridge",
+  "name": "redgpu-editor-mcp",
   "version": "0.0.39-alpha",
-  "private": true,
   "type": "module",
-  "description": "Zero-IDE local stdio MCP <-> loopback WebSocket bridge for RedGPUEditor (Antigravity / Claude / Cursor)",
+  "description": "Local stdio MCP <-> loopback WebSocket bridge for RedGPU Editor (Antigravity / Claude / Codex / Cursor)",
+  "license": "MIT",
+  "author": "RedCamel (https://github.com/redcamel)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/redcamel/RedGPUEditor.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://github.com/redcamel/RedGPUEditor#readme",
+  "bugs": {
+    "url": "https://github.com/redcamel/RedGPUEditor/issues"
+  },
+  "keywords": [
+    "redgpu",
+    "redgpu-editor",
+    "webgpu",
+    "3d",
+    "mcp",
+    "model-context-protocol",
+    "antigravity",
+    "claude",
+    "cursor"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "main": "redgpu-editor-mcp.mjs",
-  "bin": "./redgpu-editor-mcp.mjs",
+  "bin": {
+    "redgpu-editor-mcp": "./redgpu-editor-mcp.mjs"
+  },
+  "files": [
+    "redgpu-editor-mcp.mjs",
+    "README.md"
+  ],
   "scripts": {
     "start": "node redgpu-editor-mcp.mjs"
   },

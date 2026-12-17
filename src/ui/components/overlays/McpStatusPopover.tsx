@@ -10,14 +10,14 @@ const MCP_JSON_SNIPPET = `{
   "mcpServers": {
     "redgpu-editor": {
       "command": "npx",
-      "args": ["-y", "@redgpu/editor-mcp@latest"]
+      "args": ["-y", "redgpu-editor-mcp@latest"]
     }
   }
 }`;
 
 const MCP_CODEX_TOML_SNIPPET = `[mcp_servers.redgpu-editor]
 command = "npx"
-args = ["-y", "@redgpu/editor-mcp@latest"]`;
+args = ["-y", "redgpu-editor-mcp@latest"]`;
 
 const MCP_CLIENT_PRESETS = [
   {

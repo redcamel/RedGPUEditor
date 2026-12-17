@@ -12,7 +12,7 @@ const WS_HOST = '127.0.0.1';
 const WS_PORT = Number(process.env.REDGPU_MCP_PORT || 41937);
 const SERVER_VERSION = (() => {
   try {
-    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
     return typeof pkg.version === 'string' && pkg.version.length > 0 ? pkg.version : '0.0.0';
   } catch {
     return '0.0.0';

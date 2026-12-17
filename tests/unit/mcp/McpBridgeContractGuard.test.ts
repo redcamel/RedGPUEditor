@@ -40,12 +40,25 @@ describe('MCP Bridge ↔ Editor 1:1 Contract & Version SSOT Guard', () => {
   it('keeps root package.json version synchronized with mcp/package.json and MCP bridge SSOT', async () => {
     const fs = await loadFs();
     const rootPkg = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
-    const mcpPkg = JSON.parse(fs.readFileSync('mcp/package.json', 'utf8')) as { version: string };
+    const mcpPkg = JSON.parse(fs.readFileSync('mcp/package.json', 'utf8')) as {
+      name: string;
+      version: string;
+      private?: boolean;
+    };
     const bridgeSrc = fs.readFileSync('mcp/redgpu-editor-mcp.mjs', 'utf8');
+    const popoverSrc = fs.readFileSync('src/ui/components/overlays/McpStatusPopover.tsx', 'utf8');
+    const mcpReadme = fs.readFileSync('mcp/README.md', 'utf8');
+    const rootReadme = fs.readFileSync('README.md', 'utf8');
+    const rootReadmeKo = fs.readFileSync('README.ko.md', 'utf8');
 
     expect(mcpPkg.version).toBe(rootPkg.version);
-    expect(bridgeSrc).toContain("new URL('../package.json', import.meta.url)");
+    expect(mcpPkg.private).not.toBe(true);
+    expect(bridgeSrc).toContain("new URL('./package.json', import.meta.url)");
     expect(bridgeSrc).not.toMatch(/version:\s*'0\.0\.\d+'/);
+    expect(popoverSrc).toContain(`${mcpPkg.name}@latest`);
+    expect(mcpReadme).toContain(`${mcpPkg.name}@latest`);
+    expect(rootReadme).toContain(`${mcpPkg.name}@latest`);
+    expect(rootReadmeKo).toContain(`${mcpPkg.name}@latest`);
   });
 
   it('keeps mcp/README.md tool count synchronized with registered MCP tool count', async () => {

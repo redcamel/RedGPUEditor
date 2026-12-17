@@ -115,27 +115,33 @@ Runs `typecheck` (`tsc --noEmit`), MCP bridge syntax check, runtime & standalone
 
 ---
 
-## MCP Bridge Quick Setup
+## MCP Bridge Quick Setup (No Clone Required)
 
-```bash
-cd mcp
-npm install
-```
+No repository clone or local build is required to connect AI agents to RedGPU Editor (including GitHub Pages). Add `redgpu-editor` to your MCP client config:
 
-Register `redgpu-editor` in your MCP client config (e.g. Antigravity `mcp_config.json`):
+- **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `C:\Users\<user>\.gemini\config\mcp_config.json`)
+- **Claude / Cursor**: `claude_desktop_config.json` / `.mcp.json` / `.cursor/mcp.json`
 
 ```json
 {
   "mcpServers": {
     "redgpu-editor": {
-      "command": "node",
-      "args": ["<absolute-path-to-repo>/mcp/redgpu-editor-mcp.mjs"]
+      "command": "npx",
+      "args": ["-y", "redgpu-editor-mcp@latest"]
     }
   }
 }
 ```
 
-Then click the **`MCP`** button on the right side of the editor TopBar to connect (`ws://127.0.0.1:41937` by default). For environment variables and details, see [mcp/README.md](mcp/README.md).
+For **Codex** (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.redgpu-editor]
+command = "npx"
+args = ["-y", "redgpu-editor-mcp@latest"]
+```
+
+Reload MCP servers in your client (in Antigravity: **`... > MCP Servers`** refresh or restart), then click the **`MCP`** button on the right side of the editor TopBar to connect (`ws://127.0.0.1:41937`). For environment variables and local contributor setup, see [mcp/README.md](mcp/README.md).
 
 ---
 

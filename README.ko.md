@@ -27,32 +27,30 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
+  <img src="public/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
 </p>
 
 ---
 
-## 핵심 특징
-
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>네이티브 WebGPU 워크스페이스</strong><br />
-      <a href="https://www.npmjs.com/package/reddokia">RedDokia</a> 도킹 패널, Perspective/Ortho 뷰포트, Camera PiP, 스냅 지원 <code>이동·회전·스케일</code> 기즈모.
+      <h3>네이티브 WebGPU 스튜디오</h3>
+      <p>브라우저에서 즉시 여는 도킹 워크스페이스, 멀티 뷰포트, 직관적인 트랜스폼 기즈모를 제공합니다.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>LookDev · PBR · 커스텀 WGSL</strong><br />
-      전체 PBR 슬롯(Transmission·IOR·Clearcoat), <code>SkyAtmosphere</code>, 캐스케이드 그림자, 포스트 이펙트, WGSL 에디터 내장.
+      <h3>실시간 LookDev &amp; WGSL</h3>
+      <p>PBR 머티리얼, 대기·그림자·포스트 이펙트, 커스텀 WGSL 셰이더를 실시간으로 조율합니다.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3D · 2D HUD · 타임라인</strong><br />
-      glTF/GLB, <code>TextField3D</code>, <code>Sprite3D</code>, GPU 파티클, 2D UI 오버레이, 키프레임 타임라인·커브 에디터 및 독립 웹 Export.
+      <h3>애니메이션부터 웹 배포까지</h3>
+      <p>glTF 씬, GPU 파티클, 2D HUD, 키프레임 타임라인을 조합해 독립 웹 번들로 즉시 내보냅니다.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>AI 에이전트 제어 (38개 MCP 툴)</strong><br />
-      <strong>Antigravity · Claude · Codex · Cursor</strong>에서 대량 노드 생성·스크린샷 확인·실시간 씬 편집 및 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 복원 지원.
+      <h3>네이티브 AI 에이전트 제어</h3>
+      <p>38개 MCP 툴로 Antigravity · Claude · Codex · Cursor에서 씬을 직접 제어하고 <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 복원합니다.</p>
     </td>
   </tr>
 </table>

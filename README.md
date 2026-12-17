@@ -27,32 +27,30 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
+  <img src="public/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
 </p>
 
 ---
 
-## Why RedGPU Editor
-
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Native WebGPU Workspace</strong><br />
-      Dockable <a href="https://www.npmjs.com/package/reddokia">RedDokia</a> studio with perspective/ortho viewports, Camera PiP, and snapping <code>Translate / Rotate / Scale</code> gizmos.
+      <h3>Built on Native WebGPU</h3>
+      <p>A full dockable studio right in your browser — instant startup, multi-viewport framing, and responsive gizmos.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>LookDev, PBR &amp; WGSL</strong><br />
-      Full PBR slots (transmission, IOR, clearcoat), <code>SkyAtmosphere</code>, cascade shadows, post-effects, and a built-in WGSL shader editor.
+      <h3>Real-Time LookDev &amp; WGSL</h3>
+      <p>Craft PBR materials, atmospheric lighting, cascade shadows, post-effects, and custom WGSL shaders live.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3D, 2D HUD &amp; Animation</strong><br />
-      glTF/GLB, <code>TextField3D</code>, <code>Sprite3D</code>, GPU particles, 2D UI overlays, keyframe Timeline &amp; Curve Editor, plus standalone web export.
+      <h3>Animate &amp; Publish Anywhere</h3>
+      <p>Compose glTF scenes, GPU particles, 2D HUDs, and keyframe timelines — then ship as a standalone web bundle.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>AI Agent Control (38 MCP Tools)</strong><br />
-      Build and iterate scenes from <strong>Antigravity, Claude, Codex, or Cursor</strong> with batch spawning, viewport screenshots, and full <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.
+      <h3>Native AI Agent Control</h3>
+      <p>Direct the live scene from Antigravity, Claude, Codex, or Cursor via 38 MCP tools — every action undoable.</p>
     </td>
   </tr>
 </table>

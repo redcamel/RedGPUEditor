@@ -2,7 +2,7 @@
 
 **Antigravity · Claude · Codex · Cursor**에서 브라우저의 [RedGPU Editor](https://redcamel.github.io/RedGPUEditor/) 3D/2D 씬을 실시간 제어하는 로컬 stdio ↔ WebSocket 브리지(`redgpu-editor-mcp`)입니다.
 
-## 1. MCP 클라이언트 등록 (`npx` — 별도 설치 불필요)
+## 1. MCP 클라이언트 등록
 
 - **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `C:\Users\<사용자>\.gemini\config\mcp_config.json`)
 - **Claude / Cursor**: `claude_desktop_config.json` / `.mcp.json` / `.cursor/mcp.json`

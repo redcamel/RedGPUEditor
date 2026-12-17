@@ -1,53 +1,69 @@
 <p align="center">
-  <img src="public/icons/logo-512.webp" alt="RedGPU Editor" width="88" />
+  <img src="public/icons/logo-512.webp" alt="RedGPU Editor" width="84" />
 </p>
 
 <h1 align="center">RedGPU Editor</h1>
 
 <p align="center">
-  <strong>브라우저 기반 WebGPU 3D/2D 씬 저작 및 웹 퍼블리싱 스튜디오</strong><br />
-  <a href="https://github.com/redcamel/RedGPU">RedGPU</a> (<code>v4.7.1</code>) · <a href="https://www.npmjs.com/package/reddokia">RedDokia</a> (<code>v1.0.2</code>) 기반
+  <strong>사람과 AI 에이전트를 위한 브라우저 WebGPU 3D 스튜디오</strong><br />
+  3D/2D 씬 조립, PBR·WGSL 셰이더, 타임라인 애니메이션, 독립 웹 퍼블리싱을 브라우저에서 바로 실행합니다.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.0.39--alpha-e03e52" alt="Version 0.0.39-alpha" />
+  <a href="https://redcamel.github.io/RedGPUEditor/">
+    <img src="https://img.shields.io/badge/Launch_Live_Editor-브라우저에서_바로_열기-e03e52?style=for-the-badge" alt="웹 에디터 바로 열기" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.0.39--alpha-242b38" alt="Version 0.0.39-alpha" />
   <a href="https://github.com/redcamel/RedGPU"><img src="https://img.shields.io/badge/RedGPU-4.7.1-5b8af0" alt="RedGPU 4.7.1" /></a>
   <a href="https://www.npmjs.com/package/redgpu-editor-mcp"><img src="https://img.shields.io/badge/MCP-redgpu--editor--mcp-22c55e" alt="redgpu-editor-mcp on npm" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-slate" alt="MIT License" /></a>
 </p>
 
 <p align="center">
-  <a href="https://redcamel.github.io/RedGPUEditor/"><strong>웹 에디터 바로 열기</strong></a> · <a href="README.md">English</a> · <strong>한국어</strong>
+  <a href="README.md">English</a> · <strong>한국어</strong>
 </p>
 
-<!--
 <p align="center">
-  <img src="docs/images/editor-hero.png" alt="RedGPU Editor Workspace" width="960" />
+  <img src="docs/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
 </p>
--->
 
 ---
-
-WebGPU 지원 브라우저(Chrome 113+, Edge 113+, WebGPU 지원 Safari)에서 **[https://redcamel.github.io/RedGPUEditor/](https://redcamel.github.io/RedGPUEditor/)**로 접속하면 설치 없이 바로 사용할 수 있습니다.
-
-> **현재 상태 (`v0.0.39-alpha`)**: 초기 알파 — 핵심 3D/2D 저작, 독립 웹 Export, 38개 MCP 브리지가 동작합니다. `v1.0.0` 이전까지 일부 API 및 `.redgpu` 스키마가 변경될 수 있습니다.
 
 ## 핵심 특징
 
-- **RedDokia 도킹 WebGPU 스튜디오**: 멀티 패널 레이아웃, Perspective/Ortho 뷰포트, Camera PiP, 스냅 지원 `이동·회전·스케일` 기즈모.
-- **LookDev & 머티리얼**: 전체 PBR 슬롯(Transmission/IOR · Clearcoat 포함), 공유 머티리얼 라이브러리, `SkyAtmosphere`·IBL·그림자·포스트 이펙트, WGSL 셰이더 에디터 내장.
-- **3D · 2D · 애니메이션**: glTF/GLB, `TextField3D`, `Sprite3D`, GPU `ParticleEmitter`, 2D HUD(`UI 2D`), 타임라인 & 커브 에디터.
-- **Undo/Redo & 웹 퍼블리싱**: Command 기반 전체 `Ctrl+Z`/`Ctrl+Y`, `.redgpu` 프로젝트 저장·복원, 경량 스탠드얼론 웹 Export.
-- **AI MCP 브리지 (38개 툴)**: **Antigravity · Claude · Codex · Cursor**에서 대량 노드 생성·스크린샷 확인·실시간 씬 편집 및 `Ctrl+Z` 복원 지원.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>네이티브 WebGPU 워크스페이스</strong><br />
+      <a href="https://www.npmjs.com/package/reddokia">RedDokia</a> 도킹 패널, Perspective/Ortho 뷰포트, Camera PiP, 스냅 지원 <code>이동·회전·스케일</code> 기즈모.
+    </td>
+    <td width="50%" valign="top">
+      <strong>LookDev · PBR · 커스텀 WGSL</strong><br />
+      전체 PBR 슬롯(Transmission·IOR·Clearcoat), <code>SkyAtmosphere</code>, 캐스케이드 그림자, 포스트 이펙트, WGSL 에디터 내장.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>3D · 2D HUD · 타임라인</strong><br />
+      glTF/GLB, <code>TextField3D</code>, <code>Sprite3D</code>, GPU 파티클, 2D UI 오버레이, 키프레임 타임라인·커브 에디터 및 독립 웹 Export.
+    </td>
+    <td width="50%" valign="top">
+      <strong>AI 에이전트 제어 (38개 MCP 툴)</strong><br />
+      <strong>Antigravity · Claude · Codex · Cursor</strong>에서 대량 노드 생성·스크린샷 확인·실시간 씬 편집 및 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 복원 지원.
+    </td>
+  </tr>
+</table>
+
+> **현재 상태 (`v0.0.39-alpha`)**: WebGPU 지원 브라우저(Chrome 113+, Edge 113+, WebGPU 지원 Safari)에서 동작합니다. `v1.0.0` 이전까지 일부 API 및 `.redgpu` 스키마가 변경될 수 있습니다.
 
 ---
 
-## AI 에이전트 MCP 연동 (클론 불필요)
+## AI 에이전트 연동 (MCP)
 
-Node.js `20+`가 설치되어 있으면 MCP 클라이언트 설정 파일에 아래 블록만 추가하면 됩니다:
-
-- **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `C:\Users\<사용자>\.gemini\config\mcp_config.json`)
-- **Claude / Cursor**: `claude_desktop_config.json` / `.mcp.json` / `.cursor/mcp.json`
+MCP 클라이언트 설정 파일에 아래 블록을 추가합니다 (Node.js `20+` 필요):
 
 ```json
 {
@@ -60,7 +76,14 @@ Node.js `20+`가 설치되어 있으면 MCP 클라이언트 설정 파일에 아
 }
 ```
 
-**Codex** (`~/.codex/config.toml`):
+MCP 서버를 새로고침한 뒤 에디터 상단 우측 **`MCP`** 버튼을 켜면 연결됩니다(`ws://127.0.0.1:41937`).
+
+<details>
+<summary>클라이언트별 설정 경로 및 Codex TOML</summary>
+
+- **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `C:\Users\<사용자>\.gemini\config\mcp_config.json`) ➔ **`... > MCP Servers`** 새로고침
+- **Claude / Cursor**: `claude_desktop_config.json` · `.mcp.json` · `.cursor/mcp.json`
+- **Codex** (`~/.codex/config.toml`):
 
 ```toml
 [mcp_servers.redgpu-editor]
@@ -68,7 +91,9 @@ command = "npx"
 args = ["-y", "redgpu-editor-mcp@latest"]
 ```
 
-클라이언트에서 MCP 새로고침(Antigravity: **`... > MCP Servers`**) 후 에디터 상단 우측 **`MCP`** 버튼을 켜면 연결됩니다(`ws://127.0.0.1:41937`). 상세 안내: [mcp/README.md](mcp/README.md).
+환경 변수 및 로컬 개발자용 브리지 실행: [mcp/README.md](mcp/README.md).
+
+</details>
 
 ---
 
@@ -76,17 +101,15 @@ args = ["-y", "redgpu-editor-mcp@latest"]
 
 | 동작 | 단축키 |
 | :--- | :--- |
-| 비행 카메라 / 포커스 | `우클릭 유지 + WASD` / `F` |
-| 선택 / 이동 / 회전 / 스케일 | `Q` / `W` / `E` / `R` |
-| 실행 취소 / 다시 실행 / 저장 | `Ctrl+Z` / `Ctrl+Y` / `Ctrl+S` |
-| 타임라인 재생·정지 / 전체 단축키 | `Space` / `?` |
+| 비행 카메라 / 포커스 | <kbd>우클릭 유지</kbd> + <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>F</kbd> |
+| 선택 / 이동 / 회전 / 스케일 | <kbd>Q</kbd> / <kbd>W</kbd> / <kbd>E</kbd> / <kbd>R</kbd> |
+| 실행 취소 / 다시 실행 / 저장 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> / <kbd>Ctrl</kbd>+<kbd>S</kbd> |
+| 재생·정지 / 전체 단축키 | <kbd>Space</kbd> / <kbd>?</kbd> |
 
 ---
 
 <details>
 <summary><strong>로컬 개발 및 기여자 안내 (Local Development)</strong></summary>
-
-Node.js `20+` 환경:
 
 ```bash
 npm install
@@ -114,4 +137,6 @@ tests/        # Vitest 단위 · 아키텍처 DAG · MCP 계약 가드 테스트
 
 ---
 
-[MIT License](LICENSE) · 엔진: [RedGPU](https://github.com/redcamel/RedGPU) · 도킹 UI: [RedDokia](https://www.npmjs.com/package/reddokia)
+<p align="center">
+  <a href="LICENSE">MIT License</a> · 엔진: <a href="https://github.com/redcamel/RedGPU">RedGPU</a> · 도킹 UI: <a href="https://www.npmjs.com/package/reddokia">RedDokia</a>
+</p>

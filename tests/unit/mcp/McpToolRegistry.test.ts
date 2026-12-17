@@ -642,4 +642,33 @@ describe('McpToolRegistry', () => {
     expect(createDecl?.description).toContain('roundedBox');
     expect(batchDecl?.description).toContain('torus(XZ horizontal plane');
   });
+
+  it('batch_create_nodes and batch_update_nodes wrap 60+ items in host.runBatchedEvents', async () => {
+    let batchCalls = 0;
+    const host = createMockHost();
+    host.runBatchedEvents = async (fn) => {
+      batchCalls += 1;
+      return await fn();
+    };
+    const registry = new McpToolRegistry(host);
+
+    const createItems = Array.from({ length: 65 }, (_, idx) => ({
+      kind: 'box',
+      name: `BatchBox_${idx}`,
+      position: [idx, 0, 0],
+    }));
+    const createRes = await registry.execute('batch_create_nodes', { items: createItems });
+    expect(createRes.ok).toBe(true);
+    expect((createRes.data as { createdCount: number }).createdCount).toBe(65);
+    expect(batchCalls).toBe(1);
+
+    const updateItems = Array.from({ length: 65 }, (_, idx) => ({
+      nodeId: 'node-1',
+      name: `Updated_${idx}`,
+    }));
+    const updateRes = await registry.execute('batch_update_nodes', { items: updateItems });
+    expect(updateRes.ok).toBe(true);
+    expect((updateRes.data as { updatedCount: number }).updatedCount).toBe(65);
+    expect(batchCalls).toBe(2);
+  });
 });

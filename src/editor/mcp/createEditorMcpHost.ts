@@ -43,6 +43,7 @@ export function createEditorMcpHost(app: EditorMcpAppSource): McpToolHost {
     getNodeWorldBounds: (id) => app.getNodeWorldBounds(id),
 
     // Viewport, Camera & Diagnostics
+    runBatchedEvents: (fn) => app.runBatchedEvents(fn),
     captureViewportScreenshot: (maxWidth) => app.captureViewportScreenshot(maxWidth),
     setShadingMode: (mode) => {
       app.setShadingMode(mode);

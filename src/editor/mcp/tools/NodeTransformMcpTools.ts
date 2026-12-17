@@ -253,6 +253,7 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
         };
       }
 
+      const items = args.items;
       const refToNodeId = new Map<string, string>();
       const urlCache = new Map<string, string>();
       const created: Array<{
@@ -265,44 +266,52 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
       }> = [];
       const errors: Array<{ index: number; refId: string | null; error: string }> = [];
 
-      for (let i = 0; i < args.items.length; i += 1) {
-        const rawItem = args.items[i];
-        if (!isRecord(rawItem)) {
-          errors.push({ index: i, refId: null, error: 'Item must be an object.' });
-          continue;
-        }
-        const refId = asString(rawItem.refId);
-        const parentRef = asString(rawItem.parentRef);
-        let parentId = asString(rawItem.parentId);
-        if (parentRef) {
-          const resolvedRef = refToNodeId.get(parentRef);
-          if (!resolvedRef) {
-            errors.push({
-              index: i,
-              refId,
-              error: `Unknown parentRef "${parentRef}" (must match an earlier created item's refId).`,
-            });
+      const runBatchCreate = async () => {
+        for (let i = 0; i < items.length; i += 1) {
+          const rawItem = items[i];
+          if (!isRecord(rawItem)) {
+            errors.push({ index: i, refId: null, error: 'Item must be an object.' });
             continue;
           }
-          parentId = resolvedRef;
-        }
+          const refId = asString(rawItem.refId);
+          const parentRef = asString(rawItem.parentRef);
+          let parentId = asString(rawItem.parentId);
+          if (parentRef) {
+            const resolvedRef = refToNodeId.get(parentRef);
+            if (!resolvedRef) {
+              errors.push({
+                index: i,
+                refId,
+                error: `Unknown parentRef "${parentRef}" (must match an earlier created item's refId).`,
+              });
+              continue;
+            }
+            parentId = resolvedRef;
+          }
 
-        const single = await createSingleSceneNode(host, rawItem, parentId, urlCache);
-        if (!single.ok) {
-          errors.push({ index: i, refId, error: single.error });
-          continue;
+          const single = await createSingleSceneNode(host, rawItem, parentId, urlCache);
+          if (!single.ok) {
+            errors.push({ index: i, refId, error: single.error });
+            continue;
+          }
+          if (refId) {
+            refToNodeId.set(refId, single.id);
+          }
+          created.push({
+            index: i,
+            refId,
+            id: single.id,
+            kind: single.kind,
+            name: single.name,
+            parentId: single.parentId,
+          });
         }
-        if (refId) {
-          refToNodeId.set(refId, single.id);
-        }
-        created.push({
-          index: i,
-          refId,
-          id: single.id,
-          kind: single.kind,
-          name: single.name,
-          parentId: single.parentId,
-        });
+      };
+
+      if (host.runBatchedEvents) {
+        await host.runBatchedEvents(runBatchCreate);
+      } else {
+        await runBatchCreate();
       }
 
       if (created.length === 0) {
@@ -334,84 +343,93 @@ export function createNodeTransformMcpTools(host: McpToolHost): McpToolModule {
         };
       }
 
+      const items = args.items;
       const urlCache = new Map<string, string>();
       const updated: Array<{ index: number; nodeId: string; applied: string[] }> = [];
       const errors: Array<{ index: number; nodeId: string | null; error: string }> = [];
 
-      for (let i = 0; i < args.items.length; i += 1) {
-        const rawItem = args.items[i];
-        if (!isRecord(rawItem)) {
-          errors.push({ index: i, nodeId: null, error: 'Item must be an object.' });
-          continue;
-        }
-        const nodeId = asString(rawItem.nodeId);
-        if (!nodeId) {
-          errors.push({ index: i, nodeId: null, error: 'nodeId is required.' });
-          continue;
-        }
+      const runBatchUpdate = async () => {
+        for (let i = 0; i < items.length; i += 1) {
+          const rawItem = items[i];
+          if (!isRecord(rawItem)) {
+            errors.push({ index: i, nodeId: null, error: 'Item must be an object.' });
+            continue;
+          }
+          const nodeId = asString(rawItem.nodeId);
+          if (!nodeId) {
+            errors.push({ index: i, nodeId: null, error: 'nodeId is required.' });
+            continue;
+          }
 
-        const applied: string[] = [];
+          const applied: string[] = [];
 
-        const nextName = asString(rawItem.name);
-        if (nextName && host.renameObject(nodeId, nextName)) {
-          applied.push('name');
-        }
+          const nextName = asString(rawItem.name);
+          if (nextName && host.renameObject(nodeId, nextName)) {
+            applied.push('name');
+          }
 
-        const pos = asVec3(rawItem.position);
-        const rot = asVec3(rawItem.rotation);
-        const scale = asVec3(rawItem.scale);
-        if (pos || rot || scale) {
-          const current = host.getObjectTransform(nodeId);
-          if (current) {
-            const ok = host.setObjectTransform(nodeId, {
-              x: pos ? pos[0] : current.x,
-              y: pos ? pos[1] : current.y,
-              z: pos ? pos[2] : current.z,
-              rotationX: rot ? rot[0] : current.rotationX,
-              rotationY: rot ? rot[1] : current.rotationY,
-              rotationZ: rot ? rot[2] : current.rotationZ,
-              scaleX: scale ? scale[0] : current.scaleX,
-              scaleY: scale ? scale[1] : current.scaleY,
-              scaleZ: scale ? scale[2] : current.scaleZ,
+          const pos = asVec3(rawItem.position);
+          const rot = asVec3(rawItem.rotation);
+          const scale = asVec3(rawItem.scale);
+          if (pos || rot || scale) {
+            const current = host.getObjectTransform(nodeId);
+            if (current) {
+              const ok = host.setObjectTransform(nodeId, {
+                x: pos ? pos[0] : current.x,
+                y: pos ? pos[1] : current.y,
+                z: pos ? pos[2] : current.z,
+                rotationX: rot ? rot[0] : current.rotationX,
+                rotationY: rot ? rot[1] : current.rotationY,
+                rotationZ: rot ? rot[2] : current.rotationZ,
+                scaleX: scale ? scale[0] : current.scaleX,
+                scaleY: scale ? scale[1] : current.scaleY,
+                scaleZ: scale ? scale[2] : current.scaleZ,
+              });
+              if (ok) applied.push('transform');
+            }
+          }
+
+          if (typeof rawItem.visible === 'boolean' && host.setNodeVisibility(nodeId, rawItem.visible)) {
+            applied.push('visible');
+          }
+
+          if (
+            (rawItem.sharedMaterialId === null || typeof rawItem.sharedMaterialId === 'string') &&
+            host.assignSharedMaterial
+          ) {
+            const sharedId = rawItem.sharedMaterialId === null ? null : asString(rawItem.sharedMaterialId);
+            if (host.assignSharedMaterial([nodeId], sharedId)) {
+              applied.push('sharedMaterial');
+            }
+          }
+
+          if (await applyInlinePbrSpec(host, nodeId, rawItem, urlCache)) {
+            applied.push('pbr');
+          }
+
+          if (isRecord(rawItem.meshRenderState) && host.setMeshRenderState) {
+            const renderPatch = pickMeshRenderStatePatch(rawItem.meshRenderState);
+            if (Object.keys(renderPatch).length > 0 && host.setMeshRenderState(nodeId, renderPatch)) {
+              applied.push('meshRenderState');
+            }
+          }
+
+          if (applied.length === 0) {
+            errors.push({
+              index: i,
+              nodeId,
+              error: `No valid updates applied to node "${nodeId}" (node not found or no applicable fields).`,
             });
-            if (ok) applied.push('transform');
+            continue;
           }
+          updated.push({ index: i, nodeId, applied });
         }
+      };
 
-        if (typeof rawItem.visible === 'boolean' && host.setNodeVisibility(nodeId, rawItem.visible)) {
-          applied.push('visible');
-        }
-
-        if (
-          (rawItem.sharedMaterialId === null || typeof rawItem.sharedMaterialId === 'string') &&
-          host.assignSharedMaterial
-        ) {
-          const sharedId = rawItem.sharedMaterialId === null ? null : asString(rawItem.sharedMaterialId);
-          if (host.assignSharedMaterial([nodeId], sharedId)) {
-            applied.push('sharedMaterial');
-          }
-        }
-
-        if (await applyInlinePbrSpec(host, nodeId, rawItem, urlCache)) {
-          applied.push('pbr');
-        }
-
-        if (isRecord(rawItem.meshRenderState) && host.setMeshRenderState) {
-          const renderPatch = pickMeshRenderStatePatch(rawItem.meshRenderState);
-          if (Object.keys(renderPatch).length > 0 && host.setMeshRenderState(nodeId, renderPatch)) {
-            applied.push('meshRenderState');
-          }
-        }
-
-        if (applied.length === 0) {
-          errors.push({
-            index: i,
-            nodeId,
-            error: `No valid updates applied to node "${nodeId}" (node not found or no applicable fields).`,
-          });
-          continue;
-        }
-        updated.push({ index: i, nodeId, applied });
+      if (host.runBatchedEvents) {
+        await host.runBatchedEvents(runBatchUpdate);
+      } else {
+        await runBatchUpdate();
       }
 
       if (updated.length === 0) {

@@ -690,7 +690,7 @@ export function createDefaultEnvironmentSnapshot(): EnvironmentSnapshot {
     useAmbientLight: false,
     ambientColorHex: '#add8e6',
     ambientLux: 50,
-    shadowBias: 0.005,
+    shadowBias: 0.00015,
     shadowStrength: 1,
     shadowMapSize: 2048,
     shadowCascadeCount: 4,

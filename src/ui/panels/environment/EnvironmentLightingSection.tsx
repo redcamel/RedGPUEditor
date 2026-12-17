@@ -235,10 +235,10 @@ export const EnvironmentLightingSection = memo(function EnvironmentLightingSecti
             <SliderInput
               value={envState.shadowBias}
               min={0}
-              max={0.05}
+              max={0.01}
               hardMax={0.2}
-              step={0.0005}
-              precision={4}
+              step={0.00005}
+              precision={5}
               mergeKeyPrefix="env-shadow-bias"
               ariaLabel="Shadow Bias"
               onChange={(val, mk) => onUpdateEnvironment({ shadowBias: val }, mk)}

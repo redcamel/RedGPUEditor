@@ -117,8 +117,34 @@ export interface EditorEventMap {
 export type EditorEventListener<K extends EditorEventName> = (payload: EditorEventMap[K]) => void;
 export type Unsubscribe = () => void;
 
+const ASSETS_REASON_PRIORITY: Record<EditorEventMap['assetsChanged']['reason'], number> = {
+  update: 1,
+  purge: 2,
+  import: 3,
+  reset: 4,
+};
+
+const COALESCED_SINGLE_EVENTS = new Set<EditorEventName>([
+  EDITOR_EVENT.HIERARCHY_CHANGED,
+  EDITOR_EVENT.ASSETS_CHANGED,
+  EDITOR_EVENT.SELECTION_CHANGED,
+  EDITOR_EVENT.HISTORY_CHANGED,
+  EDITOR_EVENT.DIRTY_CHANGED,
+]);
+
+const BATCH_FLUSH_ORDER: EditorEventName[] = [
+  EDITOR_EVENT.HIERARCHY_CHANGED,
+  EDITOR_EVENT.ASSETS_CHANGED,
+  EDITOR_EVENT.SELECTION_CHANGED,
+  EDITOR_EVENT.HISTORY_CHANGED,
+  EDITOR_EVENT.DIRTY_CHANGED,
+];
+
 export class EditorEventBus {
   #listeners: Map<EditorEventName, Set<EditorEventListener<EditorEventName>>> = new Map();
+  #batchDepth: number = 0;
+  #batchedSingle: Map<EditorEventName, EditorEventMap[EditorEventName]> = new Map();
+  #batchedProperties: Map<string, EditorEventMap['propertyChanged']> = new Map();
 
   on<K extends EditorEventName>(event: K, listener: EditorEventListener<K>): Unsubscribe {
     let bucket = this.#listeners.get(event);
@@ -143,7 +169,44 @@ export class EditorEventBus {
     };
   }
 
+  beginBatch(): void {
+    this.#batchDepth += 1;
+  }
+
+  endBatch(): void {
+    if (this.#batchDepth <= 0) return;
+    this.#batchDepth -= 1;
+    if (this.#batchDepth > 0) return;
+    this.#flushBatched();
+  }
+
   emit<K extends EditorEventName>(event: K, payload: EditorEventMap[K]): void {
+    if (this.#batchDepth > 0) {
+      if (event === EDITOR_EVENT.PROPERTY_CHANGED) {
+        const propPayload = payload as EditorEventMap['propertyChanged'];
+        this.#batchedProperties.set(`${propPayload.targetId}\0${propPayload.property}`, propPayload);
+        return;
+      }
+      if (COALESCED_SINGLE_EVENTS.has(event)) {
+        if (event === EDITOR_EVENT.ASSETS_CHANGED) {
+          const prev = this.#batchedSingle.get(event) as EditorEventMap['assetsChanged'] | undefined;
+          const next = payload as EditorEventMap['assetsChanged'];
+          if (
+            prev &&
+            ASSETS_REASON_PRIORITY[prev.reason] > ASSETS_REASON_PRIORITY[next.reason]
+          ) {
+            return;
+          }
+        }
+        this.#batchedSingle.set(event, payload);
+        return;
+      }
+    }
+
+    this.#dispatch(event, payload);
+  }
+
+  #dispatch<K extends EditorEventName>(event: K, payload: EditorEventMap[K]): void {
     const bucket = this.#listeners.get(event);
     if (!bucket || bucket.size === 0) return;
 
@@ -152,6 +215,36 @@ export class EditorEventBus {
       const listener = snapshot[i];
       if (bucket.has(listener)) {
         listener(payload);
+      }
+    }
+  }
+
+  #flushBatched(): void {
+    if (this.#batchedSingle.size === 0 && this.#batchedProperties.size === 0) return;
+
+    const singleSnapshot = new Map(this.#batchedSingle);
+    const propSnapshot = Array.from(this.#batchedProperties.values());
+    this.#batchedSingle.clear();
+    this.#batchedProperties.clear();
+
+    // Flush HIERARCHY & ASSETS first
+    for (let i = 0; i < 2; i += 1) {
+      const ev = BATCH_FLUSH_ORDER[i];
+      if (singleSnapshot.has(ev)) {
+        this.#dispatch(ev, singleSnapshot.get(ev) as EditorEventMap[typeof ev]);
+      }
+    }
+
+    // Flush deduplicated PROPERTY_CHANGED entries synchronously (single React commit + Auto-Key safe)
+    for (let i = 0; i < propSnapshot.length; i += 1) {
+      this.#dispatch(EDITOR_EVENT.PROPERTY_CHANGED, propSnapshot[i]);
+    }
+
+    // Flush SELECTION, HISTORY, DIRTY last
+    for (let i = 2; i < BATCH_FLUSH_ORDER.length; i += 1) {
+      const ev = BATCH_FLUSH_ORDER[i];
+      if (singleSnapshot.has(ev)) {
+        this.#dispatch(ev, singleSnapshot.get(ev) as EditorEventMap[typeof ev]);
       }
     }
   }
@@ -169,5 +262,8 @@ export class EditorEventBus {
 
   clear(): void {
     this.#listeners.clear();
+    this.#batchDepth = 0;
+    this.#batchedSingle.clear();
+    this.#batchedProperties.clear();
   }
 }

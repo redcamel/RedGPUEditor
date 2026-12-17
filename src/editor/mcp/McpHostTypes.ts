@@ -132,6 +132,7 @@ export interface McpToolHost {
   getNodeWorldBounds?(id: string): NodeWorldBoundsSnapshot | null;
 
   // Viewport, Camera & Diagnostics
+  runBatchedEvents?<T>(fn: () => Promise<T> | T): Promise<T>;
   captureViewportScreenshot(maxWidth?: number): Promise<string | null>;
   setShadingMode(mode: ShadingMode): void;
   getCameraState(id: string): CameraSnapshot | null;

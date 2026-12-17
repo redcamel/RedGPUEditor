@@ -481,7 +481,7 @@ function re() {
 		useAmbientLight: !1,
 		ambientColorHex: "#add8e6",
 		ambientLux: 50,
-		shadowBias: .005,
+		shadowBias: 15e-5,
 		shadowStrength: 1,
 		shadowMapSize: 2048,
 		shadowCascadeCount: 4,

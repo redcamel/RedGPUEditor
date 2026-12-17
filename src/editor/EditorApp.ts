@@ -491,6 +491,15 @@ export class EditorApp {
     this.#viewport.setRenderPaused(paused);
   }
 
+  async runBatchedEvents<T>(fn: () => Promise<T> | T): Promise<T> {
+    this.#eventBus.beginBatch();
+    try {
+      return await fn();
+    } finally {
+      this.#eventBus.endBatch();
+    }
+  }
+
   get timeline(): TimelineController {
     return this.#timeline;
   }

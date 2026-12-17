@@ -9,11 +9,9 @@
   Assemble 3D/2D scenes, author PBR &amp; WGSL shaders, animate timelines, and publish directly from your browser.
 </p>
 
-<p align="center">
-  <a href="https://redcamel.github.io/RedGPUEditor/">
-    <img src="https://img.shields.io/badge/Launch_Live_Editor-Open_in_Browser-e03e52?style=for-the-badge" alt="Launch Live Editor" />
-  </a>
-</p>
+<h3 align="center">
+  <a href="https://redcamel.github.io/RedGPUEditor/">&#9654; Open RedGPU Editor — https://redcamel.github.io/RedGPUEditor/</a>
+</h3>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.0.39--alpha-242b38" alt="Version 0.0.39-alpha" />
@@ -27,7 +25,9 @@
 </p>
 
 <p align="center">
-  <img src="public/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
+  <a href="https://redcamel.github.io/RedGPUEditor/">
+    <img src="public/images/editor-hero.jpg" alt="RedGPU Editor Workspace — Click to open live editor" width="960" />
+  </a>
 </p>
 
 ---
@@ -74,7 +74,7 @@ Add `redgpu-editor` to your MCP client config (requires Node.js `20+`):
 }
 ```
 
-Reload MCP servers, open the editor, and click **`MCP`** on the TopBar (`ws://127.0.0.1:41937`).
+Reload MCP servers in your client, open the editor, click **`MCP`** in the top-right corner, and click **`Connect`**.
 
 <details>
 <summary>Client config paths &amp; Codex TOML</summary>

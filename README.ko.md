@@ -9,11 +9,9 @@
   3D/2D 씬 조립, PBR·WGSL 셰이더, 타임라인 애니메이션, 독립 웹 퍼블리싱을 브라우저에서 바로 실행합니다.
 </p>
 
-<p align="center">
-  <a href="https://redcamel.github.io/RedGPUEditor/">
-    <img src="https://img.shields.io/badge/Launch_Live_Editor-브라우저에서_바로_열기-e03e52?style=for-the-badge" alt="웹 에디터 바로 열기" />
-  </a>
-</p>
+<h3 align="center">
+  <a href="https://redcamel.github.io/RedGPUEditor/">&#9654; RedGPU Editor 바로 열기 — https://redcamel.github.io/RedGPUEditor/</a>
+</h3>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.0.39--alpha-242b38" alt="Version 0.0.39-alpha" />
@@ -27,7 +25,9 @@
 </p>
 
 <p align="center">
-  <img src="public/images/editor-hero.jpg" alt="RedGPU Editor Workspace" width="960" />
+  <a href="https://redcamel.github.io/RedGPUEditor/">
+    <img src="public/images/editor-hero.jpg" alt="RedGPU Editor Workspace — 클릭하여 에디터 열기" width="960" />
+  </a>
 </p>
 
 ---
@@ -74,7 +74,7 @@ MCP 클라이언트 설정 파일에 아래 블록을 추가합니다 (Node.js `
 }
 ```
 
-MCP 서버를 새로고침한 뒤 에디터 상단 우측 **`MCP`** 버튼을 켜면 연결됩니다(`ws://127.0.0.1:41937`).
+MCP 서버를 새로고침한 뒤 에디터 우측 상단의 **`MCP`** 버튼을 눌러 **`Connect`**를 클릭하면 연결됩니다.
 
 <details>
 <summary>클라이언트별 설정 경로 및 Codex TOML</summary>

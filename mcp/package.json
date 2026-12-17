@@ -7,7 +7,7 @@
   "author": "RedCamel (https://github.com/redcamel)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/redcamel/RedGPUEditor.git",
+    "url": "git+https://github.com/redcamel/RedGPUEditor.git",
     "directory": "mcp"
   },
   "homepage": "https://github.com/redcamel/RedGPUEditor#readme",
@@ -30,7 +30,7 @@
   },
   "main": "redgpu-editor-mcp.mjs",
   "bin": {
-    "redgpu-editor-mcp": "./redgpu-editor-mcp.mjs"
+    "redgpu-editor-mcp": "redgpu-editor-mcp.mjs"
   },
   "files": [
     "redgpu-editor-mcp.mjs",

@@ -33,6 +33,24 @@ if (mcpPkg.version !== version) {
   updated.push(mcpPkgPath);
 }
 
+// 1b. package-lock.json & mcp/package-lock.json root version
+for (const lockPath of ['package-lock.json', 'mcp/package-lock.json']) {
+  const lockJson = JSON.parse(readText(lockPath));
+  let changed = false;
+  if (lockJson.version !== version) {
+    lockJson.version = version;
+    changed = true;
+  }
+  if (lockJson.packages && lockJson.packages[''] && lockJson.packages[''].version !== version) {
+    lockJson.packages[''].version = version;
+    changed = true;
+  }
+  if (changed) {
+    writeFileSync(resolve(ROOT_DIR, lockPath), `${JSON.stringify(lockJson, null, 2)}\n`, 'utf8');
+    updated.push(lockPath);
+  }
+}
+
 // 2. mcp/README.md
 const mcpReadmePath = 'mcp/README.md';
 const mcpReadmeNext = readText(mcpReadmePath).replace(

@@ -1,0 +1,39 @@
+name: Publish MCP Bridge to npm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Verify MCP contract & syntax
+        run: |
+          npm run typecheck
+          node --check mcp/redgpu-editor-mcp.mjs
+          npx vitest run tests/unit/mcp/McpBridgeContractGuard.test.ts
+
+      - name: Publish redgpu-editor-mcp to npm
+        working-directory: mcp
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          chmod +x redgpu-editor-mcp.mjs
+          npm publish --provenance --access public

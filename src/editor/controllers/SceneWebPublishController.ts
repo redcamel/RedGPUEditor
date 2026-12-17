@@ -98,17 +98,18 @@ export class SceneWebPublishController {
       if (exported) packedAssets.push(exported);
     }
 
+    const baseUrl = import.meta.env.BASE_URL;
     let standaloneBundleSource = '';
     let logoBuffer: ArrayBuffer | null = null;
     await Promise.all([
-      fetch('/runtime/redgpu-standalone-bundle.js', { cache: 'no-store' })
+      fetch(`${baseUrl}runtime/redgpu-standalone-bundle.js`, { cache: 'no-store' })
         .then(async (res) => {
           if (res.ok) standaloneBundleSource = await res.text();
         })
         .catch(() => {
           standaloneBundleSource = '// Build standalone runtime via `npm run build:runtime`\n';
         }),
-      fetch('/icons/logo-512.webp')
+      fetch(`${baseUrl}icons/logo-512.webp`)
         .then(async (res) => {
           if (!res.ok) return;
           const buf = await res.arrayBuffer();

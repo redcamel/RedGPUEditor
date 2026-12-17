@@ -11,9 +11,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.0.39--alpha-e03e52" alt="Version 0.0.39-alpha" />
-  <img src="https://img.shields.io/badge/RedGPU-4.7.1-5b8af0" alt="RedGPU 4.7.1" />
-  <img src="https://img.shields.io/badge/WebGPU-Native-22c55e" alt="WebGPU Native" />
-  <img src="https://img.shields.io/badge/TypeScript-7.0-3178c6" alt="TypeScript" />
+  <a href="https://github.com/redcamel/RedGPU"><img src="https://img.shields.io/badge/RedGPU-4.7.1-5b8af0" alt="RedGPU 4.7.1" /></a>
   <img src="https://img.shields.io/badge/License-MIT-slate" alt="MIT License" />
 </p>
 

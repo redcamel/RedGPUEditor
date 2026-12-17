@@ -22,7 +22,6 @@ import { DIALOG_SIZE, EditorDialogShell, dialogShellStyles } from './EditorDialo
 import { NewSceneTemplatePreview } from './NewSceneTemplatePreview';
 import { SegmentedControl, type SegmentedOption } from '../inputs/SegmentedControl';
 import { SelectInput, type SelectOption } from '../inputs/SelectInput';
-import { ToggleInput } from '../inputs/ToggleInput';
 import styles from './NewSceneDialog.module.css';
 
 export interface NewSceneDialogProps {
@@ -83,9 +82,6 @@ export function NewSceneDialog({
     initialTemplate.defaultToneMappingMode
   );
   const [aaMode, setAaMode] = useState<AAMode>(initialTemplate.defaultAAMode);
-  const [includeGroundPlane, setIncludeGroundPlane] = useState(
-    initialTemplate.defaultIncludeGroundPlane
-  );
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +93,6 @@ export function NewSceneDialog({
     setRenderingPresetId(baseTemplate.defaultRenderingPresetId);
     setToneMappingMode(baseTemplate.defaultToneMappingMode);
     setAaMode(baseTemplate.defaultAAMode);
-    setIncludeGroundPlane(baseTemplate.defaultIncludeGroundPlane);
   }, [open]);
 
   const environmentOptions = useMemo<SelectOption<string>[]>(() => {
@@ -128,7 +123,6 @@ export function NewSceneDialog({
     setRenderingPresetId(template.defaultRenderingPresetId);
     setToneMappingMode(template.defaultToneMappingMode);
     setAaMode(template.defaultAAMode);
-    setIncludeGroundPlane(template.defaultIncludeGroundPlane);
   };
 
   const handleSubmit = () => {
@@ -145,7 +139,7 @@ export function NewSceneDialog({
       renderingPresetId,
       toneMappingMode,
       aaMode,
-      includeGroundPlane,
+      includeGroundPlane: activeTemplate.defaultIncludeGroundPlane,
     });
   };
 
@@ -324,20 +318,6 @@ export function NewSceneDialog({
               options={AA_OPTIONS}
               ariaLabel="Anti-aliasing mode"
               onChange={setAaMode}
-            />
-          </div>
-
-          <div className={styles.configDivider} />
-
-          <div className={styles.toggleRow}>
-            <div className={styles.toggleMeta}>
-              <span className={styles.fieldLabel}>Ground Plane</span>
-              <span className={styles.toggleHint}>Matte shadow-receiving stage floor</span>
-            </div>
-            <ToggleInput
-              checked={includeGroundPlane}
-              onChange={setIncludeGroundPlane}
-              ariaLabel="Include ground plane"
             />
           </div>
         </section>

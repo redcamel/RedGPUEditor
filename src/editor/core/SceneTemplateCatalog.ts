@@ -4,12 +4,9 @@ import { AA_MODE, type AAMode } from './RenderDiagnosticsTypes';
 export const DEFAULT_SCENE_NAME = 'Untitled Scene';
 
 export const SCENE_TEMPLATE_ID = Object.freeze({
-  STUDIO_SHOWCASE: 'studio-showcase',
   EMPTY_3D: 'empty-3d',
-  PRODUCT_TURNTABLE: 'product-turntable',
+  PRODUCT_STUDIO: 'product-studio',
   OUTDOOR_DAYLIGHT: 'outdoor-daylight',
-  UI_2D_OVERLAY: 'ui-2d-overlay',
-  ANIMATION_STARTER: 'animation-starter',
 } as const);
 
 export type SceneTemplateId = (typeof SCENE_TEMPLATE_ID)[keyof typeof SCENE_TEMPLATE_ID];
@@ -23,27 +20,10 @@ export interface SceneTemplateDefinition {
   defaultToneMappingMode: ToneMappingModeValue;
   defaultAAMode: AAMode;
   defaultIncludeGroundPlane: boolean;
-  includeSampleBox: boolean;
-  includeRimLight: boolean;
-  includeUI2DStarter: boolean;
-  includeStarterAnimation: boolean;
+  includeStudioThreePointRig: boolean;
 }
 
 export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
-  {
-    id: SCENE_TEMPLATE_ID.STUDIO_SHOWCASE,
-    label: 'Studio Showcase',
-    description: 'Directional light and a starter cube in a dark studio.',
-    defaultEnvironmentPresetId: 'studio',
-    defaultRenderingPresetId: 'studio-lookdev',
-    defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
-    defaultAAMode: AA_MODE.MSAA,
-    defaultIncludeGroundPlane: false,
-    includeSampleBox: true,
-    includeRimLight: false,
-    includeUI2DStarter: false,
-    includeStarterAnimation: false,
-  },
   {
     id: SCENE_TEMPLATE_ID.EMPTY_3D,
     label: 'Empty 3D',
@@ -53,24 +33,18 @@ export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
     defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
     defaultAAMode: AA_MODE.MSAA,
     defaultIncludeGroundPlane: false,
-    includeSampleBox: false,
-    includeRimLight: false,
-    includeUI2DStarter: false,
-    includeStarterAnimation: false,
+    includeStudioThreePointRig: false,
   },
   {
-    id: SCENE_TEMPLATE_ID.PRODUCT_TURNTABLE,
-    label: 'Product Turntable',
-    description: 'Matte ground stage with studio key and rim lighting.',
+    id: SCENE_TEMPLATE_ID.PRODUCT_STUDIO,
+    label: 'Product Studio',
+    description: 'Three-point studio lighting (key, fill, rim) with matte ground stage.',
     defaultEnvironmentPresetId: 'studio-bright',
     defaultRenderingPresetId: 'studio-lookdev',
     defaultToneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
     defaultAAMode: AA_MODE.MSAA,
     defaultIncludeGroundPlane: true,
-    includeSampleBox: false,
-    includeRimLight: true,
-    includeUI2DStarter: false,
-    includeStarterAnimation: false,
+    includeStudioThreePointRig: true,
   },
   {
     id: SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT,
@@ -81,38 +55,7 @@ export const SCENE_TEMPLATES: SceneTemplateDefinition[] = [
     defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
     defaultAAMode: AA_MODE.TAA,
     defaultIncludeGroundPlane: true,
-    includeSampleBox: false,
-    includeRimLight: false,
-    includeUI2DStarter: false,
-    includeStarterAnimation: false,
-  },
-  {
-    id: SCENE_TEMPLATE_ID.UI_2D_OVERLAY,
-    label: 'UI 2D Overlay',
-    description: 'Starter 3D stage paired with a 2D HUD text overlay layer.',
-    defaultEnvironmentPresetId: 'studio',
-    defaultRenderingPresetId: 'clean-neutral',
-    defaultToneMappingMode: TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL,
-    defaultAAMode: AA_MODE.FXAA,
-    defaultIncludeGroundPlane: false,
-    includeSampleBox: true,
-    includeRimLight: false,
-    includeUI2DStarter: true,
-    includeStarterAnimation: false,
-  },
-  {
-    id: SCENE_TEMPLATE_ID.ANIMATION_STARTER,
-    label: 'Animation Starter',
-    description: 'Animated hero cube with 2s loop bounce and spin keyframes.',
-    defaultEnvironmentPresetId: 'studio',
-    defaultRenderingPresetId: 'studio-lookdev',
-    defaultToneMappingMode: TONE_MAPPING_MODES.ACES_FILMIC_HILL,
-    defaultAAMode: AA_MODE.MSAA,
-    defaultIncludeGroundPlane: true,
-    includeSampleBox: true,
-    includeRimLight: true,
-    includeUI2DStarter: false,
-    includeStarterAnimation: true,
+    includeStudioThreePointRig: false,
   },
 ];
 

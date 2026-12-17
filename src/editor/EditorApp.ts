@@ -2,7 +2,6 @@ import type * as RedGPU from 'redgpu';
 import { AssetBlobStore } from './assets/AssetBlobStore';
 import { AssetFolderStore, type AssetFolder } from './assets/AssetFolderStore';
 import { AssetImporter, type AssetImportSource } from './assets/AssetImporter';
-import { ANIMATION_PROPERTY } from './core/AnimationTypes';
 import { ASSET_KIND, AssetRegistry, type AssetEntry } from './core/AssetRegistry';
 import {
   BackgroundTaskTracker,
@@ -32,7 +31,6 @@ import type {
   GeneralPostEffectParamValue,
 } from './core/PostEffectCatalog';
 import {
-  NODE_KIND,
   is2DNodeKind,
   isGltfSubnodeMetadata,
   type MeshRenderStateSnapshot,
@@ -215,17 +213,6 @@ export class EditorApp {
       },
       applyAAMode: (aaMode) => {
         this.#lookDev.setPostEffectState({ aaMode });
-      },
-      seedUI2DStarter: () => {
-        this.add2DNode(NODE_KIND.TEXT_FIELD_2D);
-      },
-      seedStarterAnimation: (nodeId) => {
-        this.#timeline.updateClipMeta({ duration: 2, loop: true });
-        this.#timeline.upsertKeyframe(nodeId, ANIMATION_PROPERTY.POS_Y, 0, 0.5);
-        this.#timeline.upsertKeyframe(nodeId, ANIMATION_PROPERTY.POS_Y, 1, 1.35);
-        this.#timeline.upsertKeyframe(nodeId, ANIMATION_PROPERTY.POS_Y, 2, 0.5);
-        this.#timeline.upsertKeyframe(nodeId, ANIMATION_PROPERTY.ROT_Y, 0, 0);
-        this.#timeline.upsertKeyframe(nodeId, ANIMATION_PROPERTY.ROT_Y, 2, 360);
       },
       applyTransformSnapshot: (node, transform) =>
         this.#sceneGraph.applyTransformSnapshot(node, transform),

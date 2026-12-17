@@ -56,8 +56,6 @@ export interface ScenePersistenceDeps {
   applyRenderingPreset: (presetId: string) => boolean;
   applyToneMappingMode?: (mode: ToneMappingModeValue) => void;
   applyAAMode?: (mode: AAMode) => void;
-  seedUI2DStarter?: () => void;
-  seedStarterAnimation?: (nodeId: string) => void;
   applyTransformSnapshot: (node: TransformSnapshot, transform: TransformSnapshot) => void;
   getSharedMaterialInfo: (id: string) => SerializedSharedMaterial | null;
   restoreSharedMaterial: (material: SerializedSharedMaterial) => void;
@@ -382,18 +380,12 @@ export class ScenePersistenceController {
 
       const scene = this.#ctx.viewport.scene;
       if (scene) {
-        const starterNodeId = this.#hydrator.populateTemplateSceneNodes(scene, template, resolved);
+        this.#hydrator.populateTemplateSceneNodes(scene, template, resolved);
         if (options) {
           this.#deps.applyEnvironmentPreset(resolved.environmentPresetId);
           this.#deps.applyRenderingPreset(resolved.renderingPresetId);
           this.#deps.applyToneMappingMode?.(resolved.toneMappingMode);
           this.#deps.applyAAMode?.(resolved.aaMode);
-          if (template.includeUI2DStarter) {
-            this.#deps.seedUI2DStarter?.();
-          }
-          if (template.includeStarterAnimation && starterNodeId) {
-            this.#deps.seedStarterAnimation?.(starterNodeId);
-          }
           this.#ctx.history.clear();
         }
       }

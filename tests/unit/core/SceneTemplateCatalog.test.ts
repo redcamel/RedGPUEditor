@@ -16,22 +16,25 @@ import { deserializeScene } from '../../../src/editor/serialization/SceneDeseria
 import { serializeScene } from '../../../src/editor/serialization/SceneSerializer';
 
 describe('SceneTemplateCatalog & sceneName Round-Trip', () => {
-  it('provides 6 distinct templates with valid preset, AA, and tone-mapping defaults', () => {
-    expect(SCENE_TEMPLATES).toHaveLength(6);
+  it('provides 3 distinct practical templates with valid preset, AA, and tone-mapping defaults', () => {
+    expect(SCENE_TEMPLATES).toHaveLength(3);
     const ids = new Set(SCENE_TEMPLATES.map((t) => t.id));
-    expect(ids.size).toBe(6);
-    const turntable = getSceneTemplateById(SCENE_TEMPLATE_ID.PRODUCT_TURNTABLE);
-    expect(turntable.defaultIncludeGroundPlane).toBe(true);
-    expect(turntable.defaultToneMappingMode).toBe(TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL);
-    expect(turntable.defaultAAMode).toBe(AA_MODE.MSAA);
+    expect(ids.size).toBe(3);
+
+    const empty3d = getSceneTemplateById(SCENE_TEMPLATE_ID.EMPTY_3D);
+    expect(empty3d.defaultIncludeGroundPlane).toBe(false);
+    expect(empty3d.includeStudioThreePointRig).toBe(false);
+
+    const studio = getSceneTemplateById(SCENE_TEMPLATE_ID.PRODUCT_STUDIO);
+    expect(studio.defaultIncludeGroundPlane).toBe(true);
+    expect(studio.includeStudioThreePointRig).toBe(true);
+    expect(studio.defaultToneMappingMode).toBe(TONE_MAPPING_MODES.KHRONOS_PBR_NEUTRAL);
+    expect(studio.defaultAAMode).toBe(AA_MODE.MSAA);
+
     expect(getSceneTemplateById(SCENE_TEMPLATE_ID.OUTDOOR_DAYLIGHT).defaultAAMode).toBe(
       AA_MODE.TAA
     );
-    expect(getSceneTemplateById(SCENE_TEMPLATE_ID.UI_2D_OVERLAY).includeUI2DStarter).toBe(true);
-    expect(getSceneTemplateById(SCENE_TEMPLATE_ID.ANIMATION_STARTER).includeStarterAnimation).toBe(
-      true
-    );
-    expect(getSceneTemplateById('unknown-id').id).toBe(SCENE_TEMPLATE_ID.STUDIO_SHOWCASE);
+    expect(getSceneTemplateById('unknown-id').id).toBe(SCENE_TEMPLATE_ID.EMPTY_3D);
   });
 
   it('normalizes scene names and sanitizes export filenames safely', () => {

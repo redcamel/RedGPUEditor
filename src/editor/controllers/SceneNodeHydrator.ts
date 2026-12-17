@@ -148,10 +148,9 @@ export class SceneNodeHydrator {
     scene: RedGPU.Display.Scene,
     template: SceneTemplateDefinition,
     resolved: NewSceneOptions
-  ): string | null {
-    let starterNodeId: string | null = null;
+  ): void {
     const dirCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.DIRECTIONAL_LIGHT, {
-      name: 'Directional Light',
+      name: template.includeStudioThreePointRig ? 'Key Light' : 'Directional Light',
       colorHex: '#ffffff',
     });
     if (dirCreated) {
@@ -161,7 +160,18 @@ export class SceneNodeHydrator {
       scene.addChild(dirCreated.node);
     }
 
-    if (template.includeRimLight) {
+    if (template.includeStudioThreePointRig) {
+      const fillCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.POINT_LIGHT, {
+        name: 'Fill Light',
+        colorHex: '#ffe6c7',
+      });
+      if (fillCreated) {
+        fillCreated.node.x = -4;
+        fillCreated.node.y = 2.5;
+        fillCreated.node.z = 3;
+        scene.addChild(fillCreated.node);
+      }
+
       const rimCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.POINT_LIGHT, {
         name: 'Rim Light',
         colorHex: '#9ec5ff',
@@ -169,7 +179,7 @@ export class SceneNodeHydrator {
       if (rimCreated) {
         rimCreated.node.x = -3;
         rimCreated.node.y = 3.2;
-        rimCreated.node.z = -3;
+        rimCreated.node.z = -3.5;
         scene.addChild(rimCreated.node);
       }
     }
@@ -200,19 +210,6 @@ export class SceneNodeHydrator {
         scene.addChild(groundCreated.node);
       }
     }
-
-    if (template.includeSampleBox) {
-      const boxCreated = this.#ctx.viewport.createSceneNode(NODE_KIND.BOX, {
-        name: 'Box_1',
-      });
-      if (boxCreated) {
-        boxCreated.node.y = resolved.includeGroundPlane ? 0.5 : 0;
-        scene.addChild(boxCreated.node);
-        this.#ctx.state.setSelection([boxCreated.id]);
-        starterNodeId = boxCreated.id;
-      }
-    }
-    return starterNodeId;
   }
 
   async #replacePlaceholderWithGltfAsync(

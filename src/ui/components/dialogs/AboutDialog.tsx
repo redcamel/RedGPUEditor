@@ -18,6 +18,7 @@ const ABOUT_LINKS = Object.freeze([
 export interface AboutDialogProps {
   open: boolean;
   editorVersion: string;
+  redgpuVersion: string;
   reddokiaVersion: string;
   onClose: () => void;
 }
@@ -25,6 +26,7 @@ export interface AboutDialogProps {
 export function AboutDialog({
   open,
   editorVersion,
+  redgpuVersion,
   reddokiaVersion,
   onClose,
 }: AboutDialogProps) {
@@ -76,6 +78,10 @@ export function AboutDialog({
           <div className={styles.infoRow}>
             <span className={styles.infoLabel}>Editor Version</span>
             <span className={styles.infoValue}>v{editorVersion}</span>
+          </div>
+          <div className={styles.infoRow}>
+            <span className={styles.infoLabel}>RedGPU Engine</span>
+            <span className={styles.infoValue}>{redgpuVersion}</span>
           </div>
           <div className={styles.infoRow}>
             <span className={styles.infoLabel}>RedDokia UI</span>

@@ -1,4 +1,4 @@
-import { Check, Copy, Plug } from 'lucide-react';
+import { Check, Copy, Loader2, Plug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MCP_BRIDGE_STATE, type McpBridgeState } from '../../../editor/mcp/McpTypes';
 import { copyTextToClipboard } from '../../../editor/core/systemDiagnosticsInfo';
@@ -81,14 +81,13 @@ export function McpStatusPopover() {
         activityTimerRef.current = null;
       }
       setActiveToolName(event.toolName);
-      if (event.phase === 'start' || event.activeCount > 0) {
-        setIsBusy(true);
-      } else {
-        setIsBusy(false);
+      setIsBusy(true);
+      if (event.phase !== 'start' && event.activeCount === 0) {
         activityTimerRef.current = setTimeout(() => {
           activityTimerRef.current = null;
+          setIsBusy(false);
           setActiveToolName(null);
-        }, 1800);
+        }, 4500);
       }
     });
     return () => {
@@ -153,8 +152,10 @@ export function McpStatusPopover() {
   const statusLabel =
     mcpState === MCP_BRIDGE_STATE.CONNECTED
       ? isBusy && activeToolName
-        ? `Running ${activeToolName}`
-        : 'Connected'
+        ? `Working (${activeToolName})`
+        : isBusy
+          ? 'Working...'
+          : 'Connected'
       : mcpState === MCP_BRIDGE_STATE.CONNECTING
         ? 'Waiting...'
         : 'Off';
@@ -163,15 +164,25 @@ export function McpStatusPopover() {
     <div className={styles.wrap} ref={wrapRef}>
       <button
         type="button"
-        className={`${styles.triggerBtn} ${mcpEnabled || open ? styles.triggerBtnActive : ''} ${isBusy || activeToolName ? styles.triggerBtnBusy : ''}`}
+        className={`${styles.triggerBtn} ${mcpEnabled || open ? styles.triggerBtnActive : ''} ${isBusy ? styles.triggerBtnBusy : ''}`}
         data-testid="status-mcp-toggle"
         title={`MCP Bridge (${statusLabel}) — Click to configure`}
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className={dotClass} aria-hidden="true" />
-        <Plug size={ICON_SIZE.XS} />
-        <span>{mcpState === MCP_BRIDGE_STATE.CONNECTING ? 'MCP...' : 'MCP'}</span>
-        {activeToolName && (
+        {isBusy ? (
+          <Loader2 size={ICON_SIZE.XS} className={styles.workingSpinner} aria-hidden="true" />
+        ) : (
+          <Plug size={ICON_SIZE.XS} />
+        )}
+        <span>
+          {isBusy
+            ? 'Working'
+            : mcpState === MCP_BRIDGE_STATE.CONNECTING
+              ? 'MCP...'
+              : 'MCP'}
+        </span>
+        {isBusy && activeToolName && (
           <span className={styles.toolBadge} data-testid="mcp-active-tool">
             · {activeToolName}
           </span>

@@ -27,7 +27,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "reddokia": "^1.0.2",
-    "redgpu": "file:../RedGPU"
+    "redgpu": "^4.7.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

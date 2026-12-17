@@ -84,7 +84,7 @@ export function applyParticleEmitterProps(
   emitter.gravity = [next.gravityX, next.gravityY, next.gravityZ];
   emitter.drag = next.drag;
 
-  if (emitter.material instanceof RedGPU.Display.ParticleMaterial) {
+  if (emitter.material instanceof RedGPU.Display.CoreParticle.ParticleMaterial) {
     const textureChanged =
       !prev ||
       prev.textureAssetId !== next.textureAssetId ||

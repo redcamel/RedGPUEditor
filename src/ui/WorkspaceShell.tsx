@@ -73,6 +73,7 @@ const LazyWebGpuDetectorDialog = lazy(() =>
 );
 
 const EDITOR_VERSION = packageJson.version;
+const REDGPU_VERSION = `v${packageJson.dependencies.redgpu.replace(/^[^0-9]*/, '')}`;
 const REDDOKIA_VERSION = `v${packageJson.dependencies.reddokia.replace(/^[^0-9]*/, '')}`;
 
 const PANEL_ICON_SVG = renderLucideIconsToSvgMap({
@@ -503,6 +504,7 @@ export function WorkspaceShell() {
           <LazyAboutDialog
             open={aboutOpen}
             editorVersion={EDITOR_VERSION}
+            redgpuVersion={REDGPU_VERSION}
             reddokiaVersion={REDDOKIA_VERSION}
             onClose={() => setAboutOpen(false)}
           />

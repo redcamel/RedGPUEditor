@@ -40,7 +40,24 @@
 
 .triggerBtnBusy {
   border-color: var(--ed-status-ok);
+  background: rgba(74, 222, 128, 0.12);
   color: var(--ed-text-primary);
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25);
+}
+
+.workingSpinner {
+  color: var(--ed-status-ok);
+  flex-shrink: 0;
+  animation: mcpSpin 1s linear infinite;
+}
+
+@keyframes mcpSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .toolBadge {

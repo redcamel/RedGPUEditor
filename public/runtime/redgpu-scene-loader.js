@@ -2770,7 +2770,7 @@ function kn(t, n, r, i, a) {
 		r.gravityX,
 		r.gravityY,
 		r.gravityZ
-	], n.drag = r.drag, n.material instanceof e.Display.ParticleMaterial && (i && i.textureAssetId === r.textureAssetId && i.builtinTexture === r.builtinTexture || (n.material.diffuseTexture = a(r.textureAssetId) ?? En(t, r.builtinTexture)), i && i.blendMode === r.blendMode || (n.material.blendMode = r.blendMode), i && i.softParticleDistance === r.softParticleDistance || (n.softParticleDistance = r.softParticleDistance)), n.emission.rate = r.rate, n.emission.duration = r.duration, n.emission.loop = r.loop;
+	], n.drag = r.drag, n.material instanceof e.Display.CoreParticle.ParticleMaterial && (i && i.textureAssetId === r.textureAssetId && i.builtinTexture === r.builtinTexture || (n.material.diffuseTexture = a(r.textureAssetId) ?? En(t, r.builtinTexture)), i && i.blendMode === r.blendMode || (n.material.blendMode = r.blendMode), i && i.softParticleDistance === r.softParticleDistance || (n.softParticleDistance = r.softParticleDistance)), n.emission.rate = r.rate, n.emission.duration = r.duration, n.emission.loop = r.loop;
 	let c = !i || i.shapeType !== r.shapeType, l = !i || i.shapeMeshPrimitive !== r.shapeMeshPrimitive;
 	n.shape.type = r.shapeType, n.shape.boxSize = [
 		r.boxWidth,
